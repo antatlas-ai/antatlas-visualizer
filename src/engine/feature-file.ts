@@ -24,12 +24,15 @@ export function readFeatureFile(repoPath: string): NamedFeature[] {
 }
 
 /**
- * Adds entries at the end of the feature file and keeps the entries that are in it. Makes the file
- * when the repo has none. The folder and the file must be really inside the repo, for the same
- * reason as above. The new file replaces the old one in one step: a stop in the middle of the
- * write does not damage it.
+ * Changes the entries of the feature file: `update` gets the entries that are in the file now and
+ * gives the new entries. Makes the file when the repo has none. The folder and the file must be
+ * really inside the repo, for the same reason as above. The new file replaces the old one in one
+ * step: a stop in the middle of the write does not damage it.
  */
-export function addToFeatureFile(repoPath: string, entries: readonly NamedFeature[]): void {
+export function updateFeatureFile(
+  repoPath: string,
+  update: (features: readonly NamedFeature[]) => NamedFeature[],
+): void {
   const folder = dirname(FEATURE_FILE);
   mkdirSync(join(repoPath, folder), { recursive: true });
   if (!isFolderInRepo(repoPath, folder)) throw new Error(`${folder} is not a folder inside the repo`);
@@ -37,7 +40,7 @@ export function addToFeatureFile(repoPath: string, entries: readonly NamedFeatur
   if (lstatSync(path, { throwIfNoEntry: false }) && !isFileInRepo(repoPath, FEATURE_FILE)) {
     throw new Error(`${FEATURE_FILE} is not a regular file inside the repo`);
   }
-  const file = FeatureFileSchema.parse({ features: [...readFeatureFile(repoPath), ...entries] });
+  const file = FeatureFileSchema.parse({ features: update(readFeatureFile(repoPath)) });
   const temp = `${path}.${process.pid}.tmp`;
   writeFileSync(temp, `${JSON.stringify(file, null, 2)}\n`);
   renameSync(temp, path);

@@ -94,7 +94,10 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
               }}
               onMouseEnter={() => setActive(index)}
             >
-              <span className="feature-search__name">{featureLabel(item)}</span>
+              <span className="feature-search__text">
+                <span className="feature-search__name">{featureLabel(item)}</span>
+                {item.description && <span className="feature-search__description">{item.description}</span>}
+              </span>
               <span className="feature-search__node">{item.node}</span>
             </div>
           ))}

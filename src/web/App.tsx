@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TreeNode } from '../shared/map.ts';
+import { FeaturePanel } from './features/map/FeaturePanel.tsx';
 import { FeatureSearch } from './features/map/FeatureSearch.tsx';
 import { type FitRequest, MapView } from './features/map/MapView.tsx';
 import { fetchMap } from './lib/api.ts';
@@ -121,6 +122,7 @@ export function App() {
             onToggle={(id) => setCollapse((now) => ({ collapsed: toggle(now.collapsed, id), anchor: id }))}
           />
         )}
+        {state.kind === 'ready' && selected && <FeaturePanel item={selected} />}
       </main>
     </div>
   );

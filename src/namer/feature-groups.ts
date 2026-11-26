@@ -46,14 +46,30 @@ function groupOf(top: TreeNode, parent: TreeNode | undefined): FeatureGroup {
   return { top, parent, features, files: [...files] };
 }
 
+/**
+ * The feature of each node in a feature: the names of the features from the top, for example
+ * `user › login`. A node that is not in a feature is not in the map.
+ */
+export function featurePaths(root: TreeNode): Map<string, string> {
+  const paths = new Map<string, string>();
+  const visit = (node: TreeNode, path: string | undefined): void => {
+    const here = node.feature ? (path ? `${path} › ${node.feature.name}` : node.feature.name) : path;
+    if (here) paths.set(node.id, here);
+    for (const child of node.children) visit(child, here);
+  };
+  visit(root, undefined);
+  return paths;
+}
+
 /** The most lines of the outline of one group. A larger branch shows the number of the other nodes. */
 const MAX_OUTLINE_LINES = 400;
 
 /**
  * The tree of the calls of a group, as text for the model: one node on each line, indented by depth.
- * A feature line has the id of its node in brackets and its current name.
+ * A feature line has the id of its node in brackets and its current name. A repeated function tells
+ * the feature that expands it (from `featurePaths`): the feature uses the code of that feature.
  */
-export function outlineOf(group: FeatureGroup): string {
+export function outlineOf(group: FeatureGroup, features: ReadonlyMap<string, string> = new Map()): string {
   const lines: string[] = [];
   let hidden = 0;
   const add = (node: TreeNode, depth: number): void => {
@@ -65,8 +81,7 @@ export function outlineOf(group: FeatureGroup): string {
       const name = node.feature
         ? ` — ${node.feature.source === 'file' ? 'name' : 'guessed name'}: ${node.feature.name}`
         : '';
-      const mark =
-        node.mark === undefined ? '' : node.mark === 'repeat' ? ' — expanded in another branch' : ' — recursion';
+      const mark = node.mark === undefined ? '' : node.mark === 'repeat' ? repeatOf(node, features) : ' — recursion';
       lines.push(`${'  '.repeat(depth)}- ${id}${node.name} (${where})${name}${mark}`);
     }
     for (const child of node.children) add(child, depth + 1);
@@ -81,4 +96,11 @@ export function outlineOf(group: FeatureGroup): string {
   }
   if (hidden > 0) lines.push(`- … ${hidden} more nodes`);
   return lines.join('\n');
+}
+
+function repeatOf(node: TreeNode, features: ReadonlyMap<string, string>): string {
+  const feature = node.ref === undefined ? undefined : features.get(node.ref);
+  return feature === undefined
+    ? ' — expanded in another branch'
+    : ` — expanded in another branch, in the feature "${feature}"`;
 }

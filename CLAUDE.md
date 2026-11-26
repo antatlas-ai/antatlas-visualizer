@@ -12,8 +12,8 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 - Test (one): `npx vitest run <path or pattern>`
 - Lint (Biome + `tsc --noEmit` for both TypeScript configs): `npm run lint`
 - Format: `npm run format`
-- Name the features with Claude Code (`claude -p`, Opus; adds to `.antatlas/features.json` of the
-  repo): `node bin/antatlas-viz.ts name --repo <path> [--entry <file>]`
+- Name and describe the features with Claude Code (`claude -p`, Opus; writes into
+  `.antatlas/features.json` of the repo): `node bin/antatlas-viz.ts name --repo <path> [--entry <file>]`
 - Build (the page only, Vite → `dist/web/`): `npm run build`
 - Gate (all checks; git's pre-commit hook runs it before every commit): `scripts/gate.sh`
 
@@ -26,22 +26,24 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 - `src/engine/` — the core engine: the tree of calls from the entry point down to the deepest
   function. `language.ts` (the contract of a language), `languages.ts` (the list of languages),
   `call-tree.ts` (the walk), `features.ts` (finds the features in the tree, for each language),
-  `feature-file.ts` (reads `.antatlas/features.json` of the repo), `build-map.ts` (selects the
+  `feature-file.ts` (reads and writes `.antatlas/features.json` of the repo), `build-map.ts` (selects the
   language and the entry, builds the map), `typescript/` (the adapter on the checker of `typescript/unstable/sync`; it reads TypeScript and
   JavaScript). The languages now: `typescript`, `javascript`.
-- `src/namer/` — gives correct names to the guessed features with a language model. `llm.ts` (the
-  small `Llm` interface; tests use a fake), `claude-code.ts` (the adapter on `claude -p`: the login
-  of Claude Code, no API key), `feature-groups.ts` (a feature at the top with the features of its
-  branch, the outline of its calls, its files), `name-features.ts` (one request for each group, 4
-  at a time; the entries of the feature file), `main.ts` (the `name` command). A name that is in
-  the feature file stays.
+- `src/namer/` — gives correct names to the guessed features, and a description to each feature
+  without one, with a language model. `llm.ts` (the small `Llm` interface; tests use a fake),
+  `claude-code.ts` (the adapter on `claude -p`: the login of Claude Code, no API key),
+  `feature-groups.ts` (a feature at the top with the features of its branch, the outline of its
+  calls and relations, its files), `name-features.ts` (one request for each group, 4 at a time;
+  the entries of the feature file), `main.ts` (the `name` command). A name or a description that
+  is in the feature file stays.
 - `src/shared/map.ts` — the `zod` map contract (a nested tree; a node can be the top of a
   `feature`), shared by the server, the page and the AI agent. `src/shared/feature-file.ts` — the
   `zod` contract of `.antatlas/features.json`: a person or an AI agent gives names to features.
 - `src/web/` — the page: React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes
   the layout (`lib/layout.ts`). `lib/features.ts` (the feature list and the highlight of a
   feature), `lib/collapse.ts` (the visible tree when the user collapses branches),
-  `features/map/FeatureSearch.tsx` (the search field with the dropdown list).
+  `features/map/FeatureSearch.tsx` (the search field with the dropdown list),
+  `features/map/FeaturePanel.tsx` (the name and the description of the selected feature).
 - `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` (TypeScript),
   `tests/fixtures/sample-js/` (CommonJS, an Express shape) and `tests/fixtures/ts-cases/` (edge cases:
   classes, string keys, imports of types only) are small repos for the engine tests; the root

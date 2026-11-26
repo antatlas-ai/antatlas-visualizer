@@ -59,8 +59,10 @@ export function wordsOf(node: Pick<TreeNode, 'name' | 'kind'>): Word[] {
 export function addFeatures(root: TreeNode, named: readonly NamedFeature[] = []): void {
   findDispatch(root);
   for (const entry of named) {
-    const node = findNamed(root, entry);
-    if (node) node.feature = { name: entry.name, source: 'file' };
+    const node = nodeOfEntry(root, entry);
+    if (!node) continue;
+    node.feature = { name: entry.name, source: 'file' };
+    if (entry.description !== undefined) node.feature.description = entry.description;
   }
 }
 
@@ -142,16 +144,16 @@ function sharedCount(
 }
 
 /**
- * The node that a named feature points to: the first one in the order of the tree. With `line`, only
- * a node on that line counts. A marked node is not a match: another node expands it.
+ * The node that an entry of the feature file points to: the first one in the order of the tree.
+ * With `line`, only a node on that line counts. A marked node is not a match: another node expands it.
  */
-function findNamed(node: TreeNode, entry: NamedFeature): TreeNode | undefined {
+export function nodeOfEntry(node: TreeNode, entry: NamedFeature): TreeNode | undefined {
   const match =
     entry.function === undefined ? node.kind === 'file' && node.file === entry.file : node.name === entry.function;
   const line = entry.line === undefined || node.line === entry.line;
   if (!node.mark && node.file === entry.file && match && line) return node;
   for (const child of node.children) {
-    const found = findNamed(child, entry);
+    const found = nodeOfEntry(child, entry);
     if (found) return found;
   }
   return undefined;

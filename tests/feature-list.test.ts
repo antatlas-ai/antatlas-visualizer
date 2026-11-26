@@ -49,6 +49,17 @@ describe('the feature list of the page', () => {
     expect(listFeatures(tree()).map(featureLabel)).toEqual(['user', 'user › login', 'profile']);
   });
 
+  it('gives the place and the description of each feature', () => {
+    const root = tree();
+    const login = root.children[0]?.children[0]?.children[0];
+    if (login) login.feature = { name: 'Log in', source: 'file', description: 'Checks the password.' };
+    expect(listFeatures(root).map(({ path, where, description }) => [path.at(-1), where, description])).toEqual([
+      ['user', 'a.js:1', undefined],
+      ['Log in', 'a.js:1', 'Checks the password.'],
+      ['profile', 'a.js:1', undefined],
+    ]);
+  });
+
   it('finds a feature by a part of its label or of its node name', () => {
     const items = listFeatures(tree());
     expect(filterFeatures(items, 'LOG').map(featureLabel)).toEqual(['user › login']);

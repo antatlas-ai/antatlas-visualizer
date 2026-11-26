@@ -11,8 +11,9 @@ const USAGE = [
   'Usage: antatlas-viz [--repo <path>] [--entry <file>] [--port <number>]',
   '       antatlas-viz name [--repo <path>] [--entry <file>]',
   '',
-  '  name   give new names to the guessed features with Claude Code (`claude -p`) and add them',
-  '         to .antatlas/features.json of the repo; a name that is in the file stays',
+  '  name   give new names to the guessed features and a description to each feature without one,',
+  '         with Claude Code (`claude -p`); write them into .antatlas/features.json of the repo;',
+  '         a name that is in the file stays',
 ].join('\n');
 
 function fail(message: string): never {

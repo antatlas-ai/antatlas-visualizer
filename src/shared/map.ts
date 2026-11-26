@@ -13,8 +13,13 @@ export const TreeNodeMarkSchema = z.enum(['repeat', 'recursion']);
 // A feature is a branch of the tree with a name: the node and all of the nodes below it.
 // `guessed` — the engine found the name in the names of the code.
 // `file` — the name comes from `.antatlas/features.json` in the repo.
+// `description` tells what the feature does. Only the feature file gives it.
 export const FeatureSourceSchema = z.enum(['guessed', 'file']);
-export const TreeNodeFeatureSchema = z.object({ name: z.string().min(1), source: FeatureSourceSchema });
+export const TreeNodeFeatureSchema = z.object({
+  name: z.string().min(1),
+  source: FeatureSourceSchema,
+  description: z.string().min(1).optional(),
+});
 
 export const TreeNodeSchema = z.object({
   /** Unique in the tree. One function can have more than one node (see `mark`). */

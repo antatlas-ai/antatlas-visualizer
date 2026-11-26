@@ -24,8 +24,15 @@ describe('the map schema', () => {
     expect(CodeMapSchema.safeParse(map(root)).success).toBe(true);
   });
 
+  it('keeps the description of a feature', () => {
+    const feature = { name: 'Log in', source: 'file' as const, description: 'Checks the password.' };
+    const parsed = CodeMapSchema.parse(map(node('n0', { feature })));
+    expect(parsed.root.feature).toEqual(feature);
+  });
+
   it.each([
     ['a feature without a name', node('n0', { feature: { name: '', source: 'file' } })],
+    ['an empty description', node('n0', { feature: { name: 'user', source: 'file', description: '' } })],
     ['two nodes with one id', node('n0', { children: [node('n1'), node('n1')] })],
     ['a ref to a node that does not exist', node('n0', { children: [node('n1', { mark: 'repeat', ref: 'n9' })] })],
     ['a mark without a ref', node('n0', { children: [node('n1', { mark: 'recursion' })] })],

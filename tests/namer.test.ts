@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { addFeatures } from '../src/engine/features.ts';
-import { featureGroups, outlineOf } from '../src/namer/feature-groups.ts';
+import { featureGroups, featurePaths, outlineOf } from '../src/namer/feature-groups.ts';
 import type { Llm, LlmRequest } from '../src/namer/llm.ts';
-import { MAX_CODE_CHARS, nameFeatures, toEntries } from '../src/namer/name-features.ts';
+import { type FeatureText, MAX_CODE_CHARS, nameFeatures, withTexts } from '../src/namer/name-features.ts';
+import type { NamedFeature } from '../src/shared/feature-file.ts';
 import type { CodeMap, TreeNode, TreeNodeFeature } from '../src/shared/map.ts';
 
 let count = 0;
@@ -18,11 +19,26 @@ function node(
   return { id: `n${count++}`, name, kind, file, line, children, ...more };
 }
 const guessed = (name: string): { feature: TreeNodeFeature } => ({ feature: { name, source: 'guessed' } });
-const named = (name: string): { feature: TreeNodeFeature } => ({ feature: { name, source: 'file' } });
+const named = (name: string, description?: string): { feature: TreeNodeFeature } => ({
+  feature: description === undefined ? { name, source: 'file' } : { name, source: 'file', description },
+});
+
+/** The entries of the feature file that give the names of the sample. */
+const FILE_ENTRIES: NamedFeature[] = [
+  { name: 'Chats', file: 'routes/chatRouter.js' },
+  {
+    name: 'Send a message',
+    description: 'Sends a message.',
+    file: 'controllers/chat.js',
+    function: 'ChatController.send',
+  },
+  { name: 'Add a like', description: 'Adds a like.', file: 'controllers/like.js', function: 'LikeController.add' },
+];
 
 /**
- * `user`: all guessed; `chat`: all named in the feature file (no request); `like`: one action is
- * named in the file, the feature and the other action are guessed.
+ * `user`: all guessed. `chat`: all named in the feature file; the feature has no description, its
+ * action has one. `like`: one action is named and described in the file, the feature and the other
+ * action are guessed.
  */
 function sampleMap(): { map: CodeMap; nodes: Record<string, TreeNode> } {
   const check = node('check', 'utils.js', 1);
@@ -41,20 +57,28 @@ function sampleMap(): { map: CodeMap; nodes: Record<string, TreeNode> } {
     guessed('logout'),
   );
   const user = node('routes/userRouter.js', 'routes/userRouter.js', 1, [login, logout], guessed('user'));
-  const send = node('ChatController.send', 'controllers/chat.js', 4, [], named('Send a message'));
+  const send = node('ChatController.send', 'controllers/chat.js', 4, [], named('Send a message', 'Sends a message.'));
   const chat = node('routes/chatRouter.js', 'routes/chatRouter.js', 1, [send], named('Chats'));
-  const add = node('LikeController.add', 'controllers/like.js', 3, [], named('Add a like'));
+  const add = node('LikeController.add', 'controllers/like.js', 3, [], named('Add a like', 'Adds a like.'));
   const remove = node('LikeController.remove', 'controllers/like.js', 9, [], guessed('remove'));
   const like = node('routes/likeRouter.js', 'routes/likeRouter.js', 1, [add, remove], guessed('like'));
   const routes = node('routes/index.js', 'routes/index.js', 1, [user, chat, like]);
   const root = node('index.js', 'index.js', 1, [routes]);
   return {
     map: { repo: 'app', language: 'javascript', entry: 'index.js', root },
-    nodes: { user, login, logout, chat, like, add, remove, routes },
+    nodes: { user, login, logout, chat, send, like, add, remove, routes },
   };
 }
 
-/** A fake model: it records the requests and names each id `Name of <id>`. */
+/** The fields that the schema of a request needs for each id. */
+function fieldsOf(request: LlmRequest<unknown> | undefined): Record<string, string[]> {
+  const shape = request ? (request.schema as unknown as z.ZodObject).shape : {};
+  return Object.fromEntries(
+    Object.entries(shape).map(([id, schema]) => [id, Object.keys((schema as z.ZodObject).shape)]),
+  );
+}
+
+/** A fake model: it records the requests. It names each id `Name of <id>` and describes it `Description of <id>`. */
 class FakeLlm implements Llm {
   readonly name = 'fake';
   readonly requests: LlmRequest<unknown>[] = [];
@@ -63,10 +87,17 @@ class FakeLlm implements Llm {
   async ask<T>(request: LlmRequest<T>): Promise<T> {
     this.requests.push(request as LlmRequest<unknown>);
     if (this.fail(request.prompt)) throw new Error('the model is busy');
-    const shape = (request.schema as unknown as z.ZodObject).shape;
-    return Object.fromEntries(Object.keys(shape).map((id) => [id, ` Name of ${id} `])) as T;
+    const answer = Object.entries(fieldsOf(request as LlmRequest<unknown>)).map(([id, fields]) => [
+      id,
+      Object.fromEntries(fields.map((field) => [field, ` ${field === 'name' ? 'Name' : 'Description'} of ${id} `])),
+    ]);
+    return Object.fromEntries(answer) as T;
   }
 }
+
+/** The texts of the results: `[node name, new name, description]`. */
+const textsOf = (texts: readonly FeatureText[]) =>
+  texts.map(({ node, name, description }) => [node.name, name, description]);
 
 const readCode = (file: string): string => `// the code of ${file}`;
 
@@ -105,61 +136,97 @@ describe('the groups of features', () => {
       '      - check (function, utils.js:1) — expanded in another branch',
     ]);
   });
+
+  it('tells the feature that expands a repeated function: the feature uses its code', () => {
+    const { map } = sampleMap();
+    const outline = outlineOf(
+      featureGroups(map.root)[0] as ReturnType<typeof featureGroups>[number],
+      featurePaths(map.root),
+    );
+    expect(outline.split('\n').at(-1)).toBe(
+      '      - check (function, utils.js:1) — expanded in another branch, in the feature "user › login"',
+    );
+  });
 });
 
 describe('the namer', () => {
-  it('asks one request for each group with a guessed feature, only for the guessed ids', async () => {
+  it('asks one request for each group with a feature without a description', async () => {
     const { map, nodes } = sampleMap();
     const llm = new FakeLlm();
     const results = await nameFeatures(map, { llm, readFile: readCode });
-    expect(llm.requests).toHaveLength(2);
-    const [user, like] = llm.requests;
-    const ids = (request: LlmRequest<unknown> | undefined) =>
-      request ? Object.keys((request.schema as unknown as z.ZodObject).shape) : [];
-    expect(ids(user)).toEqual([nodes.user?.id, nodes.login?.id, nodes.logout?.id]);
-    expect(ids(like)).toEqual([nodes.like?.id, nodes.remove?.id]);
-    expect(like?.prompt).toContain('LikeController.add (method, controllers/like.js:3) — name: Add a like');
-    expect(results.map((result) => result.names.map(({ node, name }) => [node.name, name]))).toEqual([
+    expect(llm.requests.map(fieldsOf)).toEqual([
+      {
+        [nodes.user?.id ?? '']: ['name', 'description'],
+        [nodes.login?.id ?? '']: ['name', 'description'],
+        [nodes.logout?.id ?? '']: ['name', 'description'],
+      },
+      { [nodes.chat?.id ?? '']: ['description'] },
+      { [nodes.like?.id ?? '']: ['name', 'description'], [nodes.remove?.id ?? '']: ['name', 'description'] },
+    ]);
+    expect(results.map((result) => textsOf(result.texts))).toEqual([
       [
-        ['routes/userRouter.js', `Name of ${nodes.user?.id}`],
-        ['UserController.login', `Name of ${nodes.login?.id}`],
-        ['UserController.logout', `Name of ${nodes.logout?.id}`],
+        ['routes/userRouter.js', `Name of ${nodes.user?.id}`, `Description of ${nodes.user?.id}`],
+        ['UserController.login', `Name of ${nodes.login?.id}`, `Description of ${nodes.login?.id}`],
+        ['UserController.logout', `Name of ${nodes.logout?.id}`, `Description of ${nodes.logout?.id}`],
       ],
+      [['routes/chatRouter.js', undefined, `Description of ${nodes.chat?.id}`]],
       [
-        ['routes/likeRouter.js', `Name of ${nodes.like?.id}`],
-        ['LikeController.remove', `Name of ${nodes.remove?.id}`],
+        ['routes/likeRouter.js', `Name of ${nodes.like?.id}`, `Description of ${nodes.like?.id}`],
+        ['LikeController.remove', `Name of ${nodes.remove?.id}`, `Description of ${nodes.remove?.id}`],
       ],
     ]);
   });
 
-  it('gives the model the product, the group and the code of the files of the group', async () => {
+  it('tells the model which ids get a name and which ids keep the name of a person', async () => {
+    const { map, nodes } = sampleMap();
+    const llm = new FakeLlm();
+    await nameFeatures(map, { llm, readFile: readCode });
+    const [user, chat, like] = llm.requests.map((request) => request.prompt);
+    expect(user).toContain(
+      `Give a name and a description to each of these ids: ${nodes.user?.id}, ${nodes.login?.id}, ${nodes.logout?.id}.`,
+    );
+    expect(user).not.toContain('Give only a description');
+    expect(user).not.toContain('The other features of the group');
+    expect(chat).toContain(
+      `Give only a description to each of these ids, and keep their names: a person gave them: ${nodes.chat?.id}.`,
+    );
+    expect(chat).not.toContain('Give a name and a description');
+    expect(chat).toContain('ChatController.send (method, controllers/chat.js:4) — name: Send a message');
+    expect(like).toContain('The other features of the group have a name and a description from a person: keep them.');
+  });
+
+  it('gives the model the product, the group, the relations and the code of the files of the group', async () => {
     const { map } = sampleMap();
     const llm = new FakeLlm();
     await nameFeatures(map, { llm, readFile: readCode });
     const prompt = llm.requests[0]?.prompt ?? '';
     expect(prompt).toContain('The product: the repository `app` (javascript). The entry point is `index.js`.');
     expect(prompt).toContain('The features at the top of the product: user, Chats, like.');
+    expect(prompt).toContain('expanded in another branch, in the feature "user › login"');
     expect(prompt).toContain('=== services/user.js ===\n// the code of services/user.js');
     expect(prompt).not.toContain('controllers/like.js ===');
   });
 
-  it('needs a name for each asked id: the schema refuses an answer without one', async () => {
+  it('needs each field for each asked id: the schema refuses an answer without one', async () => {
     const { map, nodes } = sampleMap();
     const llm = new FakeLlm();
     await nameFeatures(map, { llm, readFile: readCode });
     const schema = llm.requests[0]?.schema;
-    const answer = { [nodes.user?.id ?? '']: 'User accounts', [nodes.login?.id ?? '']: 'Log in' };
+    const text = (name: string) => ({ name, description: `${name}.` });
+    const answer = { [nodes.user?.id ?? '']: text('User accounts'), [nodes.login?.id ?? '']: text('Log in') };
     expect(schema?.safeParse(answer).success).toBe(false);
-    expect(schema?.safeParse({ ...answer, [nodes.logout?.id ?? '']: 'Log out' }).success).toBe(true);
+    expect(schema?.safeParse({ ...answer, [nodes.logout?.id ?? '']: { name: 'Log out' } }).success).toBe(false);
+    expect(schema?.safeParse({ ...answer, [nodes.logout?.id ?? '']: text('Log out') }).success).toBe(true);
   });
 
-  it('keeps the names of the other groups when one request fails', async () => {
+  it('keeps the texts of the other groups when one request fails', async () => {
     const { map } = sampleMap();
     const llm = new FakeLlm();
     llm.fail = (prompt) => prompt.includes('The group: user.');
     const results = await nameFeatures(map, { llm, readFile: readCode });
-    expect(results.map((result) => [result.group.top.name, result.error, result.names.length])).toEqual([
+    expect(results.map((result) => [result.group.top.name, result.error, result.texts.length])).toEqual([
       ['routes/userRouter.js', 'the model is busy', 0],
+      ['routes/chatRouter.js', undefined, 1],
       ['routes/likeRouter.js', undefined, 2],
     ]);
   });
@@ -174,10 +241,10 @@ describe('the namer', () => {
     expect(llm.requests[0]?.prompt).toContain('=== utils.js ===');
   });
 
-  it('asks nothing when each feature has a name from the feature file', async () => {
+  it('asks nothing when each feature has a name and a description from the feature file', async () => {
     const { map, nodes } = sampleMap();
-    for (const feature of [nodes.user, nodes.login, nodes.logout, nodes.like, nodes.remove]) {
-      if (feature?.feature) feature.feature.source = 'file';
+    for (const feature of [nodes.user, nodes.login, nodes.logout, nodes.chat, nodes.like, nodes.remove]) {
+      if (feature?.feature) feature.feature = { name: feature.feature.name, source: 'file', description: 'Done.' };
     }
     const llm = new FakeLlm();
     expect(await nameFeatures(map, { llm, readFile: readCode })).toEqual([]);
@@ -186,16 +253,36 @@ describe('the namer', () => {
 });
 
 describe('the entries of the feature file', () => {
-  it('points to a file node by its file and to a function by its name', () => {
+  it('adds an entry for a guessed feature: a file node by its file, a function by its name', () => {
     const { map, nodes } = sampleMap();
-    const names = [
-      { node: nodes.user as TreeNode, name: 'User accounts' },
-      { node: nodes.login as TreeNode, name: 'Log in' },
+    const texts = [
+      { node: nodes.user as TreeNode, name: 'User accounts', description: 'Keeps the accounts.' },
+      { node: nodes.login as TreeNode, name: 'Log in', description: 'Checks the password.' },
     ];
-    expect(toEntries(map.root, names)).toEqual([
-      { name: 'User accounts', file: 'routes/userRouter.js' },
-      { name: 'Log in', file: 'controllers/user.js', function: 'UserController.login' },
+    expect(withTexts(map.root, FILE_ENTRIES, texts)).toEqual([
+      ...FILE_ENTRIES,
+      { name: 'User accounts', description: 'Keeps the accounts.', file: 'routes/userRouter.js' },
+      {
+        name: 'Log in',
+        description: 'Checks the password.',
+        file: 'controllers/user.js',
+        function: 'UserController.login',
+      },
     ]);
+  });
+
+  it('puts the description of a named feature into the entry that names it and keeps the name', () => {
+    const { map, nodes } = sampleMap();
+    const old = { name: 'Old chats', file: 'routes/chatRouter.js' };
+    const features = [old, ...FILE_ENTRIES];
+    const entries = withTexts(map.root, features, [{ node: nodes.chat as TreeNode, description: 'Keeps the chats.' }]);
+    // The second entry wins in `addFeatures`: it gets the description. The order of the fields stays.
+    expect(entries).toEqual([
+      old,
+      { name: 'Chats', description: 'Keeps the chats.', file: 'routes/chatRouter.js' },
+      ...FILE_ENTRIES.slice(1),
+    ]);
+    expect(Object.keys(entries[1] ?? {})).toEqual(['name', 'description', 'file']);
   });
 
   it('adds the line only for two functions with one name in one file', () => {
@@ -203,24 +290,39 @@ describe('the entries of the feature file', () => {
     const second = node('handler', 'a.js', 8, [], guessed('second'));
     const other = node('other', 'a.js', 12, [], guessed('other'));
     const root = node('index.js', 'index.js', 1, [first, second, other]);
-    const names = [first, second, other].map((feature) => ({ node: feature, name: `Name ${feature.line}` }));
-    expect(toEntries(root, names)).toEqual([
-      { name: 'Name 2', file: 'a.js', function: 'handler', line: 2 },
-      { name: 'Name 8', file: 'a.js', function: 'handler', line: 8 },
-      { name: 'Name 12', file: 'a.js', function: 'other' },
+    const texts = [first, second, other].map((feature) => ({
+      node: feature,
+      name: `Name ${feature.line}`,
+      description: 'Does it.',
+    }));
+    expect(withTexts(root, [], texts)).toEqual([
+      { name: 'Name 2', description: 'Does it.', file: 'a.js', function: 'handler', line: 2 },
+      { name: 'Name 8', description: 'Does it.', file: 'a.js', function: 'handler', line: 8 },
+      { name: 'Name 12', description: 'Does it.', file: 'a.js', function: 'other' },
     ]);
   });
 
-  it('gives entries that replace the guessed names in a new tree', async () => {
+  it('gives entries that give the new names and the descriptions to a new tree', async () => {
     const { map, nodes } = sampleMap();
     const results = await nameFeatures(map, { llm: new FakeLlm(), readFile: readCode });
-    const entries = toEntries(
+    const entries = withTexts(
       map.root,
-      results.flatMap((result) => result.names),
+      FILE_ENTRIES,
+      results.flatMap((result) => result.texts),
     );
     const fresh = sampleMap();
     addFeatures(fresh.map.root, entries);
-    expect(fresh.nodes.login?.feature).toEqual({ name: `Name of ${nodes.login?.id}`, source: 'file' });
-    expect(fresh.nodes.user?.feature).toEqual({ name: `Name of ${nodes.user?.id}`, source: 'file' });
+    expect(fresh.nodes.login?.feature).toEqual({
+      name: `Name of ${nodes.login?.id}`,
+      source: 'file',
+      description: `Description of ${nodes.login?.id}`,
+    });
+    expect(fresh.nodes.chat?.feature).toEqual({
+      name: 'Chats',
+      source: 'file',
+      description: `Description of ${nodes.chat?.id}`,
+    });
+    expect(fresh.nodes.add?.feature).toEqual({ name: 'Add a like', source: 'file', description: 'Adds a like.' });
+    expect(entries).toHaveLength(FILE_ENTRIES.length + 5);
   });
 });

@@ -35,7 +35,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S05 | Split the app into features | Claude proposes | done |
 | S06 | Collapse the branches of the tree | — | done |
 | S07 | A new module: a correct name for each feature and each action | — | done |
-| S08 | A description of each feature from its workflow and its relations | — | todo |
+| S08 | A description of each feature from its workflow and its relations | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -176,6 +176,24 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `claude-code`, `layout`, more in `feature-file`; 114 tests. Commit
   `stage(S07): Give a correct name to each feature and each action`.
 
+### S08 — A description of each feature from its workflow and its relations
+
+- Details:
+  - Each feature has a description: what it does, from its workflow and from its relations.
+- Done when: `node bin/antatlas-viz.ts name --repo ~/dev/antatlas/cc_api` gives a description to
+  all 41 features of `cc_api` and does not change their names; the dropdown list shows a
+  description below each feature; a selection of `Account and sign-in › Log in with email and
+  password` shows a panel with its description; `/api/map` has `feature.description`;
+  `scripts/gate.sh` passes.
+- Result: an entry of `.antatlas/features.json` and a feature of `/api/map` have `description`. The
+  command `antatlas-viz name` asks for a name and a description for a guessed feature, and only
+  for a description for a feature with a name from the file. It writes the description into the
+  entry that names the feature. The outline for the model tells the feature that expands a
+  repeated function. `cc_api`: 8 requests, 41 descriptions in 17 s, the 41 names did not change. The
+  page shows 2 lines of the description below each feature in the dropdown list, and a panel with
+  the full description of the selected feature. 123 tests. Commit
+  `stage(S08): Give a description to each feature from its workflow and its relations`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -278,6 +296,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   when the code above it changes.
 - **S07** — the height of a node counts the long lines (28 characters for each line) — with the new
   names, ELK put 15 nodes of `cc_api` into the bottom of the node above them. Now there are none.
+- **S08** — the description is a field of the entry in `.antatlas/features.json` — one entry for one
+  feature. The namer writes it into the entry that names the feature (the last entry that points
+  to its node, as in `addFeatures`) and keeps the name of a person. A description in the file
+  stays. To get a new one, remove the `description` field and run the command again.
+- **S08** — the model gets the relations from the outline: a repeated function tells the feature
+  that expands it — the code of the group does not show the other features.
+- **S08** — the prompt asks for 300 characters or fewer; the schema refuses more than 600 — a
+  description that is a little too long does not lose the answer of all of the group.
 
 ## Later
 
@@ -298,3 +324,5 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   Code.
 - An option of `antatlas-viz name` that gives new names in place of the names from an earlier run.
   Now the user removes the entries from the feature file.
+- The search for a feature finds the names and the node names only. Let it find a word of the
+  description too.

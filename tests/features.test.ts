@@ -173,6 +173,17 @@ describe('the features of a tree', () => {
     expect(lines.some((line) => line.includes('nothing'))).toBe(false);
   });
 
+  it('copies the description from the feature file into the node', () => {
+    const root = expressApp();
+    addFeatures(root, [
+      { name: 'accounts', description: 'Keeps the accounts.', file: 'routes/userRouter.js' },
+      { name: 'sign in', file: 'controllers/userController.js', function: 'UserController.login' },
+    ]);
+    const [accounts] = root.children[0]?.children ?? [];
+    expect(accounts?.feature).toEqual({ name: 'accounts', source: 'file', description: 'Keeps the accounts.' });
+    expect(accounts?.children.find((child) => child.feature)?.feature).toEqual({ name: 'sign in', source: 'file' });
+  });
+
   it('selects one of two functions with the same name in one file by the line', () => {
     const root = file('index.js', [
       node('handler', { file: 'api.js', line: 3 }),
