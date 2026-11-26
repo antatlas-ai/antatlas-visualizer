@@ -1,0 +1,6 @@
+{
+  "name": "sample-js",
+  "private": true,
+  "description": "A small CommonJS app in the shape of an Express API. The tests build its call tree.",
+  "main": "index.js"
+}

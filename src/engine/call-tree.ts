@@ -6,9 +6,12 @@ import type { CallGraph, CodeFunction } from './language.ts';
 // - `recursion` when the function is already on the path from the root;
 // - `repeat` when another branch expanded the function.
 // Thus the size of the tree stays linear in the number of calls.
+// A file (the load of a module) without branches is not in the tree: most modules only declare
+// functions, and an empty node for each import is noise.
 export async function walkCallTree(graph: CallGraph): Promise<TreeNode> {
   const expanded = new Map<string, string>();
   const onPath = new Map<string, string>();
+  const emptyFiles = new Set<string>();
   let count = 0;
 
   const toNode = (fn: CodeFunction): TreeNode => ({
@@ -25,7 +28,7 @@ export async function walkCallTree(graph: CallGraph): Promise<TreeNode> {
     onPath.set(fn.id, node.id);
     const seen = new Set<string>();
     for (const callee of await graph.callsOf(fn)) {
-      if (seen.has(callee.id)) continue;
+      if (seen.has(callee.id) || emptyFiles.has(callee.id)) continue;
       seen.add(callee.id);
       const child = toNode(callee);
       node.children.push(child);
@@ -39,6 +42,11 @@ export async function walkCallTree(graph: CallGraph): Promise<TreeNode> {
         child.ref = first;
       } else {
         await expand(callee, child);
+        if (callee.kind === 'file' && child.children.length === 0) {
+          node.children.pop();
+          expanded.delete(callee.id);
+          emptyFiles.add(callee.id);
+        }
       }
     }
     onPath.delete(fn.id);

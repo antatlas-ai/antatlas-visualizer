@@ -48,6 +48,8 @@ export async function layoutMap(map: CodeMap): Promise<{ nodes: Node[]; edges: E
 }
 
 // A marked node is not expanded here: `repeat` — another branch expands it; `recursion` — a node above it does.
+// A file node shows its path one time: the name of a file node is its path.
 function labelOf(node: TreeNode): string {
-  return `${node.name}\n${node.file}:${node.line}${node.mark ? ` · ${node.mark}` : ''}`;
+  const where = node.kind === 'file' ? '' : `\n${node.file}:${node.line}`;
+  return `${node.name}${where}${node.mark ? ` · ${node.mark}` : ''}`;
 }

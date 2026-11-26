@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { findTypeScriptEntry } from '../src/engine/typescript/entry.ts';
+import { findJavaScriptEntry, findTypeScriptEntry } from '../src/engine/typescript/entry.ts';
 
 const repos: string[] = [];
 
@@ -64,5 +64,21 @@ describe('findTypeScriptEntry', () => {
 
   it('ignores a package.json that is not valid JSON', () => {
     expect(findTypeScriptEntry(repo({ 'package.json': '{ not json', 'index.ts': null }))).toBe('index.ts');
+  });
+});
+
+describe('findJavaScriptEntry', () => {
+  it('takes `main` from package.json', () => {
+    expect(findJavaScriptEntry(repo({ 'package.json': { main: 'index.js' }, 'index.js': null }))).toBe('index.js');
+  });
+
+  it('finds src/index.js without package.json', () => {
+    expect(findJavaScriptEntry(repo({ 'src/index.js': null }))).toBe('src/index.js');
+  });
+
+  it('does not take a TypeScript file', () => {
+    expect(findJavaScriptEntry(repo({ 'package.json': { main: 'src/index.ts' }, 'src/index.ts': null }))).toBe(
+      undefined,
+    );
   });
 });

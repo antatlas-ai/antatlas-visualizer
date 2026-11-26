@@ -24,13 +24,16 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 - `src/engine/` — the core engine: the tree of calls from the entry point down to the deepest
   function. `language.ts` (the contract of a language), `languages.ts` (the list of languages),
   `call-tree.ts` (the walk), `build-map.ts` (selects the language and the entry, builds the map),
-  `typescript/` (the TypeScript adapter on the checker of `typescript/unstable/sync`).
+  `typescript/` (the adapter on the checker of `typescript/unstable/sync`; it reads TypeScript and
+  JavaScript). The languages now: `typescript`, `javascript`.
 - `src/shared/map.ts` — the `zod` map contract (a nested tree), shared by the server, the page and
   the AI agent.
 - `src/web/` — the page: React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes
   the layout (`lib/layout.ts`).
-- `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` is a small repo for the engine
-  tests; the root `tsconfig.json` excludes `tests/fixtures`.
+- `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` (TypeScript) and
+  `tests/fixtures/sample-js/` (CommonJS, an Express shape) are small repos for the engine tests; the
+  root `tsconfig.json` excludes `tests/fixtures`. `tests/cc-api.test.ts` reads the private repo
+  `cc_api` from `CC_API_REPO` (default `~/dev/antatlas/cc_api`) and skips when it does not exist.
 
 ## Conventions
 

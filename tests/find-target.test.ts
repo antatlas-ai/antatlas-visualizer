@@ -7,6 +7,7 @@ import { EngineError, findTarget } from '../src/engine/build-map.ts';
 import type { Language } from '../src/engine/language.ts';
 
 const SAMPLE_APP = fileURLToPath(new URL('./fixtures/sample-app', import.meta.url));
+const SAMPLE_JS = fileURLToPath(new URL('./fixtures/sample-js', import.meta.url));
 const goRepo = mkdtempSync(join(tmpdir(), 'antatlas-go-'));
 writeFileSync(join(goRepo, 'main.go'), 'package main\n');
 
@@ -17,6 +18,12 @@ describe('findTarget', () => {
     const target = findTarget(SAMPLE_APP);
     expect(target.language.id).toBe('typescript');
     expect(target.entry).toBe('src/index.ts');
+  });
+
+  it('selects JavaScript for a repo without TypeScript', () => {
+    const target = findTarget(SAMPLE_JS);
+    expect(target.language.id).toBe('javascript');
+    expect(target.entry).toBe('index.js');
   });
 
   it('uses the entry file that the user gives', () => {
@@ -30,8 +37,9 @@ describe('findTarget', () => {
   });
 
   it('tells which languages it supports when the repo has none of them', () => {
-    expect(() => findTarget(goRepo)).toThrow(`no supported language in ${goRepo} (supported: typescript)`);
-    expect(() => findTarget(goRepo, 'main.go')).toThrow('no supported language for main.go (supported: typescript)');
+    const supported = '(supported: typescript, javascript)';
+    expect(() => findTarget(goRepo)).toThrow(`no supported language in ${goRepo} ${supported}`);
+    expect(() => findTarget(goRepo, 'main.go')).toThrow(`no supported language for main.go ${supported}`);
   });
 
   it('selects a new language from the list without a change to the engine', () => {

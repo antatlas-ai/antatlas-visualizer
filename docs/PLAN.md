@@ -6,11 +6,14 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > строим core engine: я расскажу как и что дальше. спроси меня когда дойдем до core engine (это
 > двигатель который рисует связи)»
 
+> «давай добавим cc_api как еще один репозиторий для теста визуализации»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
 | S02 | Initialization of the project and the dependencies | — | done |
 | S03 | Core engine: the engine that draws the relations | ask the owner | done |
+| S04 | Add `cc_api` as one more test repo for the visualization | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -22,6 +25,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - The code parser depends on the core engine. S01 fixes the stack of the shell only; S03 selects
   the parser.
 - S03 needs a test repo to check the engine. Name it when S03 starts.
+- S04: `cc_api` is JavaScript (68 `.js` files, CommonJS, Express), not TypeScript. The MVP reads
+  TypeScript only, so S04 needs JavaScript in the engine. The TypeScript checker reads JavaScript too.
+- S04: an Express app connects its routes with `require` of files, not with calls. Without a branch
+  for the load of a file, the tree of `cc_api` has 5 nodes. With it, the tree has 197 nodes and a
+  depth of 7 (a test run).
+- S04: two folders hold `cc_api` at the same commit: `~/dev/antatlas/cc_api` and
+  `~/dev/antatlas-trial/cc_api`. Use `~/dev/antatlas/cc_api`.
+- S04: `cc_api` is a separate private repo. Do not copy it into `tests/fixtures`. The test reads it
+  from a local path and skips when the path does not exist.
 
 ## Stages
 
@@ -67,6 +79,17 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   tree. The CLI has `--entry`. The page draws the tree from the top down. 37 tests; the test repo
   is `tests/fixtures/sample-app/`. Commit `stage(S03): Build the core engine for TypeScript`.
 
+### S04 — Add `cc_api` as one more test repo for the visualization
+
+- Done when: `node bin/antatlas-viz.ts --repo ~/dev/antatlas/cc_api` shows the tree `index.js` →
+  `routes/index.js` → `routes/userRouter.js` → `UserController.login` → `UserService.login` and
+  below; the tree of `sample-app` does not change; `scripts/gate.sh` passes.
+- Result: JavaScript is the second language, on the same adapter. The load of a file (`import`,
+  `require`) is a branch. An exported function value is a separate function. The tree of `cc_api`
+  has 198 nodes and a depth of 7 (0.1–0.2 s). The page opens on the root when the full tree is
+  too small to read. New tests: `tests/fixtures/sample-js/`, `tests/cc-api.test.ts`; 45 tests.
+  Commit `stage(S04): Add cc_api as a test repo and read JavaScript`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -98,6 +121,20 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   through an interface is a leaf. Functions from dependencies and the runtime are not in the tree.
 - **S03** — the server builds the map again for each request — the page shows the current code.
   Revisit if a large repo takes more than 2 s.
+- **S04** — JavaScript is the second language, on the adapter of the TypeScript checker — the
+  checker reads JavaScript and CommonJS; no new dependency. TypeScript is first in the list,
+  because a TypeScript repo often has built JavaScript too.
+- **S04** — the load of a file of the repo (`import`, `export … from`, `require`, `import()`) is a
+  branch: a `file` node with the calls of its top-level code — an Express app connects its routes
+  through `require`. A file without such calls is not in the tree: most files only declare
+  functions.
+- **S04** — an exported function value (`module.exports = function`, `exports.f = …`,
+  `export default () => …`) is a separate function, not code of the load — its code runs when
+  something calls it. A function without a name gets the name of its file.
+- **S04** — the `cc_api` test reads the path from `CC_API_REPO` (default `~/dev/antatlas/cc_api`)
+  and skips when the folder does not exist — `cc_api` is a separate private repo.
+- **S04** — the page shows the full tree when its text is readable (zoom 0.5 or more); else it
+  shows the root at the zoom 1 — the tree of `cc_api` has about 100 leaves in a row.
 
 ## Later
 
@@ -108,3 +145,5 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - A call through an interface (`deps.loadMap()`) is a leaf now. Find the function that the caller
   gives for it (for example, `loadMap` in `startServer`).
 - A JSX element (`<App />`) is not a branch now. Add it, so that the tree of a React page works.
+- A large tree is hard to read (`cc_api`: 198 nodes, about 100 leaves in a row). Let the user
+  collapse and expand branches, and find a function by name.

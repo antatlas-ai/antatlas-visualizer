@@ -1,12 +1,19 @@
-import { isAbsolute, join, relative } from 'node:path';
+import { basename, extname, isAbsolute, join, relative } from 'node:path';
 import { InternalSymbolName, type Node, type SourceFile, SyntaxKind } from 'typescript/unstable/ast';
 import { API, type Project, SymbolFlags, type Symbol as TsSymbol } from 'typescript/unstable/sync';
 import type { CallGraph, CodeFunction } from '../language.ts';
 import { toRepoPath } from '../repo-path.ts';
+import { isCodeFile } from './entry.ts';
 
-// The call graph of a TypeScript repo, from the checker of TypeScript 7 (`typescript/unstable/sync`).
-// The checker finds the true declaration behind each call, also across files and through imports.
+// The call graph of a TypeScript or JavaScript repo, from the checker of TypeScript 7
+// (`typescript/unstable/sync`). The checker finds the true declaration behind each call, also across
+// files, through imports and through CommonJS `require`.
 // The API is unstable: keep the `typescript` version pinned in `package.json`.
+//
+// The branches of a function or a file:
+// - a call or `new` of a function of the repo;
+// - a function of the repo that a call gets as an argument (`router.get('/x', controller.login)`);
+// - the load of a file of the repo (`import`, `require`): its top-level code runs at this point.
 
 // `node.name` and other fields differ for each kind of node. This file reads them through this
 // loose type and checks `kind` first.
@@ -16,15 +23,24 @@ type AnyNode = Node & {
   initializer?: Node;
   expression?: Node;
   arguments?: readonly Node[];
+  left?: Node;
+  right?: Node;
+  operatorToken?: Node;
+  moduleSpecifier?: Node;
+  importClause?: Node & { phaseModifier?: SyntaxKind };
+  isTypeOnly?: boolean;
 };
 
 interface Reference {
-  /** The node to ask the checker about: the name of the callee or of the argument. */
+  /** The node to ask the checker about: the name of the callee, of the argument, or of the module. */
   node: Node;
-  /** `new X()`: the callee is the constructor of the class. */
-  isNew: boolean;
-  /** The name is an argument of a call, not the callee. Then only a function with a body counts. */
-  passed: boolean;
+  /**
+   * - `call`: the callee of a call;
+   * - `new`: `new X()`, the callee is the constructor of the class;
+   * - `argument`: an argument of a call; only a function with a body counts;
+   * - `module`: the module of an `import` or a `require`.
+   */
+  kind: 'call' | 'new' | 'argument' | 'module';
 }
 
 const FUNCTION_VALUES = new Set([SyntaxKind.ArrowFunction, SyntaxKind.FunctionExpression]);
@@ -40,8 +56,9 @@ const SEPARATE_SCOPES = new Set([
   SyntaxKind.ClassDeclaration,
   SyntaxKind.InterfaceDeclaration,
   SyntaxKind.TypeAliasDeclaration,
-  SyntaxKind.ImportDeclaration,
 ]);
+
+const STRING_LITERALS = new Set([SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral]);
 
 export async function openTypeScriptGraph(repoPath: string, entry: string): Promise<CallGraph> {
   const api = new API({ cwd: repoPath });
@@ -96,21 +113,56 @@ class TypeScriptCallGraph implements CallGraph {
   private functionOf(found: TsSymbol, reference: Reference): CodeFunction | undefined {
     let symbol = found;
     if (symbol.flags & SymbolFlags.Alias) symbol = this.project.checker.getAliasedSymbol(symbol);
-    if (reference.isNew) {
+    if (reference.kind === 'module') return this.moduleOf(symbol);
+    // A variable or a property that holds a function or a class from another place, for example
+    // `const { listen } = require('./server')` with `module.exports = { listen }`: the type of the
+    // value leads to the declaration.
+    const holder = SymbolFlags.Variable | SymbolFlags.Property;
+    if (symbol.flags & holder && !this.declarationsOf(symbol).some((node) => shapeOf(node))) {
+      symbol = this.project.checker.getTypeOfSymbol(symbol)?.getSymbol() ?? symbol;
+    }
+    if (reference.kind === 'new') {
       if (!(symbol.flags & SymbolFlags.Class)) return undefined;
       const ctor = symbol.getMembers().get(InternalSymbolName.Constructor);
       if (!ctor) return undefined;
       symbol = ctor;
     }
-    // Do not fetch the files of dependencies and of the runtime: they are not in the tree, and they are large.
-    const declarations = symbol.declarations
-      .filter((handle) => !handle.path.endsWith('.d.ts') && !handle.path.includes('/node_modules/'))
-      .map((handle) => handle.resolve(this.project) as AnyNode | undefined)
-      .filter((node): node is AnyNode => node !== undefined);
+    const declarations = this.declarationsOf(symbol);
     // An overloaded function has more than one declaration. Take the one with a body.
     const declaration = declarations.find((node) => bodyOf(node) !== undefined) ?? declarations[0];
-    if (!declaration || (reference.passed && !bodyOf(declaration))) return undefined;
+    if (!declaration || (reference.kind === 'argument' && !bodyOf(declaration))) return undefined;
     return this.describe(declaration);
+  }
+
+  /** The declarations of a symbol in the code of the repo. */
+  private declarationsOf(symbol: TsSymbol): AnyNode[] {
+    // Do not fetch the files of dependencies and of the runtime: they are not in the tree, and they are large.
+    return symbol.declarations
+      .filter((handle) => isRepoCode(handle.path))
+      .map((handle) => handle.resolve(this.project) as AnyNode | undefined)
+      .filter((node): node is AnyNode => node !== undefined);
+  }
+
+  /** The top-level code of a file of the repo, as a `file` node. */
+  private moduleOf(symbol: TsSymbol): CodeFunction | undefined {
+    if (!(symbol.flags & SymbolFlags.ValueModule)) return undefined;
+    const handle = symbol.declarations.find((candidate) => isRepoCode(candidate.path));
+    const source = handle?.resolve(this.project);
+    if (source?.kind !== SyntaxKind.SourceFile) return undefined;
+    const file = this.repoFile(source as SourceFile);
+    if (!file) return undefined;
+    const id = `${file}#file`;
+    if (!this.bodies.has(id)) this.bodies.set(id, source);
+    return { id, name: file, kind: 'file', file, line: 1 };
+  }
+
+  /** The path of a source file from the repo root, or `undefined` when the file is not code of the repo. */
+  private repoFile(source: SourceFile): string | undefined {
+    if (source.isDeclarationFile) return undefined;
+    const path = relative(this.repoPath, source.fileName);
+    if (path === '' || path.startsWith('..') || isAbsolute(path)) return undefined;
+    const file = toRepoPath(path);
+    return isRepoCode(file) ? file : undefined;
   }
 
   /** A `CodeFunction` for a declaration of the repo, or `undefined` when it is not a function of the repo. */
@@ -118,11 +170,8 @@ class TypeScriptCallGraph implements CallGraph {
     const shape = shapeOf(declaration);
     if (!shape) return undefined;
     const source = declaration.getSourceFile();
-    if (source.isDeclarationFile) return undefined;
-    const path = relative(this.repoPath, source.fileName);
-    if (path === '' || path.startsWith('..') || isAbsolute(path)) return undefined;
-    const file = toRepoPath(path);
-    if (file.split('/').includes('node_modules')) return undefined;
+    const file = this.repoFile(source);
+    if (!file) return undefined;
     const start = (declaration.name ?? declaration).getStart(source);
     const id = `${file}#${start}`;
     if (!this.bodies.has(id)) this.bodies.set(id, bodyOf(declaration));
@@ -136,9 +185,15 @@ class TypeScriptCallGraph implements CallGraph {
   }
 }
 
+/** A code file that is not in `node_modules`. The path can be from the repo root or absolute. */
+function isRepoCode(path: string): boolean {
+  return isCodeFile(path) && !path.split('/').includes('node_modules');
+}
+
 /** The name and the kind of a function declaration, or `undefined` when the node is not a function. */
 function shapeOf(node: AnyNode): Pick<CodeFunction, 'name' | 'kind'> | undefined {
-  const own = node.name ? node.name.getText() : 'default';
+  // A function without a name (`export default function () {}`) gets the name of its file.
+  const own = node.name ? node.name.getText() : fileName(node);
   switch (node.kind) {
     case SyntaxKind.FunctionDeclaration:
       return { name: own, kind: 'function' };
@@ -155,9 +210,28 @@ function shapeOf(node: AnyNode): Pick<CodeFunction, 'name' | 'kind'> | undefined
     case SyntaxKind.PropertySignature:
       // An interface member with a function type, for example `loadMap: () => Map`. It has no body.
       return { name: `${ownerName(node)}${own}`, kind: 'method' };
+    case SyntaxKind.BinaryExpression:
+      // `module.exports = function () {}` gets the name of its file; `exports.login = () => {}` gets `login`.
+      return isFunctionValue(node.right) ? { name: assignedName(node), kind: 'function' } : undefined;
+    case SyntaxKind.ExportAssignment:
+      // `export default () => {}`.
+      return isFunctionValue(node.expression) ? { name: fileName(node), kind: 'function' } : undefined;
     default:
       return undefined;
   }
+}
+
+/** The name of the file of a node, without the extension: `auth` for `middleware/auth.js`. */
+function fileName(node: Node): string {
+  const path = node.getSourceFile().fileName;
+  return basename(path, extname(path));
+}
+
+/** The name for `left = function`: the file name for `module.exports`, else the last property name. */
+function assignedName(assignment: AnyNode): string {
+  const left = assignment.left as AnyNode | undefined;
+  if (!left || left.getText().replace(/\s/g, '') === 'module.exports') return fileName(assignment);
+  return left.name ? left.name.getText() : left.getText();
 }
 
 /** `Store.` for a member of `class Store` or `interface Store`; `''` when the owner has no name. */
@@ -176,6 +250,10 @@ function bodyOf(node: AnyNode): Node | undefined {
     case SyntaxKind.PropertyDeclaration:
     case SyntaxKind.PropertyAssignment:
       return isFunctionValue(node.initializer) ? node.initializer : undefined;
+    case SyntaxKind.BinaryExpression:
+      return isFunctionValue(node.right) ? node.right : undefined;
+    case SyntaxKind.ExportAssignment:
+      return isFunctionValue(node.expression) ? node.expression : undefined;
     default:
       return undefined;
   }
@@ -193,20 +271,50 @@ function collectReferences(body: Node): Reference[] {
   const references: Reference[] = [];
   const visit = (node: Node): void => {
     const any = node as AnyNode;
+    const loaded = moduleOf(any);
+    if (loaded !== undefined) {
+      if (loaded) references.push({ node: loaded, kind: 'module' });
+      return;
+    }
     if (SEPARATE_SCOPES.has(node.kind)) return;
     if (isFunctionValue(node) && isNamedValue(node)) return;
     if (node.kind === SyntaxKind.CallExpression || node.kind === SyntaxKind.NewExpression) {
       const callee = nameOf(any.expression);
-      if (callee) references.push({ node: callee, isNew: node.kind === SyntaxKind.NewExpression, passed: false });
+      if (callee) references.push({ node: callee, kind: node.kind === SyntaxKind.NewExpression ? 'new' : 'call' });
       for (const argument of any.arguments ?? []) {
         const passed = nameOf(argument);
-        if (passed) references.push({ node: passed, isNew: false, passed: true });
+        if (passed) references.push({ node: passed, kind: 'argument' });
       }
     }
     node.forEachChild(visit);
   };
   body.forEachChild(visit);
   return references;
+}
+
+/**
+ * For a node that loads a module: the module name (the string), or `null` when the load is not
+ * at run time (`import type`). For other nodes: `undefined`.
+ * The loads: `import … from 'x'`, `export … from 'x'`, `require('x')`, `import('x')`.
+ */
+function moduleOf(node: AnyNode): Node | null | undefined {
+  switch (node.kind) {
+    case SyntaxKind.ImportDeclaration:
+      return node.importClause?.phaseModifier === SyntaxKind.TypeKeyword ? null : (node.moduleSpecifier ?? null);
+    case SyntaxKind.ExportDeclaration:
+      if (!node.moduleSpecifier) return undefined;
+      return node.isTypeOnly ? null : node.moduleSpecifier;
+    case SyntaxKind.CallExpression: {
+      const callee = node.expression;
+      const isLoad =
+        callee?.kind === SyntaxKind.ImportKeyword ||
+        (callee?.kind === SyntaxKind.Identifier && callee.getText() === 'require');
+      const name = node.arguments?.[0];
+      return isLoad && name && STRING_LITERALS.has(name.kind) ? name : undefined;
+    }
+    default:
+      return undefined;
+  }
 }
 
 /** `foo` for `foo` and `a.b.foo`; `undefined` for other expressions. */
@@ -218,11 +326,26 @@ function nameOf(node: Node | undefined): Node | undefined {
 }
 
 /**
- * An arrow function or a function expression with its own name: `const f = () => {}` or a class
- * field `f = () => {}`. A function in an object literal (`{ f: () => {} }`) is an inline callback:
- * it is part of the body, because a call through an interface cannot find it.
+ * An arrow function or a function expression with its own name: `const f = () => {}`, a class
+ * field `f = () => {}`, an export (`module.exports = function () {}`, `exports.f = () => {}`,
+ * `export default () => {}`). Its code runs when something calls it, not at this point.
+ * A function in an object literal (`{ f: () => {} }`) is an inline callback: it is part of the
+ * body, because a call through an interface cannot find it.
  */
 function isNamedValue(node: Node): boolean {
-  const kind = node.parent?.kind;
-  return kind === SyntaxKind.VariableDeclaration || kind === SyntaxKind.PropertyDeclaration;
+  const parent = node.parent as AnyNode | undefined;
+  switch (parent?.kind) {
+    case SyntaxKind.VariableDeclaration:
+    case SyntaxKind.PropertyDeclaration:
+    case SyntaxKind.ExportAssignment:
+      return true;
+    case SyntaxKind.BinaryExpression:
+      return (
+        parent.right === node &&
+        parent.operatorToken?.kind === SyntaxKind.EqualsToken &&
+        parent.left?.kind === SyntaxKind.PropertyAccessExpression
+      );
+    default:
+      return false;
+  }
 }

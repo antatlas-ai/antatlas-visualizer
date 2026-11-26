@@ -3,7 +3,14 @@ import { walkCallTree } from '../src/engine/call-tree.ts';
 import type { CallGraph, CodeFunction } from '../src/engine/language.ts';
 import { renderTree } from './support/render-tree.ts';
 
-const fn = (name: string): CodeFunction => ({ id: name, name, kind: 'function', file: 'a.ts', line: 1 });
+// A name that ends with `.ts` is a file (the load of a module); other names are functions.
+const fn = (name: string): CodeFunction => ({
+  id: name,
+  name,
+  kind: name.endsWith('.ts') ? 'file' : 'function',
+  file: name.endsWith('.ts') ? name : 'a.ts',
+  line: 1,
+});
 
 /** A graph from a table: `{ main: ['a', 'b'] }` — `main` calls `a`, then `b`. */
 function fakeGraph(calls: Record<string, string[]>): CallGraph & { asked: string[] } {
@@ -58,6 +65,23 @@ describe('walkCallTree', () => {
   it('shows a function one time when its caller calls it more than one time', async () => {
     const tree = await walkCallTree(fakeGraph({ root: ['a', 'a'] }));
     expect(renderTree(tree)).toEqual(['a.ts file a.ts:1', '  a function a.ts:1']);
+  });
+
+  it('drops a file without branches, also when another branch loads it again', async () => {
+    const tree = await walkCallTree(
+      fakeGraph({ root: ['empty.ts', 'full.ts', 'a'], a: ['empty.ts'], 'full.ts': ['b'] }),
+    );
+    expect(renderTree(tree)).toEqual([
+      'a.ts file a.ts:1',
+      '  full.ts file full.ts:1',
+      '    b function a.ts:1',
+      '  a function a.ts:1',
+    ]);
+  });
+
+  it('keeps a function without branches: it is a leaf', async () => {
+    const tree = await walkCallTree(fakeGraph({ root: ['leaf'] }));
+    expect(renderTree(tree)).toEqual(['a.ts file a.ts:1', '  leaf function a.ts:1']);
   });
 
   it('gives each node a unique id and points each mark to a node of the same function', async () => {
