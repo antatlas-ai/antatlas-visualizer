@@ -1,11 +1,19 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { readFeatureFile } from '../src/engine/feature-file.ts';
 
+const folders: string[] = [];
+
+function folder(): string {
+  const path = mkdtempSync(join(tmpdir(), 'antatlas-features-'));
+  folders.push(path);
+  return path;
+}
+
 function repoWith(text?: string): string {
-  const repo = mkdtempSync(join(tmpdir(), 'antatlas-features-'));
+  const repo = folder();
   if (text !== undefined) {
     mkdirSync(join(repo, '.antatlas'));
     writeFileSync(join(repo, '.antatlas/features.json'), text);
@@ -13,13 +21,17 @@ function repoWith(text?: string): string {
   return repo;
 }
 
+afterEach(() => {
+  for (const path of folders.splice(0)) rmSync(path, { recursive: true, force: true });
+});
+
 describe('the feature file', () => {
   it('gives no features when the repo has no file', () => {
     expect(readFeatureFile(repoWith())).toEqual([]);
   });
 
   it('reads the named features', () => {
-    const features = [{ name: 'auth', file: 'controllers/user.js', function: 'UserController.login' }];
+    const features = [{ name: 'auth', file: 'controllers/user.js', function: 'UserController.login', line: 12 }];
     expect(readFeatureFile(repoWith(JSON.stringify({ features })))).toEqual(features);
   });
 
@@ -30,5 +42,20 @@ describe('the feature file', () => {
   it('tells the file and the field when the shape is not correct', () => {
     const text = JSON.stringify({ features: [{ name: '', file: 'a.js' }] });
     expect(() => readFeatureFile(repoWith(text))).toThrow(/\.antatlas\/features\.json is not correct[\s\S]*name/);
+  });
+
+  it('does not read a symbolic link to a file outside the repo', () => {
+    const outside = join(folder(), 'secret.txt');
+    writeFileSync(outside, '## not JSON');
+    const repo = repoWith();
+    mkdirSync(join(repo, '.antatlas'));
+    symlinkSync(outside, join(repo, '.antatlas/features.json'));
+    expect(readFeatureFile(repo)).toEqual([]);
+  });
+
+  it('does not read a path that is not a regular file', () => {
+    const repo = repoWith();
+    mkdirSync(join(repo, '.antatlas/features.json'), { recursive: true });
+    expect(readFeatureFile(repo)).toEqual([]);
   });
 });

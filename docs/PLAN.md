@@ -180,6 +180,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S05** — a dispatch node has 3 or more children with a shared word at the start or at the end
   of the name (`routes/*Router.js`). Each of these children is a feature. Its name is the words
   that the children do not share (`routes/userRouter.js` → `user`) — no word lists, no framework.
+- **tidy** — each group of a dispatch node counts, not only the largest one. A child in two groups
+  goes to the larger group — the owner accepted the fix of the Codex review. Revisit if a group of
+  helpers (`corsMiddleware`, `authMiddleware`, `logMiddleware`) becomes false features.
+- **tidy** — the feature file counts only when it is a regular file that is really inside the
+  repo — a link to a file outside the repo can show a part of that file in an error, and a named
+  pipe can stop the server. An entry can have `line` for two functions with one name in one file.
 - **S05** — features have 2 levels: the feature (`user`) and its actions (`login`). The children of
   a top dispatch node are in 3 or more different files. The actions are the direct children of a
   feature, in a group of 2 or more. A test run found false features deeper (`TokenService.*`).
@@ -209,5 +215,5 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   find a function by name. (The collapse is S06. The search for a feature is in S05.)
 - Better names for the features: the path of a route (`router.use('/user', …)`) in an adapter of
   a framework, or names from an LLM.
-- `.antatlas/features.json`: tell the user about an entry that matches no node. Let an entry remove
-  a guessed feature.
+- `.antatlas/features.json`: tell the user about an entry that matches no node, or that matches two
+  nodes without `line`. Let an entry remove a guessed feature.

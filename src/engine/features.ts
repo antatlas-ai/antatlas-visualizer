@@ -6,7 +6,8 @@ import type { TreeNode } from '../shared/map.ts';
 //
 // A dispatch node is a node with 3 or more children that share a word at the start or at the end
 // of the name (`routes/userRouter.js`, `routes/profileRouter.js`, …). Each of these children is a
-// feature. Its name is the words that the children do not share: `user`, `profile`.
+// feature. Its name is the words that the children do not share: `user`, `profile`. A dispatch
+// node can have more than one group (`routes/*Router.js` and `commands/*.js`): each group counts.
 // Features have 2 levels:
 // - a feature: a child of a dispatch node; these children are in 3 or more different files;
 // - an action of a feature: a direct child of a feature, in a group of 2 or more
@@ -75,8 +76,10 @@ function findDispatch(node: TreeNode): void {
 }
 
 /**
- * The largest group of children that share the first word or the last word of the name, with its
- * names. A marked node is not in a group: another node expands it.
+ * The groups of children that share the first word or the last word of the name, with their names.
+ * A child can be in two groups (by its first word and by its last word): it goes to the larger
+ * group. A group that has too few children after that is not a group. A marked node is not in a
+ * group: another node expands it.
  */
 function dispatchOf(children: readonly TreeNode[], rule: GroupRule): { node: TreeNode; name: string }[] {
   const groups = new Map<string, Member[]>();
@@ -87,15 +90,30 @@ function dispatchOf(children: readonly TreeNode[], rule: GroupRule): { node: Tre
     const last = words.at(-1);
     // A name of one word has no word to share and no word to keep.
     if (!first || !last || words.length < 2) continue;
-    for (const key of [`<${first.key}`, `>${last.key}`]) groups.set(key, [...(groups.get(key) ?? []), { node, words }]);
+    for (const key of [`<${first.key}`, `>${last.key}`]) {
+      const members = groups.get(key);
+      if (members) members.push({ node, words });
+      else groups.set(key, [{ node, words }]);
+    }
   }
-  // The first largest group wins: the order of the children is the order of the code.
-  let group: Member[] = [];
-  for (const members of groups.values()) {
-    const files = new Set(members.map((member) => member.node.file)).size;
-    if (members.length >= rule.size && files >= rule.files && members.length > group.length) group = members;
+  // The larger group comes first. For two groups of one size, the order of the code decides: a
+  // stable sort keeps the order in which the groups started.
+  const taken = new Set<TreeNode>();
+  const named: { node: TreeNode; name: string }[] = [];
+  for (const members of [...groups.values()].sort((a, b) => b.length - a.length)) {
+    const group = members.filter((member) => !taken.has(member.node));
+    const files = new Set(group.map((member) => member.node.file)).size;
+    if (group.length < rule.size || files < rule.files) continue;
+    for (const member of group) taken.add(member.node);
+    named.push(...namesOf(group, rule));
   }
-  if (group.length === 0) return [];
+  // The order of the children is the order of the code.
+  const order = new Map(children.map((child, index) => [child, index]));
+  return named.sort((a, b) => (order.get(a.node) ?? 0) - (order.get(b.node) ?? 0));
+}
+
+/** The name of each member: the words that the members of the group do not share. */
+function namesOf(group: readonly Member[], rule: GroupRule): { node: TreeNode; name: string }[] {
   const start = sharedCount(group, (words, index) => words[index]);
   const end = rule.end ? sharedCount(group, (words, index) => words[words.length - 1 - index], start) : 0;
   return group.map(({ node, words }) => {
@@ -123,11 +141,15 @@ function sharedCount(
   }
 }
 
-/** The node that a named feature points to. A marked node is not a match: another node expands it. */
+/**
+ * The node that a named feature points to: the first one in the order of the tree. With `line`, only
+ * a node on that line counts. A marked node is not a match: another node expands it.
+ */
 function findNamed(node: TreeNode, entry: NamedFeature): TreeNode | undefined {
   const match =
     entry.function === undefined ? node.kind === 'file' && node.file === entry.file : node.name === entry.function;
-  if (!node.mark && node.file === entry.file && match) return node;
+  const line = entry.line === undefined || node.line === entry.line;
+  if (!node.mark && node.file === entry.file && match && line) return node;
   for (const child of node.children) {
     const found = findNamed(child, entry);
     if (found) return found;

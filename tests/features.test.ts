@@ -102,6 +102,55 @@ describe('the features of a tree', () => {
     expect(featuresOf(root)).toContain('password › checkOldPassword ← PasswordController.checkOldPassword (guessed)');
   });
 
+  it('finds each group of features below one dispatch node', () => {
+    const root = file('index.js', [
+      file('routes/userRouter.js'),
+      file('commands/build.js'),
+      file('routes/profileRouter.js'),
+      file('commands/serve.js'),
+      file('routes/messageRouter.js'),
+      file('commands/test.js'),
+    ]);
+    addFeatures(root);
+    expect(featuresOf(root).map((line) => line.split(' ←')[0])).toEqual([
+      'user',
+      'build',
+      'profile',
+      'serve',
+      'message',
+      'test',
+    ]);
+  });
+
+  it('gives one name to a child in two groups: the name of the larger group', () => {
+    // `userRouter` is in the group `*Router` (5 children) and in the group `user*` (4 children).
+    const names = [
+      'userRouter',
+      'userService',
+      'userModel',
+      'userCache',
+      'profileRouter',
+      'adminRouter',
+      'auditRouter',
+    ];
+    const root = file('index.js', [
+      ...names.map((name, index) => node(name, { file: `f${index}.js` })),
+      node('messageRouter', { file: 'g.js' }),
+    ]);
+    addFeatures(root);
+    // The group `user*` keeps 3 children: still a group.
+    expect(featuresOf(root).map((line) => line.split(' ←')[0])).toEqual([
+      'user',
+      'Service',
+      'Model',
+      'Cache',
+      'profile',
+      'admin',
+      'audit',
+      'message',
+    ]);
+  });
+
   it('finds no feature in a tree without a dispatch node', () => {
     const root = file('index.ts', [node('main', { children: [node('createApp'), node('startServer')] })]);
     addFeatures(root);
@@ -122,5 +171,14 @@ describe('the features of a tree', () => {
     expect(lines).toContain('server ← startServer (file)');
     expect(lines).toContain('profile ← routes/profileRouter.js (guessed)');
     expect(lines.some((line) => line.includes('nothing'))).toBe(false);
+  });
+
+  it('selects one of two functions with the same name in one file by the line', () => {
+    const root = file('index.js', [
+      node('handler', { file: 'api.js', line: 3 }),
+      node('handler', { file: 'api.js', line: 9 }),
+    ]);
+    addFeatures(root, [{ name: 'upload', file: 'api.js', function: 'handler', line: 9 }]);
+    expect(root.children.map((child) => child.feature?.name)).toEqual([undefined, 'upload']);
   });
 });

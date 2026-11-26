@@ -7,12 +7,14 @@ export const FEATURE_FILE = '.antatlas/features.json';
 // A name from this file wins over a guessed name.
 // `file` is the path from the repo root. `function` is the name of a node in that file
 // (for example `UserController.login`). Without `function`, the entry is the load of the file.
+// `line` (1-based) selects one of two functions with the same name in one file.
 export const FeatureFileSchema = z.object({
   features: z.array(
     z.object({
       name: z.string().min(1),
       file: z.string().min(1),
       function: z.string().min(1).optional(),
+      line: z.number().int().min(1).optional(),
     }),
   ),
 });
