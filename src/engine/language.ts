@@ -1,0 +1,39 @@
+// The contract between the engine and one programming language.
+// The walk of the tree, the map schema and the page know only this contract.
+// To add a language, write a new adapter and add it to `languages.ts`.
+
+import type { TreeNodeKind } from '../shared/map.ts';
+
+/** A function of the repo, or the top-level code of a file. The shape does not depend on the language. */
+export interface CodeFunction {
+  /** Stable for one function in one run. Two calls of the same function give the same id. */
+  id: string;
+  name: string;
+  kind: TreeNodeKind;
+  /** The path from the repo root, with `/` as the separator. */
+  file: string;
+  /** 1-based. */
+  line: number;
+}
+
+export interface CallGraph {
+  /** The top-level code of the entry file. */
+  readonly root: CodeFunction;
+  /**
+   * The functions of the repo that `fn` calls or gives to a call as an argument, in source order.
+   * Functions from dependencies and from the runtime are not included.
+   * Async, so that an adapter can ask an external process (for example, a language server).
+   */
+  callsOf(fn: CodeFunction): Promise<CodeFunction[]>;
+  close(): void;
+}
+
+export interface Language {
+  /** For example, `typescript`. The map shows it. */
+  id: string;
+  /** The file extensions of the language, with the dot. */
+  extensions: readonly string[];
+  /** The entry file from the repo root, or `undefined` when the repo has no entry point for this language. */
+  findEntry(repoPath: string): string | undefined;
+  openGraph(repoPath: string, entry: string): Promise<CallGraph>;
+}

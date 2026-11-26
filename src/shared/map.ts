@@ -1,35 +1,71 @@
 import { z } from 'zod';
 
 // The map contract between the server, the page and an AI agent.
-// This is a temporary shape for S02. S03 (the core engine) replaces it with the real tree.
+// The map is the tree of the code workflow: the root is the entry point, and each child is a
+// function that its parent calls. The tree goes down to the deepest function.
 
-export const MapNodeSchema = z.object({
+export const TreeNodeKindSchema = z.enum(['file', 'function', 'method']);
+
+// `repeat` — the function is expanded in another branch; `ref` is the id of that node.
+// `recursion` — the function is already on the path from the root; `ref` is the id of that node.
+export const TreeNodeMarkSchema = z.enum(['repeat', 'recursion']);
+
+export const TreeNodeSchema = z.object({
+  /** Unique in the tree. One function can have more than one node (see `mark`). */
   id: z.string().min(1),
-  label: z.string().min(1),
+  name: z.string().min(1),
+  kind: TreeNodeKindSchema,
+  /** The path from the repo root, with `/` as the separator. */
+  file: z.string().min(1),
+  /** 1-based. */
+  line: z.number().int().min(1),
+  mark: TreeNodeMarkSchema.optional(),
+  ref: z.string().min(1).optional(),
+  get children() {
+    return z.array(TreeNodeSchema);
+  },
 });
 
-export const MapLinkSchema = z.object({
-  source: z.string().min(1),
-  target: z.string().min(1),
-});
+export type TreeNodeKind = z.infer<typeof TreeNodeKindSchema>;
+export type TreeNodeMark = z.infer<typeof TreeNodeMarkSchema>;
+export interface TreeNode {
+  id: string;
+  name: string;
+  kind: TreeNodeKind;
+  file: string;
+  line: number;
+  mark?: TreeNodeMark | undefined;
+  ref?: string | undefined;
+  children: TreeNode[];
+}
 
 export const CodeMapSchema = z
   .object({
     repo: z.string().min(1),
-    nodes: z.array(MapNodeSchema),
-    links: z.array(MapLinkSchema),
+    language: z.string().min(1),
+    /** The entry file, from the repo root. */
+    entry: z.string().min(1),
+    root: TreeNodeSchema,
   })
   .superRefine((map, ctx) => {
-    const ids = new Set(map.nodes.map((node) => node.id));
-    map.links.forEach((link, index) => {
-      for (const end of ['source', 'target'] as const) {
-        if (!ids.has(link[end])) {
-          ctx.addIssue({ code: 'custom', path: ['links', index, end], message: `unknown node id: ${link[end]}` });
-        }
+    const ids = new Set<string>();
+    const refs: string[] = [];
+    const visit = (node: TreeNode) => {
+      if (ids.has(node.id)) ctx.addIssue({ code: 'custom', message: `duplicate node id: ${node.id}` });
+      ids.add(node.id);
+      if ((node.mark === undefined) !== (node.ref === undefined)) {
+        ctx.addIssue({ code: 'custom', message: `node ${node.id}: "mark" and "ref" must come together` });
       }
-    });
+      if (node.mark !== undefined && node.children.length > 0) {
+        ctx.addIssue({ code: 'custom', message: `node ${node.id}: a marked node has no children` });
+      }
+      if (node.ref !== undefined) refs.push(node.ref);
+      node.children.forEach(visit);
+    };
+    visit(map.root);
+    for (const ref of refs) {
+      if (!ids.has(ref)) ctx.addIssue({ code: 'custom', message: `unknown node id in "ref": ${ref}` });
+    }
   });
 
-export type MapNode = z.infer<typeof MapNodeSchema>;
-export type MapLink = z.infer<typeof MapLinkSchema>;
 export type CodeMap = z.infer<typeof CodeMapSchema>;

@@ -14,7 +14,7 @@ export function App() {
 
   useEffect(() => {
     fetchMap()
-      .then(async (map) => ({ repo: map.repo, ...(await layoutMap(map)) }))
+      .then(async (map) => ({ repo: `${map.repo} · ${map.entry}`, ...(await layoutMap(map)) }))
       .then((ready) => setState({ kind: 'ready', ...ready }))
       .catch((error: unknown) => setState({ kind: 'error', message: String(error) }));
   }, []);

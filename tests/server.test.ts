@@ -1,30 +1,40 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/server/app.ts';
-import { demoMap } from '../src/server/demo-map.ts';
 import { hostName } from '../src/server/host-guard.ts';
-import { CodeMapSchema } from '../src/shared/map.ts';
+import { type CodeMap, CodeMapSchema } from '../src/shared/map.ts';
 
-const app = createApp({ loadMap: () => demoMap('my-repo') });
+const MAP: CodeMap = {
+  repo: 'my-repo',
+  language: 'typescript',
+  entry: 'index.ts',
+  root: { id: 'n0', name: 'index.ts', kind: 'file', file: 'index.ts', line: 1, children: [] },
+};
+const LOCAL = { headers: { host: '127.0.0.1:4747' } };
 
-describe('GET /api/map (smoke)', () => {
-  it('gives a map that passes the schema', async () => {
-    const response = await app.request('/api/map', { headers: { host: '127.0.0.1:4747' } });
+describe('GET /api/map', () => {
+  it('gives the map of the engine', async () => {
+    const response = await createApp({ loadMap: () => MAP }).request('/api/map', LOCAL);
     expect(response.status).toBe(200);
-    const map = CodeMapSchema.parse(await response.json());
-    expect(map.repo).toBe('my-repo');
-    expect(map.nodes.length).toBeGreaterThan(0);
+    expect(CodeMapSchema.parse(await response.json())).toEqual(MAP);
+  });
+
+  it('gives the message of an engine error as JSON', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = createApp({
+      loadMap: () => {
+        throw new Error('TypeScript cannot open the entry file: index.ts');
+      },
+    });
+    const response = await app.request('/api/map', LOCAL);
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: 'TypeScript cannot open the entry file: index.ts' });
   });
 
   it('refuses a host that is not local', async () => {
-    const response = await app.request('/api/map', { headers: { host: 'evil.example:4747' } });
+    const response = await createApp({ loadMap: () => MAP }).request('/api/map', {
+      headers: { host: 'evil.example:4747' },
+    });
     expect(response.status).toBe(403);
-  });
-});
-
-describe('the map schema', () => {
-  it('refuses a link to a node that does not exist', () => {
-    const map = { repo: 'r', nodes: [{ id: 'a', label: 'A' }], links: [{ source: 'a', target: 'missing' }] };
-    expect(CodeMapSchema.safeParse(map).success).toBe(false);
   });
 });
 

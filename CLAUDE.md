@@ -7,7 +7,7 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 ## Commands
 
 - Dev (server on 4747 with `node --watch` + Vite on 5173, `/api` proxied): `npm run dev`
-- Start (server + built page on 4747): `npm run build && npm start -- --repo <path> [--port <n>]`
+- Start (server + built page on 4747): `npm run build && npm start -- --repo <path> [--entry <file>] [--port <n>]`
 - Test (all): `npm test`
 - Test (one): `npx vitest run <path or pattern>`
 - Lint (Biome + `tsc --noEmit` for both TypeScript configs): `npm run lint`
@@ -17,14 +17,20 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 
 ## Structure
 
-- `bin/antatlas-viz.ts` — the CLI: `--repo`, `--port`; starts the server.
+- `bin/antatlas-viz.ts` — the CLI: `--repo`, `--entry` (from the repo root), `--port`; selects the
+  language and the entry file, then starts the server.
 - `src/server/` — Hono: `app.ts` (routes: `GET /api/map`, the static page), `main.ts` (binds
-  127.0.0.1), `host-guard.ts` (refuses a Host that is not local), `demo-map.ts` (the demo tree).
-- `src/engine/` — the core engine (S03). Empty now.
-- `src/shared/map.ts` — the `zod` map contract, shared by the server, the page and the AI agent.
+  127.0.0.1, builds the map for each request), `host-guard.ts` (refuses a Host that is not local).
+- `src/engine/` — the core engine: the tree of calls from the entry point down to the deepest
+  function. `language.ts` (the contract of a language), `languages.ts` (the list of languages),
+  `call-tree.ts` (the walk), `build-map.ts` (selects the language and the entry, builds the map),
+  `typescript/` (the TypeScript adapter on the checker of `typescript/unstable/sync`).
+- `src/shared/map.ts` — the `zod` map contract (a nested tree), shared by the server, the page and
+  the AI agent.
 - `src/web/` — the page: React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes
   the layout (`lib/layout.ts`).
-- `tests/` — Vitest, Node environment.
+- `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` is a small repo for the engine
+  tests; the root `tsconfig.json` excludes `tests/fixtures`.
 
 ## Conventions
 
@@ -34,6 +40,10 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   with the `.ts` extension.
 - The server binds 127.0.0.1 only, and every route goes through the Host guard.
 - Validate every boundary with the `zod` schema in `src/shared/`.
+- To add a language: write an adapter in `src/engine/<language>/` that implements `Language`, and
+  add it to `src/engine/languages.ts`. Do not change the walk, the schema or the page for it.
+- `typescript` is pinned (the engine uses its unstable API). Change it only when
+  `tests/typescript-calls.test.ts` passes.
 - Design: SOLID at solo scale — one responsibility for each module; external services, the clock
   and random values behind small interfaces; no abstraction without a second case or a test need.
 

@@ -67,3 +67,20 @@ body {
   --xy-edge-stroke-default: var(--edge);
   --xy-background-color-default: var(--bg);
 }
+
+.tree-node {
+  white-space: pre-line;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.tree-node--file {
+  font-weight: 600;
+}
+
+.react-flow__node.tree-node--repeat,
+.react-flow__node.tree-node--recursion {
+  border-style: dashed;
+  color: var(--muted);
+}

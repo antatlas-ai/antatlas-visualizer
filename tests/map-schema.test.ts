@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { CodeMapSchema, type TreeNode } from '../src/shared/map.ts';
+
+const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
+  id,
+  name: id,
+  kind: 'function',
+  file: 'a.ts',
+  line: 1,
+  children: [],
+  ...extra,
+});
+
+const map = (root: TreeNode) => ({ repo: 'r', language: 'typescript', entry: 'a.ts', root });
+
+describe('the map schema', () => {
+  it('accepts a tree with a mark that points to a node', () => {
+    const root = node('n0', { kind: 'file', children: [node('n1'), node('n2', { mark: 'repeat', ref: 'n1' })] });
+    expect(CodeMapSchema.safeParse(map(root)).success).toBe(true);
+  });
+
+  it.each([
+    ['two nodes with one id', node('n0', { children: [node('n1'), node('n1')] })],
+    ['a ref to a node that does not exist', node('n0', { children: [node('n1', { mark: 'repeat', ref: 'n9' })] })],
+    ['a mark without a ref', node('n0', { children: [node('n1', { mark: 'recursion' })] })],
+    ['a marked node with children', node('n0', { mark: 'repeat', ref: 'n0', children: [node('n1')] })],
+    ['a line number of 0', node('n0', { line: 0 })],
+  ])('refuses %s', (_name, root) => {
+    expect(CodeMapSchema.safeParse(map(root)).success).toBe(false);
+  });
+});

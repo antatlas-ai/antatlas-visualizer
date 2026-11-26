@@ -15,5 +15,7 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true
   },
-  "include": ["bin", "src/server", "src/engine", "src/shared", "tests", "vite.config.ts", "vitest.config.ts"]
+  "include": ["bin", "src/server", "src/engine", "src/shared", "tests", "vite.config.ts", "vitest.config.ts"],
+  // A fixture is a separate repo with its own tsconfig.json; the engine reads it in the tests.
+  "exclude": ["tests/fixtures"]
 }

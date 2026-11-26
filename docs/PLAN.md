@@ -10,7 +10,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
 | S02 | Initialization of the project and the dependencies | — | done |
-| S03 | Core engine: the engine that draws the relations | ask the owner | todo |
+| S03 | Core engine: the engine that draws the relations | ask the owner | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -32,6 +32,41 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - Result: the CLI, the Hono server, the React Flow + ELK page with a demo tree, the temporary map
   schema, 7 tests, the quality gate and `CLAUDE.md`.
 
+### S03 — Core engine: the engine that draws the relations
+
+- Details:
+
+  > «1. мы строим working tree, от точки входа до самой глубокой функции. 2. каждая нода - это
+  > разветвление 3 к примеру из index.ts мы находим точку входа, это самая крона дерева, затем мы
+  > опускаемся все ниже и ниже»
+
+  - The engine builds the tree of the code workflow. The tree starts at the entry point and
+    ends at the deepest function.
+  - Each node is a branch point.
+  - The engine finds the entry point (for example, in `index.ts`). The entry point is the top of
+    the tree. The tree goes down from it, level by level.
+
+  > «я хочу иметь generic solution, и хочу, чтобы люди использовали его. То есть я не знаю, какие
+  > у них будут языки программирования, которые они хотят визуализировать»
+
+  - The engine is generic: other people use it on their own repos.
+  - The languages of these repos are not known. The engine must not depend on one language.
+
+  > «не усложняй. Давай сконцентрируемся пока только на MVP-шке. MVP-шка у нас только TypeScript.
+  > Но должна подразумевать, что мы можем расширить какие языки мы можем сделать. Заложи эту
+  > архитектурно»
+
+  - The MVP reads TypeScript only.
+  - The architecture lets us add more languages later.
+
+- Done when: `npm run dev` shows the tree of this repo: `bin/antatlas-viz.ts` at the top, then
+  `startServer` → `createApp` → … down to the deepest function; `curl 127.0.0.1:4747/api/map`
+  gives the nested JSON tree; `scripts/gate.sh` passes.
+- Result: the engine in `src/engine/` — the `Language` contract, the list of languages, the walk
+  of the tree, the TypeScript adapter on the TypeScript 7 checker. The map schema is now a nested
+  tree. The CLI has `--entry`. The page draws the tree from the top down. 37 tests; the test repo
+  is `tests/fixtures/sample-app/`. Commit `stage(S03): Build the core engine for TypeScript`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -51,5 +86,25 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   build step to keep in sync.
 - **S02** — the server binds 127.0.0.1 and refuses a Host that is not local — a web page on
   another site cannot read the code map through DNS rebinding.
+- **S03** — the code parser is the checker of TypeScript 7 (`typescript/unstable/sync`) — it finds
+  the true declaration behind each call, also across files and through imports. Its API is
+  unstable: `typescript` stays pinned at 7.0.2 in `dependencies`. Change the version only when
+  `tests/typescript-calls.test.ts` passes.
+- **S03** — each language is an adapter behind the `Language` contract (`src/engine/language.ts`),
+  listed in `src/engine/languages.ts` — the owner wants a generic tool; the MVP reads TypeScript
+  only. The walk, the map schema, the server and the page do not depend on the language.
+- **S03** — the tree expands each function one time; other nodes of it get the mark `repeat` or
+  `recursion` and a `ref` — the size of the tree stays linear in the number of calls. A call
+  through an interface is a leaf. Functions from dependencies and the runtime are not in the tree.
+- **S03** — the server builds the map again for each request — the page shows the current code.
+  Revisit if a large repo takes more than 2 s.
 
 ## Later
+
+- An LSP adapter: one adapter for each language that has a language server (`gopls`,
+  `rust-analyzer`, `pyright`). It gives an exact tree when the server is on the machine.
+- A tree-sitter adapter: an approximate tree (calls found by name) for a language without a
+  language server. Mark its nodes as guessed.
+- A call through an interface (`deps.loadMap()`) is a leaf now. Find the function that the caller
+  gives for it (for example, `loadMap` in `startServer`).
+- A JSX element (`<App />`) is not a branch now. Add it, so that the tree of a React page works.
