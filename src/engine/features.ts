@@ -149,7 +149,7 @@ function sharedCount(
  */
 export function nodeOfEntry(node: TreeNode, entry: NamedFeature): TreeNode | undefined {
   const match =
-    entry.function === undefined ? node.kind === 'file' && node.file === entry.file : node.name === entry.function;
+    entry.function === undefined ? node.kind === 'file' : node.kind !== 'file' && node.name === entry.function;
   const line = entry.line === undefined || node.line === entry.line;
   if (!node.mark && node.file === entry.file && match && line) return node;
   for (const child of node.children) {

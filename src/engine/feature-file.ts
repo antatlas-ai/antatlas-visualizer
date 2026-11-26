@@ -1,4 +1,5 @@
-import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { FEATURE_FILE, FeatureFileSchema, type NamedFeature } from '../shared/feature-file.ts';
@@ -41,7 +42,14 @@ export function updateFeatureFile(
     throw new Error(`${FEATURE_FILE} is not a regular file inside the repo`);
   }
   const file = FeatureFileSchema.parse({ features: update(readFeatureFile(repoPath)) });
-  const temp = `${path}.${process.pid}.tmp`;
-  writeFileSync(temp, `${JSON.stringify(file, null, 2)}\n`);
-  renameSync(temp, path);
+  // The repo can have a symbolic link at a known path. The name of the temporary file is random, and
+  // the flag `wx` makes a new file: a file or a link at that path stops the write.
+  const temp = `${path}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temp, `${JSON.stringify(file, null, 2)}\n`, { flag: 'wx' });
+    renameSync(temp, path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') rmSync(temp, { force: true });
+    throw error;
+  }
 }

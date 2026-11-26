@@ -21,8 +21,15 @@ export interface Output {
  */
 export async function runNamer(target: Target, output: Output, llm: Llm = new ClaudeCode()): Promise<number> {
   const map = await buildMap(target);
-  const readFile = (file: string): string | undefined =>
-    isFileInRepo(target.repoPath, file) ? readFileSync(join(target.repoPath, file), 'utf8') : undefined;
+  const readFile = (file: string): string | undefined => {
+    if (!isFileInRepo(target.repoPath, file)) return undefined;
+    try {
+      return readFileSync(join(target.repoPath, file), 'utf8');
+    } catch {
+      // For example, no permission to read the file: the request goes without it.
+      return undefined;
+    }
+  };
   const groups = groupsToName(map.root).length;
   if (groups === 0) {
     output.info('antatlas-viz: all of the features have a name and a description in the feature file. Nothing to do.');

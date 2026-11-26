@@ -173,6 +173,12 @@ describe('the features of a tree', () => {
     expect(lines.some((line) => line.includes('nothing'))).toBe(false);
   });
 
+  it('does not give the name of a function entry to a file node', () => {
+    const root = expressApp();
+    addFeatures(root, [{ name: 'wrong', file: 'routes/userRouter.js', function: 'routes/userRouter.js' }]);
+    expect(featuresOf(root).some((line) => line.includes('wrong'))).toBe(false);
+  });
+
   it('copies the description from the feature file into the node', () => {
     const root = expressApp();
     addFeatures(root, [

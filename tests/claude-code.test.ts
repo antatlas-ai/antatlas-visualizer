@@ -32,6 +32,8 @@ describe('the Claude Code adapter', () => {
     expect(value('--model')).toBe('claude-opus-5-5');
     expect(value('--system-prompt')).toBe('Give names.');
     expect(value('--tools')).toBe('');
+    expect(args).toContain('--strict-mcp-config');
+    expect(args).not.toContain('--mcp-config');
     expect(value('--setting-sources')).toBe('');
     expect(args).toContain('--no-session-persistence');
     const json = JSON.parse(value('--json-schema') ?? '');

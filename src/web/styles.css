@@ -202,6 +202,12 @@ body {
   font-size: 13px;
 }
 
+/* A long word, for example a URL, goes to the next line and stays in the panel. */
+.feature-panel__name,
+.feature-panel__description {
+  overflow-wrap: anywhere;
+}
+
 .feature-panel__name {
   margin: 0 0 6px;
   font-size: 14px;

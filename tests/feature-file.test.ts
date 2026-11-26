@@ -1,9 +1,15 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFeatureFile, updateFeatureFile } from '../src/engine/feature-file.ts';
 import type { NamedFeature } from '../src/shared/feature-file.ts';
+
+// A known name of the temporary file: a test puts a symbolic link at that path.
+vi.mock('node:crypto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:crypto')>()),
+  randomUUID: () => 'known-id',
+}));
 
 const folders: string[] = [];
 
@@ -111,6 +117,16 @@ describe('the write of the feature file', () => {
     symlinkSync(outside, join(repo, '.antatlas/features.json'));
     expect(() => add(repo, [user])).toThrow(/is not a regular file inside the repo/);
     expect(readFileSync(outside, 'utf8')).toBe('{"features": []}');
+  });
+
+  it('does not write through a symbolic link at the path of the temporary file', () => {
+    const outside = join(folder(), 'target.txt');
+    writeFileSync(outside, 'keep');
+    const repo = repoWith(JSON.stringify({ features: [user] }));
+    symlinkSync(outside, join(repo, '.antatlas/features.json.known-id.tmp'));
+    expect(() => add(repo, [login])).toThrow(/EEXIST/);
+    expect(readFileSync(outside, 'utf8')).toBe('keep');
+    expect(readFeatureFile(repo)).toEqual([user]);
   });
 
   it('refuses an entry of a wrong shape and does not change the file', () => {

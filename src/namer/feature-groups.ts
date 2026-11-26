@@ -61,21 +61,27 @@ export function featurePaths(root: TreeNode): Map<string, string> {
   return paths;
 }
 
-/** The most lines of the outline of one group. A larger branch shows the number of the other nodes. */
+/**
+ * The most lines of the outline of one group, without the lines of the features. A larger branch
+ * shows each feature, and the number of the other nodes.
+ */
 const MAX_OUTLINE_LINES = 400;
 
 /**
  * The tree of the calls of a group, as text for the model: one node on each line, indented by depth.
- * A feature line has the id of its node in brackets and its current name. A repeated function tells
+ * A feature line has the id of its node in brackets and its current name: the model needs it for
+ * each id, thus the limit of the lines does not remove it. A repeated function tells
  * the feature that expands it (from `featurePaths`): the feature uses the code of that feature.
  */
 export function outlineOf(group: FeatureGroup, features: ReadonlyMap<string, string> = new Map()): string {
   const lines: string[] = [];
   let hidden = 0;
+  let featureLines = 0;
   const add = (node: TreeNode, depth: number): void => {
-    if (lines.length >= MAX_OUTLINE_LINES) {
+    if (lines.length - featureLines >= MAX_OUTLINE_LINES && !node.feature) {
       hidden++;
     } else {
+      if (node.feature) featureLines++;
       const id = node.feature ? `[${node.id}] ` : '';
       const where = node.kind === 'file' ? `file ${node.file}` : `${node.kind}, ${node.file}:${node.line}`;
       const name = node.feature
@@ -94,7 +100,7 @@ export function outlineOf(group: FeatureGroup, features: ReadonlyMap<string, str
   } else {
     add(group.top, 0);
   }
-  if (hidden > 0) lines.push(`- … ${hidden} more nodes`);
+  if (hidden > 0) lines.push(`- … ${hidden} more nodes are not shown`);
   return lines.join('\n');
 }
 

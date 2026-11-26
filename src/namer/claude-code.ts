@@ -68,8 +68,11 @@ export class ClaudeCode implements Llm {
       JSON.stringify(jsonSchemaOf(schema)),
       '--system-prompt',
       system,
+      // No tools: the prompt has the code of another repo, and the code can have instructions.
+      // `--tools ""` removes the built-in tools; `--strict-mcp-config` removes the MCP servers.
       '--tools',
       '',
+      '--strict-mcp-config',
       '--setting-sources',
       '',
       '--no-session-persistence',

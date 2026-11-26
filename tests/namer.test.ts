@@ -78,7 +78,10 @@ function fieldsOf(request: LlmRequest<unknown> | undefined): Record<string, stri
   );
 }
 
-/** A fake model: it records the requests. It names each id `Name of <id>` and describes it `Description of <id>`. */
+/**
+ * A fake model: it records the requests. It names each id `Name of <id>` and describes it
+ * `Description of <id>`. As the real adapter, it gives the answer through the schema of the request.
+ */
 class FakeLlm implements Llm {
   readonly name = 'fake';
   readonly requests: LlmRequest<unknown>[] = [];
@@ -91,7 +94,7 @@ class FakeLlm implements Llm {
       id,
       Object.fromEntries(fields.map((field) => [field, ` ${field === 'name' ? 'Name' : 'Description'} of ${id} `])),
     ]);
-    return Object.fromEntries(answer) as T;
+    return request.schema.parse(Object.fromEntries(answer));
   }
 }
 
@@ -135,6 +138,17 @@ describe('the groups of features', () => {
       `    - [${nodes.logout?.id}] UserController.logout (method, controllers/user.js:30) — guessed name: logout`,
       '      - check (function, utils.js:1) — expanded in another branch',
     ]);
+  });
+
+  it('shows each feature of a large branch, and tells the number of the other nodes', () => {
+    const many = Array.from({ length: 450 }, (_, index) => node(`step${index}`, 'steps.js', index + 1));
+    const last = node('Jobs.finish', 'jobs.js', 7, [], guessed('finish'));
+    const top = node('jobs.js', 'jobs.js', 1, [...many, last], guessed('jobs'));
+    const root = node('index.js', 'index.js', 1, [top]);
+    const lines = outlineOf(featureGroups(root)[0] as ReturnType<typeof featureGroups>[number]).split('\n');
+    expect(lines).toContain(`    - [${last.id}] Jobs.finish (method, jobs.js:7) — guessed name: finish`);
+    expect(lines.at(-1)).toMatch(/^- … \d+ more nodes are not shown$/);
+    expect(lines.length).toBeLessThanOrEqual(400 + 2 + 1);
   });
 
   it('tells the feature that expands a repeated function: the feature uses its code', () => {
@@ -219,6 +233,20 @@ describe('the namer', () => {
     expect(schema?.safeParse({ ...answer, [nodes.logout?.id ?? '']: text('Log out') }).success).toBe(true);
   });
 
+  it('refuses a name or a description of spaces only', async () => {
+    const { map, nodes } = sampleMap();
+    const llm = new FakeLlm();
+    await nameFeatures(map, { llm, readFile: readCode });
+    const schema = llm.requests[0]?.schema;
+    const answer = (logout: object) => ({
+      [nodes.user?.id ?? '']: { name: 'User accounts', description: 'Keeps the accounts.' },
+      [nodes.login?.id ?? '']: { name: 'Log in', description: 'Checks the password.' },
+      [nodes.logout?.id ?? '']: logout,
+    });
+    expect(schema?.safeParse(answer({ name: '   ', description: 'Ends the session.' })).success).toBe(false);
+    expect(schema?.safeParse(answer({ name: 'Log out', description: ' \n ' })).success).toBe(false);
+  });
+
   it('keeps the texts of the other groups when one request fails', async () => {
     const { map } = sampleMap();
     const llm = new FakeLlm();
@@ -283,6 +311,31 @@ describe('the entries of the feature file', () => {
       ...FILE_ENTRIES.slice(1),
     ]);
     expect(Object.keys(entries[1] ?? {})).toEqual(['name', 'description', 'file']);
+  });
+
+  it('keeps the text that a person wrote into the file while the model worked', () => {
+    const { map, nodes } = sampleMap();
+    const texts = [
+      { node: nodes.user as TreeNode, name: 'User accounts', description: 'Keeps the accounts.' },
+      { node: nodes.login as TreeNode, name: 'Log in', description: 'Checks the password.' },
+      { node: nodes.chat as TreeNode, description: 'Keeps the chats.' },
+    ];
+    // The person named `user` and `login`, gave a description to `user` and to `chat`.
+    const person = [
+      { name: 'People', description: 'From a person.', file: 'routes/userRouter.js' },
+      { name: 'Sign in', file: 'controllers/user.js', function: 'UserController.login' },
+      { name: 'Chats', description: 'From a person too.', file: 'routes/chatRouter.js' },
+    ];
+    expect(withTexts(map.root, person, texts)).toEqual([
+      person[0],
+      {
+        name: 'Sign in',
+        description: 'Checks the password.',
+        file: 'controllers/user.js',
+        function: 'UserController.login',
+      },
+      person[2],
+    ]);
   });
 
   it('adds the line only for two functions with one name in one file', () => {

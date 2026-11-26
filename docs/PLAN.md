@@ -285,7 +285,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S07** — the namer is a separate module (`src/namer/`). The model gets the outline of the calls
   of a group and the code of its files — the names of the code do not tell what a feature does.
 - **S07** — the first model adapter is the Claude Code CLI (`claude -p --model claude-opus-5-5`, no
-  tools, no settings, no session) — this computer has the login of Claude Code and no API key.
+  tools, no MCP servers, no settings, no session) — this computer has the login of Claude Code
+  and no API key. The prompt has the code of another repo: the model must not be able to do an
+  action.
   Revisit if a user has no Claude Code: add an adapter on `@anthropic-ai/sdk`.
 - **S07** — the names go into `.antatlas/features.json`, and the model runs only on the `name`
   command — the server builds the map for each request, and a model takes seconds. A name in the
