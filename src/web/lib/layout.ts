@@ -102,8 +102,14 @@ function edgeId(link: { source: string; target: string }): string {
   return `${link.source}-${link.target}`;
 }
 
+// The text of a node is 198 px wide, a character is about 6 px. A line breaks at a word, thus the
+// limit is less than 33 characters. A long line takes more than one line of the node: without them,
+// ELK puts a node into the bottom of the node above it.
+const LINE_CHARS = 28;
+
 function heightOf(label: string): number {
-  return Math.max(NODE_HEIGHT, NODE_HEIGHT + (label.split('\n').length - 2) * LINE_HEIGHT);
+  const lines = label.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / LINE_CHARS)), 0);
+  return Math.max(NODE_HEIGHT, NODE_HEIGHT + (lines - 2) * LINE_HEIGHT);
 }
 
 function classOf(node: TreeNode, branch: boolean, collapsed: boolean): string {

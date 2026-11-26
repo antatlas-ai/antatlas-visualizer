@@ -11,10 +11,18 @@ export function toRepoPath(path: string): string {
  * The check uses the real paths, so a symbolic link to a file outside the repo does not count.
  */
 export function isFileInRepo(repoPath: string, file: string): boolean {
+  return isInRepo(repoPath, file) && statSync(join(repoPath, file)).isFile();
+}
+
+/** True when `folder` (from the repo root) is a folder that is really inside the repo. */
+export function isFolderInRepo(repoPath: string, folder: string): boolean {
+  return isInRepo(repoPath, folder) && statSync(join(repoPath, folder)).isDirectory();
+}
+
+function isInRepo(repoPath: string, path: string): boolean {
   try {
-    const path = relative(realpathSync(repoPath), realpathSync(join(repoPath, file)));
-    if (path === '' || isAbsolute(path) || path.split(sep)[0] === '..') return false;
-    return statSync(join(repoPath, file)).isFile();
+    const inside = relative(realpathSync(repoPath), realpathSync(join(repoPath, path)));
+    return inside !== '' && !isAbsolute(inside) && inside.split(sep)[0] !== '..';
   } catch {
     return false;
   }

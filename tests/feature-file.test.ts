@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { readFeatureFile } from '../src/engine/feature-file.ts';
+import { addToFeatureFile, readFeatureFile } from '../src/engine/feature-file.ts';
 
 const folders: string[] = [];
 
@@ -57,5 +57,49 @@ describe('the feature file', () => {
     const repo = repoWith();
     mkdirSync(join(repo, '.antatlas/features.json'), { recursive: true });
     expect(readFeatureFile(repo)).toEqual([]);
+  });
+});
+
+describe('the write of the feature file', () => {
+  const login = { name: 'Log in', file: 'controllers/user.js', function: 'UserController.login' };
+  const user = { name: 'User accounts', file: 'routes/userRouter.js' };
+
+  it('makes the folder and the file when the repo has none', () => {
+    const repo = repoWith();
+    addToFeatureFile(repo, [user, login]);
+    expect(readFeatureFile(repo)).toEqual([user, login]);
+    expect(readFileSync(join(repo, '.antatlas/features.json'), 'utf8')).toMatch(/^\{\n {2}"features": \[\n[\s\S]*\n$/);
+    expect(readdirSync(join(repo, '.antatlas'))).toEqual(['features.json']);
+  });
+
+  it('keeps the entries that are in the file and adds the new ones at the end', () => {
+    const person = { name: 'Chats', file: 'routes/chatRouter.js' };
+    const repo = repoWith(JSON.stringify({ features: [person] }));
+    addToFeatureFile(repo, [user]);
+    expect(readFeatureFile(repo)).toEqual([person, user]);
+  });
+
+  it('does not write into a folder outside the repo', () => {
+    const outside = folder();
+    const repo = repoWith();
+    symlinkSync(outside, join(repo, '.antatlas'));
+    expect(() => addToFeatureFile(repo, [user])).toThrow(/\.antatlas is not a folder inside the repo/);
+    expect(readdirSync(outside)).toEqual([]);
+  });
+
+  it('does not replace a symbolic link to a file outside the repo', () => {
+    const outside = join(folder(), 'features.json');
+    writeFileSync(outside, '{"features": []}');
+    const repo = repoWith();
+    mkdirSync(join(repo, '.antatlas'));
+    symlinkSync(outside, join(repo, '.antatlas/features.json'));
+    expect(() => addToFeatureFile(repo, [user])).toThrow(/is not a regular file inside the repo/);
+    expect(readFileSync(outside, 'utf8')).toBe('{"features": []}');
+  });
+
+  it('refuses an entry of a wrong shape and does not change the file', () => {
+    const repo = repoWith(JSON.stringify({ features: [user] }));
+    expect(() => addToFeatureFile(repo, [{ name: '', file: 'a.js' }])).toThrow();
+    expect(readFeatureFile(repo)).toEqual([user]);
   });
 });

@@ -34,7 +34,8 @@ describe.skipIf(!existsSync(CC_API))(`the engine on cc_api (${CC_API})`, () => {
   });
 
   it('splits the app into the features of the routes and their actions', async () => {
-    const map = await buildMap(findTarget(CC_API));
+    // Only the guessed names: the feature file of `cc_api` (`antatlas-viz name`) replaces them.
+    const map = await buildMap(findTarget(CC_API), []);
     const features: string[] = [];
     const visit = (node: TreeNode, path: string[]): void => {
       const here = node.feature ? [...path, node.feature.name] : path;

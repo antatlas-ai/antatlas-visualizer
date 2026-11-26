@@ -1,8 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { lstatSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { z } from 'zod';
 import { FEATURE_FILE, FeatureFileSchema, type NamedFeature } from '../shared/feature-file.ts';
-import { isFileInRepo } from './repo-path.ts';
+import { isFileInRepo, isFolderInRepo } from './repo-path.ts';
 
 /**
  * The named features of a repo. A repo without the feature file has none.
@@ -21,4 +21,24 @@ export function readFeatureFile(repoPath: string): NamedFeature[] {
   const parsed = FeatureFileSchema.safeParse(json);
   if (!parsed.success) throw new Error(`${FEATURE_FILE} is not correct:\n${z.prettifyError(parsed.error)}`);
   return parsed.data.features;
+}
+
+/**
+ * Adds entries at the end of the feature file and keeps the entries that are in it. Makes the file
+ * when the repo has none. The folder and the file must be really inside the repo, for the same
+ * reason as above. The new file replaces the old one in one step: a stop in the middle of the
+ * write does not damage it.
+ */
+export function addToFeatureFile(repoPath: string, entries: readonly NamedFeature[]): void {
+  const folder = dirname(FEATURE_FILE);
+  mkdirSync(join(repoPath, folder), { recursive: true });
+  if (!isFolderInRepo(repoPath, folder)) throw new Error(`${folder} is not a folder inside the repo`);
+  const path = join(repoPath, FEATURE_FILE);
+  if (lstatSync(path, { throwIfNoEntry: false }) && !isFileInRepo(repoPath, FEATURE_FILE)) {
+    throw new Error(`${FEATURE_FILE} is not a regular file inside the repo`);
+  }
+  const file = FeatureFileSchema.parse({ features: [...readFeatureFile(repoPath), ...entries] });
+  const temp = `${path}.${process.pid}.tmp`;
+  writeFileSync(temp, `${JSON.stringify(file, null, 2)}\n`);
+  renameSync(temp, path);
 }

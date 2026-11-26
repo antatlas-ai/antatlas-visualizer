@@ -4,16 +4,24 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { EngineError, findTarget, type Target } from '../src/engine/build-map.ts';
+import { runNamer } from '../src/namer/main.ts';
 import { startServer } from '../src/server/main.ts';
 
-const USAGE = 'Usage: antatlas-viz [--repo <path>] [--entry <file>] [--port <number>]';
+const USAGE = [
+  'Usage: antatlas-viz [--repo <path>] [--entry <file>] [--port <number>]',
+  '       antatlas-viz name [--repo <path>] [--entry <file>]',
+  '',
+  '  name   give new names to the guessed features with Claude Code (`claude -p`) and add them',
+  '         to .antatlas/features.json of the repo; a name that is in the file stays',
+].join('\n');
 
 function fail(message: string): never {
   console.error(`antatlas-viz: ${message}\n${USAGE}`);
   process.exit(2);
 }
 
-const { values } = parseArgs({
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
   options: {
     repo: { type: 'string', default: '.' },
     entry: { type: 'string' },
@@ -27,6 +35,10 @@ if (values.help) {
   process.exit(0);
 }
 
+const [command, ...extra] = positionals;
+if ((command !== undefined && command !== 'name') || extra.length > 0)
+  fail(`unknown command: ${positionals.join(' ')}`);
+
 const repoPath = resolve(values.repo);
 if (!statSync(repoPath, { throwIfNoEntry: false })?.isDirectory()) fail(`not a directory: ${repoPath}`);
 
@@ -36,6 +48,15 @@ try {
 } catch (error) {
   if (error instanceof EngineError) fail(error.message);
   throw error;
+}
+
+if (command === 'name') {
+  try {
+    process.exit(await runNamer(target, { info: console.log, error: console.error }));
+  } catch (error) {
+    console.error(`antatlas-viz: ${(error as Error).message}`);
+    process.exit(1);
+  }
 }
 
 const port = Number(values.port);

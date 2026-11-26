@@ -1,4 +1,5 @@
 import { basename, isAbsolute, relative, resolve } from 'node:path';
+import type { NamedFeature } from '../shared/feature-file.ts';
 import type { CodeMap } from '../shared/map.ts';
 import { walkCallTree } from './call-tree.ts';
 import { readFeatureFile } from './feature-file.ts';
@@ -38,11 +39,12 @@ export function findTarget(repo: string, entry?: string, languages: readonly Lan
   throw new EngineError(`no supported language in ${repoPath} (supported: ${supported})`);
 }
 
-export async function buildMap(target: Target): Promise<CodeMap> {
+/** `named` — the named features; by default, the feature file of the repo. */
+export async function buildMap(target: Target, named?: readonly NamedFeature[]): Promise<CodeMap> {
   const graph = await target.language.openGraph(target.repoPath, target.entry);
   try {
     const root = await walkCallTree(graph);
-    addFeatures(root, readFeatureFile(target.repoPath));
+    addFeatures(root, named ?? readFeatureFile(target.repoPath));
     return { repo: basename(target.repoPath), language: target.language.id, entry: target.entry, root };
   } finally {
     graph.close();

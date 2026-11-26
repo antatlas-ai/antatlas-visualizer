@@ -19,6 +19,13 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > селектнуть из дропдауна какую-то фичу, и она мне подсветилась в самой схеме. От начала, от самого
 > высшего входа. До самого низшего.»
 
+> «Хорошо, смотри, давай напишем новый модуль. Новый сервис. который будет работать следующим
+> образом. Я открываю типа список фич, но все, что я вижу, user, профиль, create, conversation,
+> message. Ну, это, блядь, интересно, но это ни о чем не говорит. Первое, что я хочу, чтобы ты
+> придумал всем правильное название фич. Всем фичам, которые есть. Даже под саб-фичи, к примеру,
+> user, get user. Типа, они должны иметь правильное название. Второе. Каждая фича должна иметь
+> описание, что она делает, исходя из ее workflow. Из ее связей.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -27,6 +34,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S04 | Add `cc_api` as one more test repo for the visualization | — | done |
 | S05 | Split the app into features | Claude proposes | done |
 | S06 | Collapse the branches of the tree | — | done |
+| S07 | A new module: a correct name for each feature and each action | — | done |
+| S08 | A description of each feature from its workflow and its relations | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -52,6 +61,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   collapse a feature to one node.
 - S06 takes the collapse part of the Later item about a large tree. The search for a function
   stays in `## Later`.
+- S07: the server builds the map again for each request (S03). A call to a model takes seconds,
+  and its text changes from run to run. Keep the names in `.antatlas/features.json`: the model runs
+  only on a command, and the page reads the file.
+- S07: the names of the nodes (`user`, `login`) do not tell what a feature does. The model must
+  get the code of the functions of the branch, not only the tree.
+- S07: the model names only the branches that the engine found. A false feature also gets a name.
+  A feature that the engine did not find gets no name.
+- S08 uses the same request and the same code as S07. S08 adds the description to the answer and
+  shows it on the page.
 
 ## Stages
 
@@ -141,6 +159,23 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   the path to the selected feature. New: `src/web/lib/collapse.ts`, `tests/collapse.test.ts`; 89
   tests. Commit `stage(S06): Collapse the branches of the tree`.
 
+### S07 — A new module: a correct name for each feature and each action
+
+- Details:
+  - A new module gives a correct name to each feature and to each action of a feature
+    (`user`, `user › getUser`).
+- Done when: `node bin/antatlas-viz.ts name --repo ~/dev/antatlas/cc_api` names all 8 features
+  and 33 actions of `cc_api` and writes `~/dev/antatlas/cc_api/.antatlas/features.json`; the
+  dropdown list of `cc_api` shows the new names instead of `user › login`; the search for the old
+  name of a node (`login`) finds the action, and the highlight works; `scripts/gate.sh` passes.
+- Result: the new module `src/namer/` and the command `antatlas-viz name`. It sends one request for
+  each group of features to Claude Code (`claude -p`, Opus) with the outline of the calls and the
+  code of the files. It adds the names to `.antatlas/features.json` of the repo. `cc_api`: 8
+  requests, 41 names in 15 s (`user` → `Account and sign-in`, `user › login` → `Log in with email
+  and password`). The height of a node on the page counts the long lines. New tests: `namer`,
+  `claude-code`, `layout`, more in `feature-file`; 114 tests. Commit
+  `stage(S07): Give a correct name to each feature and each action`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -229,6 +264,21 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   language rejects its files that are not source code (`.d.ts`). An entry file counts only when its
   real path is inside the repo — a symbolic link to a file outside the repo does not count.
 
+- **S07** — the namer is a separate module (`src/namer/`). The model gets the outline of the calls
+  of a group and the code of its files — the names of the code do not tell what a feature does.
+- **S07** — the first model adapter is the Claude Code CLI (`claude -p --model claude-opus-5-5`, no
+  tools, no settings, no session) — this computer has the login of Claude Code and no API key.
+  Revisit if a user has no Claude Code: add an adapter on `@anthropic-ai/sdk`.
+- **S07** — the names go into `.antatlas/features.json`, and the model runs only on the `name`
+  command — the server builds the map for each request, and a model takes seconds. A name in the
+  file stays. To get a new name, remove the entry and run the command again.
+- **S07** — one request for each group (a feature at the top with the features of its branch), 4
+  at a time — the names in a group agree with each other.
+- **S07** — an entry has `line` only for two functions with one name in one file — a line changes
+  when the code above it changes.
+- **S07** — the height of a node counts the long lines (28 characters for each line) — with the new
+  names, ELK put 15 nodes of `cc_api` into the bottom of the node above them. Now there are none.
+
 ## Later
 
 - An LSP adapter: one adapter for each language that has a language server (`gopls`,
@@ -244,3 +294,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   a framework, or names from an LLM.
 - `.antatlas/features.json`: tell the user about an entry that matches no node, or that matches two
   nodes without `line`. Let an entry remove a guessed feature.
+- An adapter of the namer on `@anthropic-ai/sdk` (`ANTHROPIC_API_KEY`), for a user without Claude
+  Code.
+- An option of `antatlas-viz name` that gives new names in place of the names from an earlier run.
+  Now the user removes the entries from the feature file.

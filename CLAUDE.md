@@ -12,13 +12,15 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 - Test (one): `npx vitest run <path or pattern>`
 - Lint (Biome + `tsc --noEmit` for both TypeScript configs): `npm run lint`
 - Format: `npm run format`
+- Name the features with Claude Code (`claude -p`, Opus; adds to `.antatlas/features.json` of the
+  repo): `node bin/antatlas-viz.ts name --repo <path> [--entry <file>]`
 - Build (the page only, Vite → `dist/web/`): `npm run build`
 - Gate (all checks; git's pre-commit hook runs it before every commit): `scripts/gate.sh`
 
 ## Structure
 
 - `bin/antatlas-viz.ts` — the CLI: `--repo`, `--entry` (from the repo root), `--port`; selects the
-  language and the entry file, then starts the server.
+  language and the entry file, then starts the server. The command `name` runs the namer instead.
 - `src/server/` — Hono: `app.ts` (routes: `GET /api/map`, the static page), `main.ts` (binds
   127.0.0.1, builds the map for each request), `host-guard.ts` (refuses a Host that is not local).
 - `src/engine/` — the core engine: the tree of calls from the entry point down to the deepest
@@ -27,6 +29,12 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   `feature-file.ts` (reads `.antatlas/features.json` of the repo), `build-map.ts` (selects the
   language and the entry, builds the map), `typescript/` (the adapter on the checker of `typescript/unstable/sync`; it reads TypeScript and
   JavaScript). The languages now: `typescript`, `javascript`.
+- `src/namer/` — gives correct names to the guessed features with a language model. `llm.ts` (the
+  small `Llm` interface; tests use a fake), `claude-code.ts` (the adapter on `claude -p`: the login
+  of Claude Code, no API key), `feature-groups.ts` (a feature at the top with the features of its
+  branch, the outline of its calls, its files), `name-features.ts` (one request for each group, 4
+  at a time; the entries of the feature file), `main.ts` (the `name` command). A name that is in
+  the feature file stays.
 - `src/shared/map.ts` — the `zod` map contract (a nested tree; a node can be the top of a
   `feature`), shared by the server, the page and the AI agent. `src/shared/feature-file.ts` — the
   `zod` contract of `.antatlas/features.json`: a person or an AI agent gives names to features.

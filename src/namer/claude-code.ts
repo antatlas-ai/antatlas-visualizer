@@ -1,0 +1,111 @@
+import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { z } from 'zod';
+import type { Llm, LlmRequest } from './llm.ts';
+
+/** The result of a command: the exit code (`null` when a signal stopped it) and its output. */
+export interface CommandResult {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+/** Runs a command and gives `input` on its stdin. */
+export type RunCommand = (command: string, args: readonly string[], input: string) => Promise<CommandResult>;
+
+/** A request with a large repo can take minutes. */
+const TIMEOUT_MS = 10 * 60 * 1000;
+
+/** The command runs in a temporary folder: it must not read the `CLAUDE.md` of a project. */
+export const runCommand: RunCommand = (command, args, input) =>
+  new Promise((resolve, reject) => {
+    const child = spawn(command, args, { cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT_MS });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      stdout += chunk;
+    });
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      stderr += chunk;
+    });
+    child.on('error', reject);
+    child.on('close', (code) => resolve({ code, stdout, stderr }));
+    child.stdin.on('error', () => {
+      // The command stopped before it read all of the input: `close` tells the result.
+    });
+    child.stdin.end(input);
+  });
+
+// The part of the output of `claude -p --output-format json` that the adapter uses.
+const OutputSchema = z.object({
+  is_error: z.boolean(),
+  result: z.string().optional(),
+  structured_output: z.unknown().optional(),
+});
+
+/**
+ * The model through the Claude Code CLI (`claude -p`). It uses the login of Claude Code on this
+ * computer, thus it needs no API key. The request has no tools, no session on the disk and no
+ * settings: the hooks and the plugins of the user do not change the prompt.
+ */
+export class ClaudeCode implements Llm {
+  readonly name: string;
+  readonly #run: RunCommand;
+
+  constructor(options: { model?: string; run?: RunCommand } = {}) {
+    this.name = options.model ?? 'claude-opus-5-5';
+    this.#run = options.run ?? runCommand;
+  }
+
+  async ask<T>({ system, prompt, schema }: LlmRequest<T>): Promise<T> {
+    const args = [
+      '-p',
+      '--model',
+      this.name,
+      '--output-format',
+      'json',
+      '--json-schema',
+      JSON.stringify(jsonSchemaOf(schema)),
+      '--system-prompt',
+      system,
+      '--tools',
+      '',
+      '--setting-sources',
+      '',
+      '--no-session-persistence',
+    ];
+    let result: CommandResult;
+    try {
+      result = await this.#run('claude', args, prompt);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        throw new Error('the `claude` command is not found: install Claude Code and log in (`claude`)');
+      }
+      throw error;
+    }
+    const output = parseOutput(result.stdout);
+    if (output?.is_error) throw new Error(`claude: ${output.result ?? 'the request failed'}`);
+    if (result.code !== 0 || !output) {
+      const text = (result.stderr.trim() || result.stdout.trim()).slice(0, 2000);
+      throw new Error(`claude stopped with the code ${result.code}${text ? `: ${text}` : ''}`);
+    }
+    const answer = schema.safeParse(output.structured_output);
+    if (!answer.success) throw new Error(`claude gave an answer of a wrong shape:\n${z.prettifyError(answer.error)}`);
+    return answer.data;
+  }
+}
+
+/** The JSON Schema without `$schema`: the CLI does not know the URL of draft 2020-12 and refuses it. */
+function jsonSchemaOf(schema: z.ZodType): object {
+  const { $schema: _, ...rest } = z.toJSONSchema(schema);
+  return rest;
+}
+
+function parseOutput(stdout: string): z.infer<typeof OutputSchema> | undefined {
+  try {
+    const parsed = OutputSchema.safeParse(JSON.parse(stdout));
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}

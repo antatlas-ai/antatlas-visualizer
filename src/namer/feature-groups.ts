@@ -1,0 +1,84 @@
+import type { TreeNode } from '../shared/map.ts';
+
+// A group is a feature at the top (no feature above it) with all of the features in its branch,
+// for example `user` with `login` and `logout`. The model names one group in one request, so the
+// names in a group agree with each other.
+
+export interface FeatureGroup {
+  top: TreeNode;
+  /** The node above the top feature: it connects the feature, for example `routes/index.js`. */
+  parent: TreeNode | undefined;
+  /** The top feature and the features in its branch, in the order of the tree. */
+  features: TreeNode[];
+  /**
+   * The files of the parent and of the branch, in the order of the tree. A marked node does not
+   * count: another branch expands its function.
+   */
+  files: string[];
+}
+
+/** The groups of the tree, in the order of the tree. */
+export function featureGroups(root: TreeNode): FeatureGroup[] {
+  const groups: FeatureGroup[] = [];
+  const visit = (node: TreeNode, parent: TreeNode | undefined): void => {
+    if (node.feature) {
+      groups.push(groupOf(node, parent));
+      return;
+    }
+    for (const child of node.children) visit(child, node);
+  };
+  visit(root, undefined);
+  return groups;
+}
+
+function groupOf(top: TreeNode, parent: TreeNode | undefined): FeatureGroup {
+  const features: TreeNode[] = [];
+  const files = new Set<string>(parent ? [parent.file] : []);
+  // The order of the files is breadth first: the files near the top tell the most about the feature.
+  for (let level = [top]; level.length > 0; level = level.flatMap((node) => node.children)) {
+    for (const node of level) if (!node.mark) files.add(node.file);
+  }
+  const collect = (node: TreeNode): void => {
+    if (node.feature) features.push(node);
+    node.children.forEach(collect);
+  };
+  collect(top);
+  return { top, parent, features, files: [...files] };
+}
+
+/** The most lines of the outline of one group. A larger branch shows the number of the other nodes. */
+const MAX_OUTLINE_LINES = 400;
+
+/**
+ * The tree of the calls of a group, as text for the model: one node on each line, indented by depth.
+ * A feature line has the id of its node in brackets and its current name.
+ */
+export function outlineOf(group: FeatureGroup): string {
+  const lines: string[] = [];
+  let hidden = 0;
+  const add = (node: TreeNode, depth: number): void => {
+    if (lines.length >= MAX_OUTLINE_LINES) {
+      hidden++;
+    } else {
+      const id = node.feature ? `[${node.id}] ` : '';
+      const where = node.kind === 'file' ? `file ${node.file}` : `${node.kind}, ${node.file}:${node.line}`;
+      const name = node.feature
+        ? ` — ${node.feature.source === 'file' ? 'name' : 'guessed name'}: ${node.feature.name}`
+        : '';
+      const mark =
+        node.mark === undefined ? '' : node.mark === 'repeat' ? ' — expanded in another branch' : ' — recursion';
+      lines.push(`${'  '.repeat(depth)}- ${id}${node.name} (${where})${name}${mark}`);
+    }
+    for (const child of node.children) add(child, depth + 1);
+  };
+  if (group.parent) {
+    const where =
+      group.parent.kind === 'file' ? `file ${group.parent.file}` : `${group.parent.file}:${group.parent.line}`;
+    lines.push(`- ${group.parent.name} (${where}) — the node above the feature`);
+    add(group.top, 1);
+  } else {
+    add(group.top, 0);
+  }
+  if (hidden > 0) lines.push(`- … ${hidden} more nodes`);
+  return lines.join('\n');
+}
