@@ -10,6 +10,12 @@ export const TreeNodeKindSchema = z.enum(['file', 'function', 'method']);
 // `recursion` — the function is already on the path from the root; `ref` is the id of that node.
 export const TreeNodeMarkSchema = z.enum(['repeat', 'recursion']);
 
+// A feature is a branch of the tree with a name: the node and all of the nodes below it.
+// `guessed` — the engine found the name in the names of the code.
+// `file` — the name comes from `.antatlas/features.json` in the repo.
+export const FeatureSourceSchema = z.enum(['guessed', 'file']);
+export const TreeNodeFeatureSchema = z.object({ name: z.string().min(1), source: FeatureSourceSchema });
+
 export const TreeNodeSchema = z.object({
   /** Unique in the tree. One function can have more than one node (see `mark`). */
   id: z.string().min(1),
@@ -21,6 +27,8 @@ export const TreeNodeSchema = z.object({
   line: z.number().int().min(1),
   mark: TreeNodeMarkSchema.optional(),
   ref: z.string().min(1).optional(),
+  /** This node is the top of a feature. */
+  feature: TreeNodeFeatureSchema.optional(),
   get children() {
     return z.array(TreeNodeSchema);
   },
@@ -28,6 +36,8 @@ export const TreeNodeSchema = z.object({
 
 export type TreeNodeKind = z.infer<typeof TreeNodeKindSchema>;
 export type TreeNodeMark = z.infer<typeof TreeNodeMarkSchema>;
+export type FeatureSource = z.infer<typeof FeatureSourceSchema>;
+export type TreeNodeFeature = z.infer<typeof TreeNodeFeatureSchema>;
 export interface TreeNode {
   id: string;
   name: string;
@@ -36,6 +46,7 @@ export interface TreeNode {
   line: number;
   mark?: TreeNodeMark | undefined;
   ref?: string | undefined;
+  feature?: TreeNodeFeature | undefined;
   children: TreeNode[];
 }
 

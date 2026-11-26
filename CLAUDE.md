@@ -23,13 +23,16 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   127.0.0.1, builds the map for each request), `host-guard.ts` (refuses a Host that is not local).
 - `src/engine/` — the core engine: the tree of calls from the entry point down to the deepest
   function. `language.ts` (the contract of a language), `languages.ts` (the list of languages),
-  `call-tree.ts` (the walk), `build-map.ts` (selects the language and the entry, builds the map),
-  `typescript/` (the adapter on the checker of `typescript/unstable/sync`; it reads TypeScript and
+  `call-tree.ts` (the walk), `features.ts` (finds the features in the tree, for each language),
+  `feature-file.ts` (reads `.antatlas/features.json` of the repo), `build-map.ts` (selects the
+  language and the entry, builds the map), `typescript/` (the adapter on the checker of `typescript/unstable/sync`; it reads TypeScript and
   JavaScript). The languages now: `typescript`, `javascript`.
-- `src/shared/map.ts` — the `zod` map contract (a nested tree), shared by the server, the page and
-  the AI agent.
+- `src/shared/map.ts` — the `zod` map contract (a nested tree; a node can be the top of a
+  `feature`), shared by the server, the page and the AI agent. `src/shared/feature-file.ts` — the
+  `zod` contract of `.antatlas/features.json`: a person or an AI agent gives names to features.
 - `src/web/` — the page: React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes
-  the layout (`lib/layout.ts`).
+  the layout (`lib/layout.ts`). `lib/features.ts` (the feature list and the highlight of a
+  feature), `features/map/FeatureSearch.tsx` (the search field with the dropdown list).
 - `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` (TypeScript),
   `tests/fixtures/sample-js/` (CommonJS, an Express shape) and `tests/fixtures/ts-cases/` (edge cases:
   classes, string keys, imports of types only) are small repos for the engine tests; the root

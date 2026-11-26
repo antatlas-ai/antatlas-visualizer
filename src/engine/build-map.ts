@@ -1,6 +1,8 @@
 import { basename, isAbsolute, relative, resolve } from 'node:path';
 import type { CodeMap } from '../shared/map.ts';
 import { walkCallTree } from './call-tree.ts';
+import { readFeatureFile } from './feature-file.ts';
+import { addFeatures } from './features.ts';
 import type { Language } from './language.ts';
 import { LANGUAGES } from './languages.ts';
 import { isFileInRepo, toRepoPath } from './repo-path.ts';
@@ -40,6 +42,7 @@ export async function buildMap(target: Target): Promise<CodeMap> {
   const graph = await target.language.openGraph(target.repoPath, target.entry);
   try {
     const root = await walkCallTree(graph);
+    addFeatures(root, readFeatureFile(target.repoPath));
     return { repo: basename(target.repoPath), language: target.language.id, entry: target.entry, root };
   } finally {
     graph.close();

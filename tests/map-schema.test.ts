@@ -19,7 +19,13 @@ describe('the map schema', () => {
     expect(CodeMapSchema.safeParse(map(root)).success).toBe(true);
   });
 
+  it('accepts a node at the top of a feature', () => {
+    const root = node('n0', { children: [node('n1', { feature: { name: 'user', source: 'guessed' } })] });
+    expect(CodeMapSchema.safeParse(map(root)).success).toBe(true);
+  });
+
   it.each([
+    ['a feature without a name', node('n0', { feature: { name: '', source: 'file' } })],
     ['two nodes with one id', node('n0', { children: [node('n1'), node('n1')] })],
     ['a ref to a node that does not exist', node('n0', { children: [node('n1', { mark: 'repeat', ref: 'n9' })] })],
     ['a mark without a ref', node('n0', { children: [node('n1', { mark: 'recursion' })] })],

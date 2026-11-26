@@ -5,6 +5,8 @@
   --node-bg: #ffffff;
   --node-border: #c9c9c2;
   --edge: #8a8a84;
+  --lit: #c2410c;
+  --lit-bg: #fde8d8;
   color-scheme: light;
 }
 
@@ -16,6 +18,8 @@
     --node-bg: #222221;
     --node-border: #44443f;
     --edge: #77776f;
+    --lit: #fb923c;
+    --lit-bg: #3b2416;
     color-scheme: dark;
   }
 }
@@ -39,8 +43,13 @@ body {
   height: 100%;
 }
 
+/* The name of the repo on the left, the feature search on the right. */
 .app-header {
-  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--node-border);
   font-size: 14px;
 }
@@ -83,4 +92,106 @@ body {
 .react-flow__node.tree-node--recursion {
   border-style: dashed;
   color: var(--muted);
+}
+
+.feature-search {
+  position: relative;
+  width: min(420px, 50vw);
+}
+
+.feature-search__input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 28px 6px 10px;
+  border: 1px solid var(--node-border);
+  border-radius: 6px;
+  background: var(--node-bg);
+  color: var(--fg);
+  font: inherit;
+}
+
+.feature-search__input:focus {
+  outline: 2px solid var(--lit);
+  outline-offset: -1px;
+}
+
+.feature-search__clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.feature-search__list {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 60vh;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  border: 1px solid var(--node-border);
+  border-radius: 6px;
+  background: var(--node-bg);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+}
+
+.feature-search__item {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 8px;
+  cursor: pointer;
+}
+
+.feature-search__item--active {
+  background: var(--lit-bg);
+}
+
+.feature-search__node,
+.feature-search__empty {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.feature-search__empty {
+  padding: 5px 8px;
+}
+
+/* The top node of a feature. */
+.react-flow__node.tree-node--feature {
+  border-left: 4px solid var(--lit);
+}
+
+/* A selected feature: the path from the entry point and the nodes below the feature. */
+.react-flow__node.tree-node--lit {
+  border-color: var(--lit);
+  box-shadow: 0 0 0 1px var(--lit);
+}
+
+/* Code that the feature also runs, expanded in another branch. */
+.react-flow__node.tree-node--shared {
+  border-color: var(--lit);
+  border-style: dashed;
+}
+
+.react-flow__node.tree-node--dim {
+  opacity: 0.25;
+}
+
+.react-flow__edge.tree-edge--lit .react-flow__edge-path {
+  stroke: var(--lit);
+  stroke-width: 2;
+}
+
+.react-flow__edge.tree-edge--dim {
+  opacity: 0.2;
 }

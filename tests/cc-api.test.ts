@@ -32,4 +32,18 @@ describe.skipIf(!existsSync(CC_API))(`the engine on cc_api (${CC_API})`, () => {
     const chain = ['index.js', 'routes/index.js', 'routes/userRouter.js', 'UserController.login', 'UserService.login'];
     expect(findPath(map.root, chain)).toEqual(chain);
   });
+
+  it('splits the app into the features of the routes and their actions', async () => {
+    const map = await buildMap(findTarget(CC_API));
+    const features: string[] = [];
+    const visit = (node: TreeNode, path: string[]): void => {
+      const here = node.feature ? [...path, node.feature.name] : path;
+      if (node.feature) features.push(here.join(' › '));
+      for (const child of node.children) visit(child, here);
+    };
+    visit(map.root, []);
+    const top = ['user', 'profile', 'conversation', 'message', 'liked', 'interlocutor', 'password', 'report'];
+    expect(features.filter((feature) => !feature.includes(' › '))).toEqual(top);
+    expect(features).toEqual(expect.arrayContaining(['user › login', 'user › logout', 'password › changePassword']));
+  });
 });

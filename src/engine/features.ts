@@ -1,0 +1,136 @@
+import type { NamedFeature } from '../shared/feature-file.ts';
+import type { TreeNode } from '../shared/map.ts';
+
+// Finds the features in the tree. It uses only the `name` and the `file` of the nodes, thus it
+// works for each language.
+//
+// A dispatch node is a node with 3 or more children that share a word at the start or at the end
+// of the name (`routes/userRouter.js`, `routes/profileRouter.js`, …). Each of these children is a
+// feature. Its name is the words that the children do not share: `user`, `profile`.
+// Features have 2 levels:
+// - a feature: a child of a dispatch node; these children are in 3 or more different files;
+// - an action of a feature: a direct child of a feature, in a group of 2 or more
+//   (`UserController.login`, `UserController.logout` → `login`, `logout`). An action keeps the end
+//   of its name: the end of a method name is a part of the action (`checkOldPassword`).
+// Deeper, the same rule finds false features (calls of one helper class), so the search stops there.
+
+interface GroupRule {
+  size: number;
+  files: number;
+  /** Remove the words that the group shares at the end of the names. */
+  end: boolean;
+}
+
+/** A group of features: 3 or more children, in 3 or more files. */
+const FEATURES: GroupRule = { size: 3, files: 3, end: true };
+/** A group of actions inside a feature: 2 or more children. */
+const ACTIONS: GroupRule = { size: 2, files: 1, end: false };
+
+interface Word {
+  key: string;
+  start: number;
+  end: number;
+}
+
+interface Member {
+  node: TreeNode;
+  words: Word[];
+}
+
+// Words: a run of capital letters before a word or the end, or an optional capital letter and small
+// letters or digits. `UserController.getUser` → User, Controller, get, User.
+const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?[\p{Ll}\p{N}]+/gu;
+
+/** The words of the name of a node. The name of a file node is its path: the extension is not a word. */
+export function wordsOf(node: Pick<TreeNode, 'name' | 'kind'>): Word[] {
+  const text = node.kind === 'file' ? node.name.replace(/\.[^./]+$/, '') : node.name;
+  return [...text.matchAll(WORD)].map((match) => ({
+    key: match[0].toLowerCase(),
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+}
+
+/**
+ * Adds `feature` to the nodes of a new tree (it changes the tree). The guessed features come first.
+ * Then the named features replace them or add more.
+ */
+export function addFeatures(root: TreeNode, named: readonly NamedFeature[] = []): void {
+  findDispatch(root);
+  for (const entry of named) {
+    const node = findNamed(root, entry);
+    if (node) node.feature = { name: entry.name, source: 'file' };
+  }
+}
+
+function findDispatch(node: TreeNode): void {
+  const features = dispatchOf(node.children, FEATURES);
+  const members = new Set(features.map((feature) => feature.node));
+  for (const { node: top, name } of features) {
+    top.feature = { name, source: 'guessed' };
+    for (const action of dispatchOf(top.children, ACTIONS))
+      action.node.feature = { name: action.name, source: 'guessed' };
+  }
+  for (const child of node.children) if (!members.has(child)) findDispatch(child);
+}
+
+/**
+ * The largest group of children that share the first word or the last word of the name, with its
+ * names. A marked node is not in a group: another node expands it.
+ */
+function dispatchOf(children: readonly TreeNode[], rule: GroupRule): { node: TreeNode; name: string }[] {
+  const groups = new Map<string, Member[]>();
+  for (const node of children) {
+    if (node.mark) continue;
+    const words = wordsOf(node);
+    const first = words[0];
+    const last = words.at(-1);
+    // A name of one word has no word to share and no word to keep.
+    if (!first || !last || words.length < 2) continue;
+    for (const key of [`<${first.key}`, `>${last.key}`]) groups.set(key, [...(groups.get(key) ?? []), { node, words }]);
+  }
+  // The first largest group wins: the order of the children is the order of the code.
+  let group: Member[] = [];
+  for (const members of groups.values()) {
+    const files = new Set(members.map((member) => member.node.file)).size;
+    if (members.length >= rule.size && files >= rule.files && members.length > group.length) group = members;
+  }
+  if (group.length === 0) return [];
+  const start = sharedCount(group, (words, index) => words[index]);
+  const end = rule.end ? sharedCount(group, (words, index) => words[words.length - 1 - index], start) : 0;
+  return group.map(({ node, words }) => {
+    const first = words[start] as Word;
+    const last = words[words.length - 1 - end] as Word;
+    return { node, name: node.name.slice(first.start, last.end) };
+  });
+}
+
+// The number of words that all members share, from one end. Each member keeps one word or more:
+// `taken` words at the other end are already removed.
+function sharedCount(
+  group: readonly Member[],
+  at: (words: Word[], index: number) => Word | undefined,
+  taken = 0,
+): number {
+  const [head] = group;
+  if (!head) return 0;
+  let count = 0;
+  for (;;) {
+    const key = at(head.words, count)?.key;
+    const shared = group.every(({ words }) => words.length - taken - count > 1 && at(words, count)?.key === key);
+    if (key === undefined || !shared) return count;
+    count++;
+  }
+}
+
+/** The node that a named feature points to. A marked node is not a match: another node expands it. */
+function findNamed(node: TreeNode, entry: NamedFeature): TreeNode | undefined {
+  const match =
+    entry.function === undefined ? node.kind === 'file' && node.file === entry.file : node.name === entry.function;
+  if (!node.mark && node.file === entry.file && match) return node;
+  for (const child of node.children) {
+    const found = findNamed(child, entry);
+    if (found) return found;
+  }
+  return undefined;
+}

@@ -8,12 +8,25 @@ The owner's plan. The owner gives the details of each stage when it starts.
 
 > «давай добавим cc_api как еще один репозиторий для теста визуализации»
 
+> «давай добавим сворачивание веток в дереве но сперва я хочу запустить cc_api и посмотреть сам»
+
+> «Давай теперь на примере CC-API мы сделаем так, что каждый раз, когда я выбираю нижнюю часть,
+> мне надо каждую ветку присвоить название фичи, если оно присутствует. Что я хочу? Чтобы все
+> приложение разделилось на фичи. Понимаешь, о чем я? Давай подумаем, как это сделать правильно.
+> И generic.»
+
+> «Да, теперь и сделай, этот список фич всех как поисковик. И чтобы я смог выбрать, допустим,
+> селектнуть из дропдауна какую-то фичу, и она мне подсветилась в самой схеме. От начала, от самого
+> высшего входа. До самого низшего.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
 | S02 | Initialization of the project and the dependencies | — | done |
 | S03 | Core engine: the engine that draws the relations | ask the owner | done |
 | S04 | Add `cc_api` as one more test repo for the visualization | — | done |
+| S05 | Split the app into features | Claude proposes | done |
+| S06 | Collapse the branches of the tree | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -34,6 +47,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `~/dev/antatlas-trial/cc_api`. Use `~/dev/antatlas/cc_api`.
 - S04: `cc_api` is a separate private repo. Do not copy it into `tests/fixtures`. The test reads it
   from a local path and skips when the path does not exist.
+- S06: the owner looks at `cc_api` first. The details of S06 can come from what the owner sees.
+- S05: the owner asked for the features before the collapse. The collapse moves to S06. It can
+  collapse a feature to one node.
+- S06 takes the collapse part of the Later item about a large tree. The search for a function
+  stays in `## Later`.
 
 ## Stages
 
@@ -90,6 +108,27 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   too small to read. New tests: `tests/fixtures/sample-js/`, `tests/cc-api.test.ts`; 45 tests.
   Commit `stage(S04): Add cc_api as a test repo and read JavaScript`.
 
+### S05 — Split the app into features
+
+- Details:
+  - The tool splits all of the app into features. Each branch gets the name of its feature, when
+    the engine finds one.
+  - The solution is generic: it does not depend on one language.
+  - The page has a search field with a dropdown list of all the features.
+  - The user selects a feature. The page highlights it in the tree, from the entry point at the
+    top down to the deepest node.
+- Done when: on `cc_api` the dropdown list shows `user`, `profile`, `conversation`, `message`,
+  `liked`, `interlocutor`, `password`, `report` and their actions; the user types `log`, selects
+  `user › login`, and the page highlights `index.js` → `routes/index.js` → `routes/userRouter.js` →
+  `UserController.login` and all of the nodes below it; `curl 127.0.0.1:4747/api/map` gives the
+  `feature` field; `scripts/gate.sh` passes.
+- Result: the engine finds the features after the walk (`src/engine/features.ts`) and reads
+  `.antatlas/features.json` (`src/engine/feature-file.ts`). A node of the map can have `feature`.
+  The page has a search field with a dropdown list of the features. A selected feature is
+  highlighted from the entry point down, the other nodes are dimmed. `cc_api` has 8 features and
+  33 actions. New tests: `features`, `feature-file`, `feature-list`, more in `map-schema` and
+  `cc-api`; 76 tests. Commit `stage(S05): Split the app into features`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -135,6 +174,24 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   and skips when the folder does not exist — `cc_api` is a separate private repo.
 - **S04** — the page shows the full tree when its text is readable (zoom 0.5 or more); else it
   shows the root at the zoom 1 — the tree of `cc_api` has about 100 leaves in a row.
+- **S05** — a feature is a branch of the tree with a name: a node and all of the nodes below it.
+  The engine finds the features after the walk, from the `name` and the `file` of the nodes only —
+  it does not depend on the language — accepted by the owner.
+- **S05** — a dispatch node has 3 or more children with a shared word at the start or at the end
+  of the name (`routes/*Router.js`). Each of these children is a feature. Its name is the words
+  that the children do not share (`routes/userRouter.js` → `user`) — no word lists, no framework.
+- **S05** — features have 2 levels: the feature (`user`) and its actions (`login`). The children of
+  a top dispatch node are in 3 or more different files. The actions are the direct children of a
+  feature, in a group of 2 or more. A test run found false features deeper (`TokenService.*`).
+- **S05** — the file `.antatlas/features.json` in the repo gives names to functions. A name from the
+  file wins over the guessed name. A person or an AI agent writes the file.
+- **S05** — each node of the map can have `feature: { name, source }`, `source` is `guessed` or
+  `file` — the AI agent reads the features in `/api/map`.
+- **S05** — a selected feature highlights the path from the entry point and all of the nodes below
+  the feature. The target of a `repeat` node below the feature gets a dashed border: the feature
+  also runs that code, but another branch expands it.
+- **S05** — the view moves to the feature and the nodes below it, not to the full path — the tree
+  of `cc_api` is too wide to show the entry point and a deep feature at a readable zoom.
 - **tidy** — the `Language` contract has `accepts(file)` instead of a list of extensions — a
   language rejects its files that are not source code (`.d.ts`). An entry file counts only when its
   real path is inside the repo — a symbolic link to a file outside the repo does not count.
@@ -149,4 +206,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   gives for it (for example, `loadMap` in `startServer`).
 - A JSX element (`<App />`) is not a branch now. Add it, so that the tree of a React page works.
 - A large tree is hard to read (`cc_api`: 198 nodes, about 100 leaves in a row). Let the user
-  collapse and expand branches, and find a function by name.
+  find a function by name. (The collapse is S06. The search for a feature is in S05.)
+- Better names for the features: the path of a route (`router.use('/user', …)`) in an adapter of
+  a framework, or names from an LLM.
+- `.antatlas/features.json`: tell the user about an entry that matches no node. Let an entry remove
+  a guessed feature.
