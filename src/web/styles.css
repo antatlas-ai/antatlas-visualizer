@@ -195,3 +195,33 @@ body {
 .react-flow__edge.tree-edge--dim {
   opacity: 0.2;
 }
+
+.app-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-tools > button {
+  padding: 6px 10px;
+  border: 1px solid var(--node-border);
+  border-radius: 6px;
+  background: var(--node-bg);
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+/* A node with children: a click collapses or expands it. */
+.react-flow__node.tree-node--branch {
+  cursor: pointer;
+}
+
+/* A collapsed node: the nodes below it are not shown. */
+.react-flow__node.tree-node--collapsed {
+  border-width: 2px;
+  box-shadow:
+    3px 3px 0 -1px var(--node-bg),
+    3px 3px 0 0 var(--node-border);
+}

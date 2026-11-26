@@ -26,7 +26,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S03 | Core engine: the engine that draws the relations | ask the owner | done |
 | S04 | Add `cc_api` as one more test repo for the visualization | — | done |
 | S05 | Split the app into features | Claude proposes | done |
-| S06 | Collapse the branches of the tree | — | todo |
+| S06 | Collapse the branches of the tree | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -129,6 +129,18 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   33 actions. New tests: `features`, `feature-file`, `feature-list`, more in `map-schema` and
   `cc-api`; 76 tests. Commit `stage(S05): Split the app into features`.
 
+### S06 — Collapse the branches of the tree
+
+- Done when: `cc_api` opens with its features collapsed and the user can read it without a zoom;
+  a click on `◆ user` expands it, a second click collapses it; the selection of `user › login` in
+  the search expands the path to it and highlights it; «Expand all» shows all 198 nodes,
+  «Collapse all» shows the root and its children; `scripts/gate.sh` passes.
+- Result: a click on a node with children collapses or expands it; a collapsed node shows `▸ +N`.
+  ELK computes the layout of the visible tree again, and the clicked node stays at its place on the
+  screen. `cc_api` opens with its features collapsed: 15 nodes instead of 198. The search expands
+  the path to the selected feature. New: `src/web/lib/collapse.ts`, `tests/collapse.test.ts`; 89
+  tests. Commit `stage(S06): Collapse the branches of the tree`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -180,6 +192,17 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S05** — a dispatch node has 3 or more children with a shared word at the start or at the end
   of the name (`routes/*Router.js`). Each of these children is a feature. Its name is the words
   that the children do not share (`routes/userRouter.js` → `user`) — no word lists, no framework.
+- **S06** — when the full tree does not fit into the view at a readable zoom, the page opens with
+  each feature and each action with children collapsed — the user sees the parts of the app first
+  and expands one part at a time.
+- **S06** — «Collapse all» collapses each node with children, except the root — then an expand
+  shows one more level, not all of the branch.
+- **S06** — a tree that does not fit at a readable zoom opens at the zoom 0.5, with the root at the
+  top and the middle of the tree in the middle of the view when the root stays in the view. This
+  replaces the S04 rule «the root at the zoom 1». The collapsed tree of `cc_api` is 2904 px wide:
+  a view of 1200 px shows 7 of its 8 features.
+- **S06** — the collapsed nodes are a state of the page only: `/api/map` does not change, and a
+  reload of the page starts again.
 - **tidy** — each group of a dispatch node counts, not only the largest one. A child in two groups
   goes to the larger group — the owner accepted the fix of the Codex review. Revisit if a group of
   helpers (`corsMiddleware`, `authMiddleware`, `logMiddleware`) becomes false features.

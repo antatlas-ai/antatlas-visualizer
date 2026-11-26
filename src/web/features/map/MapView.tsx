@@ -6,12 +6,11 @@ import {
   ReactFlow,
   useNodesInitialized,
   useReactFlow,
+  useViewportStore,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { useEffect, useRef } from 'react';
-
-/** Below this zoom, the text on a node is too small to read. */
-const READABLE_ZOOM = 0.5;
+import { type NodeData, READABLE_ZOOM } from '../../lib/layout.ts';
 
 /** The nodes of a selected feature (see `highlightOf`). */
 export interface Highlight {
@@ -20,58 +19,112 @@ export interface Highlight {
   shared: ReadonlySet<string>;
 }
 
+interface Props {
+  nodes: Node<NodeData>[];
+  edges: Edge[];
+  /** The node that stays at the same place on the screen when the layout changes: the clicked node. */
+  anchor?: string | undefined;
+  highlight?: Highlight | undefined;
+  /** A click on a node with children: collapse it or expand it. */
+  onToggle: (nodeId: string) => void;
+}
+
 // The first node is the root of the tree (see `flattenTree`).
-export function MapView({ nodes, edges, highlight }: { nodes: Node[]; edges: Edge[]; highlight?: Highlight }) {
+export function MapView({ nodes, edges, anchor, highlight, onToggle }: Props) {
   return (
     // A real repo gives a wide tree (cc_api: 198 nodes). A low `minZoom` lets the user see all of it.
-    <ReactFlow defaultNodes={nodes} defaultEdges={edges} nodesConnectable={false} minZoom={0.05}>
+    <ReactFlow
+      defaultNodes={nodes}
+      defaultEdges={edges}
+      nodesConnectable={false}
+      minZoom={0.05}
+      onNodeClick={(_event, node: Node<NodeData>) => {
+        if (node.data.branch) onToggle(node.id);
+      }}
+    >
       <Background />
       <Controls showInteractive={false} />
       <InitialView rootId={nodes[0]?.id} />
-      <FeatureHighlight highlight={highlight} />
+      <TreeSync nodes={nodes} edges={edges} anchor={anchor} highlight={highlight} />
     </ReactFlow>
   );
 }
 
-// Shows all of the tree when its text stays readable. Else shows the root at the zoom 1: the user
-// starts at the entry point and can zoom out.
+// Shows all of the tree when its text stays readable. Else shows the tree at the smallest readable
+// zoom: the root at the top, and the middle of the tree in the middle of the view when the root
+// stays in the view. The user starts at the entry point and sees as much of the tree as possible.
 function InitialView({ rootId }: { rootId: string | undefined }) {
   const initialized = useNodesInitialized();
   const flow = useReactFlow();
+  const width = useViewportStore((store) => store.width);
   const done = useRef(false);
   useEffect(() => {
     if (!initialized || done.current) return;
     done.current = true;
     void flow.fitView().then(() => {
-      if (rootId && flow.getZoom() < READABLE_ZOOM) void flow.fitView({ nodes: [{ id: rootId }], maxZoom: 1 });
+      const root = rootId ? flow.getNode(rootId) : undefined;
+      if (!root || flow.getZoom() >= READABLE_ZOOM) return;
+      const zoom = READABLE_ZOOM;
+      const rootWidth = root.measured?.width ?? 0;
+      const rootCenter = root.position.x + rootWidth / 2;
+      const bounds = flow.getNodesBounds(flow.getNodes());
+      const reach = width / 2 / zoom - rootWidth;
+      const center = Math.min(Math.max(bounds.x + bounds.width / 2, rootCenter - reach), rootCenter + reach);
+      void flow.setViewport({ x: width / 2 - center * zoom, y: 24 - root.position.y * zoom, zoom });
     });
-  }, [initialized, flow, rootId]);
+  }, [initialized, flow, rootId, width]);
   return null;
 }
 
-// Highlights the nodes and the links of the selected feature, from the entry point down to the deepest
-// node, and dims the others. Then it moves the view to the feature and the nodes below it: the tree is
-// too wide to show the entry point and a deep feature together at a readable zoom.
-// Without a feature, all nodes are normal.
-function FeatureHighlight({ highlight }: { highlight: Highlight | undefined }) {
-  const flow = useReactFlow();
+// Gives a new layout to React Flow:
+// - the anchor node stays at the same place on the screen;
+// - the nodes and the links of the selected feature are highlighted, the others are dimmed;
+// - when the user selects a feature, the view moves to the feature and the nodes below it, after
+//   the layout shows all of them. The tree is too wide to show the entry point and a deep feature
+//   together at a readable zoom.
+function TreeSync({ nodes, edges, anchor, highlight }: Omit<Props, 'onToggle'>) {
+  const flow = useReactFlow<Node<NodeData>>();
+  const focused = useRef<Highlight | undefined>(undefined);
   useEffect(() => {
+    const before = anchor ? flow.getNode(anchor)?.position : undefined;
+    const after = anchor ? nodes.find((node) => node.id === anchor)?.position : undefined;
+    if (before && after) {
+      const view = flow.getViewport();
+      void flow.setViewport({
+        x: view.x + (before.x - after.x) * view.zoom,
+        y: view.y + (before.y - after.y) * view.zoom,
+        zoom: view.zoom,
+      });
+    }
+
     const stateOf = (id: string): string => {
       if (!highlight) return '';
       if (highlight.lit.has(id)) return ' tree-node--lit';
       return highlight.shared.has(id) ? ' tree-node--shared' : ' tree-node--dim';
     };
-    flow.setNodes((nodes) =>
-      nodes.map((node) => ({ ...node, className: `${node.data.baseClass}${stateOf(node.id)}` })),
+    // Keep the measured size of a node: React Flow does not show a node until it knows its size.
+    const measured = new Map(flow.getNodes().map((node) => [node.id, node.measured]));
+    flow.setNodes(
+      nodes.map((node) => ({
+        ...node,
+        measured: measured.get(node.id),
+        className: `${node.data.baseClass}${stateOf(node.id)}`,
+      })),
     );
-    flow.setEdges((edges) =>
+    flow.setEdges(
       edges.map((edge) => {
         const lit = highlight?.lit.has(edge.source) && highlight.lit.has(edge.target);
         const className = !highlight ? undefined : lit ? 'tree-edge--lit' : 'tree-edge--dim';
         return { ...edge, className, zIndex: lit ? 1 : 0 };
       }),
     );
-    if (highlight) void flow.fitView({ nodes: [...highlight.below].map((id) => ({ id })), duration: 400, maxZoom: 1 });
-  }, [highlight, flow]);
+
+    if (!highlight) focused.current = undefined;
+    const ids = new Set(nodes.map((node) => node.id));
+    if (highlight && focused.current !== highlight && [...highlight.below].every((id) => ids.has(id))) {
+      focused.current = highlight;
+      void flow.fitView({ nodes: [...highlight.below].map((id) => ({ id })), duration: 400, maxZoom: 1 });
+    }
+  }, [nodes, edges, anchor, highlight, flow]);
   return null;
 }

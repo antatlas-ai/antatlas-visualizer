@@ -1,38 +1,76 @@
-import type { Edge, Node } from '@xyflow/react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TreeNode } from '../shared/map.ts';
 import { FeatureSearch } from './features/map/FeatureSearch.tsx';
 import { MapView } from './features/map/MapView.tsx';
 import { fetchMap } from './lib/api.ts';
+import { allBranches, featureBranches, toggle, visibleTree, without } from './lib/collapse.ts';
 import { type FeatureItem, highlightOf, listFeatures } from './lib/features.ts';
-import { layoutMap } from './lib/layout.ts';
+import { fitZoom, layoutTree, READABLE_ZOOM, type TreeLayout } from './lib/layout.ts';
 
 type State =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; repo: string; root: TreeNode; features: FeatureItem[]; nodes: Node[]; edges: Edge[] };
+  | { kind: 'ready'; repo: string; root: TreeNode; features: FeatureItem[] };
+
+/** The collapsed nodes, and the node that stays at the same place on the screen after the change. */
+interface Collapse {
+  collapsed: ReadonlySet<string>;
+  anchor?: string | undefined;
+}
 
 export function App() {
+  const body = useRef<HTMLElement>(null);
   const [state, setState] = useState<State>({ kind: 'loading' });
+  const [collapse, setCollapse] = useState<Collapse>({ collapsed: new Set() });
+  const [layout, setLayout] = useState<(TreeLayout & { anchor?: string | undefined }) | undefined>();
   const [selected, setSelected] = useState<FeatureItem | undefined>();
 
+  // When the full tree is too large to read, the page opens with the features collapsed: the user
+  // sees the parts of the app first.
   useEffect(() => {
     fetchMap()
-      .then(async (map) => ({
-        repo: `${map.repo} · ${map.entry}`,
-        root: map.root,
-        features: listFeatures(map.root),
-        ...(await layoutMap(map)),
-      }))
-      .then((ready) => setState({ kind: 'ready', ...ready }))
+      .then(async (map) => {
+        const full = await layoutTree(map.root);
+        const view = { width: body.current?.clientWidth ?? 1200, height: body.current?.clientHeight ?? 800 };
+        const large = fitZoom(full, view) < READABLE_ZOOM;
+        setCollapse({ collapsed: large ? featureBranches(map.root) : new Set() });
+        setState({
+          kind: 'ready',
+          repo: `${map.repo} · ${map.entry}`,
+          root: map.root,
+          features: listFeatures(map.root),
+        });
+      })
       .catch((error: unknown) => setState({ kind: 'error', message: String(error) }));
   }, []);
 
   const root = state.kind === 'ready' ? state.root : undefined;
+
+  // ELK computes the layout of the visible tree again after each change of the collapsed nodes.
+  useEffect(() => {
+    if (!root) return;
+    let current = true;
+    const { root: shown, hidden } = visibleTree(root, collapse.collapsed);
+    layoutTree(shown, hidden)
+      .then((next) => {
+        if (current) setLayout({ ...next, anchor: collapse.anchor });
+      })
+      .catch((error: unknown) => setState({ kind: 'error', message: String(error) }));
+    return () => {
+      current = false;
+    };
+  }, [root, collapse]);
+
   const highlight = useMemo(
     () => (root && selected ? highlightOf(root, selected.nodeId) : undefined),
     [root, selected],
   );
+
+  // A selected feature expands: the path to it and all of the nodes below it.
+  const select = (item: FeatureItem | undefined): void => {
+    setSelected(item);
+    if (root && item) setCollapse((now) => ({ collapsed: without(now.collapsed, highlightOf(root, item.nodeId).lit) }));
+  };
 
   return (
     <div className="app">
@@ -42,13 +80,32 @@ export function App() {
           {state.kind === 'ready' && <span className="repo">{state.repo}</span>}
         </span>
         {state.kind === 'ready' && (
-          <FeatureSearch features={state.features} selected={selected} onSelect={setSelected} />
+          <div className="app-tools">
+            <button type="button" onClick={() => setCollapse({ collapsed: new Set(), anchor: state.root.id })}>
+              Expand all
+            </button>
+            <button
+              type="button"
+              onClick={() => setCollapse({ collapsed: allBranches(state.root), anchor: state.root.id })}
+            >
+              Collapse all
+            </button>
+            <FeatureSearch features={state.features} selected={selected} onSelect={select} />
+          </div>
         )}
       </header>
-      <main className="app-body">
+      <main className="app-body" ref={body}>
         {state.kind === 'loading' && <p className="status">Loading the map…</p>}
         {state.kind === 'error' && <p className="status">Cannot load the map: {state.message}</p>}
-        {state.kind === 'ready' && <MapView nodes={state.nodes} edges={state.edges} highlight={highlight} />}
+        {state.kind === 'ready' && layout && (
+          <MapView
+            nodes={layout.nodes}
+            edges={layout.edges}
+            anchor={layout.anchor}
+            highlight={highlight}
+            onToggle={(id) => setCollapse((now) => ({ collapsed: toggle(now.collapsed, id), anchor: id }))}
+          />
+        )}
       </main>
     </div>
   );
