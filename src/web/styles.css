@@ -1,0 +1,69 @@
+:root {
+  --bg: #f7f7f5;
+  --fg: #1d1d1b;
+  --muted: #6b6b66;
+  --node-bg: #ffffff;
+  --node-border: #c9c9c2;
+  --edge: #8a8a84;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161615;
+    --fg: #ececea;
+    --muted: #9a9a94;
+    --node-bg: #222221;
+    --node-border: #44443f;
+    --edge: #77776f;
+    color-scheme: dark;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.app-header {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--node-border);
+  font-size: 14px;
+}
+
+.app-header .repo {
+  color: var(--muted);
+  margin-left: 8px;
+}
+
+.app-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.status {
+  padding: 24px 16px;
+  color: var(--muted);
+}
+
+.react-flow {
+  --xy-node-background-color-default: var(--node-bg);
+  --xy-node-border-default: 1px solid var(--node-border);
+  --xy-node-color-default: var(--fg);
+  --xy-edge-stroke-default: var(--edge);
+  --xy-background-color-default: var(--bg);
+}

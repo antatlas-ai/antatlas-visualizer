@@ -1,0 +1,47 @@
+# antatlas-visualizer
+
+A local tool that shows an existing codebase as a tree of features and code workflow, for a vibe
+coder and for an AI agent.
+Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
+
+## Commands
+
+- Dev (server on 4747 with `node --watch` + Vite on 5173, `/api` proxied): `npm run dev`
+- Start (server + built page on 4747): `npm run build && npm start -- --repo <path> [--port <n>]`
+- Test (all): `npm test`
+- Test (one): `npx vitest run <path or pattern>`
+- Lint (Biome + `tsc --noEmit` for both TypeScript configs): `npm run lint`
+- Format: `npm run format`
+- Build (the page only, Vite → `dist/web/`): `npm run build`
+- Gate (all checks; git's pre-commit hook runs it before every commit): `scripts/gate.sh`
+
+## Structure
+
+- `bin/antatlas-viz.ts` — the CLI: `--repo`, `--port`; starts the server.
+- `src/server/` — Hono: `app.ts` (routes: `GET /api/map`, the static page), `main.ts` (binds
+  127.0.0.1), `host-guard.ts` (refuses a Host that is not local), `demo-map.ts` (the demo tree).
+- `src/engine/` — the core engine (S03). Empty now.
+- `src/shared/map.ts` — the `zod` map contract, shared by the server, the page and the AI agent.
+- `src/web/` — the page: React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes
+  the layout (`lib/layout.ts`).
+- `tests/` — Vitest, Node environment.
+
+## Conventions
+
+- Tests: `tests/**/*.test.ts` — QA writes new files here.
+- Node 26 runs the Node-side `.ts` files directly (type stripping): no build step for them. Use
+  only erasable TypeScript syntax (no `enum`, no parameter properties) and import relative files
+  with the `.ts` extension.
+- The server binds 127.0.0.1 only, and every route goes through the Host guard.
+- Validate every boundary with the `zod` schema in `src/shared/`.
+- Design: SOLID at solo scale — one responsibility for each module; external services, the clock
+  and random values behind small interfaces; no abstraction without a second case or a test need.
+
+## Workflow
+
+Solo loop: the owner designs and writes the plan; bare `/solo` picks the next stage. Before each
+stage, show «What I will do» and wait for «go» — no option menus. Commit per stage:
+`stage(Sxx): <title>` with trailer `Solo-Stage: Sxx`. New ideas go to `docs/PLAN.md` → Later, not
+into the current stage. Write docs, commit messages and code comments in ASD-STE100 Simplified
+Technical English. Never edit a test locked by QA (`.git/solo-qa/`); never bypass the pre-commit
+hook without the owner's OK.

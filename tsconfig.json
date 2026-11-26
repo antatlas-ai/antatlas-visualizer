@@ -1,0 +1,19 @@
+{
+  // Node side: the CLI, the server, the engine, the shared map contract, tests and tool configs.
+  // Node 26 runs these .ts files directly (type stripping), so there is no build step for them.
+  "compilerOptions": {
+    "target": "esnext",
+    "lib": ["esnext"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "erasableSyntaxOnly": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "noUncheckedIndexedAccess": true,
+    "skipLibCheck": true
+  },
+  "include": ["bin", "src/server", "src/engine", "src/shared", "tests", "vite.config.ts", "vitest.config.ts"]
+}
