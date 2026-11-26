@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TreeNode } from '../shared/map.ts';
 import { FeatureSearch } from './features/map/FeatureSearch.tsx';
-import { MapView } from './features/map/MapView.tsx';
+import { type FitRequest, MapView } from './features/map/MapView.tsx';
 import { fetchMap } from './lib/api.ts';
-import { allBranches, featureBranches, toggle, visibleTree, without } from './lib/collapse.ts';
+import { allBranches, featureBranches, pathsTo, toggle, visibleTree, without } from './lib/collapse.ts';
 import { type FeatureItem, highlightOf, listFeatures } from './lib/features.ts';
 import { fitZoom, layoutTree, READABLE_ZOOM, type TreeLayout } from './lib/layout.ts';
 
@@ -12,18 +12,23 @@ type State =
   | { kind: 'error'; message: string }
   | { kind: 'ready'; repo: string; root: TreeNode; features: FeatureItem[] };
 
-/** The collapsed nodes, and the node that stays at the same place on the screen after the change. */
+/**
+ * The collapsed nodes, and what the view does after the next layout: keep the anchor node at the
+ * same place on the screen, or move to the nodes of a fit request.
+ */
 interface Collapse {
   collapsed: ReadonlySet<string>;
   anchor?: string | undefined;
+  fit?: FitRequest | undefined;
 }
 
 export function App() {
   const body = useRef<HTMLElement>(null);
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [collapse, setCollapse] = useState<Collapse>({ collapsed: new Set() });
-  const [layout, setLayout] = useState<(TreeLayout & { anchor?: string | undefined }) | undefined>();
+  const [layout, setLayout] = useState<(TreeLayout & Omit<Collapse, 'collapsed'>) | undefined>();
   const [selected, setSelected] = useState<FeatureItem | undefined>();
+  const fits = useRef(0);
 
   // When the full tree is too large to read, the page opens with the features collapsed: the user
   // sees the parts of the app first.
@@ -53,9 +58,12 @@ export function App() {
     const { root: shown, hidden } = visibleTree(root, collapse.collapsed);
     layoutTree(shown, hidden)
       .then((next) => {
-        if (current) setLayout({ ...next, anchor: collapse.anchor });
+        if (current) setLayout({ ...next, anchor: collapse.anchor, fit: collapse.fit });
       })
-      .catch((error: unknown) => setState({ kind: 'error', message: String(error) }));
+      // The error of an old request does not replace a newer map.
+      .catch((error: unknown) => {
+        if (current) setState({ kind: 'error', message: String(error) });
+      });
     return () => {
       current = false;
     };
@@ -66,10 +74,15 @@ export function App() {
     [root, selected],
   );
 
-  // A selected feature expands: the path to it and all of the nodes below it.
+  // A selected feature expands: the path to it, all of the nodes below it, and the paths to the code
+  // that it shares with other branches. Then the view moves to the feature, also when the user selects
+  // the same feature again.
   const select = (item: FeatureItem | undefined): void => {
     setSelected(item);
-    if (root && item) setCollapse((now) => ({ collapsed: without(now.collapsed, highlightOf(root, item.nodeId).lit) }));
+    if (!root || !item) return;
+    const { lit, below, shared } = highlightOf(root, item.nodeId);
+    const fit = { key: ++fits.current, nodes: [...below] };
+    setCollapse((now) => ({ collapsed: without(now.collapsed, [...lit, ...pathsTo(root, shared)]), fit }));
   };
 
   return (
@@ -86,7 +99,8 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={() => setCollapse({ collapsed: allBranches(state.root), anchor: state.root.id })}
+              // The root can be out of the view. Show all of the short tree that stays.
+              onClick={() => setCollapse({ collapsed: allBranches(state.root), fit: { key: ++fits.current } })}
             >
               Collapse all
             </button>
@@ -102,6 +116,7 @@ export function App() {
             nodes={layout.nodes}
             edges={layout.edges}
             anchor={layout.anchor}
+            fit={layout.fit}
             highlight={highlight}
             onToggle={(id) => setCollapse((now) => ({ collapsed: toggle(now.collapsed, id), anchor: id }))}
           />

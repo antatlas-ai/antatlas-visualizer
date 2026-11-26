@@ -48,6 +48,19 @@ export function featureBranches(root: TreeNode): Set<string> {
   return ids;
 }
 
+/** The nodes from the root to each of the ids, with the ids. */
+export function pathsTo(root: TreeNode, ids: ReadonlySet<string>): Set<string> {
+  const result = new Set<string>();
+  const visit = (node: TreeNode): boolean => {
+    let found = ids.has(node.id);
+    for (const child of node.children) if (visit(child)) found = true;
+    if (found) result.add(node.id);
+    return found;
+  };
+  visit(root);
+  return result;
+}
+
 /** The set without the ids. */
 export function without(collapsed: ReadonlySet<string>, ids: Iterable<string>): Set<string> {
   const result = new Set(collapsed);

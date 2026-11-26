@@ -9,8 +9,15 @@ import {
   useViewportStore,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { useEffect, useRef } from 'react';
+import { type KeyboardEvent, useEffect, useRef } from 'react';
 import { type NodeData, READABLE_ZOOM } from '../../lib/layout.ts';
+
+/** A request to move the view to nodes after the next layout. Each request has a new `key`. */
+export interface FitRequest {
+  key: number;
+  /** The nodes to show. Without them, the view shows all of the tree. */
+  nodes?: string[] | undefined;
+}
 
 /** The nodes of a selected feature (see `highlightOf`). */
 export interface Highlight {
@@ -24,13 +31,24 @@ interface Props {
   edges: Edge[];
   /** The node that stays at the same place on the screen when the layout changes: the clicked node. */
   anchor?: string | undefined;
+  /** Move the view to these nodes after this layout. */
+  fit?: FitRequest | undefined;
   highlight?: Highlight | undefined;
-  /** A click on a node with children: collapse it or expand it. */
+  /** A click on a node with children, or Enter or Space on it: collapse it or expand it. */
   onToggle: (nodeId: string) => void;
 }
 
 // The first node is the root of the tree (see `flattenTree`).
-export function MapView({ nodes, edges, anchor, highlight, onToggle }: Props) {
+export function MapView({ nodes, edges, anchor, fit, highlight, onToggle }: Props) {
+  // React Flow lets the user move to a node with Tab. Enter or Space on a branch collapses or expands it.
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const element = (event.target as HTMLElement).closest('.react-flow__node');
+    const id = element?.getAttribute('data-id');
+    if (!id || !element?.classList.contains('tree-node--branch')) return;
+    event.preventDefault();
+    onToggle(id);
+  };
   return (
     // A real repo gives a wide tree (cc_api: 198 nodes). A low `minZoom` lets the user see all of it.
     <ReactFlow
@@ -41,11 +59,12 @@ export function MapView({ nodes, edges, anchor, highlight, onToggle }: Props) {
       onNodeClick={(_event, node: Node<NodeData>) => {
         if (node.data.branch) onToggle(node.id);
       }}
+      onKeyDown={onKeyDown}
     >
       <Background />
       <Controls showInteractive={false} />
       <InitialView rootId={nodes[0]?.id} />
-      <TreeSync nodes={nodes} edges={edges} anchor={anchor} highlight={highlight} />
+      <TreeSync nodes={nodes} edges={edges} anchor={anchor} fit={fit} highlight={highlight} />
     </ReactFlow>
   );
 }
@@ -79,12 +98,12 @@ function InitialView({ rootId }: { rootId: string | undefined }) {
 // Gives a new layout to React Flow:
 // - the anchor node stays at the same place on the screen;
 // - the nodes and the links of the selected feature are highlighted, the others are dimmed;
-// - when the user selects a feature, the view moves to the feature and the nodes below it, after
-//   the layout shows all of them. The tree is too wide to show the entry point and a deep feature
-//   together at a readable zoom.
-function TreeSync({ nodes, edges, anchor, highlight }: Omit<Props, 'onToggle'>) {
+// - a new fit request moves the view to its nodes: for example, to a selected feature and the nodes
+//   below it. The tree is too wide to show the entry point and a deep feature together at a
+//   readable zoom.
+function TreeSync({ nodes, edges, anchor, fit, highlight }: Omit<Props, 'onToggle'>) {
   const flow = useReactFlow<Node<NodeData>>();
-  const focused = useRef<Highlight | undefined>(undefined);
+  const lastFit = useRef<number | undefined>(undefined);
   useEffect(() => {
     const before = anchor ? flow.getNode(anchor)?.position : undefined;
     const after = anchor ? nodes.find((node) => node.id === anchor)?.position : undefined;
@@ -119,12 +138,10 @@ function TreeSync({ nodes, edges, anchor, highlight }: Omit<Props, 'onToggle'>) 
       }),
     );
 
-    if (!highlight) focused.current = undefined;
-    const ids = new Set(nodes.map((node) => node.id));
-    if (highlight && focused.current !== highlight && [...highlight.below].every((id) => ids.has(id))) {
-      focused.current = highlight;
-      void flow.fitView({ nodes: [...highlight.below].map((id) => ({ id })), duration: 400, maxZoom: 1 });
+    if (fit && fit.key !== lastFit.current) {
+      lastFit.current = fit.key;
+      void flow.fitView({ nodes: fit.nodes?.map((id) => ({ id })), duration: 400, maxZoom: 1 });
     }
-  }, [nodes, edges, anchor, highlight, flow]);
+  }, [nodes, edges, anchor, fit, highlight, flow]);
   return null;
 }

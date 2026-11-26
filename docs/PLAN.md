@@ -203,6 +203,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   a view of 1200 px shows 7 of its 8 features.
 - **S06** — the collapsed nodes are a state of the page only: `/api/map` does not change, and a
   reload of the page starts again.
+- **tidy** — a selection in the search also expands the paths to the code that the feature shares
+  with other branches — the dashed border of S05 is then visible. Each selection moves the view to
+  the feature, also a second selection of the same feature. «Collapse all» shows all of the short
+  tree that stays.
 - **tidy** — each group of a dispatch node counts, not only the largest one. A child in two groups
   goes to the larger group — the owner accepted the fix of the Codex review. Revisit if a group of
   helpers (`corsMiddleware`, `authMiddleware`, `logMiddleware`) becomes false features.

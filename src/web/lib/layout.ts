@@ -76,6 +76,8 @@ export async function layoutTree(root: TreeNode, hidden: ReadonlyMap<string, num
         data: { label: labels.get(node.id) ?? node.name, baseClass, branch },
         className: baseClass,
         style: { width: NODE_WIDTH },
+        // A screen reader tells if a branch is expanded.
+        ...(branch ? { domAttributes: { 'aria-expanded': !collapsed } } : {}),
       };
     }),
     // The id of a link does not change when the user collapses or expands other branches.
@@ -86,10 +88,14 @@ export async function layoutTree(root: TreeNode, hidden: ReadonlyMap<string, num
   };
 }
 
-/** The zoom at which all of the layout fits into the view. */
+/** The space that React Flow keeps on each side of the tree when it fits the view: 5 % (its default). */
+const FIT_PADDING = 0.05;
+
+/** The zoom at which all of the layout fits into the view, as React Flow fits it. */
 export function fitZoom(layout: Pick<TreeLayout, 'width' | 'height'>, view: { width: number; height: number }): number {
   if (layout.width === 0 || layout.height === 0) return 1;
-  return Math.min(view.width / layout.width, view.height / layout.height);
+  const space = 1 - 2 * FIT_PADDING;
+  return Math.min((view.width * space) / layout.width, (view.height * space) / layout.height);
 }
 
 function edgeId(link: { source: string; target: string }): string {

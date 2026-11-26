@@ -47,8 +47,9 @@ body {
 .app-header {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 16px;
+  gap: 8px 16px;
   padding: 8px 16px;
   border-bottom: 1px solid var(--node-border);
   font-size: 14px;
@@ -94,9 +95,11 @@ body {
   color: var(--muted);
 }
 
+/* The search field shrinks on a narrow screen, and goes to a new line before it is too small. */
 .feature-search {
   position: relative;
-  width: min(420px, 50vw);
+  flex: 0 1 420px;
+  min-width: 180px;
 }
 
 .feature-search__input {
@@ -198,8 +201,12 @@ body {
 
 .app-tools {
   display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .app-tools > button {

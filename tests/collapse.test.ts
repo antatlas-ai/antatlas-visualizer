@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeNode } from '../src/shared/map.ts';
-import { allBranches, featureBranches, toggle, visibleTree, without } from '../src/web/lib/collapse.ts';
+import { allBranches, featureBranches, pathsTo, toggle, visibleTree, without } from '../src/web/lib/collapse.ts';
 import { fitZoom, layoutTree } from '../src/web/lib/layout.ts';
 
 const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
@@ -76,6 +76,11 @@ describe('the collapse of branches', () => {
   it('expands the nodes of a selected feature', () => {
     expect(without(new Set(['n1', 'n2', 'n7']), ['n0', 'n1', 'n2', 'n3'])).toEqual(new Set(['n7']));
   });
+
+  it('finds the paths from the root to shared code in other branches', () => {
+    expect([...pathsTo(tree(), new Set(['n4', 'n8']))].sort()).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n7', 'n8']);
+    expect(pathsTo(tree(), new Set())).toEqual(new Set());
+  });
 });
 
 describe('the layout of a collapsed tree', () => {
@@ -86,7 +91,11 @@ describe('the layout of a collapsed tree', () => {
     expect(user?.data.label).toMatch(/▸ \+4$/);
     expect(user?.data).toMatchObject({ branch: true });
     expect(user?.className).toContain('tree-node--collapsed');
-    expect(layout.nodes.find((current) => current.id === 'n6')?.data.branch).toBe(false);
+    expect(user?.domAttributes).toEqual({ 'aria-expanded': false });
+    expect(layout.nodes.find((current) => current.id === 'n7')?.domAttributes).toEqual({ 'aria-expanded': true });
+    const leaf = layout.nodes.find((current) => current.id === 'n6');
+    expect(leaf?.data.branch).toBe(false);
+    expect(leaf?.domAttributes).toBeUndefined();
   });
 
   it('keeps the id of a link when other branches change', async () => {
@@ -97,8 +106,8 @@ describe('the layout of a collapsed tree', () => {
     expect(link(closed)).toBe(link(open));
   });
 
-  it('gives the zoom at which the tree fits into the view', () => {
-    expect(fitZoom({ width: 4000, height: 500 }, { width: 1000, height: 800 })).toBe(0.25);
+  it('gives the zoom at which the tree fits into the view, with the padding of React Flow', () => {
+    expect(fitZoom({ width: 4000, height: 500 }, { width: 1000, height: 800 })).toBeCloseTo(0.225);
     expect(fitZoom({ width: 0, height: 0 }, { width: 1000, height: 800 })).toBe(1);
   });
 });
