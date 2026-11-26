@@ -31,8 +31,8 @@ export interface CallGraph {
 export interface Language {
   /** For example, `typescript`. The map shows it. */
   id: string;
-  /** The file extensions of the language, with the dot. */
-  extensions: readonly string[];
+  /** True when the file is a source file of the language, for example `app.ts`, but not `app.d.ts`. */
+  accepts(file: string): boolean;
   /** The entry file from the repo root, or `undefined` when the repo has no entry point for this language. */
   findEntry(repoPath: string): string | undefined;
   openGraph(repoPath: string, entry: string): Promise<CallGraph>;

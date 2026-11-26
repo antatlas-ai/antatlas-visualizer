@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -50,10 +50,23 @@ describe('findTypeScriptEntry', () => {
     expect(findTypeScriptEntry(repo({ 'package.json': { main: '../outside.ts' } }))).toBeUndefined();
   });
 
+  it('skips a symbolic link to a file outside the repo', () => {
+    const outside = repo({ 'secret.ts': null });
+    const root = repo({ 'package.json': { main: 'link.ts' }, 'src/index.ts': null });
+    symlinkSync(join(outside, 'secret.ts'), join(root, 'link.ts'));
+    expect(findTypeScriptEntry(root)).toBe('src/index.ts');
+  });
+
+  it('skips a declaration file', () => {
+    expect(findTypeScriptEntry(repo({ 'package.json': { main: 'index.d.ts' }, 'index.d.ts': null }))).toBeUndefined();
+  });
+
   it.each([
     ['index.ts', { 'index.ts': null, 'src/index.ts': null }],
     ['src/index.ts', { 'src/index.ts': null, 'main.ts': null }],
     ['src/main.ts', { 'src/main.ts': null }],
+    ['src/main.tsx', { 'src/main.tsx': null }],
+    ['index.mts', { 'index.mts': null }],
   ])('finds %s without package.json', (expected, files) => {
     expect(findTypeScriptEntry(repo(files))).toBe(expected);
   });
@@ -72,8 +85,12 @@ describe('findJavaScriptEntry', () => {
     expect(findJavaScriptEntry(repo({ 'package.json': { main: 'index.js' }, 'index.js': null }))).toBe('index.js');
   });
 
-  it('finds src/index.js without package.json', () => {
-    expect(findJavaScriptEntry(repo({ 'src/index.js': null }))).toBe('src/index.js');
+  it.each([
+    ['src/index.js', { 'src/index.js': null }],
+    ['index.mjs', { 'index.mjs': null }],
+    ['src/main.jsx', { 'src/main.jsx': null }],
+  ])('finds %s without package.json', (expected, files) => {
+    expect(findJavaScriptEntry(repo(files))).toBe(expected);
   });
 
   it('does not take a TypeScript file', () => {

@@ -5,6 +5,7 @@ import { CodeMapSchema } from '../src/shared/map.ts';
 import { renderTree } from './support/render-tree.ts';
 
 const SAMPLE_APP = fileURLToPath(new URL('./fixtures/sample-app', import.meta.url));
+const TS_CASES = fileURLToPath(new URL('./fixtures/ts-cases', import.meta.url));
 const THIS_REPO = fileURLToPath(new URL('..', import.meta.url));
 
 // These tests start the TypeScript 7 checker, a separate process.
@@ -35,6 +36,25 @@ describe('the TypeScript engine on tests/fixtures/sample-app', () => {
   it('gives a map that passes the schema', async () => {
     const map = await buildMap(findTarget(SAMPLE_APP));
     expect(CodeMapSchema.safeParse(map).success).toBe(true);
+  });
+});
+
+describe('the TypeScript engine on tests/fixtures/ts-cases', () => {
+  it('follows static class code, inherited constructors and string keys, and skips imports of types only', async () => {
+    const map = await buildMap(findTarget(TS_CASES));
+    expect(renderTree(map.root)).toEqual([
+      'src/index.ts file src/index.ts:1',
+      // `import { type Settings }` does not load settings.ts, so its top-level `audit` call is not here.
+      // The load of users.ts runs the static field and the static block of `User`.
+      '  src/users.ts file src/users.ts:1',
+      '    countUsers function src/users.ts:19',
+      '    audit function src/audit.ts:1',
+      // `new Admin()` runs the constructor that `Admin` gets from `User`.
+      '  User.constructor method src/users.ts:12',
+      '    normalize function src/users.ts:23',
+      // `registry['register'](…)`.
+      '  Registry.register method src/registry.ts:2',
+    ]);
   });
 });
 

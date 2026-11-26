@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,8 +10,15 @@ const SAMPLE_APP = fileURLToPath(new URL('./fixtures/sample-app', import.meta.ur
 const SAMPLE_JS = fileURLToPath(new URL('./fixtures/sample-js', import.meta.url));
 const goRepo = mkdtempSync(join(tmpdir(), 'antatlas-go-'));
 writeFileSync(join(goRepo, 'main.go'), 'package main\n');
+const outside = mkdtempSync(join(tmpdir(), 'antatlas-outside-'));
+writeFileSync(join(outside, 'secret.ts'), 'export const secret = 1;\n');
+const linkRepo = mkdtempSync(join(tmpdir(), 'antatlas-link-'));
+writeFileSync(join(linkRepo, 'types.d.ts'), 'export type A = string;\n');
+symlinkSync(join(outside, 'secret.ts'), join(linkRepo, 'link.ts'));
 
-afterAll(() => rmSync(goRepo, { recursive: true, force: true }));
+afterAll(() => {
+  for (const dir of [goRepo, outside, linkRepo]) rmSync(dir, { recursive: true, force: true });
+});
 
 describe('findTarget', () => {
   it('selects TypeScript and finds the entry file', () => {
@@ -36,6 +43,14 @@ describe('findTarget', () => {
     expect(() => findTarget(SAMPLE_APP, '../../call-tree.test.ts')).toThrow('the entry file is not in the repo');
   });
 
+  it('refuses a symbolic link to a file outside the repo', () => {
+    expect(() => findTarget(linkRepo, 'link.ts')).toThrow('the entry file is not in the repo: link.ts');
+  });
+
+  it('refuses a declaration file as the entry', () => {
+    expect(() => findTarget(linkRepo, 'types.d.ts')).toThrow('no supported language for types.d.ts');
+  });
+
   it('tells which languages it supports when the repo has none of them', () => {
     const supported = '(supported: typescript, javascript)';
     expect(() => findTarget(goRepo)).toThrow(`no supported language in ${goRepo} ${supported}`);
@@ -45,7 +60,7 @@ describe('findTarget', () => {
   it('selects a new language from the list without a change to the engine', () => {
     const go: Language = {
       id: 'go',
-      extensions: ['.go'],
+      accepts: (file) => file.endsWith('.go'),
       findEntry: () => 'main.go',
       openGraph: () => Promise.reject(new Error('not used')),
     };

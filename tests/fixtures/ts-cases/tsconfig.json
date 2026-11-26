@@ -1,0 +1,12 @@
+{
+  // Edge cases of the TypeScript engine: classes, element access, imports of types only.
+  "compilerOptions": {
+    "target": "esnext",
+    "lib": ["esnext"],
+    "module": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["src"]
+}

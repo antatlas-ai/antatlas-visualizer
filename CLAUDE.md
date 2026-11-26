@@ -30,9 +30,10 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   the AI agent.
 - `src/web/` — the page: React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes
   the layout (`lib/layout.ts`).
-- `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` (TypeScript) and
-  `tests/fixtures/sample-js/` (CommonJS, an Express shape) are small repos for the engine tests; the
-  root `tsconfig.json` excludes `tests/fixtures`. `tests/cc-api.test.ts` reads the private repo
+- `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` (TypeScript),
+  `tests/fixtures/sample-js/` (CommonJS, an Express shape) and `tests/fixtures/ts-cases/` (edge cases:
+  classes, string keys, imports of types only) are small repos for the engine tests; the root
+  `tsconfig.json` excludes `tests/fixtures`. `tests/cc-api.test.ts` reads the private repo
   `cc_api` from `CC_API_REPO` (default `~/dev/antatlas/cc_api`) and skips when it does not exist.
 
 ## Conventions

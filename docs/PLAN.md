@@ -135,6 +135,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   and skips when the folder does not exist — `cc_api` is a separate private repo.
 - **S04** — the page shows the full tree when its text is readable (zoom 0.5 or more); else it
   shows the root at the zoom 1 — the tree of `cc_api` has about 100 leaves in a row.
+- **tidy** — the `Language` contract has `accepts(file)` instead of a list of extensions — a
+  language rejects its files that are not source code (`.d.ts`). An entry file counts only when its
+  real path is inside the repo — a symbolic link to a file outside the repo does not count.
 
 ## Later
 

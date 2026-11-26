@@ -26,9 +26,15 @@ type AnyNode = Node & {
   left?: Node;
   right?: Node;
   operatorToken?: Node;
+  argumentExpression?: Node;
   moduleSpecifier?: Node;
-  importClause?: Node & { phaseModifier?: SyntaxKind };
+  importClause?: Node & { phaseModifier?: SyntaxKind; name?: Node; namedBindings?: AnyNode };
+  exportClause?: AnyNode;
+  elements?: readonly AnyNode[];
   isTypeOnly?: boolean;
+  modifiers?: readonly Node[];
+  members?: readonly AnyNode[];
+  heritageClauses?: readonly Node[];
 };
 
 interface Reference {
@@ -53,7 +59,6 @@ const SEPARATE_SCOPES = new Set([
   SyntaxKind.Constructor,
   SyntaxKind.GetAccessor,
   SyntaxKind.SetAccessor,
-  SyntaxKind.ClassDeclaration,
   SyntaxKind.InterfaceDeclaration,
   SyntaxKind.TypeAliasDeclaration,
 ]);
@@ -122,8 +127,7 @@ class TypeScriptCallGraph implements CallGraph {
       symbol = this.project.checker.getTypeOfSymbol(symbol)?.getSymbol() ?? symbol;
     }
     if (reference.kind === 'new') {
-      if (!(symbol.flags & SymbolFlags.Class)) return undefined;
-      const ctor = symbol.getMembers().get(InternalSymbolName.Constructor);
+      const ctor = symbol.flags & SymbolFlags.Class ? this.constructorOf(symbol) : undefined;
       if (!ctor) return undefined;
       symbol = ctor;
     }
@@ -132,6 +136,21 @@ class TypeScriptCallGraph implements CallGraph {
     const declaration = declarations.find((node) => bodyOf(node) !== undefined) ?? declarations[0];
     if (!declaration || (reference.kind === 'argument' && !bodyOf(declaration))) return undefined;
     return this.describe(declaration);
+  }
+
+  /**
+   * The constructor that `new` runs: the own constructor of the class, else the nearest one of its
+   * base classes (`class Admin extends User {}`).
+   */
+  private constructorOf(classSymbol: TsSymbol): TsSymbol | undefined {
+    let current: TsSymbol | undefined = classSymbol;
+    // The limit stops a loop in a broken class hierarchy.
+    for (let depth = 0; current && depth < 50; depth++) {
+      const ctor = current.getMembers().get(InternalSymbolName.Constructor);
+      if (ctor) return ctor;
+      current = this.project.checker.getDeclaredTypeOfSymbol(current).getBaseTypes()?.[0]?.getSymbol();
+    }
+    return undefined;
   }
 
   /** The declarations of a symbol in the code of the repo. */
@@ -278,6 +297,18 @@ function collectReferences(body: Node): Reference[] {
     }
     if (SEPARATE_SCOPES.has(node.kind)) return;
     if (isFunctionValue(node) && isNamedValue(node)) return;
+    if (node.kind === SyntaxKind.ClassDeclaration || node.kind === SyntaxKind.ClassExpression) {
+      // A class runs only this code where it is declared: `extends …`, static fields and static blocks.
+      // Its methods and its constructor are separate functions.
+      for (const clause of any.heritageClauses ?? []) visit(clause);
+      for (const member of any.members ?? []) {
+        if (member.kind === SyntaxKind.ClassStaticBlockDeclaration) member.forEachChild(visit);
+        if (member.kind === SyntaxKind.PropertyDeclaration && isStatic(member) && member.initializer) {
+          visit(member.initializer);
+        }
+      }
+      return;
+    }
     if (node.kind === SyntaxKind.CallExpression || node.kind === SyntaxKind.NewExpression) {
       const callee = nameOf(any.expression);
       if (callee) references.push({ node: callee, kind: node.kind === SyntaxKind.NewExpression ? 'new' : 'call' });
@@ -294,16 +325,21 @@ function collectReferences(body: Node): Reference[] {
 
 /**
  * For a node that loads a module: the module name (the string), or `null` when the load is not
- * at run time (`import type`). For other nodes: `undefined`.
+ * at run time (`import type`, or only types in the braces). For other nodes: `undefined`.
  * The loads: `import … from 'x'`, `export … from 'x'`, `require('x')`, `import('x')`.
  */
 function moduleOf(node: AnyNode): Node | null | undefined {
   switch (node.kind) {
-    case SyntaxKind.ImportDeclaration:
-      return node.importClause?.phaseModifier === SyntaxKind.TypeKeyword ? null : (node.moduleSpecifier ?? null);
+    case SyntaxKind.ImportDeclaration: {
+      const clause = node.importClause;
+      const typesOnly =
+        clause !== undefined &&
+        (clause.phaseModifier === SyntaxKind.TypeKeyword || (!clause.name && onlyTypes(clause.namedBindings)));
+      return typesOnly ? null : (node.moduleSpecifier ?? null);
+    }
     case SyntaxKind.ExportDeclaration:
       if (!node.moduleSpecifier) return undefined;
-      return node.isTypeOnly ? null : node.moduleSpecifier;
+      return node.isTypeOnly || onlyTypes(node.exportClause) ? null : node.moduleSpecifier;
     case SyntaxKind.CallExpression: {
       const callee = node.expression;
       const isLoad =
@@ -317,12 +353,26 @@ function moduleOf(node: AnyNode): Node | null | undefined {
   }
 }
 
-/** `foo` for `foo` and `a.b.foo`; `undefined` for other expressions. */
+/** True for `{ type A, type B }`. False for `{}`, `{ A }`, `* as ns` and when there are no braces. */
+function onlyTypes(bindings: AnyNode | undefined): boolean {
+  const elements = bindings?.elements;
+  return elements !== undefined && elements.length > 0 && elements.every((element) => element.isTypeOnly === true);
+}
+
+/** `foo` for `foo`, `a.b.foo` and `a['foo']`; `undefined` for other expressions. */
 function nameOf(node: Node | undefined): Node | undefined {
   if (!node) return undefined;
   if (node.kind === SyntaxKind.Identifier) return node;
   if (node.kind === SyntaxKind.PropertyAccessExpression) return (node as AnyNode).name;
+  if (node.kind === SyntaxKind.ElementAccessExpression) {
+    const key = (node as AnyNode).argumentExpression;
+    return key && STRING_LITERALS.has(key.kind) ? key : undefined;
+  }
   return undefined;
+}
+
+function isStatic(member: AnyNode): boolean {
+  return member.modifiers?.some((modifier) => modifier.kind === SyntaxKind.StaticKeyword) ?? false;
 }
 
 /**
