@@ -1,5 +1,5 @@
 import type { Feature, TreeNode } from '../map/code-map.ts';
-import { findFeatureBranch, listFeatureModules } from './feature-branch.ts';
+import { findFeatureBranch, indexNodes, listFeatureModules } from './feature-branch.ts';
 import type { NodeFeature } from './find-features.ts';
 
 // The list of the features of the map (S15): one entry for each feature that `findFeatures` found,
@@ -11,6 +11,7 @@ import type { NodeFeature } from './find-features.ts';
 /** The features of the tree, in the order of the tree. */
 export function collectFeatures(root: TreeNode, featureByNodeId: ReadonlyMap<string, NodeFeature>): Feature[] {
   const features: Feature[] = [];
+  const tree = indexNodes(root);
   /** `holderId` — the id of the feature that holds `node`, or `undefined` when no feature holds it. */
   const visit = (node: TreeNode, holderId: string | undefined): void => {
     const nodeFeature = featureByNodeId.get(node.id);
@@ -24,7 +25,7 @@ export function collectFeatures(root: TreeNode, featureByNodeId: ReadonlyMap<str
         ...(description === undefined ? {} : { description }),
         nodes,
         ...(holderId === undefined ? {} : { parent: holderId }),
-        modules: listFeatureModules(root, findFeatureBranch(root, { nodes })),
+        modules: listFeatureModules(tree, findFeatureBranch(tree, { nodes })),
       });
     }
     const holderOfChildren = nodeFeature ? node.id : holderId;

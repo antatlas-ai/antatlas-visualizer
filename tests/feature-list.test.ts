@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findFeatureBranch, listFeatureModules } from '../src/features/feature-branch.ts';
+import { findFeatureBranch, indexNodes, listFeatureModules } from '../src/features/feature-branch.ts';
 import { filterFeatures, formatFeaturePath, listFeatures } from '../src/web/map-view/feature-list.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
@@ -85,13 +85,13 @@ describe('the feature list of the page', () => {
   });
 
   it('highlights the path from the entry point and all of the nodes below the feature', () => {
-    const { highlighted, featureNodes } = findFeatureBranch(tree(), { nodes: ['n3'] });
+    const { highlighted, featureNodes } = findFeatureBranch(indexNodes(tree()), { nodes: ['n3'] });
     expect([...highlighted].sort()).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n5'].sort());
     expect([...featureNodes].sort()).toEqual(['n3', 'n4', 'n5']);
   });
 
   it('marks the code that a repeat node points to as shared', () => {
-    const { highlighted, sharedNodes } = findFeatureBranch(tree(), { nodes: ['n2'] });
+    const { highlighted, sharedNodes } = findFeatureBranch(indexNodes(tree()), { nodes: ['n2'] });
     expect(highlighted.has('n8')).toBe(false);
     expect([...sharedNodes].sort()).toEqual(['n8', 'n9']);
     expect(highlighted.has('n6')).toBe(false);
@@ -123,15 +123,16 @@ describe('the feature list of the page', () => {
         node('p6', { file: 'src/other.ts', children: [node('p7', { file: 'src/repo/file.ts' })] }),
       ],
     });
-    const branch = findFeatureBranch(root, { nodes: ['p1', 'p3'] });
+    const index = indexNodes(root);
+    const branch = findFeatureBranch(index, { nodes: ['p1', 'p3'] });
     expect([...branch.featureNodes].sort()).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
     expect([...branch.highlighted].sort()).toEqual(['p0', 'p1', 'p2', 'p3', 'p4', 'p5']);
     expect([...branch.sharedNodes]).toEqual(['p7']);
-    expect(listFeatureModules(root, branch)).toEqual(['src/namer/groups.ts', 'src/namer/main.ts', 'src/repo/file.ts']);
+    expect(listFeatureModules(index, branch)).toEqual(['src/namer/groups.ts', 'src/namer/main.ts', 'src/repo/file.ts']);
   });
 
   it('highlights nothing for an id that is not in the tree', () => {
-    const { highlighted, featureNodes, sharedNodes } = findFeatureBranch(tree(), { nodes: ['n99'] });
+    const { highlighted, featureNodes, sharedNodes } = findFeatureBranch(indexNodes(tree()), { nodes: ['n99'] });
     expect(highlighted.size + featureNodes.size + sharedNodes.size).toBe(0);
   });
 });
@@ -174,8 +175,8 @@ function modulesTree(): FeatureTreeNode {
 
 describe('the modules of a feature', () => {
   it('lists each file of the feature and of its shared code one time, in alphabetical order', () => {
-    const root = modulesTree();
-    expect(listFeatureModules(root, findFeatureBranch(root, { nodes: ['m2'] }))).toEqual([
+    const index = indexNodes(modulesTree());
+    expect(listFeatureModules(index, findFeatureBranch(index, { nodes: ['m2'] }))).toEqual([
       'controllers/user.js',
       'lib/jwt.js',
       'routes/user.js',
@@ -185,8 +186,8 @@ describe('the modules of a feature', () => {
   });
 
   it('does not count the path from the entry point or the other branches', () => {
-    const root = modulesTree();
-    expect(listFeatureModules(root, findFeatureBranch(root, { nodes: ['m7'] }))).toEqual([
+    const index = indexNodes(modulesTree());
+    expect(listFeatureModules(index, findFeatureBranch(index, { nodes: ['m7'] }))).toEqual([
       'lib/jwt.js',
       'routes/profile.js',
       'services/token.js',
@@ -194,7 +195,7 @@ describe('the modules of a feature', () => {
   });
 
   it('gives no modules for an id that is not in the tree', () => {
-    const root = modulesTree();
-    expect(listFeatureModules(root, findFeatureBranch(root, { nodes: ['m99'] }))).toEqual([]);
+    const index = indexNodes(modulesTree());
+    expect(listFeatureModules(index, findFeatureBranch(index, { nodes: ['m99'] }))).toEqual([]);
   });
 });

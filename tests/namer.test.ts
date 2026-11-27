@@ -245,6 +245,16 @@ describe('the groups of a feature with parts', () => {
     expect(paths.get(read.id)).toBe('namer/main (guessed name) › readFeatureFile (guessed name)');
     expect(paths.has(root.id)).toBe(false);
   });
+
+  it('follows the parent of each feature, as the page does: a part with its own feature is below its sibling', () => {
+    const { root, load, run, read } = moduleMap();
+    run.feature = { name: 'Run the namer', source: 'file' };
+    const map = testMap(root);
+    expect(findFeatureOf(map, run).parent).toBe(load.id);
+    const paths = findFeaturePaths(map);
+    expect(paths.get(run.id)).toBe('namer/main (guessed name) › Run the namer');
+    expect(paths.get(read.id)).toBe('namer/main (guessed name) › Run the namer › readFeatureFile (guessed name)');
+  });
 });
 
 describe('the namer', () => {

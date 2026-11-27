@@ -74,6 +74,10 @@ describe('the list of the features in the map schema', () => {
     ['a part of the root', [feature('n0', { nodes: ['n0', 'n1'] })]],
     ['a parent that is not a feature', [feature('n3', { parent: 'n1' })]],
     ['a feature that is its own parent', [feature('n1', { parent: 'n1' })]],
+    [
+      'two features that are the parents of each other',
+      [feature('n1', { parent: 'n3' }), feature('n3', { parent: 'n1' })],
+    ],
     ['a feature without modules', [feature('n1', { modules: [] })]],
   ])('refuses %s', (_name, features) => {
     expect(CodeMapSchema.safeParse(map(tree(), features)).success).toBe(false);

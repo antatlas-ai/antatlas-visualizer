@@ -706,9 +706,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   test run: Node 26 does not strip the types of a file below `node_modules`, and `tsc` with
   `rewriteRelativeImportExtensions` makes the JavaScript.
 - The namer gives the model the files of a group without the shared code that the group runs.
-  After S11, `src/map/` has that code. Let the namer use it.
-- `/api/map` does not give the modules of a feature to the AI agent. After S11, `src/map/` can
-  count them for the agent too.
+  After S15a, each feature of the map has its `modules`. Let the namer use them.
 - The test fixtures build nodes with nouns (`node('n1')`, `tree()`, `file('a.js')`). S12 kept
   them: they read as test data, not as logic.
 - The load of a module is at the start of the children, and its parts are at the end (the order of

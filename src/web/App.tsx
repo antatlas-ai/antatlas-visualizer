@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { findFeatureBranch } from '../features/feature-branch.ts';
+import { findFeatureBranch, indexNodes } from '../features/feature-branch.ts';
 import type { TreeNode } from '../map/code-map.ts';
 import {
   buildVisibleTree,
@@ -82,9 +82,10 @@ export function App() {
     };
   }, [root, features, collapse]);
 
+  const nodeIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
   const featureBranch = useMemo(
-    () => (root && selected ? findFeatureBranch(root, selected) : undefined),
-    [root, selected],
+    () => (nodeIndex && selected ? findFeatureBranch(nodeIndex, selected) : undefined),
+    [nodeIndex, selected],
   );
 
   // A selected feature expands: the path to it, all of the nodes below it, and the paths to the code
@@ -92,8 +93,8 @@ export function App() {
   // the same feature again.
   const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
     setSelected(feature);
-    if (!root || !feature) return;
-    const { highlighted, featureNodes, sharedNodes } = findFeatureBranch(root, feature);
+    if (!root || !nodeIndex || !feature) return;
+    const { highlighted, featureNodes, sharedNodes } = findFeatureBranch(nodeIndex, feature);
     const fit = { key: ++fitRequestCount.current, nodes: [...featureNodes] };
     setCollapse((previous) => ({
       collapsed: removeIds(previous.collapsed, [...highlighted, ...findPathsTo(root, sharedNodes)]),

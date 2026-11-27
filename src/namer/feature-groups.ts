@@ -85,29 +85,32 @@ export function formatModelLabel(feature: Pick<Feature, 'name' | 'source'>): str
 }
 
 /**
- * The feature of each node in a feature: the names of the features from the top, for example
- * `user (guessed name) › login (guessed name)`. A part of a feature and the nodes below it are in that
- * feature. A node that is not in a feature is not in the map.
+ * The feature of each node in a feature: the names of the features from the top, through `parent`
+ * (as on the page), for example `user (guessed name) › login (guessed name)`. A node is in its own
+ * feature, else in the feature of its part, else in the feature of the node above. A node that is
+ * not in a feature is not in the map.
  */
 export function findFeaturePaths(map: FeatureMap): Map<string, string> {
   const featureById = indexFeatures(map.features);
-  const paths = new Map<string, string>();
-  const joinPath = (parentPath: string | undefined, feature: Feature): string =>
-    parentPath ? `${parentPath} › ${formatModelLabel(feature)}` : formatModelLabel(feature);
-  const visit = (node: TreeNode, path: string | undefined): void => {
-    if (path) paths.set(node.id, path);
-    const featureByPartId = new Map<string, Feature>();
-    for (const child of node.children) {
-      const feature = featureById.get(child.id);
-      for (const partId of listPartIds(feature)) if (feature) featureByPartId.set(partId, feature);
-    }
-    for (const child of node.children) {
-      const feature = featureById.get(child.id) ?? featureByPartId.get(child.id);
-      visit(child, feature ? joinPath(path, feature) : path);
-    }
+  const featureByPartId = new Map(
+    map.features.flatMap((feature) => listPartIds(feature).map((partId): [string, Feature] => [partId, feature])),
+  );
+  const pathByFeatureId = new Map<string, string>();
+  const findPath = (feature: Feature): string => {
+    const knownPath = pathByFeatureId.get(feature.id);
+    if (knownPath !== undefined) return knownPath;
+    const parent = feature.parent === undefined ? undefined : featureById.get(feature.parent);
+    const path = parent ? `${findPath(parent)} › ${formatModelLabel(feature)}` : formatModelLabel(feature);
+    pathByFeatureId.set(feature.id, path);
+    return path;
   };
-  const rootFeature = featureById.get(map.root.id);
-  visit(map.root, rootFeature ? formatModelLabel(rootFeature) : undefined);
+  const paths = new Map<string, string>();
+  const visit = (node: TreeNode, featureAbove: Feature | undefined): void => {
+    const feature = featureById.get(node.id) ?? featureByPartId.get(node.id) ?? featureAbove;
+    if (feature) paths.set(node.id, findPath(feature));
+    for (const child of node.children) visit(child, feature);
+  };
+  visit(map.root, undefined);
   return paths;
 }
 

@@ -114,9 +114,23 @@ export const CodeMapSchema = z
         }
       }
     }
+    const featureById = new Map(map.features.map((feature) => [feature.id, feature]));
+    const findParent = (feature: Feature): Feature | undefined =>
+      feature.parent === undefined ? undefined : featureById.get(feature.parent);
     for (const feature of map.features) {
-      if (feature.parent !== undefined && (feature.parent === feature.id || !featureIds.has(feature.parent))) {
+      if (feature.parent === undefined) continue;
+      if (feature.parent === feature.id || !featureIds.has(feature.parent)) {
         report(`feature ${feature.id}: the parent ${feature.parent} is not another feature`);
+        continue;
+      }
+      // The page and the namer follow `parent` to the top: a cycle never stops.
+      const above = new Set([feature.id]);
+      for (let current = findParent(feature); current; current = findParent(current)) {
+        if (above.has(current.id)) {
+          report(`feature ${feature.id}: the parents make a cycle`);
+          break;
+        }
+        above.add(current.id);
       }
     }
   });

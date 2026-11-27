@@ -46,8 +46,8 @@ the map. ⑤ the namer and ⑥ the views use the map.
   tree; a feature on the load of a module gets its parts; an entry of the feature file wins),
   `collect-features.ts` (the list `features` of the map, with the parent of each feature, also
   through the parts), `feature-branch.ts`
-  (`findFeatureBranch`, `listFeatureModules`: the branch of a feature and the modules that it
-  touches).
+  (`indexNodes`, `findFeatureBranch`, `listFeatureModules`: the index of the nodes of a tree, made
+  one time for all of the features; the branch of a feature and the modules that it touches).
 - `src/knowledge/` — ④ what a person, an AI agent or the namer tells about the code, and its anchor.
   `feature-file-schema.ts` (the `zod` contract of `.antatlas/features.json`), `named-feature-node.ts`
   (`findNamedFeatureNode`: the node of an entry of the feature file, by `file`, `function` and
