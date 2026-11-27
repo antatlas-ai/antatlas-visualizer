@@ -24,7 +24,7 @@ export function buildVisibleTree(root: TreeNode, collapsed: ReadonlySet<string>)
 }
 
 /** «Collapse all»: each node with children, except the root. The page then shows the root and its children. */
-export function findAllBranches(root: TreeNode): Set<string> {
+export function findBranchesBelowRoot(root: TreeNode): Set<string> {
   const ids = new Set<string>();
   const visit = (node: TreeNode): void => {
     if (node !== root && node.children.length > 0) ids.add(node.id);

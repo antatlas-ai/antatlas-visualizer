@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TreeNode } from '../src/shared/map.ts';
 import {
   buildVisibleTree,
-  findAllBranches,
+  findBranchesBelowRoot,
   findCollapsibleFeatures,
   findPathsTo,
   removeIds,
@@ -67,7 +67,7 @@ describe('the collapse of branches', () => {
   });
 
   it('collapses all: the page shows the root and its children', () => {
-    const collapsed = findAllBranches(tree());
+    const collapsed = findBranchesBelowRoot(tree());
     expect([...collapsed].sort()).toEqual(['n1', 'n2', 'n3', 'n7']);
     expect(listIds(buildVisibleTree(tree(), collapsed).root)).toEqual(['n0', 'n1', 'n6', 'n7']);
   });

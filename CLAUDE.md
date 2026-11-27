@@ -80,9 +80,11 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   `tests/typescript-calls.test.ts` passes.
 - Names: a function starts with a verb (`findFeatureBranch`), a boolean is a question (`isBranch`,
   `hasOnlyTypes`), an event handler starts with `on` (`onFeatureSelect`). Use full words; only
-  `id`, `url`, `http`, `db`, `api`, `io` are short. `entry` is only the entry file; an entry of
-  the feature file is a `NamedFeature`. The fields of `/api/map` and `.antatlas/features.json` do
-  not change with a rename: they are the data of the users.
+  `id`, `url`, `http`, `db`, `api`, `io` are short. In the names of the code, `entry` is only the
+  entry file; the type of an entry of the feature file is `NamedFeature`, and its variables are
+  `namedFeature`. The text (comments, test titles, messages) can say "an entry of the feature
+  file". The fields of `/api/map` and `.antatlas/features.json` do not change with a rename: they
+  are the data of the users.
 - Design: SOLID at solo scale — one responsibility for each module; external services, the clock
   and random values behind small interfaces; no abstraction without a second case or a test need.
 

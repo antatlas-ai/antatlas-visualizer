@@ -230,7 +230,7 @@ export function addTextsToNamedFeatures(
     const node = findNamedFeatureNode(root, namedFeature);
     if (node) ownerIndexByNode.set(node, index);
   });
-  const sameNameNodes = findSameNameNodes(root);
+  const sameNameNodes = findSameNameNodesInFile(root);
   for (const { node, name, description } of texts) {
     const ownerIndex = ownerIndexByNode.get(node);
     const owner = ownerIndex === undefined ? undefined : updatedFeatures[ownerIndex];
@@ -250,7 +250,7 @@ export function addTextsToNamedFeatures(
 }
 
 /** The nodes that have the same file and the same name as another node of the tree. */
-function findSameNameNodes(root: TreeNode): Set<TreeNode> {
+function findSameNameNodesInFile(root: TreeNode): Set<TreeNode> {
   const nodesByKey = new Map<string, TreeNode[]>();
   const visit = (node: TreeNode): void => {
     if (!node.mark && node.kind !== 'file') {

@@ -6,7 +6,7 @@ import { FeatureSearch } from './features/map/FeatureSearch.tsx';
 import { type FitRequest, MapView } from './features/map/MapView.tsx';
 import {
   buildVisibleTree,
-  findAllBranches,
+  findBranchesBelowRoot,
   findCollapsibleFeatures,
   findPathsTo,
   removeIds,
@@ -120,7 +120,7 @@ export function App() {
               type="button"
               // The root can be out of the view. Show all of the short tree that stays.
               onClick={() =>
-                setCollapse({ collapsed: findAllBranches(state.root), fit: { key: ++fitRequestCount.current } })
+                setCollapse({ collapsed: findBranchesBelowRoot(state.root), fit: { key: ++fitRequestCount.current } })
               }
             >
               Collapse all
