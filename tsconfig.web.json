@@ -14,5 +14,5 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true
   },
-  "include": ["src/web", "src/shared"]
+  "include": ["src/web", "src/map", "src/shared"]
 }

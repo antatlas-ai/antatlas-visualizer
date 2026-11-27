@@ -31,6 +31,9 @@ The owner's plan. The owner gives the details of each stage when it starts.
 
 > «Use ASD-STE100 for feature's descriptions.»
 
+> «теперь давай подумаем над правильной scale архитектурой директорийц antatlas-visualizer . я хочу
+> чтобы карта строилась правила, а абстракции не протекали»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -43,6 +46,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S08 | A description of each feature from its workflow and its relations | — | done |
 | S09 | Show the number of modules in a selected feature | — | done |
 | S10 | Use ASD-STE100 for the descriptions of the features | — | done |
+| S11 | Architecture: module boundaries and their check | Claude proposes | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -88,6 +92,16 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   descriptions, so the names do not change.
 - S10: an STE sentence has more words: a subject and the articles. The limit of 300 characters can
   make the model remove words.
+- S11 moves files that 18 test files import. No test has a QA lock. The tests change their import
+  lines only, and 6 calls of `buildMap` get the second argument `readFeatureFile(…)`.
+- S11: `CLAUDE.md` names the old paths in `Structure` and in the convention «To add a language».
+  Update them in the commit of S11.
+- S11: the Decisions of S03 and S09 name `src/engine/languages.ts` and `src/web/lib/features.ts`.
+  They stay as the record of their stage. The S11 lines give the new paths.
+- S11: compare `/api/map` of `cc_api` before and after the stage. The same JSON proves that the
+  move changed no behaviour.
+- S11: the namer gives the model the files of a group in its own order and without the shared
+  code. S11 does not change this, because a change also changes the request of the namer.
 
 ## Stages
 
@@ -251,6 +265,53 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   31 of the 41 old descriptions had one. 1 new test in `namer`; 132 tests. Commit
   `stage(S10): Use ASD-STE100 for the descriptions of the features`.
 
+### S11 — Architecture: module boundaries and their check
+
+- Details — the proposal of Claude. The owner accepted it on 2026-11-27 («да, записывай как S11»).
+  - The modules and their imports:
+
+    | Module | What it holds | It imports only |
+    |---|---|---|
+    | `src/shared/` | the contract: the `zod` schemas of the map and of the feature file | `zod` |
+    | `src/map/` (new) | pure rules on the map that two or more modules use; no `node:` modules, thus they work in the browser and in Node | `src/shared/` |
+    | `src/repo/` (new) | the only code that reads and writes the files of the analysed repo; it checks that each file is really inside the repo | `src/shared/`, `node:` |
+    | `src/engine/` | only the steps that build the map; other modules use only `src/engine/index.ts` | `src/shared/`, `src/map/`, `src/repo/` |
+    | an adapter of a language | `src/engine/languages/<language>/` | `src/engine/language.ts`, `src/repo/` |
+    | `src/namer/`, `src/server/` | the use cases | `src/engine/index.ts`, `src/map/`, `src/repo/`, `src/shared/` |
+    | `src/web/` | the page | `src/shared/`, `src/map/` |
+
+  - `bin/antatlas-viz.ts` and the `main.ts` files connect the modules.
+  - The leaks that S11 removes:
+    1. The namer imports 4 internal files of the engine.
+    2. The engine writes `.antatlas/features.json`.
+    3. `buildMap` reads the feature file when the caller gives no named features.
+    4. 3 places read the files of the repo, each with its own check. `src/engine/typescript/entry.ts`
+       reads `package.json` with no check: a named pipe there stops the CLI.
+    5. The modules of a feature (S09) are only in the page.
+    6. Only the page checks the map with `CodeMapSchema`.
+  - The rules of the map:
+    - `buildMap(target, named)` gets the named features as an argument. It reads no file.
+    - `buildMap` gives `CodeMapSchema.parse(map)`.
+    - `src/engine/language.ts` tells the format of `CodeFunction.name`. The `function` field of
+      an entry in the feature file matches it.
+  - `tests/architecture.test.ts` reads the imports of `src/` and fails when an import breaks a rule.
+  - Not in S11: a DI container, interfaces around the TypeScript API, a split of `TreeNode`, a
+    monorepo. No second case exists for them.
+  - The behaviour does not change: `/api/map`, the page and the `name` command stay the same.
+- Done when: `/api/map` of `cc_api` gives the same JSON as before S11 (an empty diff); the map of
+  this repo shows the new folders; the page highlights a feature as before; an import of
+  `../engine/features.ts` in `src/namer/` makes `tests/architecture.test.ts` fail;
+  `scripts/gate.sh` passes.
+- Result: two new modules. `src/repo/` is the only code that reads the files of the analysed repo.
+  The adapter reads `package.json` only when it is a regular file inside the repo: before S11, a
+  named pipe stopped the CLI, and a link to a file outside the repo selected the entry. `src/map/`
+  has `nodeOfEntry`, `highlightOf` and `modulesOf`. Other modules use the engine through
+  `src/engine/index.ts`. `buildMap` gets the named features and gives `CodeMapSchema.parse(map)`.
+  `tests/architecture.test.ts` checks the imports of the 33 files of `src/`. `/api/map` of `cc_api`
+  has the same content as before S11. The keys of a node now come in the order of the schema. The
+  page shows `5 modules` for `Log in with email and password`, as in S09. 21 new tests; 156 tests.
+  Commit `stage(S11): Architecture: module boundaries and their check`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -375,6 +436,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   nodes below the feature and of the shared code that it runs — the map has no other unit, and this
   does not depend on the language. The path from the entry point does not count: it calls the
   feature. Revisit for a language whose module is a folder (a Go package).
+- **S11** — the modules `shared`, `map`, `repo`, `engine`, `namer`, `server`, `web` and the
+  direction of their imports (see S11 → Details) — the namer imported 4 internal files of the
+  engine, and 3 places read the repo, each with its own check. Accepted by the owner.
+- **S11** — `tests/architecture.test.ts` checks the import rules — a rule that only a document
+  tells breaks with no sign.
+- **S11** — `buildMap` gets the named features as an argument and gives `CodeMapSchema.parse(map)`
+  — the engine reads no file, and the module that makes the map guarantees its invariants.
+- **S11** — `src/map/` gets a rule only when two or more modules use it — no abstraction without a
+  second case.
 
 ## Later
 
@@ -397,3 +467,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   Now the user removes the entries from the feature file.
 - The search for a feature finds the names and the node names only. Let it find a word of the
   description too.
+- The installation of antatlas-visualizer and the place of its data. The owner removed this stage
+  on 2026-11-27, before it started; the S11 of the table is a different stage. Two facts from a
+  test run: Node 26 does not strip the types of a file below `node_modules`, and `tsc` with
+  `rewriteRelativeImportExtensions` makes the JavaScript.
+- The namer gives the model the files of a group without the shared code that the group runs.
+  After S11, `src/map/` has that code. Let the namer use it.
+- `/api/map` does not give the modules of a feature to the AI agent. After S11, `src/map/` can
+  count them for the agent too.

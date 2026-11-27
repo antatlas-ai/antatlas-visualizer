@@ -1,8 +1,9 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { findJavaScriptEntry, findTypeScriptEntry } from '../src/engine/typescript/entry.ts';
+import { findJavaScriptEntry, findTypeScriptEntry } from '../src/engine/languages/typescript/entry.ts';
 
 const repos: string[] = [];
 
@@ -77,6 +78,20 @@ describe('findTypeScriptEntry', () => {
 
   it('ignores a package.json that is not valid JSON', () => {
     expect(findTypeScriptEntry(repo({ 'package.json': '{ not json', 'index.ts': null }))).toBe('index.ts');
+  });
+
+  it('ignores a package.json that is a symbolic link to a file outside the repo', () => {
+    const outside = repo({ 'package.json': { main: 'app.ts' } });
+    const root = repo({ 'app.ts': null, 'index.ts': null });
+    symlinkSync(join(outside, 'package.json'), join(root, 'package.json'));
+    expect(findTypeScriptEntry(root)).toBe('index.ts');
+  });
+
+  // A read of a named pipe waits for a writer: the CLI stops at the start.
+  it('ignores a package.json that is a named pipe', () => {
+    const root = repo({ 'index.ts': null });
+    execFileSync('mkfifo', [join(root, 'package.json')]);
+    expect(findTypeScriptEntry(root)).toBe('index.ts');
   });
 });
 

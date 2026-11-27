@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFeatureFile, updateFeatureFile } from '../src/engine/feature-file.ts';
+import { readFeatureFile, updateFeatureFile } from '../src/repo/feature-file.ts';
 import type { NamedFeature } from '../src/shared/feature-file.ts';
 
 // A known name of the temporary file: a test puts a symbolic link at that path.

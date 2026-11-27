@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { highlightOf, modulesOf } from '../map/feature-branch.ts';
 import type { TreeNode } from '../shared/map.ts';
 import { FeaturePanel } from './features/map/FeaturePanel.tsx';
 import { FeatureSearch } from './features/map/FeatureSearch.tsx';
 import { type FitRequest, MapView } from './features/map/MapView.tsx';
 import { fetchMap } from './lib/api.ts';
 import { allBranches, featureBranches, pathsTo, toggle, visibleTree, without } from './lib/collapse.ts';
-import { type FeatureItem, highlightOf, listFeatures, modulesOf } from './lib/features.ts';
+import { type FeatureItem, listFeatures } from './lib/features.ts';
 import { fitZoom, layoutTree, READABLE_ZOOM, type TreeLayout } from './lib/layout.ts';
 
 type State =

@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildMap, type Target } from '../engine/build-map.ts';
-import { updateFeatureFile } from '../engine/feature-file.ts';
-import { isFileInRepo } from '../engine/repo-path.ts';
+import { buildMap, type Target } from '../engine/index.ts';
+import { readFeatureFile, updateFeatureFile } from '../repo/feature-file.ts';
+import { readRepoFile } from '../repo/repo-path.ts';
 import { FEATURE_FILE } from '../shared/feature-file.ts';
 import { ClaudeCode } from './claude-code.ts';
 import { longSentences, MAX_SENTENCE_WORDS } from './description-check.ts';
@@ -21,16 +20,9 @@ export interface Output {
  * when a request failed.
  */
 export async function runNamer(target: Target, output: Output, llm: Llm = new ClaudeCode()): Promise<number> {
-  const map = await buildMap(target);
-  const readFile = (file: string): string | undefined => {
-    if (!isFileInRepo(target.repoPath, file)) return undefined;
-    try {
-      return readFileSync(join(target.repoPath, file), 'utf8');
-    } catch {
-      // For example, no permission to read the file: the request goes without it.
-      return undefined;
-    }
-  };
+  const map = await buildMap(target, readFeatureFile(target.repoPath));
+  // A file that cannot be read (for example, no permission) gives `undefined`: the request goes without it.
+  const readFile = (file: string): string | undefined => readRepoFile(target.repoPath, file);
   const groups = groupsToName(map.root).length;
   if (groups === 0) {
     output.info('antatlas-viz: all of the features have a name and a description in the feature file. Nothing to do.');

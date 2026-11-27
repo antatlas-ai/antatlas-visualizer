@@ -1,4 +1,4 @@
-import type { Language } from './language.ts';
+import type { Language } from '../language.ts';
 import { openTypeScriptGraph } from './typescript/calls.ts';
 import { findJavaScriptEntry, findTypeScriptEntry, isJavaScriptFile, isTypeScriptFile } from './typescript/entry.ts';
 

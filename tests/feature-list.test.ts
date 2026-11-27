@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { highlightOf, modulesOf } from '../src/map/feature-branch.ts';
 import type { TreeNode } from '../src/shared/map.ts';
-import { featureLabel, filterFeatures, highlightOf, listFeatures, modulesOf } from '../src/web/lib/features.ts';
+import { featureLabel, filterFeatures, listFeatures } from '../src/web/lib/features.ts';
 
 const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
   id,

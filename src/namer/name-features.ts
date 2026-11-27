@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { nodeOfEntry } from '../engine/features.ts';
+import { nodeOfEntry } from '../map/feature-entry.ts';
 import type { NamedFeature } from '../shared/feature-file.ts';
 import type { CodeMap, TreeNode } from '../shared/map.ts';
 import { MAX_SENTENCE_WORDS } from './description-check.ts';

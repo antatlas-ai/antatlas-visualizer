@@ -22,13 +22,22 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 - `bin/antatlas-viz.ts` — the CLI: `--repo`, `--entry` (from the repo root), `--port`; selects the
   language and the entry file, then starts the server. The command `name` runs the namer instead.
 - `src/server/` — Hono: `app.ts` (routes: `GET /api/map`, the static page), `main.ts` (binds
-  127.0.0.1, builds the map for each request), `host-guard.ts` (refuses a Host that is not local).
+  127.0.0.1, reads the feature file and builds the map for each request), `host-guard.ts` (refuses
+  a Host that is not local).
 - `src/engine/` — the core engine: the tree of calls from the entry point down to the deepest
-  function. `language.ts` (the contract of a language), `languages.ts` (the list of languages),
-  `call-tree.ts` (the walk), `features.ts` (finds the features in the tree, for each language),
-  `feature-file.ts` (reads and writes `.antatlas/features.json` of the repo), `build-map.ts` (selects the
-  language and the entry, builds the map), `typescript/` (the adapter on the checker of `typescript/unstable/sync`; it reads TypeScript and
-  JavaScript). The languages now: `typescript`, `javascript`.
+  function. Other modules use only `index.ts` (`findTarget`, `buildMap`). `target.ts` (selects the
+  language and the entry), `build-map.ts` (the steps: the call graph → the walk → the features →
+  `CodeMapSchema.parse`; the caller gives the named features), `language.ts` (the contract of a
+  language), `call-tree.ts` (the walk), `features.ts` (finds the features in the tree, for each
+  language), `languages/index.ts` (the list of languages), `languages/typescript/` (the adapter on
+  the checker of `typescript/unstable/sync`; it reads TypeScript and JavaScript). The languages
+  now: `typescript`, `javascript`.
+- `src/map/` — pure rules on the map that two or more modules use; no `node:` modules, so the page
+  uses them too. `feature-entry.ts` (`nodeOfEntry`: the node of an entry of the feature file),
+  `feature-branch.ts` (the branch of a feature and the modules that it touches).
+- `src/repo/` — the only code that reads and writes the files of the analysed repo. `repo-path.ts`
+  (`isFileInRepo`, `readRepoFile`: only a regular file that is really inside the repo),
+  `feature-file.ts` (reads and writes `.antatlas/features.json` of the repo).
 - `src/namer/` — gives correct names to the guessed features, and a description to each feature
   without one, with a language model. `llm.ts` (the small `Llm` interface; tests use a fake),
   `claude-code.ts` (the adapter on `claude -p`: the login of Claude Code, no API key),
@@ -41,8 +50,8 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   `feature`), shared by the server, the page and the AI agent. `src/shared/feature-file.ts` — the
   `zod` contract of `.antatlas/features.json`: a person or an AI agent gives names to features.
 - `src/web/` — the page: React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes
-  the layout (`lib/layout.ts`). `lib/features.ts` (the feature list, the highlight of a feature
-  and the modules that it touches), `lib/collapse.ts` (the visible tree when the user collapses
+  the layout (`lib/layout.ts`). `lib/features.ts` (the feature list and its search),
+  `lib/collapse.ts` (the visible tree when the user collapses
   branches),
   `features/map/FeatureSearch.tsx` (the search field with the dropdown list),
   `features/map/FeaturePanel.tsx` (the name, the description and the modules of the selected
@@ -61,8 +70,12 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   with the `.ts` extension.
 - The server binds 127.0.0.1 only, and every route goes through the Host guard.
 - Validate every boundary with the `zod` schema in `src/shared/`.
-- To add a language: write an adapter in `src/engine/<language>/` that implements `Language`, and
-  add it to `src/engine/languages.ts`. Do not change the walk, the schema or the page for it.
+- To add a language: write an adapter in `src/engine/languages/<language>/` that implements
+  `Language`, and add it to `src/engine/languages/index.ts`. The adapter imports only
+  `src/engine/language.ts` and `src/repo/`. Do not change the walk, the schema or the page for it.
+- Module boundaries: `tests/architecture.test.ts` holds the import rules of each folder of `src/`
+  (`docs/PLAN.md` → S11). A new folder of `src/` needs a rule there. Put a rule into `src/map/`
+  only when two or more modules use it.
 - `typescript` is pinned (the engine uses its unstable API). Change it only when
   `tests/typescript-calls.test.ts` passes.
 - Design: SOLID at solo scale — one responsibility for each module; external services, the clock

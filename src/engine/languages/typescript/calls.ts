@@ -1,8 +1,8 @@
 import { basename, extname, isAbsolute, join, relative } from 'node:path';
 import { InternalSymbolName, type Node, type SourceFile, SyntaxKind } from 'typescript/unstable/ast';
 import { API, type Project, SymbolFlags, type Symbol as TsSymbol } from 'typescript/unstable/sync';
-import type { CallGraph, CodeFunction } from '../language.ts';
-import { toRepoPath } from '../repo-path.ts';
+import { toRepoPath } from '../../../repo/repo-path.ts';
+import type { CallGraph, CodeFunction } from '../../language.ts';
 import { isCodeFile } from './entry.ts';
 
 // The call graph of a TypeScript or JavaScript repo, from the checker of TypeScript 7

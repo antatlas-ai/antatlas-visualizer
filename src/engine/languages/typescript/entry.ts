@@ -1,6 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { isFileInRepo, toRepoPath } from '../repo-path.ts';
+import { isFileInRepo, readRepoFile, toRepoPath } from '../../../repo/repo-path.ts';
 
 // The TypeScript checker reads TypeScript and JavaScript. Each one is a separate language in the
 // list, so that a repo shows its true language.
@@ -47,11 +45,11 @@ function entryFinder(
 }
 
 function packageEntries(repoPath: string): string[] {
-  const file = join(repoPath, 'package.json');
-  if (!existsSync(file)) return [];
+  const text = readRepoFile(repoPath, 'package.json');
+  if (text === undefined) return [];
   let manifest: unknown;
   try {
-    manifest = JSON.parse(readFileSync(file, 'utf8'));
+    manifest = JSON.parse(text);
   } catch {
     return [];
   }

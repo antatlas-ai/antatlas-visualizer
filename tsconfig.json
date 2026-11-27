@@ -1,5 +1,6 @@
 {
-  // Node side: the CLI, the server, the engine, the shared map contract, tests and tool configs.
+  // Node side: the CLI, the server, the engine, the map rules, the repo access, the namer, the
+  // shared map contract, tests and tool configs.
   // Node 26 runs these .ts files directly (type stripping), so there is no build step for them.
   "compilerOptions": {
     "target": "esnext",
@@ -19,6 +20,8 @@
     "bin",
     "src/server",
     "src/engine",
+    "src/map",
+    "src/repo",
     "src/namer",
     "src/shared",
     "tests",

@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildMap, findTarget } from '../src/engine/build-map.ts';
+import { buildMap, findTarget } from '../src/engine/index.ts';
+import { readFeatureFile } from '../src/repo/feature-file.ts';
 import { CodeMapSchema } from '../src/shared/map.ts';
 import { renderTree } from './support/render-tree.ts';
 
@@ -11,7 +12,7 @@ const THIS_REPO = fileURLToPath(new URL('..', import.meta.url));
 // These tests start the TypeScript 7 checker, a separate process.
 describe('the TypeScript engine on tests/fixtures/sample-app', () => {
   it('builds the call tree from the entry file down to the deepest function', async () => {
-    const map = await buildMap(findTarget(SAMPLE_APP));
+    const map = await buildMap(findTarget(SAMPLE_APP), readFeatureFile(SAMPLE_APP));
     expect(map).toMatchObject({ repo: 'sample-app', language: 'typescript', entry: 'src/index.ts' });
     expect(renderTree(map.root)).toEqual([
       'src/index.ts file src/index.ts:1',
@@ -34,14 +35,14 @@ describe('the TypeScript engine on tests/fixtures/sample-app', () => {
   });
 
   it('gives a map that passes the schema', async () => {
-    const map = await buildMap(findTarget(SAMPLE_APP));
+    const map = await buildMap(findTarget(SAMPLE_APP), readFeatureFile(SAMPLE_APP));
     expect(CodeMapSchema.safeParse(map).success).toBe(true);
   });
 });
 
 describe('the TypeScript engine on tests/fixtures/ts-cases', () => {
   it('follows static class code, inherited constructors and string keys, and skips imports of types only', async () => {
-    const map = await buildMap(findTarget(TS_CASES));
+    const map = await buildMap(findTarget(TS_CASES), readFeatureFile(TS_CASES));
     expect(renderTree(map.root)).toEqual([
       'src/index.ts file src/index.ts:1',
       // `import { type Settings }` does not load settings.ts, so its top-level `audit` call is not here.
@@ -60,7 +61,7 @@ describe('the TypeScript engine on tests/fixtures/ts-cases', () => {
 
 describe('the TypeScript engine on this repo', () => {
   it('starts at bin/antatlas-viz.ts and finds the server below it', async () => {
-    const map = await buildMap(findTarget(THIS_REPO));
+    const map = await buildMap(findTarget(THIS_REPO), readFeatureFile(THIS_REPO));
     expect(map.entry).toBe('bin/antatlas-viz.ts');
     const names = renderTree(map.root).map((line) => line.trim().split(' ')[0]);
     expect(names).toEqual(expect.arrayContaining(['startServer', 'createApp', 'hostGuard', 'buildMap']));

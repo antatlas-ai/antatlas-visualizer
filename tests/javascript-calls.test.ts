@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildMap, findTarget } from '../src/engine/build-map.ts';
+import { buildMap, findTarget } from '../src/engine/index.ts';
+import { readFeatureFile } from '../src/repo/feature-file.ts';
 import { CodeMapSchema } from '../src/shared/map.ts';
 import { renderTree } from './support/render-tree.ts';
 
@@ -9,7 +10,7 @@ const SAMPLE_JS = fileURLToPath(new URL('./fixtures/sample-js', import.meta.url)
 // These tests start the TypeScript 7 checker, a separate process. It reads JavaScript too.
 describe('the JavaScript engine on tests/fixtures/sample-js (CommonJS, an Express shape)', () => {
   it('follows require, routes, controllers and services down to the deepest function', async () => {
-    const map = await buildMap(findTarget(SAMPLE_JS));
+    const map = await buildMap(findTarget(SAMPLE_JS), readFeatureFile(SAMPLE_JS));
     expect(map).toMatchObject({ repo: 'sample-js', language: 'javascript', entry: 'index.js' });
     expect(renderTree(map.root)).toEqual([
       'index.js file index.js:1',

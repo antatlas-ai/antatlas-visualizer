@@ -3,7 +3,7 @@ import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { EngineError, findTarget, type Target } from '../src/engine/build-map.ts';
+import { EngineError, findTarget, type Target } from '../src/engine/index.ts';
 import { runNamer } from '../src/namer/main.ts';
 import { startServer } from '../src/server/main.ts';
 
