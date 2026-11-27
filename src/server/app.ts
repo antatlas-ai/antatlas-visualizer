@@ -1,6 +1,6 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
-import type { CodeMap } from '../shared/map.ts';
+import type { CodeMap } from '../map/code-map.ts';
 import { hostGuard } from './host-guard.ts';
 
 export interface AppDependencies {

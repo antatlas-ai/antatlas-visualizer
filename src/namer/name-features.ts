@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { findNamedFeatureNode } from '../map/named-feature-node.ts';
-import type { NamedFeature } from '../shared/feature-file.ts';
-import type { CodeMap, TreeNode } from '../shared/map.ts';
+import type { NamedFeature } from '../knowledge/feature-file-schema.ts';
+import { findNamedFeatureNode } from '../knowledge/named-feature-node.ts';
+import type { CodeMap, TreeNode } from '../map/code-map.ts';
 import { MAX_SENTENCE_WORDS } from './description-check.ts';
 import {
   type FeatureGroup,

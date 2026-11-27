@@ -1,5 +1,5 @@
-import type { TreeNode } from '../shared/map.ts';
-import type { CallGraph, CodeFunction } from './language.ts';
+import type { CallGraph, CodeFunction } from '../call-graph/language.ts';
+import type { TreeNode } from '../map/code-map.ts';
 
 // Builds the tree of the code workflow: from the root of the graph down to the deepest function.
 // The engine expands each function one time. Other nodes of the same function get a mark:

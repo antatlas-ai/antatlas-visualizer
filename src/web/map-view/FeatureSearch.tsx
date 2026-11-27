@@ -1,5 +1,5 @@
 import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react';
-import { type FeatureListItem, filterFeatures, formatFeaturePath } from '../../lib/feature-list.ts';
+import { type FeatureListItem, filterFeatures, formatFeaturePath } from './feature-list.ts';
 
 interface Props {
   features: readonly FeatureListItem[];

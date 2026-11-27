@@ -1,9 +1,9 @@
 import { basename } from 'node:path';
-import type { NamedFeature } from '../shared/feature-file.ts';
-import { type CodeMap, CodeMapSchema } from '../shared/map.ts';
-import { addFeatures } from './add-features.ts';
-import { walkCallTree } from './call-tree.ts';
-import type { Target } from './target.ts';
+import type { Target } from '../call-graph/find-target.ts';
+import { walkCallTree } from '../call-tree/walk-call-tree.ts';
+import { addFeatures } from '../features/add-features.ts';
+import type { NamedFeature } from '../knowledge/feature-file-schema.ts';
+import { type CodeMap, CodeMapSchema } from '../map/code-map.ts';
 
 // The steps that build the map: the call graph of the language → the tree of the calls → the
 // guessed features → the named features → the check of the contract. Only the call graph reads the

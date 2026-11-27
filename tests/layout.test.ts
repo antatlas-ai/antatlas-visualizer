@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { TreeNode } from '../src/shared/map.ts';
-import { layoutTree } from '../src/web/lib/layout.ts';
+import type { TreeNode } from '../src/map/code-map.ts';
+import { layoutTree } from '../src/web/map-view/layout.ts';
 
 const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
   id,

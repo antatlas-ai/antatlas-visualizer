@@ -1,5 +1,5 @@
-import type { NamedFeature } from '../shared/feature-file.ts';
-import type { TreeNode } from '../shared/map.ts';
+import type { TreeNode } from '../map/code-map.ts';
+import type { NamedFeature } from './feature-file-schema.ts';
 
 /**
  * The node that an entry of the feature file points to: the first one in the order of the tree.

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { addFeatures } from '../src/engine/add-features.ts';
+import { addFeatures } from '../src/features/add-features.ts';
+import type { NamedFeature } from '../src/knowledge/feature-file-schema.ts';
+import type { CodeMap, TreeNode, TreeNodeFeature } from '../src/map/code-map.ts';
 import { findLongSentences } from '../src/namer/description-check.ts';
 import { findFeatureGroups, findFeaturePaths, formatGroupOutline } from '../src/namer/feature-groups.ts';
 import type { Llm, LlmRequest } from '../src/namer/llm.ts';
@@ -10,8 +12,6 @@ import {
   MAX_CODE_CHARACTERS,
   nameFeatures,
 } from '../src/namer/name-features.ts';
-import type { NamedFeature } from '../src/shared/feature-file.ts';
-import type { CodeMap, TreeNode, TreeNodeFeature } from '../src/shared/map.ts';
 
 let count = 0;
 function node(

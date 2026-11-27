@@ -1,8 +1,8 @@
 import { join } from 'node:path';
 import { buildMap, type Target } from '../engine/index.ts';
-import { readFeatureFile, updateFeatureFile } from '../repo/feature-file.ts';
+import { readFeatureFile, updateFeatureFile } from '../knowledge/feature-file.ts';
+import { FEATURE_FILE_PATH } from '../knowledge/feature-file-schema.ts';
 import { readRepoFile } from '../repo/repo-path.ts';
-import { FEATURE_FILE_PATH } from '../shared/feature-file.ts';
 import { ClaudeCodeLlm } from './claude-code.ts';
 import { findLongSentences, MAX_SENTENCE_WORDS } from './description-check.ts';
 import type { Llm } from './llm.ts';

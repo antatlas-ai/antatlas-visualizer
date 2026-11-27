@@ -19,27 +19,39 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 
 ## Structure
 
+One folder of `src/` for each large abstraction, in the order of the steps of the map
+(`docs/PLAN.md` → S14): ① the call graph → ② the call tree → ③ the features (+ ④ the knowledge) →
+the map. ⑤ the namer and ⑥ the views use the map.
+
 - `bin/antatlas-viz.ts` — the CLI: `--repo`, `--entry` (from the repo root), `--port`; selects the
   language and the entry file, then starts the server. The command `name` runs the namer instead.
-- `src/server/` — Hono: `app.ts` (routes: `GET /api/map`, the static page), `main.ts` (binds
-  127.0.0.1, reads the feature file and builds the map for each request), `host-guard.ts` (refuses
-  a Host that is not local).
-- `src/engine/` — the core engine: the tree of calls from the entry point down to the deepest
-  function. Other modules use only `index.ts` (`findTarget`, `buildMap`). `target.ts` (selects the
-  language and the entry), `build-map.ts` (the steps: the call graph → the walk → the features →
-  `CodeMapSchema.parse`; the caller gives the named features), `language.ts` (the contract of a
-  language), `call-tree.ts` (the walk), `add-features.ts` (finds the features in the tree, for each
-  language; a feature on the load of a module gets its parts), `languages/index.ts` (the list of languages), `languages/typescript/` (the adapter on
-  the checker of `typescript/unstable/sync`; it reads TypeScript and JavaScript: `call-graph.ts`,
-  `entry-file.ts`). The languages now: `typescript`, `javascript`.
-- `src/map/` — pure rules on the map that two or more modules use; no `node:` modules, so the page
-  uses them too. `named-feature-node.ts` (`findNamedFeatureNode`: the node of an entry of the
-  feature file), `feature-branch.ts` (`findFeatureBranch`, `listFeatureModules`: the branch of a
-  feature and the modules that it touches).
+- `src/map/` — the contract of the map. `code-map.ts`: the `zod` schema (a nested tree; a node can
+  be the top of a `feature`; `feature.parts` are the sibling nodes of the feature: the calls of the
+  parent into the module that the feature node loads). The server, the page and the AI agent read it.
 - `src/repo/` — the only code that reads and writes the files of the analysed repo. `repo-path.ts`
-  (`isFileInRepo`, `readRepoFile`: only a regular file that is really inside the repo),
-  `feature-file.ts` (reads and writes `.antatlas/features.json` of the repo).
-- `src/namer/` — gives correct names to the guessed features, and a description to each feature
+  (`isFileInRepo`, `readRepoFile`, `writeRepoFile`: only a regular file that is really inside the
+  repo; a write replaces the file in one step).
+- `src/call-graph/` — ① the repo and its language give the functions and their calls.
+  `language.ts` (the contract of a language: `Language`, `CallGraph`, `CodeFunction`),
+  `find-target.ts` (selects the language and the entry file), `languages/index.ts` (the list of
+  languages), `languages/typescript/` (the adapter on the checker of `typescript/unstable/sync`; it
+  reads TypeScript and JavaScript: `call-graph.ts`, `entry-file.ts`). The languages now:
+  `typescript`, `javascript`.
+- `src/call-tree/` — ② `walk-call-tree.ts`: the tree of the calls from the entry point down to the
+  deepest function. It does not depend on the language.
+- `src/features/` — ③ the features over the tree; no `node:` modules, so the page uses them too.
+  `add-features.ts` (finds the features in the tree, for each language; a feature on the load of a
+  module gets its parts; an entry of the feature file wins), `feature-branch.ts`
+  (`findFeatureBranch`, `listFeatureModules`: the branch of a feature and the modules that it
+  touches).
+- `src/knowledge/` — ④ what a person, an AI agent or the namer tells about the code, and its anchor.
+  `feature-file-schema.ts` (the `zod` contract of `.antatlas/features.json`), `named-feature-node.ts`
+  (`findNamedFeatureNode`: the node of an entry of the feature file, by `file`, `function` and
+  `line`), `feature-file.ts` (reads and writes the feature file through `src/repo/`).
+- `src/engine/` — the steps of the map. Other modules use only `index.ts` (`findTarget`,
+  `buildMap`). `build-map.ts`: the call graph → the walk → the features → `CodeMapSchema.parse`;
+  the caller gives the named features.
+- `src/namer/` — ⑤ gives correct names to the guessed features, and a description to each feature
   without one, with a language model. `llm.ts` (the small `Llm` interface; tests use a fake),
   `claude-code.ts` (the adapter on `claude -p`: the login of Claude Code, no API key),
   `feature-groups.ts` (a feature at the top with the features of its branch, the outline of its
@@ -47,16 +59,14 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   the entries of the feature file), `description-check.ts` (finds a sentence of more than 25
   words: the descriptions are in ASD-STE100), `main.ts` (the `name` command). A name or a
   description that is in the feature file stays.
-- `src/shared/map.ts` — the `zod` map contract (a nested tree; a node can be the top of a
-  `feature`; `feature.parts` are the sibling nodes of the feature: the calls of the parent into the
-  module that the feature node loads), shared by the server, the page and the AI agent. `src/shared/feature-file.ts` — the
-  `zod` contract of `.antatlas/features.json`: a person or an AI agent gives names to features.
-- `src/web/` — the page: React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes
-  the layout (`lib/layout.ts`). `lib/fetch-map.ts` (`GET /api/map`), `lib/feature-list.ts` (the
-  feature list and its search), `lib/collapse.ts` (the visible tree when the user collapses
-  branches), `features/map/FeatureSearch.tsx` (the search field with the dropdown list),
-  `features/map/FeaturePanel.tsx` (the name, the description and the modules of the selected
-  feature).
+- `src/server/` — ⑥ Hono: `app.ts` (routes: `GET /api/map`, the static page), `main.ts` (binds
+  127.0.0.1, reads the feature file and builds the map for each request), `host-guard.ts` (refuses
+  a Host that is not local).
+- `src/web/` — ⑥ the page: React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`)
+  computes the layout. `map-view/`: `layout.ts`, `fetch-map.ts` (`GET /api/map`), `feature-list.ts`
+  (the feature list and its search), `collapse.ts` (the visible tree when the user collapses
+  branches), `MapView.tsx`, `FeatureSearch.tsx` (the search field with the dropdown list),
+  `FeaturePanel.tsx` (the name, the description and the modules of the selected feature).
 - `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` (TypeScript),
   `tests/fixtures/sample-js/` (CommonJS, an Express shape) and `tests/fixtures/ts-cases/` (edge cases:
   classes, string keys, imports of types only) are small repos for the engine tests; the root
@@ -70,13 +80,14 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   only erasable TypeScript syntax (no `enum`, no parameter properties) and import relative files
   with the `.ts` extension.
 - The server binds 127.0.0.1 only, and every route goes through the Host guard.
-- Validate every boundary with the `zod` schema in `src/shared/`.
-- To add a language: write an adapter in `src/engine/languages/<language>/` that implements
-  `Language`, and add it to `src/engine/languages/index.ts`. The adapter imports only
-  `src/engine/language.ts` and `src/repo/`. Do not change the walk, the schema or the page for it.
+- Validate every boundary with a `zod` schema: the map in `src/map/code-map.ts`, the feature file
+  in `src/knowledge/feature-file-schema.ts`.
+- To add a language: write an adapter in `src/call-graph/languages/<language>/` that implements
+  `Language`, and add it to `src/call-graph/languages/index.ts`. The adapter imports only
+  `src/call-graph/language.ts` and `src/repo/`. Do not change the walk, the schema or the page for it.
 - Module boundaries: `tests/architecture.test.ts` holds the import rules of each folder of `src/`
-  (`docs/PLAN.md` → S11). A new folder of `src/` needs a rule there. Put a rule into `src/map/`
-  only when two or more modules use it.
+  (`docs/PLAN.md` → S11, S14). A new folder of `src/` needs a rule there. A new file goes into the
+  folder of its abstraction; code that only one use case needs stays in that use case.
 - `typescript` is pinned (the engine uses its unstable API). Change it only when
   `tests/typescript-calls.test.ts` passes.
 - Names: a function starts with a verb (`findFeatureBranch`), a boolean is a question (`isBranch`,

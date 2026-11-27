@@ -1,4 +1,4 @@
-import { type CodeMap, CodeMapSchema } from '../../shared/map.ts';
+import { type CodeMap, CodeMapSchema } from '../../map/code-map.ts';
 
 export async function fetchMap(): Promise<CodeMap> {
   const response = await fetch('/api/map');

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { findJavaScriptEntryFile, findTypeScriptEntryFile } from '../src/engine/languages/typescript/entry-file.ts';
+import { findJavaScriptEntryFile, findTypeScriptEntryFile } from '../src/call-graph/languages/typescript/entry-file.ts';
 
 const repos: string[] = [];
 

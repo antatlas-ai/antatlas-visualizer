@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildMap, findTarget } from '../src/engine/index.ts';
-import { readFeatureFile } from '../src/repo/feature-file.ts';
-import { CodeMapSchema } from '../src/shared/map.ts';
+import { readFeatureFile } from '../src/knowledge/feature-file.ts';
+import { CodeMapSchema } from '../src/map/code-map.ts';
 import { renderTree } from './support/render-tree.ts';
 
 const SAMPLE_JS = fileURLToPath(new URL('./fixtures/sample-js', import.meta.url));

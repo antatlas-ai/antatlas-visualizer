@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { serve } from '@hono/node-server';
 import { buildMap, type Target } from '../engine/index.ts';
-import { readFeatureFile } from '../repo/feature-file.ts';
+import { readFeatureFile } from '../knowledge/feature-file.ts';
 import { createApp } from './app.ts';
 
 export interface ServerOptions {

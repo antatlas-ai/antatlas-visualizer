@@ -1,4 +1,4 @@
-import type { TreeNode, TreeNodeFeature } from '../shared/map.ts';
+import type { TreeNode, TreeNodeFeature } from '../map/code-map.ts';
 
 // A group is a feature at the top (no feature above it) with all of the features in its branch,
 // for example `user` with `login` and `logout`. The model names one group in one request, so the

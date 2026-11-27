@@ -1,5 +1,16 @@
-import { readFileSync, realpathSync, type Stats, statSync } from 'node:fs';
-import { isAbsolute, join, normalize, relative, sep } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import {
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  type Stats,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
 
 /** A path from the repo root, with `/` as the separator and no leading `./`. */
 export function toRepoPath(path: string): string {
@@ -25,6 +36,32 @@ export function readRepoFile(repoPath: string, file: string): string | undefined
     return readFileSync(join(repoPath, file), 'utf8');
   } catch {
     return undefined;
+  }
+}
+
+/**
+ * Writes `text` into `file` (from the repo root), and makes the folder of the file when the repo has
+ * none. The folder must be really inside the repo. A file that exists must be a regular file that is
+ * really inside the repo. The new file replaces the old one in one step: a stop in the middle of the
+ * write does not damage it.
+ */
+export function writeRepoFile(repoPath: string, file: string, text: string): void {
+  const folder = dirname(file);
+  mkdirSync(join(repoPath, folder), { recursive: true });
+  if (!isFolderInRepo(repoPath, folder)) throw new Error(`${folder} is not a folder inside the repo`);
+  const path = join(repoPath, file);
+  if (lstatSync(path, { throwIfNoEntry: false }) && !isFileInRepo(repoPath, file)) {
+    throw new Error(`${file} is not a regular file inside the repo`);
+  }
+  // The repo can have a symbolic link at a known path. The name of the temporary file is random, and
+  // the flag `wx` makes a new file: a file or a link at that path stops the write.
+  const temporaryPath = `${path}.${randomUUID()}.tmp`;
+  try {
+    writeFileSync(temporaryPath, text, { flag: 'wx' });
+    renameSync(temporaryPath, path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') rmSync(temporaryPath, { force: true });
+    throw error;
   }
 }
 

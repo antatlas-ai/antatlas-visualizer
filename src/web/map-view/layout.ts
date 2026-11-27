@@ -1,7 +1,7 @@
 import type { Edge, Node } from '@xyflow/react';
 import ElkModule from 'elkjs/lib/elk.bundled.js';
 import type { ELK } from 'elkjs/lib/elk-api.js';
-import type { TreeNode, TreeNodeFeature } from '../../shared/map.ts';
+import type { TreeNode, TreeNodeFeature } from '../../map/code-map.ts';
 
 /** Below this zoom, the text on a node is too small to read. */
 export const MIN_READABLE_ZOOM = 0.5;

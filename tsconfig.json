@@ -1,6 +1,6 @@
 {
-  // Node side: the CLI, the server, the engine, the map rules, the repo access, the namer, the
-  // shared map contract, tests and tool configs.
+  // Node side: the CLI, the map contract, the repo access, the call graph, the call tree, the
+  // features, the knowledge, the engine, the namer, the server, tests and tool configs.
   // Node 26 runs these .ts files directly (type stripping), so there is no build step for them.
   "compilerOptions": {
     "target": "esnext",
@@ -18,12 +18,15 @@
   },
   "include": [
     "bin",
-    "src/server",
-    "src/engine",
     "src/map",
     "src/repo",
+    "src/call-graph",
+    "src/call-tree",
+    "src/features",
+    "src/knowledge",
+    "src/engine",
     "src/namer",
-    "src/shared",
+    "src/server",
     "tests",
     "vite.config.ts",
     "vitest.config.ts"

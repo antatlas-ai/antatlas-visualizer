@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import type { Language } from '../src/call-graph/language.ts';
 import { EngineError, findTarget } from '../src/engine/index.ts';
-import type { Language } from '../src/engine/language.ts';
 
 const SAMPLE_APP = fileURLToPath(new URL('./fixtures/sample-app', import.meta.url));
 const SAMPLE_JS = fileURLToPath(new URL('./fixtures/sample-js', import.meta.url));

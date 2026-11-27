@@ -1,6 +1,6 @@
-import { findNamedFeatureNode } from '../map/named-feature-node.ts';
-import type { NamedFeature } from '../shared/feature-file.ts';
-import type { TreeNode } from '../shared/map.ts';
+import type { NamedFeature } from '../knowledge/feature-file-schema.ts';
+import { findNamedFeatureNode } from '../knowledge/named-feature-node.ts';
+import type { TreeNode } from '../map/code-map.ts';
 
 // Finds the features in the tree. It uses only the `name` and the `file` of the nodes, thus it
 // works for each language.

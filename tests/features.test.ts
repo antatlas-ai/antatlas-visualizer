@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { addFeatures, splitNameIntoWords } from '../src/engine/add-features.ts';
-import type { TreeNode } from '../src/shared/map.ts';
+import { addFeatures, splitNameIntoWords } from '../src/features/add-features.ts';
+import type { TreeNode } from '../src/map/code-map.ts';
 
 let count = 0;
 const node = (name: string, extra: Partial<TreeNode> = {}): TreeNode => ({

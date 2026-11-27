@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { walkCallTree } from '../src/engine/call-tree.ts';
-import type { CallGraph, CodeFunction } from '../src/engine/language.ts';
+import type { CallGraph, CodeFunction } from '../src/call-graph/language.ts';
+import { walkCallTree } from '../src/call-tree/walk-call-tree.ts';
 import { renderTree } from './support/render-tree.ts';
 
 // A name that ends with `.ts` is a file (the load of a module); other names are functions.

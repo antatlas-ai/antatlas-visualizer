@@ -1,4 +1,4 @@
-import { type FeatureListItem, formatFeaturePath } from '../../lib/feature-list.ts';
+import { type FeatureListItem, formatFeaturePath } from './feature-list.ts';
 
 interface Props {
   feature: FeatureListItem;

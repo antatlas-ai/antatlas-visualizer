@@ -1,9 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { findFeatureBranch, listFeatureModules } from '../map/feature-branch.ts';
-import type { TreeNode } from '../shared/map.ts';
-import { FeaturePanel } from './features/map/FeaturePanel.tsx';
-import { FeatureSearch } from './features/map/FeatureSearch.tsx';
-import { type FitRequest, MapView } from './features/map/MapView.tsx';
+import { findFeatureBranch, listFeatureModules } from '../features/feature-branch.ts';
+import type { TreeNode } from '../map/code-map.ts';
 import {
   buildVisibleTree,
   findBranchesBelowRoot,
@@ -11,10 +8,13 @@ import {
   findPathsTo,
   removeIds,
   toggleId,
-} from './lib/collapse.ts';
-import { type FeatureListItem, listFeatures } from './lib/feature-list.ts';
-import { fetchMap } from './lib/fetch-map.ts';
-import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './lib/layout.ts';
+} from './map-view/collapse.ts';
+import { FeaturePanel } from './map-view/FeaturePanel.tsx';
+import { FeatureSearch } from './map-view/FeatureSearch.tsx';
+import { type FeatureListItem, listFeatures } from './map-view/feature-list.ts';
+import { fetchMap } from './map-view/fetch-map.ts';
+import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout.ts';
+import { type FitRequest, MapView } from './map-view/MapView.tsx';
 
 type PageState =
   | { kind: 'loading' }

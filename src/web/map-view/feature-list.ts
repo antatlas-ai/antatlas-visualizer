@@ -1,4 +1,4 @@
-import type { FeatureSource, TreeNode } from '../../shared/map.ts';
+import type { FeatureSource, TreeNode } from '../../map/code-map.ts';
 
 /** One line of the feature list. */
 export interface FeatureListItem {

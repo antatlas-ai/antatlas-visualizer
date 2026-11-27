@@ -39,6 +39,13 @@ The owner's plan. The owner gives the details of each stage when it starts.
 
 > «нет, давай подумаем какое лучшее решение должно быть и имплементируем его»
 
+> «теперь давай подумаем какие абстракции (самые большие ) мы можем выделить у antatlas-visualizer»
+
+> «а с теперь покажи структуру папок, затем проанализируй ее детально и пойми как их разместить
+> чтобы абстракции четко ложились и отрисовывались на схеме»
+
+> «давай, пиши и бери в прогресс»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -54,6 +61,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S11 | Architecture: module boundaries and their check | Claude proposes | done |
 | S12 | Names: each name of the code tells what the code does | — | done |
 | S13 | Features: the branch of a feature holds the code of the feature | Claude proposes | done |
+| S14 | Folders: one folder for each large abstraction of the map | Claude proposes | done |
+| S15 | Features: a separate layer of the map, next to the tree | Claude proposes | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -114,6 +123,20 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S12: the engine finds the features from the names of the code. Thus the names of this repo
   change its own map. Compare `/api/map` of `cc_api` before and after: its code does not change,
   thus its JSON must stay the same.
+- S14: 5 of the 15 entries of `.antatlas/features.json` of this repo name files that S14 moves
+  (`engine/language.ts` 2 times, `engine/target.ts`, `repo/feature-file.ts` 2 times). Change
+  their `file` in S14. Else the map loses these names. Git ignores `.antatlas/`: the change is on
+  the disk only.
+- S14 changes the meaning of `src/map/`: before, the pure rules that two modules use; after, the
+  contract of the map. The S11 lines stay as the record of their stage.
+- S14: `src/call-tree/` and `src/repo/` hold one file each. The rule «no folder for one file»
+  does not apply here: each folder is a module of `tests/architecture.test.ts`, and the owner
+  wants one folder for each abstraction.
+- S14 does not change three limits of the engine (all in `## Later`): the code of a library is in
+  the branch of its first caller, a call through an interface is a leaf, and the page is not on
+  the map. Thus `call-graph/` and the page stay almost invisible on the map of this repo.
+- S15 changes the fields of `/api/map`. S12 calls them the data of the users and the contract of
+  the AI agent.
 
 ## Stages
 
@@ -372,6 +395,59 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   the same 39 838 bytes as before S13. 18 new tests; 175 tests. Commit
   `stage(S13): Features: the branch of a feature holds the code of the feature`.
 
+### S14 — Folders: one folder for each large abstraction of the map
+
+- Details — the proposal of Claude. The owner accepted it on 2026-11-27 («давай, пиши и бери в
+  прогресс»).
+  - The large abstractions: ① the call graph (the repo and its language give the functions and
+    their calls), ② the call tree (the walk from the entry), ③ the features over the tree, ④ the
+    knowledge about the code and its anchor (`file`, `function`, `line`), ⑤ the enricher (the
+    namer), ⑥ the code map and its views (the server, the page).
+  - The problem: the folders tell the technical role (`shared`, `map`, `repo`, `lib`), not the
+    abstraction. The code of a feature is in 5 folders. `src/engine/` holds ①, ② and ③. On the map
+    of this repo, the 4 steps of `buildMap` all show `src/engine/…`.
+  - The folders, in the order of the steps of the map:
+
+    | Folder | Abstraction | It holds | It imports only |
+    |---|---|---|---|
+    | `src/map/` | ⑥ the contract | `code-map.ts` (was `shared/map.ts`) | `zod` |
+    | `src/repo/` | the boundary of the files of the repo | `repo-path.ts`, now also the write | `node:` |
+    | `src/call-graph/` | ① | `language.ts`, `find-target.ts`, `languages/` (were in `engine/`) | `map`, `repo` |
+    | `src/call-tree/` | ② | `walk-call-tree.ts` (was `engine/call-tree.ts`) | `map`, `call-graph/language.ts` |
+    | `src/features/` | ③ | `add-features.ts`, `feature-branch.ts` | `map`, the pure files of `knowledge/` |
+    | `src/knowledge/` | ④ | `feature-file-schema.ts`, `named-feature-node.ts`, `feature-file.ts` | `map`, `repo`, `zod` |
+    | `src/engine/` | the steps ① → ② → ③ (+ ④) → ⑥ | `build-map.ts`, `index.ts` | the folders above |
+    | `src/namer/` | ⑤ | no change | `engine/index.ts`, `features`, `knowledge`, `map`, `repo` |
+    | `src/server/` | ⑥ a view | no change | `engine/index.ts`, `features`, `knowledge`, `map`, `repo` |
+    | `src/web/` | ⑥ a view | `map-view/` (was `lib/` and `features/map/`) | `map`, `features` |
+
+  - `src/repo/` gets the write of a file (`writeRepoFile`). Then `knowledge/feature-file.ts` uses
+    no `node:` module, and `src/repo/` stays the only code that reads and writes the files of the
+    repo.
+  - The page folder is `map-view/`, not `features/map/` (`## Later`): the word «features» is then
+    only the folder of ③.
+  - `tests/architecture.test.ts` gets the new rules. The tests change their import lines only.
+  - `.antatlas/features.json` of this repo gets the new paths of its 5 entries.
+  - The behaviour does not change: `/api/map`, the page and the `name` command stay the same.
+- Done when: `/api/map` of `cc_api` gives the same JSON as before S14 (an empty diff); on the map
+  of this repo, the children of `buildMap` show `src/call-graph/`, `src/call-tree/` and
+  `src/features/`, and the 15 features keep their names; the page finds «Feature naming with
+  Claude», highlights it and lists its modules; `scripts/gate.sh` passes.
+- Result: 19 files moved. The new folders are `src/map/`, `src/call-graph/`, `src/call-tree/`,
+  `src/features/`, `src/knowledge/` and `src/web/map-view/`. `src/shared/` and `src/web/lib/` are
+  gone. `src/repo/` got `writeRepoFile`, thus `src/knowledge/` uses no `node:` module. The engine
+  imports only the schema of the feature file. `tests/architecture.test.ts` has the new rules and
+  12 new cases; 193 tests. `/api/map` of `cc_api` gives the same JSON as before S14 (an empty
+  diff). On the map of this repo, the children of `buildMap` show `src/call-graph/language.ts`,
+  `src/call-tree/walk-call-tree.ts` and `src/features/add-features.ts`. The 15 features keep their
+  names, descriptions and parts; 5 entries of `.antatlas/features.json` got the new paths (on
+  the disk: git ignores `.antatlas/`). Biome
+  sorted the exports of `src/engine/index.ts`: «Find the language and entry file» is now before
+  «Build the call tree map». The page finds «Feature naming with Claude», highlights it and lists
+  19 modules, as after S13; the list now tells the abstractions. A feature file that cannot be
+  read now gives the error «`.antatlas/features.json` cannot be read», not the error of Node.
+  Commit `stage(S14): Folders: one folder for each large abstraction of the map`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -519,9 +595,20 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   the first one wins, and it can be wrong. A node of the feature file is a feature in the search
   of the engine: the engine finds its parts and its actions, and does not look for features below
   them.
+- **S14** — one folder of `src/` for each large abstraction, in the order of the steps of the map:
+  `map`, `repo`, `call-graph`, `call-tree`, `features`, `knowledge`, `engine`, then `namer`,
+  `server` and `web` — the folders told the technical role, and the code of a feature was in 5
+  folders. Accepted by the owner. This replaces the S11 module `shared` and the S11 meaning of
+  `map`.
+- **S14** — `src/engine/` imports only the schema of `src/knowledge/`, and `src/knowledge/` imports
+  no `node:` module — the engine reads no file (S11), and `src/repo/` stays the only code that
+  reads and writes the files of the repo. `tests/architecture.test.ts` checks both rules.
 
 ## Later
 
+- The entry calls the commands through names of different forms (`runNamer`, `startServer`), and
+  it calls `findTarget` of the engine itself. Thus the top of the map mixes the engine and the
+  commands. Give the commands one form of name (for example `serveCommand`, `nameCommand`).
 - An LSP adapter: one adapter for each language that has a language server (`gopls`,
   `rust-analyzer`, `pyright`). It gives an exact tree when the server is on the machine.
 - A tree-sitter adapter: an approximate tree (calls found by name) for a language without a
@@ -549,9 +636,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   After S11, `src/map/` has that code. Let the namer use it.
 - `/api/map` does not give the modules of a feature to the AI agent. After S11, `src/map/` can
   count them for the agent too.
-- `src/web/lib/` is a generic folder name. Its files (`collapse.ts`, `feature-list.ts`,
-  `layout.ts`, `fetch-map.ts`) are the code of the map page. Move them into
-  `src/web/features/map/`. S12 did not move folders.
 - The test fixtures build nodes with nouns (`node('n1')`, `tree()`, `file('a.js')`). S12 kept
   them: they read as test data, not as logic.
 - The load of a module is at the start of the children, and its parts are at the end (the order of

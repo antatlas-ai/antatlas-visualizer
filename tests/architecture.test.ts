@@ -4,7 +4,7 @@ import { join, posix, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// The modules of `src/` and the direction of their imports (docs/PLAN.md → S11 → Details).
+// The modules of `src/` and the direction of their imports (docs/PLAN.md → S11 and S14 → Details).
 // A rule that only a document tells breaks with no sign: this test makes it a check.
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -16,22 +16,35 @@ interface ModuleRule {
   isPackageAllowed?: (name: string) => boolean;
 }
 
+// One folder for each large abstraction, in the order of the steps of the map (S14).
 const RULES: Readonly<Record<string, ModuleRule>> = {
-  shared: { imports: [], isPackageAllowed: (name) => name === 'zod' },
-  // The page uses the rules of the map too: no `node:` modules and no packages.
-  map: { imports: ['shared'], isPackageAllowed: () => false },
-  repo: { imports: ['shared'] },
-  engine: { imports: ['shared', 'map', 'repo'] },
-  // An adapter of a language: `src/engine/languages/<language>/`.
-  adapter: { imports: ['src/engine/language.ts', 'repo'] },
-  namer: { imports: ['src/engine/index.ts', 'map', 'repo', 'shared'] },
-  server: { imports: ['src/engine/index.ts', 'map', 'repo', 'shared'] },
+  // The contract of the map: the server, the page and the AI agent read it.
+  map: { imports: [], isPackageAllowed: (name) => name === 'zod' },
+  // The only code that reads and writes the files of the analysed repo.
+  repo: { imports: [], isPackageAllowed: (name) => isBuiltin(name) },
+  // ① The call graph: the repo and its language give the functions and their calls.
+  'call-graph': { imports: ['map', 'repo'] },
+  // An adapter of a language: `src/call-graph/languages/<language>/`.
+  adapter: { imports: ['src/call-graph/language.ts', 'repo'] },
+  // ② The walk from the entry knows only the contract of a language.
+  'call-tree': { imports: ['map', 'src/call-graph/language.ts'], isPackageAllowed: () => false },
+  // ③ The features over the tree. The page uses them too: no `node:` modules and no packages.
+  features: {
+    imports: ['map', 'src/knowledge/feature-file-schema.ts', 'src/knowledge/named-feature-node.ts'],
+    isPackageAllowed: () => false,
+  },
+  // ④ The knowledge about the code: the feature file. It reads and writes through `repo` only.
+  knowledge: { imports: ['map', 'repo'], isPackageAllowed: (name) => name === 'zod' },
+  // The steps ① → ② → ③ → the contract. The caller reads the feature file and gives its entries.
+  engine: { imports: ['call-graph', 'call-tree', 'features', 'map', 'src/knowledge/feature-file-schema.ts'] },
+  namer: { imports: ['src/engine/index.ts', 'features', 'knowledge', 'map', 'repo'] },
+  server: { imports: ['src/engine/index.ts', 'features', 'knowledge', 'map', 'repo'] },
   // A module of Node (`node:fs` or `fs`) does not work in the browser.
-  web: { imports: ['shared', 'map'], isPackageAllowed: (name) => !isBuiltin(name) },
+  web: { imports: ['map', 'features'], isPackageAllowed: (name) => !isBuiltin(name) },
 };
 
-/** The list of the languages: the only file of the engine that imports an adapter. */
-const LANGUAGE_LIST = 'src/engine/languages/index.ts';
+/** The list of the languages: the only file of the call graph that imports an adapter. */
+const LANGUAGE_LIST = 'src/call-graph/languages/index.ts';
 
 interface Module {
   /** The key of the rule in `RULES`. */
@@ -45,7 +58,7 @@ function findModule(file: string): Module | undefined {
   const parts = file.split('/');
   const name = parts[1];
   if (parts[0] !== 'src' || name === undefined || parts.length < 3) return undefined;
-  if (name === 'engine' && parts[2] === 'languages' && parts.length > 4) {
+  if (name === 'call-graph' && parts[2] === 'languages' && parts.length > 4) {
     return { rule: 'adapter', id: `adapter:${parts[3]}` };
   }
   return { rule: name, id: name };
@@ -107,29 +120,40 @@ describe('the module boundaries of src/', () => {
   });
 
   it.each([
-    ['src/namer/main.ts', '../engine/add-features.ts'],
-    ['src/server/main.ts', '../engine/build-map.ts'],
+    ['src/namer/main.ts', '../engine/build-map.ts'],
+    ['src/server/main.ts', '../call-tree/walk-call-tree.ts'],
     ['src/web/App.tsx', '../repo/repo-path.ts'],
+    ['src/web/App.tsx', '../knowledge/feature-file.ts'],
     ['src/web/App.tsx', 'node:path'],
     ['src/web/App.tsx', 'fs'],
-    ['src/engine/build-map.ts', './languages/typescript/call-graph.ts'],
-    ['src/engine/languages/typescript/call-graph.ts', '../../call-tree.ts'],
-    ['src/map/feature-branch.ts', 'node:fs'],
-    ['src/map/feature-branch.ts', '../engine/index.ts'],
-    ['src/shared/map.ts', 'react'],
+    ['src/engine/build-map.ts', '../call-graph/languages/typescript/call-graph.ts'],
+    ['src/engine/build-map.ts', '../knowledge/feature-file.ts'],
+    ['src/call-graph/languages/typescript/call-graph.ts', '../../../call-tree/walk-call-tree.ts'],
+    ['src/call-graph/languages/typescript/call-graph.ts', '../../find-target.ts'],
+    ['src/call-tree/walk-call-tree.ts', '../call-graph/find-target.ts'],
+    ['src/call-tree/walk-call-tree.ts', 'typescript'],
+    ['src/features/feature-branch.ts', 'node:fs'],
+    ['src/features/feature-branch.ts', '../engine/index.ts'],
+    ['src/features/add-features.ts', '../knowledge/feature-file.ts'],
+    ['src/knowledge/feature-file.ts', 'node:fs'],
+    ['src/map/code-map.ts', 'react'],
+    ['src/map/code-map.ts', '../features/feature-branch.ts'],
     ['src/repo/repo-path.ts', '../engine/index.ts'],
-    ['src/tools/report.ts', '../shared/map.ts'],
+    ['src/tools/report.ts', '../map/code-map.ts'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
 
   it.each([
     ['src/namer/main.ts', '../engine/index.ts'],
-    ['src/engine/languages/index.ts', './typescript/call-graph.ts'],
-    ['src/engine/languages/typescript/call-graph.ts', '../../language.ts'],
-    ['src/engine/languages/typescript/call-graph.ts', './entry-file.ts'],
-    ['src/web/App.tsx', '../map/feature-branch.ts'],
-    ['src/shared/map.ts', 'zod'],
+    ['src/call-graph/languages/index.ts', './typescript/call-graph.ts'],
+    ['src/call-graph/languages/typescript/call-graph.ts', '../../language.ts'],
+    ['src/call-graph/languages/typescript/call-graph.ts', './entry-file.ts'],
+    ['src/call-tree/walk-call-tree.ts', '../call-graph/language.ts'],
+    ['src/features/add-features.ts', '../knowledge/named-feature-node.ts'],
+    ['src/knowledge/feature-file.ts', '../repo/repo-path.ts'],
+    ['src/web/App.tsx', '../features/feature-branch.ts'],
+    ['src/map/code-map.ts', 'zod'],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });

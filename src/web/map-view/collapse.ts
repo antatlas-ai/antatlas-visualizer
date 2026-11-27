@@ -1,4 +1,4 @@
-import type { TreeNode } from '../../shared/map.ts';
+import type { TreeNode } from '../../map/code-map.ts';
 
 /** The tree that the page shows, and the number of nodes below each collapsed node. */
 export interface VisibleTree {
