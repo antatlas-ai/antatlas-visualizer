@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { addFeatures } from '../src/engine/features.ts';
+import { longSentences } from '../src/namer/description-check.ts';
 import { featureGroups, featurePaths, outlineOf } from '../src/namer/feature-groups.ts';
 import type { Llm, LlmRequest } from '../src/namer/llm.ts';
 import { type FeatureText, MAX_CODE_CHARS, nameFeatures, withTexts } from '../src/namer/name-features.ts';
@@ -229,6 +230,7 @@ describe('the namer', () => {
       expect(system).toContain('Write each description in ASD-STE100 Simplified Technical English');
       expect(system).toContain('A sentence has 25 words or fewer.');
       expect(system).toContain('Each sentence has a subject');
+      expect(system).toContain('Do not use phrasal verbs, for example "sign in", "log out" or "set up".');
       expect(system).toContain('An action tells what it does for the user: 2 to 6 words, it starts with a verb.');
     }
   });
@@ -389,5 +391,19 @@ describe('the entries of the feature file', () => {
     });
     expect(fresh.nodes.add?.feature).toEqual({ name: 'Add a like', source: 'file', description: 'Adds a like.' });
     expect(entries).toHaveLength(FILE_ENTRIES.length + 5);
+  });
+});
+
+describe('the check of a description', () => {
+  const words = (count: number): string => `${Array.from({ length: count }, () => 'word').join(' ')}.`;
+
+  it('finds each sentence of more than 25 words, and accepts a sentence of 25 words', () => {
+    expect(longSentences(`${words(25)} ${words(3)}`)).toEqual([]);
+    expect(longSentences(`${words(3)} ${words(26)}\n${words(30)}`)).toEqual([words(26), words(30)]);
+  });
+
+  it('counts a text without a full stop as one sentence', () => {
+    expect(longSentences(words(26).slice(0, -1))).toEqual([words(26).slice(0, -1)]);
+    expect(longSentences('  ')).toEqual([]);
   });
 });

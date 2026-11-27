@@ -81,8 +81,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   the page counts the files of a feature. This does not depend on the language.
 - S09: a feature also runs the code that another branch expands (the dashed border of S05). On
   `cc_api`, `Log in with email and password` has 3 files below it and touches 5 files.
-- S10: a description in the feature file stays (S08). The 41 descriptions of `cc_api` are not in
-  STE now. To get new ones, remove their `description` fields and run `name` again.
+- S10: a description in the feature file stays (S08). The 41 descriptions of `cc_api` were not in
+  STE. S10 removed their `description` fields one time and ran `name` again: the owner asked for
+  this exception.
 - S10: the names are not in STE either (`Log in` is a phrasal verb). The owner named only the
   descriptions, so the names do not change.
 - S10: an STE sentence has more words: a subject and the articles. The limit of 300 characters can
@@ -366,6 +367,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   asks for 400 characters or fewer, because an STE sentence has more words. The rule of S08 stays:
   a description in the feature file stays. The new text of `cc_api` was an exception, one time
   only, by the owner.
+- **tidy** — the `name` command shows a warning for each sentence of more than 25 words and keeps
+  the text — S08: a small overrun does not lose the answer of the group. Code cannot find a phrasal
+  verb: the prompt gives examples of them (`sign in`, `log out`, `set up`).
 - **S09** — a module is a file of the repo: the page counts the different `file` values of the
   nodes below the feature and of the shared code that it runs — the map has no other unit, and this
   does not depend on the language. The path from the entry point does not count: it calls the

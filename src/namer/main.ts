@@ -5,6 +5,7 @@ import { updateFeatureFile } from '../engine/feature-file.ts';
 import { isFileInRepo } from '../engine/repo-path.ts';
 import { FEATURE_FILE } from '../shared/feature-file.ts';
 import { ClaudeCode } from './claude-code.ts';
+import { longSentences, MAX_SENTENCE_WORDS } from './description-check.ts';
 import type { Llm } from './llm.ts';
 import { type GroupResult, groupsToName, nameFeatures, withTexts } from './name-features.ts';
 
@@ -43,6 +44,7 @@ export async function runNamer(target: Target, output: Output, llm: Llm = new Cl
   });
   const texts = results.flatMap((result) => result.texts);
   if (texts.length > 0) updateFeatureFile(target.repoPath, (features) => withTexts(map.root, features, texts));
+  let long = 0;
   for (const result of results) {
     for (const { node, name, description } of result.texts) {
       const depth = node === result.group.top ? '' : '  ';
@@ -50,6 +52,12 @@ export async function runNamer(target: Target, output: Output, llm: Llm = new Cl
         `${depth}${name === undefined ? node.feature?.name : `${name}  ← ${node.feature?.name} (${node.name})`}`,
       );
       output.info(`${depth}    ${description}`);
+      // The text stays: a sentence that is a little too long is not a reason to lose it (see S08).
+      const sentences = longSentences(description);
+      if (sentences.length > 0) long++;
+      for (const sentence of sentences) {
+        output.error(`${depth}    ⚠ more than ${MAX_SENTENCE_WORDS} words in a sentence: ${sentence}`);
+      }
     }
   }
   const failed = results.filter((result) => result.error !== undefined);
@@ -58,6 +66,11 @@ export async function runNamer(target: Target, output: Output, llm: Llm = new Cl
   output.info(
     `antatlas-viz: ${texts.length > 0 ? `${names} new names and ${texts.length} new descriptions in ${file}` : `no new texts; ${file} is not changed`}`,
   );
+  if (long > 0) {
+    output.error(
+      `antatlas-viz: ${long} ${long === 1 ? 'description has' : 'descriptions have'} a sentence of more than ${MAX_SENTENCE_WORDS} words. To get a new text, remove the \`description\` field of the entry and run the command again.`,
+    );
+  }
   if (failed.length > 0) {
     output.error(`antatlas-viz: ${failed.length} groups got no texts. Run the command again for them.`);
     return 1;

@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { nodeOfEntry } from '../engine/features.ts';
 import type { NamedFeature } from '../shared/feature-file.ts';
 import type { CodeMap, TreeNode } from '../shared/map.ts';
+import { MAX_SENTENCE_WORDS } from './description-check.ts';
 import { type FeatureGroup, featureGroups, featurePaths, outlineOf } from './feature-groups.ts';
 import type { Llm } from './llm.ts';
 
@@ -70,10 +71,11 @@ Rules for a description:
 
 Write each description in ASD-STE100 Simplified Technical English, with the rules for descriptive writing:
 - Write complete sentences. Each sentence has a subject, for example "This feature", "It" or "The user". Do not omit words to make a sentence shorter.
-- Write one topic in each sentence. A sentence has 25 words or fewer.
+- Write one topic in each sentence. A sentence has ${MAX_SENTENCE_WORDS} words or fewer.
 - Use the present tense and the active voice.
 - Use simple words with one meaning: "check", "find", "send", "give", "show", "keep", "remove", "make", "use". Do not use "handle", "issue", "verify", "retrieve", "fetch", "ensure" or "utilize". Use "give", not "return", for a result.
-- Do not use an "-ing" form as a verb. Do not use phrasal verbs, idioms or contractions.
+- Do not use an "-ing" form as a verb. Do not use idioms or contractions.
+- Do not use phrasal verbs, for example "sign in", "log out" or "set up". Use one verb, for example "start a session", "end the session" or "prepare".
 - Use "the" or "a" before a noun. Do not put more than three nouns in a row.
 - Example: "The user sends an email and a password. This feature checks them and gives new session tokens. It uses the session tokens of User accounts."
 

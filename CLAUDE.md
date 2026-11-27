@@ -34,7 +34,8 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   `claude-code.ts` (the adapter on `claude -p`: the login of Claude Code, no API key),
   `feature-groups.ts` (a feature at the top with the features of its branch, the outline of its
   calls and relations, its files), `name-features.ts` (one request for each group, 4 at a time;
-  the entries of the feature file), `main.ts` (the `name` command). A name or a description that
+  the entries of the feature file), `description-check.ts` (finds a sentence of more than 25
+  words: the descriptions are in ASD-STE100), `main.ts` (the `name` command). A name or a description that
   is in the feature file stays.
 - `src/shared/map.ts` — the `zod` map contract (a nested tree; a node can be the top of a
   `feature`), shared by the server, the page and the AI agent. `src/shared/feature-file.ts` — the
