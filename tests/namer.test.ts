@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { addFeatures } from '../src/features/add-features.ts';
+import { collectFeatures } from '../src/features/collect-features.ts';
 import type { NamedFeature } from '../src/knowledge/feature-file-schema.ts';
 import type { CodeMap, TreeNode, TreeNodeFeature } from '../src/map/code-map.ts';
 import { findLongSentences } from '../src/namer/description-check.ts';
@@ -71,7 +72,7 @@ function sampleMap(): { map: CodeMap; nodes: Record<string, TreeNode> } {
   const routes = node('routes/index.js', 'routes/index.js', 1, [user, chat, like]);
   const root = node('index.js', 'index.js', 1, [routes]);
   return {
-    map: { repo: 'app', language: 'javascript', entry: 'index.js', root },
+    map: { repo: 'app', language: 'javascript', entry: 'index.js', root, features: collectFeatures(root) },
     nodes: { user, login, logout, chat, send, like, add, remove, routes },
   };
 }

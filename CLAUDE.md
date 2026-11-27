@@ -27,7 +27,8 @@ the map. ⑤ the namer and ⑥ the views use the map.
   language and the entry file, then starts the server. The command `name` runs the namer instead.
 - `src/map/` — the contract of the map. `code-map.ts`: the `zod` schema (a nested tree; a node can
   be the top of a `feature`; `feature.parts` are the sibling nodes of the feature: the calls of the
-  parent into the module that the feature node loads). The server, the page and the AI agent read it.
+  parent into the module that the feature node loads; `features` next to the tree: the list of the
+  features with their `nodes`, `parent` and `modules`). The server, the page and the AI agent read it.
 - `src/repo/` — the only code that reads and writes the files of the analysed repo. `repo-path.ts`
   (`isFileInRepo`, `readRepoFile`, `writeRepoFile`: only a regular file that is really inside the
   repo; a write replaces the file in one step).
@@ -41,7 +42,8 @@ the map. ⑤ the namer and ⑥ the views use the map.
   deepest function. It does not depend on the language.
 - `src/features/` — ③ the features over the tree; no `node:` modules, so the page uses them too.
   `add-features.ts` (finds the features in the tree, for each language; a feature on the load of a
-  module gets its parts; an entry of the feature file wins), `feature-branch.ts`
+  module gets its parts; an entry of the feature file wins), `collect-features.ts` (the list
+  `features` of the map, with the parent of each feature, also through the parts), `feature-branch.ts`
   (`findFeatureBranch`, `listFeatureModules`: the branch of a feature and the modules that it
   touches).
 - `src/knowledge/` — ④ what a person, an AI agent or the namer tells about the code, and its anchor.
@@ -49,8 +51,8 @@ the map. ⑤ the namer and ⑥ the views use the map.
   (`findNamedFeatureNode`: the node of an entry of the feature file, by `file`, `function` and
   `line`), `feature-file.ts` (reads and writes the feature file through `src/repo/`).
 - `src/engine/` — the steps of the map. Other modules use only `index.ts` (`findTarget`,
-  `buildMap`). `build-map.ts`: the call graph → the walk → the features → `CodeMapSchema.parse`;
-  the caller gives the named features.
+  `buildMap`). `build-map.ts`: the call graph → the walk → the features → the list of the features
+  → `CodeMapSchema.parse`; the caller gives the named features.
 - `src/namer/` — ⑤ gives correct names to the guessed features, and a description to each feature
   without one, with a language model. `llm.ts` (the small `Llm` interface; tests use a fake),
   `claude-code.ts` (the adapter on `claude -p`: the login of Claude Code, no API key),

@@ -8,6 +8,7 @@ const MAP: CodeMap = {
   language: 'typescript',
   entry: 'index.ts',
   root: { id: 'n0', name: 'index.ts', kind: 'file', file: 'index.ts', line: 1, children: [] },
+  features: [],
 };
 const LOCAL = { headers: { host: '127.0.0.1:4747' } };
 

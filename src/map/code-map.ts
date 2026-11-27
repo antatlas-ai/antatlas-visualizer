@@ -59,6 +59,25 @@ export interface TreeNode {
   children: TreeNode[];
 }
 
+// A feature in the list of the features of the map, next to the tree (S15). The page, the namer and
+// the AI agent read this list, not the tree, to find the features.
+// `id` — the id of the feature node.
+// `nodes` — the feature node first, then its parts: sibling nodes (see `parts` above).
+// `parent` — the id of the nearest feature above it, also through the parts of that feature.
+// `modules` — the files that the feature touches: its nodes, the nodes below them and the shared
+// code that it runs (the target of a `repeat` node below the feature).
+export const FeatureSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  source: FeatureSourceSchema,
+  description: z.string().min(1).optional(),
+  nodes: z.array(z.string().min(1)).min(1),
+  parent: z.string().min(1).optional(),
+  modules: z.array(z.string().min(1)).min(1),
+});
+
+export type Feature = z.infer<typeof FeatureSchema>;
+
 export const CodeMapSchema = z
   .object({
     repo: z.string().min(1),
@@ -66,13 +85,19 @@ export const CodeMapSchema = z
     /** The entry file, from the repo root. */
     entry: z.string().min(1),
     root: TreeNodeSchema,
+    /** The features of the tree, in the order of the tree. */
+    features: z.array(FeatureSchema),
   })
   .superRefine((map, context) => {
+    const report = (message: string) => context.addIssue({ code: 'custom', message });
     const ids = new Set<string>();
     const refs: string[] = [];
+    /** The id of the parent node of each node; the root has none. */
+    const parentIdOf = new Map<string, string | undefined>([[map.root.id, undefined]]);
     const visit = (node: TreeNode) => {
       if (ids.has(node.id)) context.addIssue({ code: 'custom', message: `duplicate node id: ${node.id}` });
       ids.add(node.id);
+      for (const child of node.children) parentIdOf.set(child.id, node.id);
       if ((node.mark === undefined) !== (node.ref === undefined)) {
         context.addIssue({ code: 'custom', message: `node ${node.id}: "mark" and "ref" must come together` });
       }
@@ -94,6 +119,24 @@ export const CodeMapSchema = z
     visit(map.root);
     for (const ref of refs) {
       if (!ids.has(ref)) context.addIssue({ code: 'custom', message: `unknown node id in "ref": ${ref}` });
+    }
+    const featureIds = new Set<string>();
+    for (const feature of map.features) {
+      if (featureIds.has(feature.id)) report(`duplicate feature id: ${feature.id}`);
+      featureIds.add(feature.id);
+      if (feature.nodes[0] !== feature.id) report(`feature ${feature.id}: the first node is not the feature node`);
+      if (new Set(feature.nodes).size !== feature.nodes.length) report(`feature ${feature.id}: a node comes two times`);
+      for (const nodeId of feature.nodes) {
+        if (!ids.has(nodeId)) report(`feature ${feature.id}: unknown node id ${nodeId}`);
+        else if (nodeId !== feature.id && parentIdOf.get(nodeId) !== parentIdOf.get(feature.id)) {
+          report(`feature ${feature.id}: the node ${nodeId} is not a sibling of the feature node`);
+        }
+      }
+    }
+    for (const feature of map.features) {
+      if (feature.parent !== undefined && (feature.parent === feature.id || !featureIds.has(feature.parent))) {
+        report(`feature ${feature.id}: the parent ${feature.parent} is not another feature`);
+      }
     }
   });
 

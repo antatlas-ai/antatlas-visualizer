@@ -62,7 +62,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S12 | Names: each name of the code tells what the code does | — | done |
 | S13 | Features: the branch of a feature holds the code of the feature | Claude proposes | done |
 | S14 | Folders: one folder for each large abstraction of the map | Claude proposes | done |
-| S15 | Features: a separate layer of the map, next to the tree | Claude proposes | todo |
+| S15a | Features: a separate layer of the map — the engine writes `features` | Claude proposes | done |
+| S15b | Features: a separate layer of the map — the page and the namer read `features` | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -136,7 +137,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   the branch of its first caller, a call through an interface is a leaf, and the page is not on
   the map. Thus `call-graph/` and the page stay almost invisible on the map of this repo.
 - S15 changes the fields of `/api/map`. S12 calls them the data of the users and the contract of
-  the AI agent.
+  the AI agent. Now only the page and the namer read `/api/map`.
+- S15 is larger than one go. The owner accepted a split: S15a adds `features` and keeps
+  `node.feature`; S15b moves the page and the namer to `features` and removes `node.feature`.
 
 ## Stages
 
@@ -448,6 +451,34 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   read now gives the error «`.antatlas/features.json` cannot be read», not the error of Node.
   Commit `stage(S14): Folders: one folder for each large abstraction of the map`.
 
+### S15a — Features: a separate layer of the map — the engine writes `features`
+
+- Details — the proposal of Claude. The owner accepted it on 2026-11-27 («go»).
+  - The problem: after S13, a feature is a set of sibling branches (the feature node and its
+    parts), not one node. The page and the namer each find the features in the tree again, with
+    different rules: the list of the page does not look through the parts, the namer does.
+  - The map gets `features` next to `root`. Each feature has `id` (the id of the feature node),
+    `name`, `source`, `description` (optional), `nodes` (the feature node first, then its parts),
+    `parent` (optional: the id of the nearest feature above, also through the parts) and
+    `modules` (the files that the feature touches, as on the page).
+  - The engine writes `features` after it adds the features to the tree
+    (`src/features/collect-features.ts`). `CodeMapSchema` checks `features`: unique ids, the
+    nodes are siblings and exist, the first node is the feature node, the parent is a feature.
+  - `node.feature` stays in S15a. S15b removes it. `.antatlas/features.json` does not change.
+- Done when: without the field `features`, `/api/map` of `cc_api` gives the same JSON as before
+  S15a (an empty diff), and its `features` agree with the features of the nodes; on this repo,
+  `features` has 15 entries, «Feature naming with Claude» has 19 `modules`, and the actions below
+  `runNamer` have it as their `parent`; `scripts/gate.sh` passes.
+- Result: `/api/map` has `features` next to `root` (`src/features/collect-features.ts`), and
+  `CodeMapSchema` checks the list. Without `features`, `/api/map` of `cc_api` gives the same JSON
+  as before S15a. Its 41 features agree with the features of the nodes; 33 of them have a
+  `parent`. On this repo, `features` has 15 entries. The 8 actions below `runNamer` have «Feature
+  naming with Claude» as their `parent`, and the 4 features of the engine have «Code map engine».
+  «Feature naming with Claude» has 21 `modules`, not 19: `buildMap` now also runs
+  `src/features/collect-features.ts` and `src/features/feature-branch.ts`. The page shows the same
+  21 modules. 16 new tests; 209 tests. Commit
+  `stage(S15a): Features: a separate layer of the map — the engine writes features`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -603,6 +634,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S14** — `src/engine/` imports only the schema of `src/knowledge/`, and `src/knowledge/` imports
   no `node:` module — the engine reads no file (S11), and `src/repo/` stays the only code that
   reads and writes the files of the repo. `tests/architecture.test.ts` checks both rules.
+- **S15** — the map has the list `features` next to the tree: `id` (the feature node), `nodes` (the
+  feature node and its parts), `parent` (the nearest feature above, also through the parts) and
+  `modules` — after S13 a feature is a set of sibling branches, and the page and the namer found
+  the features with different rules. Accepted by the owner, in two stages: S15a adds the list,
+  S15b removes `node.feature`.
 
 ## Later
 
