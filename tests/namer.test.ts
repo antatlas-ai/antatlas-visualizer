@@ -159,7 +159,7 @@ describe('the groups of features', () => {
       featurePaths(map.root),
     );
     expect(outline.split('\n').at(-1)).toBe(
-      '      - check (function, utils.js:1) — expanded in another branch, in the feature "user › login"',
+      '      - check (function, utils.js:1) — expanded in another branch, in the feature "user (guessed name) › login (guessed name)"',
     );
   });
 });
@@ -216,10 +216,26 @@ describe('the namer', () => {
     await nameFeatures(map, { llm, readFile: readCode });
     const prompt = llm.requests[0]?.prompt ?? '';
     expect(prompt).toContain('The product: the repository `app` (javascript). The entry point is `index.js`.');
-    expect(prompt).toContain('The features at the top of the product: user, Chats, like.');
-    expect(prompt).toContain('expanded in another branch, in the feature "user › login"');
+    expect(prompt).toContain(
+      'The features at the top of the product: user (guessed name), Chats, like (guessed name).',
+    );
+    expect(prompt).toContain('expanded in another branch, in the feature "user (guessed name) › login (guessed name)"');
     expect(prompt).toContain('=== services/user.js ===\n// the code of services/user.js');
     expect(prompt).not.toContain('controllers/like.js ===');
+  });
+
+  it('marks the guessed names of the other features, and tells the model not to write them in a description', async () => {
+    // A bug: the requests run at the same time, thus the model sees only the guessed names of the
+    // other features. A description of `antatlas-visualizer` told «It uses Engine/build-map».
+    const { map } = sampleMap();
+    const llm = new FakeLlm();
+    await nameFeatures(map, { llm, readFile: readCode });
+    const [user] = llm.requests;
+    expect(user?.prompt).toContain(
+      'The features at the top of the product: user (guessed name), Chats, like (guessed name).',
+    );
+    expect(user?.prompt).toContain('in the feature "user (guessed name) › login (guessed name)"');
+    expect(user?.system).toContain('Do not write a guessed name in a description');
   });
 
   it('tells the model to write each description in ASD-STE100 and does not change the rules for a name', async () => {

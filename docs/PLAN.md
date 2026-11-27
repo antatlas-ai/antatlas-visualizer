@@ -202,7 +202,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   all 41 features of `cc_api` and does not change their names; the dropdown list shows a
   description below each feature; a selection of `Account and sign-in › Log in with email and
   password` shows a panel with its description; `/api/map` has `feature.description`;
-  `scripts/gate.sh` passes.
+  `scripts/gate.sh` passes; a description does not use the guessed name of another feature
+  (added by fix).
 - Result: an entry of `.antatlas/features.json` and a feature of `/api/map` have `description`. The
   command `antatlas-viz name` asks for a name and a description for a guessed feature, and only
   for a description for a feature with a name from the file. It writes the description into the

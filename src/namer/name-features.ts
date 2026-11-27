@@ -3,7 +3,7 @@ import { nodeOfEntry } from '../engine/features.ts';
 import type { NamedFeature } from '../shared/feature-file.ts';
 import type { CodeMap, TreeNode } from '../shared/map.ts';
 import { MAX_SENTENCE_WORDS } from './description-check.ts';
-import { type FeatureGroup, featureGroups, featurePaths, outlineOf } from './feature-groups.ts';
+import { type FeatureGroup, featureGroups, featurePaths, labelOf, outlineOf } from './feature-groups.ts';
 import type { Llm } from './llm.ts';
 
 // The namer gives a correct name and a description to each feature that the engine guessed. A
@@ -66,6 +66,7 @@ Rules for a name:
 Rules for a description:
 - Tell what the feature does, from its workflow: what the user sends, the checks, the data that it reads and writes, and the result that the user gets.
 - Tell its relations: the other features of the product whose code it uses, and the external services that it calls (for example a payment provider, a mail service or a language model). You can name an external product, for example Google or OpenAI.
+- A guessed name comes from the names of the code, not from the product. The tree and the list of the features mark it with "guessed name". Do not write a guessed name in a description. Tell in plain words what that feature does.
 - A feature at the top of the group tells what its actions do together. Do not list all of the actions.
 - Write 1 to 4 sentences, at most 400 characters. The first sentence tells the most important thing that the feature does.
 
@@ -89,7 +90,9 @@ Rules for all of the text:
  * that has such a feature. The requests run 4 at a time.
  */
 export async function nameFeatures(map: CodeMap, deps: NamerDeps): Promise<GroupResult[]> {
-  const tops = featureGroups(map.root).map((group) => group.top.feature?.name ?? group.top.name);
+  const tops = featureGroups(map.root).map((group) =>
+    group.top.feature ? labelOf(group.top.feature) : group.top.name,
+  );
   const paths = featurePaths(map.root);
   const groups = groupsToName(map.root);
   const results: GroupResult[] = new Array(groups.length);

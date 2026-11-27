@@ -1,4 +1,4 @@
-import type { TreeNode } from '../shared/map.ts';
+import type { TreeNode, TreeNodeFeature } from '../shared/map.ts';
 
 // A group is a feature at the top (no feature above it) with all of the features in its branch,
 // for example `user` with `login` and `logout`. The model names one group in one request, so the
@@ -47,13 +47,23 @@ function groupOf(top: TreeNode, parent: TreeNode | undefined): FeatureGroup {
 }
 
 /**
+ * The name of a feature for the model. The requests of the groups run at the same time, thus the
+ * model sees the guessed names of the other features. A guessed name comes from the names of the
+ * code: the mark tells the model not to write it in a description.
+ */
+export function labelOf(feature: TreeNodeFeature): string {
+  return feature.source === 'guessed' ? `${feature.name} (guessed name)` : feature.name;
+}
+
+/**
  * The feature of each node in a feature: the names of the features from the top, for example
- * `user › login`. A node that is not in a feature is not in the map.
+ * `user (guessed name) › login (guessed name)`. A node that is not in a feature is not in the map.
  */
 export function featurePaths(root: TreeNode): Map<string, string> {
   const paths = new Map<string, string>();
   const visit = (node: TreeNode, path: string | undefined): void => {
-    const here = node.feature ? (path ? `${path} › ${node.feature.name}` : node.feature.name) : path;
+    const label = node.feature ? labelOf(node.feature) : undefined;
+    const here = label ? (path ? `${path} › ${label}` : label) : path;
     if (here) paths.set(node.id, here);
     for (const child of node.children) visit(child, here);
   };
