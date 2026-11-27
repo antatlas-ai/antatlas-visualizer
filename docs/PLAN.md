@@ -514,6 +514,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   (`feature.parts` in `/api/map`) — in an ES module, the import and the call are different nodes,
   and the work is in the call. The parts are data of the map: the AI agent does not need the rule.
   Revisit if an adapter can tell the module of each call: then use it, not the files of the nodes.
+- **S13 (qa)** — a call goes to the nearest load that loads its file, also through a `repeat`
+  node. A call goes to no load when the parent loads its file itself. Two loads at the same depth:
+  the first one wins, and it can be wrong. A node of the feature file is a feature in the search
+  of the engine: the engine finds its parts and its actions, and does not look for features below
+  them.
 
 ## Later
 

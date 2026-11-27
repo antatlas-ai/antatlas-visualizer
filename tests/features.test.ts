@@ -236,6 +236,20 @@ function moduleCli() {
   return { root, engine, namer, server, exitWithUsage, findTarget, runNamer, startServer, routes };
 }
 
+// An index file exports a module that another branch loads first: below the index, the module is
+// a `repeat` node.
+function reExportApp() {
+  const user = file('src/user.ts', [node('createStore', { file: 'src/store.ts' })]);
+  const boot = file('src/boot.ts', [user]);
+  const features = file('src/features.ts', [
+    node('src/user.ts', { kind: 'file', file: 'src/user.ts', mark: 'repeat', ref: user.id }),
+  ]);
+  const runUser = node('runUser', { file: 'src/user.ts' });
+  const app = file('src/app.ts', [features, runUser]);
+  const root = file('bin/cli.ts', [boot, app]);
+  return { root, user, features, runUser };
+}
+
 /** The parts of each feature of the tree: `feature name → the names of the parts`. */
 function listFeatureParts(root: TreeNode): string[] {
   const nameById = new Map<string, string>();
@@ -303,6 +317,69 @@ describe('the parts of a feature', () => {
     ]);
     addFeatures(root, [{ name: 'Feature naming', file: 'src/namer/main.ts' }]);
     expect(root.children[0]?.feature).toEqual({ name: 'Feature naming', source: 'file', parts: [runNamer.id] });
+  });
+
+  it('does not make a part of a call of a function in the file of the parent, also when the module loads that file', () => {
+    // `foo` loads `src/lazy.ts` in its body, and `src/lazy.ts` loads the file of `foo`.
+    const bar = node('bar', { file: 'src/x.ts' });
+    const lazy = file('src/lazy.ts', [file('src/x.ts', [node('init', { file: 'src/x.ts' })])]);
+    const foo = node('foo', { file: 'src/x.ts', children: [lazy, bar] });
+    const root = file('bin/cli.ts', [foo]);
+    addFeatures(root, [{ name: 'Lazy work', file: 'src/lazy.ts' }]);
+    expect(lazy.feature).toEqual({ name: 'Lazy work', source: 'file' });
+  });
+
+  it('follows a repeat node: an index file can export a module that another branch loads first', () => {
+    const { root, features, runUser } = reExportApp();
+    addFeatures(root, [{ name: 'Users', file: 'src/features.ts' }]);
+    expect(features.feature?.parts).toEqual([runUser.id]);
+  });
+
+  it('does not make a part of a call into a module that the parent loads itself', () => {
+    const { root, features, user, runUser } = reExportApp();
+    const app = root.children[1] as TreeNode;
+    app.children.splice(1, 0, node('src/user.ts', { kind: 'file', file: 'src/user.ts', mark: 'repeat', ref: user.id }));
+    addFeatures(root, [{ name: 'Users', file: 'src/features.ts' }]);
+    expect(features.feature?.parts).toBeUndefined();
+    expect(runUser.feature).toBeUndefined();
+  });
+
+  it('gives a call to the nearest load of its module', () => {
+    const runUser = node('runUser', { file: 'src/user.ts' });
+    const user = file('src/user.ts', [node('createStore', { file: 'src/store.ts' })]);
+    const far = file('src/far.ts', [file('src/middle.ts', [user])]);
+    const near = file('src/near.ts', [
+      node('src/user.ts', { kind: 'file', file: 'src/user.ts', mark: 'repeat', ref: user.id }),
+    ]);
+    const root = file('bin/cli.ts', [far, near, runUser]);
+    addFeatures(root, [
+      { name: 'Far', file: 'src/far.ts' },
+      { name: 'Near', file: 'src/near.ts' },
+    ]);
+    expect(listFeatureParts(root)).toEqual(['Near → runUser']);
+  });
+
+  it('finds the actions of a named feature that the engine does not guess', () => {
+    const read = node('readFeatureFile', { file: 'src/repo/feature-file.ts' });
+    const update = node('updateFeatureFile', { file: 'src/repo/feature-file.ts' });
+    const runNamer = node('runNamer', { file: 'src/namer/main.ts', children: [read, update] });
+    const root = file('bin/cli.ts', [
+      file('src/namer/main.ts', [node('setup', { file: 'src/namer/setup.ts' })]),
+      runNamer,
+    ]);
+    addFeatures(root, [{ name: 'Feature naming', file: 'src/namer/main.ts' }]);
+    expect([read.feature, update.feature]).toEqual([
+      { name: 'readFeatureFile', source: 'guessed' },
+      { name: 'updateFeatureFile', source: 'guessed' },
+    ]);
+  });
+
+  it('does not look for features below a part of a named feature that the engine does not guess', () => {
+    const cli = moduleCli();
+    const root = file('bin/cli.ts', [cli.server, cli.startServer]);
+    addFeatures(root, [{ name: 'Local server', file: 'src/server/main.ts' }]);
+    expect(cli.server.feature?.parts).toEqual([cli.startServer.id]);
+    expect(cli.routes.map((route) => route.feature)).toEqual([undefined, undefined, undefined]);
   });
 
   it('does not make a part of a call with a feature of its own', () => {

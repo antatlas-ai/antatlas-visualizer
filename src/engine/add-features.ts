@@ -65,74 +65,130 @@ export function splitNameIntoWords(node: Pick<TreeNode, 'name' | 'kind'>): NameW
   }));
 }
 
+/** The data of the tree that the search for the features uses. */
+interface TreeIndex {
+  nodeById: ReadonlyMap<string, TreeNode>;
+  /** The node of each entry of the feature file. */
+  namedFeatureByNode: ReadonlyMap<TreeNode, NamedFeature>;
+}
+
 /**
- * Adds `feature` to the nodes of a new tree (it changes the tree). The guessed features come first.
- * Then the named features replace them or add more. Then each feature on the load of a module gets
- * its parts.
+ * Adds `feature` to the nodes of a new tree (it changes the tree). The search for the guessed
+ * features comes first. A node of an entry of the feature file is a feature in this search too,
+ * also when the engine does not guess it. Then the named features replace the guessed names or add
+ * more features. Then each feature on the load of a module gets its parts.
  */
 export function addFeatures(root: TreeNode, namedFeatures: readonly NamedFeature[] = []): void {
-  markGuessedFeatures(root);
-  for (const namedFeature of namedFeatures) {
-    const node = findNamedFeatureNode(root, namedFeature);
-    if (!node) continue;
+  const tree = indexTree(root, namedFeatures);
+  markGuessedFeatures(root, tree);
+  for (const [node, namedFeature] of tree.namedFeatureByNode) {
     node.feature = { name: namedFeature.name, source: 'file' };
     if (namedFeature.description !== undefined) node.feature.description = namedFeature.description;
   }
-  addFeatureParts(root);
+  addFeatureParts(root, tree);
+}
+
+function indexTree(root: TreeNode, namedFeatures: readonly NamedFeature[]): TreeIndex {
+  const nodeById = new Map<string, TreeNode>();
+  const visit = (node: TreeNode): void => {
+    nodeById.set(node.id, node);
+    node.children.forEach(visit);
+  };
+  visit(root);
+  const namedFeatureByNode = new Map<TreeNode, NamedFeature>();
+  for (const namedFeature of namedFeatures) {
+    const node = findNamedFeatureNode(root, namedFeature);
+    if (node) namedFeatureByNode.set(node, namedFeature);
+  }
+  return { nodeById, namedFeatureByNode };
 }
 
 /**
  * The calls of the parent into the module of each load of the parent. A call goes into a module when
  * its function is in the file of the module, or in a file that the module loads: for example, an
- * `index` file that exports the functions of other files. The file of the module comes first. A
- * call of a function in the file of the parent goes into no module.
+ * `index` file that exports the functions of other files. The nearest load wins: the file of the
+ * module comes first. A call goes into no module when its function is in the file of the parent,
+ * or when the parent loads the file of the function itself and another node expands that load.
  */
-function findModuleCalls(parent: TreeNode): Map<TreeNode, TreeNode[]> {
+function findModuleCalls(parent: TreeNode, tree: TreeIndex): Map<TreeNode, TreeNode[]> {
   const loads = parent.children.filter((child) => child.kind === 'file' && !child.mark);
+  const fileDepthsByLoad = new Map(loads.map((load) => [load, findLoadedFileDepths(load, tree.nodeById)]));
+  /** The modules that the parent loads, but another node expands: the parent uses them itself. */
+  const markedLoadFiles = new Set(
+    parent.children.filter((child) => child.kind === 'file' && child.mark).map((child) => child.file),
+  );
   const callsByLoad = new Map(loads.map((load): [TreeNode, TreeNode[]] => [load, []]));
-  for (const child of parent.children) {
-    if (child.kind === 'file') continue;
-    const load =
-      loads.find((candidate) => candidate.file === child.file) ??
-      loads.find((candidate) => hasLoadedFile(candidate, child.file));
-    if (load) callsByLoad.get(load)?.push(child);
+  for (const call of parent.children) {
+    if (call.kind === 'file' || call.file === parent.file || markedLoadFiles.has(call.file)) continue;
+    let nearestLoad: TreeNode | undefined;
+    let nearestDepth = Number.POSITIVE_INFINITY;
+    for (const [load, fileDepths] of fileDepthsByLoad) {
+      const depth = fileDepths.get(call.file);
+      if (depth !== undefined && depth < nearestDepth) {
+        nearestLoad = load;
+        nearestDepth = depth;
+      }
+    }
+    if (nearestLoad) callsByLoad.get(nearestLoad)?.push(call);
   }
   return callsByLoad;
 }
 
-/** True when the branch of the node loads the file. A marked node does not count: another branch expands it. */
-function hasLoadedFile(node: TreeNode, file: string): boolean {
-  return node.children.some(
-    (child) => !child.mark && ((child.kind === 'file' && child.file === file) || hasLoadedFile(child, file)),
-  );
+/**
+ * The depth of each file that the branch of the load loads: 0 for the file of the load. The search
+ * follows a `repeat` node to the node that expands it: an `index` file can export a module that
+ * another branch loads first. A `recursion` node loads a module above the load: it does not count.
+ */
+function findLoadedFileDepths(load: TreeNode, nodeById: ReadonlyMap<string, TreeNode>): Map<string, number> {
+  const depthByFile = new Map<string, number>();
+  const visited = new Set<TreeNode>([load]);
+  let level = [load];
+  for (let depth = 0; level.length > 0; depth++) {
+    const nextLevel: TreeNode[] = [];
+    for (const node of level) {
+      if (node.kind === 'file' && !depthByFile.has(node.file)) depthByFile.set(node.file, depth);
+      const expandedNode = node.mark === 'repeat' && node.ref !== undefined ? nodeById.get(node.ref) : node;
+      for (const child of expandedNode?.children ?? []) {
+        if (child.mark === 'recursion' || visited.has(child)) continue;
+        visited.add(child);
+        nextLevel.push(child);
+      }
+    }
+    level = nextLevel;
+  }
+  return depthByFile;
 }
 
-function markGuessedFeatures(node: TreeNode): void {
-  const features = findGuessedFeatures(node.children, FEATURE_GROUP_RULE);
-  const featureNodes = new Set(features.map((feature) => feature.node));
-  const moduleCalls = features.length > 0 ? findModuleCalls(node) : new Map<TreeNode, TreeNode[]>();
+function markGuessedFeatures(node: TreeNode, tree: TreeIndex): void {
+  const guessedFeatures = findGuessedFeatures(node.children, FEATURE_GROUP_RULE);
+  for (const { node: featureNode, name } of guessedFeatures) featureNode.feature = { name, source: 'guessed' };
+  // A node of the feature file is a feature too: the search finds its parts and its actions.
+  const featureNodes = new Set([
+    ...guessedFeatures.map((feature) => feature.node),
+    ...node.children.filter((child) => tree.namedFeatureByNode.has(child)),
+  ]);
+  const moduleCalls = featureNodes.size > 0 ? findModuleCalls(node, tree) : new Map<TreeNode, TreeNode[]>();
   /** The features and their parts: the search for more features does not go below them. */
   const nodesInFeatures = new Set(featureNodes);
-  for (const { node: featureNode, name } of features) {
-    featureNode.feature = { name, source: 'guessed' };
+  for (const featureNode of featureNodes) {
     const parts = (moduleCalls.get(featureNode) ?? []).filter((call) => !featureNodes.has(call));
     for (const part of parts) nodesInFeatures.add(part);
     const actionCandidates = [featureNode, ...parts].flatMap((top) => top.children);
     for (const action of findGuessedFeatures(actionCandidates, ACTION_GROUP_RULE))
       action.node.feature = { name: action.name, source: 'guessed' };
   }
-  for (const child of node.children) if (!nodesInFeatures.has(child)) markGuessedFeatures(child);
+  for (const child of node.children) if (!nodesInFeatures.has(child)) markGuessedFeatures(child, tree);
 }
 
 /** Gives each feature on the load of a module its parts. A call with a feature of its own is not a part. */
-function addFeatureParts(node: TreeNode): void {
+function addFeatureParts(node: TreeNode, tree: TreeIndex): void {
   if (node.children.some((child) => child.feature && child.kind === 'file')) {
-    for (const [load, calls] of findModuleCalls(node)) {
+    for (const [load, calls] of findModuleCalls(node, tree)) {
       const parts = calls.filter((call) => !call.feature);
       if (load.feature && parts.length > 0) load.feature.parts = parts.map((part) => part.id);
     }
   }
-  node.children.forEach(addFeatureParts);
+  for (const child of node.children) addFeatureParts(child, tree);
 }
 
 /**

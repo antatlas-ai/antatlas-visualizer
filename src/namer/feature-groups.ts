@@ -119,10 +119,12 @@ export function formatGroupOutline(group: FeatureGroup, featurePaths: ReadonlyMa
     const location =
       group.parent.kind === 'file' ? `file ${group.parent.file}` : `${group.parent.file}:${group.parent.line}`;
     lines.push(`- ${group.parent.name} (${location}) — the node above the feature`);
-    addLine(group.top, 1);
-    // A part is a call into the module of the feature: the work of the feature is often there.
+    // A part is a call into the module of the feature: the work of the feature is often there. The
+    // load of the module holds only its top-level code. Thus the parts come first: the limit of the
+    // lines removes the nodes at the end.
     const partNote = ` — a part of the feature [${group.top.id}]: the node above calls this code of its module`;
     for (const part of group.parts) addLine(part, 1, partNote);
+    addLine(group.top, 1);
   } else {
     addLine(group.top, 0);
   }

@@ -198,17 +198,35 @@ describe('the groups of a feature with parts', () => {
     ]);
   });
 
-  it('shows each part in the outline of the group, below the node above the feature', () => {
+  it('shows each part in the outline of the group, below the node above the feature, before the load', () => {
     const { root, load, read, update } = moduleMap();
     const outline = formatGroupOutline(findFeatureGroups(root)[0] as ReturnType<typeof findFeatureGroups>[number]);
     expect(outline.split('\n')).toEqual([
       '- bin/cli.ts (file bin/cli.ts) — the node above the feature',
-      `  - [${load.id}] src/namer/main.ts (file src/namer/main.ts) — guessed name: namer/main`,
-      '    - setup (function, src/namer/setup.ts:2)',
       `  - runNamer (function, src/namer/main.ts:22) — a part of the feature [${load.id}]: the node above calls this code of its module`,
       `    - [${read.id}] readFeatureFile (function, src/repo/feature-file.ts:13) — guessed name: readFeatureFile`,
       `    - [${update.id}] updateFeatureFile (function, src/repo/feature-file.ts:33) — guessed name: updateFeatureFile`,
+      `  - [${load.id}] src/namer/main.ts (file src/namer/main.ts) — guessed name: namer/main`,
+      '    - setup (function, src/namer/setup.ts:2)',
     ]);
+  });
+
+  it('keeps the parts and the nodes below them in the outline when the load of the module is large', () => {
+    const write = node('writeReport', 'src/namer/report.ts', 4);
+    const run = node('runNamer', 'src/namer/main.ts', 22, [write]);
+    const setup = Array.from({ length: 450 }, (_, index) => node(`setup${index}`, 'src/namer/setup.ts', index + 1));
+    const load = node('src/namer/main.ts', 'src/namer/main.ts', 1, setup, {
+      feature: { name: 'namer/main', source: 'guessed', parts: [run.id] },
+    });
+    const root = node('bin/cli.ts', 'bin/cli.ts', 1, [load, run]);
+    const lines = formatGroupOutline(findFeatureGroups(root)[0] as ReturnType<typeof findFeatureGroups>[number]).split(
+      '\n',
+    );
+    expect(lines).toContain(
+      `  - runNamer (function, src/namer/main.ts:22) — a part of the feature [${load.id}]: the node above calls this code of its module`,
+    );
+    expect(lines).toContain('    - writeReport (function, src/namer/report.ts:4)');
+    expect(lines.at(-1)).toMatch(/^- … \d+ more nodes are not shown$/);
   });
 
   it('gives a part and the nodes below it the path of the feature', () => {
