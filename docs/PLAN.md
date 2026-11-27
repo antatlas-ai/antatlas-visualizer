@@ -29,6 +29,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > «Теперь хорошо. Каждый раз, когда я селектую фичу, я хочу видеть, сколько модулей включено. в эту
 > фичу. Сколько модулей затрагивается.»
 
+> «Use ASD-STE100 for feature's descriptions.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -40,6 +42,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S07 | A new module: a correct name for each feature and each action | — | done |
 | S08 | A description of each feature from its workflow and its relations | — | done |
 | S09 | Show the number of modules in a selected feature | — | done |
+| S10 | Use ASD-STE100 for the descriptions of the features | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -78,6 +81,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   the page counts the files of a feature. This does not depend on the language.
 - S09: a feature also runs the code that another branch expands (the dashed border of S05). On
   `cc_api`, `Log in with email and password` has 3 files below it and touches 5 files.
+- S10: a description in the feature file stays (S08). The 41 descriptions of `cc_api` are not in
+  STE now. To get new ones, remove their `description` fields and run `name` again.
+- S10: the names are not in STE either (`Log in` is a phrasal verb). The owner named only the
+  descriptions, so the names do not change.
+- S10: an STE sentence has more words: a subject and the articles. The limit of 300 characters can
+  make the model remove words.
 
 ## Stages
 
@@ -217,6 +226,29 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `AI historical figure replies` touches 10. 3 new tests in `feature-list`; 131 tests. Commit
   `stage(S09): Show the number of modules in a selected feature`.
 
+### S10 — Use ASD-STE100 for the descriptions of the features
+
+- Details:
+
+  > «Описание, которое уже лежит в feature file, не перезаписывается (так решили в S08) - сделай
+  > исключение только в этот раз»
+
+  - The namer writes each description in ASD-STE100 Simplified Technical English. The names do
+    not change.
+  - One time only, the 41 descriptions of `cc_api` get new STE text. The S08 rule stays in the
+    code: a description in the feature file stays.
+- Done when: `node bin/antatlas-viz.ts name --repo ~/dev/antatlas/cc_api` gives 41 descriptions in
+  STE (each sentence has 25 words or fewer, a subject, the present tense and the active voice) and
+  does not change the 41 names; the selection of `Account and sign-in › Log in with email and
+  password` shows the new description in the panel; `scripts/gate.sh` passes.
+- Result: the prompt of the namer has the ASD-STE100 rules for descriptive writing and an example
+  in STE. A description has 1 to 4 sentences and 400 characters or fewer. The rules for a name do
+  not change. One time only, the 41 descriptions of `cc_api` were removed from its feature file
+  and written again: 8 requests in 20 s, 0 new names. Each sentence has 24 words or fewer. The
+  words `handle`, `issue`, `verify`, `return` and the others of the list are not in the new text;
+  31 of the 41 old descriptions had one. 1 new test in `namer`; 132 tests. Commit
+  `stage(S10): Use ASD-STE100 for the descriptions of the features`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -329,6 +361,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   that expands it — the code of the group does not show the other features.
 - **S08** — the prompt asks for 300 characters or fewer; the schema refuses more than 600 — a
   description that is a little too long does not lose the answer of all of the group.
+- **S10** — the namer writes each description in ASD-STE100: complete sentences with a subject,
+  25 words or fewer, the present tense and the active voice — the owner asked for it. The prompt
+  asks for 400 characters or fewer, because an STE sentence has more words. The rule of S08 stays:
+  a description in the feature file stays. The new text of `cc_api` was an exception, one time
+  only, by the owner.
 - **S09** — a module is a file of the repo: the page counts the different `file` values of the
   nodes below the feature and of the shared code that it runs — the map has no other unit, and this
   does not depend on the language. The path from the entry point does not count: it calls the

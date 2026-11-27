@@ -45,7 +45,7 @@ const PARALLEL = 4;
 // The schema removes the spaces at the two ends before it checks the length: a text of spaces only
 // is not a text.
 const NameSchema = z.string().trim().min(1).max(80);
-// The prompt asks for 300 characters or fewer. The limit of the schema is larger: a description
+// The prompt asks for 400 characters or fewer. The limit of the schema is larger: a description
 // that is a little too long is not a reason to lose the answer of all of the group.
 const DescriptionSchema = z.string().trim().min(1).max(600);
 const NameAndDescriptionSchema = z.object({ name: NameSchema, description: DescriptionSchema });
@@ -66,7 +66,16 @@ Rules for a description:
 - Tell what the feature does, from its workflow: what the user sends, the checks, the data that it reads and writes, and the result that the user gets.
 - Tell its relations: the other features of the product whose code it uses, and the external services that it calls (for example a payment provider, a mail service or a language model). You can name an external product, for example Google or OpenAI.
 - A feature at the top of the group tells what its actions do together. Do not list all of the actions.
-- Write 1 to 3 short sentences, at most 300 characters. Start with a verb in the present tense. Example: "Checks the email and the password, then gives a new session. Uses the session tokens of User accounts."
+- Write 1 to 4 sentences, at most 400 characters. The first sentence tells the most important thing that the feature does.
+
+Write each description in ASD-STE100 Simplified Technical English, with the rules for descriptive writing:
+- Write complete sentences. Each sentence has a subject, for example "This feature", "It" or "The user". Do not omit words to make a sentence shorter.
+- Write one topic in each sentence. A sentence has 25 words or fewer.
+- Use the present tense and the active voice.
+- Use simple words with one meaning: "check", "find", "send", "give", "show", "keep", "remove", "make", "use". Do not use "handle", "issue", "verify", "retrieve", "fetch", "ensure" or "utilize". Use "give", not "return", for a result.
+- Do not use an "-ing" form as a verb. Do not use phrasal verbs, idioms or contractions.
+- Use "the" or "a" before a noun. Do not put more than three nouns in a row.
+- Example: "The user sends an email and a password. This feature checks them and gives new session tokens. It uses the session tokens of User accounts."
 
 Rules for all of the text:
 - Use plain product words. Do not use the names of classes, files, functions or frameworks, and do not use the words "controller", "router", "service", "API" or "endpoint".

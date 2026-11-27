@@ -221,6 +221,18 @@ describe('the namer', () => {
     expect(prompt).not.toContain('controllers/like.js ===');
   });
 
+  it('tells the model to write each description in ASD-STE100 and does not change the rules for a name', async () => {
+    const { map } = sampleMap();
+    const llm = new FakeLlm();
+    await nameFeatures(map, { llm, readFile: readCode });
+    for (const { system } of llm.requests) {
+      expect(system).toContain('Write each description in ASD-STE100 Simplified Technical English');
+      expect(system).toContain('A sentence has 25 words or fewer.');
+      expect(system).toContain('Each sentence has a subject');
+      expect(system).toContain('An action tells what it does for the user: 2 to 6 words, it starts with a verb.');
+    }
+  });
+
   it('needs each field for each asked id: the schema refuses an answer without one', async () => {
     const { map, nodes } = sampleMap();
     const llm = new FakeLlm();
