@@ -1,8 +1,8 @@
 import { basename } from 'node:path';
 import type { Target } from '../call-graph/find-target.ts';
 import { walkCallTree } from '../call-tree/walk-call-tree.ts';
-import { addFeatures } from '../features/add-features.ts';
 import { collectFeatures } from '../features/collect-features.ts';
+import { findFeatures } from '../features/find-features.ts';
 import type { NamedFeature } from '../knowledge/feature-file-schema.ts';
 import { type CodeMap, CodeMapSchema } from '../map/code-map.ts';
 
@@ -16,13 +16,13 @@ export async function buildMap(target: Target, namedFeatures: readonly NamedFeat
   const graph = await target.language.openCallGraph(target.repoPath, target.entryFile);
   try {
     const root = await walkCallTree(graph);
-    addFeatures(root, namedFeatures);
+    const featureByNodeId = findFeatures(root, namedFeatures);
     return CodeMapSchema.parse({
       repo: basename(target.repoPath),
       language: target.language.id,
       entry: target.entryFile,
       root,
-      features: collectFeatures(root),
+      features: collectFeatures(root, featureByNodeId),
     });
   } finally {
     graph.close();

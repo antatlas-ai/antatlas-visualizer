@@ -1,39 +1,37 @@
-import type { FeatureSource, TreeNode } from '../../map/code-map.ts';
+import type { Feature, TreeNode } from '../../map/code-map.ts';
 
-/** One line of the feature list. */
-export interface FeatureListItem {
-  /** The id of the node at the top of the feature. */
-  nodeId: string;
-  /** The names of the features from the top: `['user', 'login']`. */
+/** One line of the feature list: a feature of the map and the text that the page shows for it. */
+export interface FeatureListItem extends Feature {
+  /** The names of the features from the top, through `parent`: `['user', 'login']`. */
   namePath: string[];
   /** The name of the node at the top of the feature, for example `UserController.login`. */
   nodeName: string;
   /** The file and the line of the node at the top of the feature: `controllers/user.js:10`. */
   location: string;
-  source: FeatureSource;
-  /** What the feature does (from the feature file). */
-  description?: string | undefined;
 }
 
-/** All of the features of the tree, in the order of the tree. */
-export function listFeatures(root: TreeNode): FeatureListItem[] {
-  const items: FeatureListItem[] = [];
-  const visit = (node: TreeNode, parentNamePath: string[]): void => {
-    const namePath = node.feature ? [...parentNamePath, node.feature.name] : parentNamePath;
-    if (node.feature) {
-      items.push({
-        nodeId: node.id,
-        namePath,
-        nodeName: node.name,
-        location: node.kind === 'file' ? node.file : `${node.file}:${node.line}`,
-        source: node.feature.source,
-        description: node.feature.description,
-      });
-    }
-    for (const child of node.children) visit(child, namePath);
+/** The features of the map, in the order of the tree, with the path of their names. */
+export function listFeatures(root: TreeNode, features: readonly Feature[]): FeatureListItem[] {
+  const nodeById = new Map<string, TreeNode>();
+  const indexNode = (node: TreeNode): void => {
+    nodeById.set(node.id, node);
+    node.children.forEach(indexNode);
   };
-  visit(root, []);
-  return items;
+  indexNode(root);
+  const featureById = new Map(features.map((feature) => [feature.id, feature]));
+  const findNamePath = (feature: Feature): string[] => {
+    const parent = feature.parent === undefined ? undefined : featureById.get(feature.parent);
+    return parent ? [...findNamePath(parent), feature.name] : [feature.name];
+  };
+  return features.map((feature) => {
+    const node = nodeById.get(feature.id);
+    return {
+      ...feature,
+      namePath: findNamePath(feature),
+      nodeName: node?.name ?? feature.name,
+      location: !node ? '' : node.kind === 'file' ? node.file : `${node.file}:${node.line}`,
+    };
+  });
 }
 
 /** The text of a feature in the list and in the search field. */

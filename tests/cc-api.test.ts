@@ -37,13 +37,10 @@ describe.skipIf(!existsSync(CC_API))(`the engine on cc_api (${CC_API})`, () => {
   it('splits the app into the features of the routes and their actions', async () => {
     // Only the guessed names: the feature file of `cc_api` (`antatlas-viz name`) replaces them.
     const map = await buildMap(findTarget(CC_API), []);
-    const features: string[] = [];
-    const visit = (node: TreeNode, path: string[]): void => {
-      const here = node.feature ? [...path, node.feature.name] : path;
-      if (node.feature) features.push(here.join(' › '));
-      for (const child of node.children) visit(child, here);
-    };
-    visit(map.root, []);
+    const nameById = new Map(map.features.map((feature) => [feature.id, feature.name]));
+    const features = map.features.map((feature) =>
+      feature.parent === undefined ? feature.name : `${nameById.get(feature.parent)} › ${feature.name}`,
+    );
     const top = ['user', 'profile', 'conversation', 'message', 'liked', 'interlocutor', 'password', 'report'];
     expect(features.filter((feature) => !feature.includes(' › '))).toEqual(top);
     expect(features).toEqual(expect.arrayContaining(['user › login', 'user › logout', 'password › changePassword']));

@@ -23,7 +23,7 @@ export async function runNamer(target: Target, output: CommandOutput, llm: Llm =
   const map = await buildMap(target, readFeatureFile(target.repoPath));
   // A file that cannot be read (for example, no permission) gives `undefined`: the request goes without it.
   const readFile = (file: string): string | undefined => readRepoFile(target.repoPath, file);
-  const groupCount = findGroupsToName(map.root).length;
+  const groupCount = findGroupsToName(map).length;
   if (groupCount === 0) {
     output.info('antatlas-viz: all of the features have a name and a description in the feature file. Nothing to do.');
     return 0;
@@ -41,11 +41,9 @@ export async function runNamer(target: Target, output: CommandOutput, llm: Llm =
     updateFeatureFile(target.repoPath, (namedFeatures) => addTextsToNamedFeatures(map.root, namedFeatures, texts));
   let longDescriptionCount = 0;
   for (const result of results) {
-    for (const { node, name, description } of result.texts) {
+    for (const { feature, node, name, description } of result.texts) {
       const indent = node === result.group.top ? '' : '  ';
-      output.info(
-        `${indent}${name === undefined ? node.feature?.name : `${name}  ← ${node.feature?.name} (${node.name})`}`,
-      );
+      output.info(`${indent}${name === undefined ? feature.name : `${name}  ← ${feature.name} (${node.name})`}`);
       output.info(`${indent}    ${description}`);
       // The text stays: a sentence that is a little too long is not a reason to lose it (see S08).
       const longSentences = findLongSentences(description);
@@ -74,7 +72,7 @@ export async function runNamer(target: Target, output: CommandOutput, llm: Llm =
 }
 
 function formatGroupProgress(result: GroupResult): string {
-  const groupName = result.group.top.feature?.name ?? result.group.top.name;
+  const groupName = result.group.topFeature.name;
   if (result.error !== undefined) return `✗ ${groupName}: ${result.error}`;
   const nameCount = result.texts.filter((text) => text.name !== undefined).length;
   const omittedNote = result.omitted.length > 0 ? ` (too large to show: ${result.omitted.join(', ')})` : '';

@@ -63,7 +63,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S13 | Features: the branch of a feature holds the code of the feature | Claude proposes | done |
 | S14 | Folders: one folder for each large abstraction of the map | Claude proposes | done |
 | S15a | Features: a separate layer of the map — the engine writes `features` | Claude proposes | done |
-| S15b | Features: a separate layer of the map — the page and the namer read `features` | — | todo |
+| S15b | Features: a separate layer of the map — the page and the namer read `features` | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -479,6 +479,37 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   21 modules. 16 new tests; 209 tests. Commit
   `stage(S15a): Features: a separate layer of the map — the engine writes features`.
 
+### S15b — Features: a separate layer of the map — the page and the namer read `features`
+
+- Details:
+  - `src/features/add-features.ts` does not write `feature` into the nodes. It gives the features
+    that it found, and `collect-features.ts` makes the list `features` from them.
+  - `TreeNode` has no `feature`. The schema checks only the list `features`.
+  - The page and the namer read `map.features`: the list, the path of the names (by `parent`),
+    the branch, the collapse, the label `◆`, the groups of the namer.
+  - The path of the names goes through the parts now: the actions below `runNamer` show
+    «Feature naming with Claude › …».
+- Done when: the nodes of `/api/map` of `cc_api` have no `feature`, and its `features` are the
+  same as after S15a (an empty diff); the page finds, highlights, collapses and labels the
+  features as before (`Log in with email and password` of `cc_api`: 5 modules), and finds «Ask
+  Claude for names and descriptions» by the path «Feature naming with Claude › …»;
+  `node bin/antatlas-viz.ts name --repo .` has nothing to do and does not call the model;
+  `scripts/gate.sh` passes.
+- Result: the nodes of `/api/map` have no `feature`: the list `features` is the only place of the
+  features. `src/features/add-features.ts` is now `find-features.ts`: `findFeatures` gives the
+  features by the id of the node and does not change the tree. The page (the list, the search, the
+  branch, the collapse, the label `◆`, the panel) and the namer (the groups, the paths, the
+  outline, the texts) read `map.features`. The panel shows the `modules` of the map. `/api/map` of
+  `cc_api` has the same `features` as after S15a, and the same tree without `feature`. On this
+  repo, the 15 features keep their names, parents, parts and descriptions. The page of `cc_api`
+  opens with its 8 features collapsed, with the label `◆`; «Log in with email and password» shows
+  5 modules. The page of this repo finds «Feature naming with Claude › Ask Claude for names and
+  descriptions»: before S15b, the path did not go through the part `runNamer`.
+  `antatlas-viz name --repo .` has nothing to do. A test writes the feature next to a test node
+  (`tests/support/feature-tree.ts`). 206 tests: 9 checks of the feature of a node are gone, 6 are
+  new. Commit `stage(S15b): Features: a separate layer of the map — the page and the namer read
+  features`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -639,6 +670,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `modules` — after S13 a feature is a set of sibling branches, and the page and the namer found
   the features with different rules. Accepted by the owner, in two stages: S15a adds the list,
   S15b removes `node.feature`.
+- **S15b** — a node of the tree has no `feature`; `findFeatures` gives the features by the id of
+  the node and does not change the tree — the list is the one place of the features, and the page,
+  the namer and the AI agent read the same data.
+- **S15b** — a test writes the feature next to a test node, and `tests/support/feature-tree.ts`
+  makes the list from it — a small tree with its features then fits into a few lines. The code under
+  test reads only the list.
 
 ## Later
 

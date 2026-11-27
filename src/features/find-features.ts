@@ -1,6 +1,6 @@
 import type { NamedFeature } from '../knowledge/feature-file-schema.ts';
 import { findNamedFeatureNode } from '../knowledge/named-feature-node.ts';
-import type { TreeNode } from '../map/code-map.ts';
+import type { FeatureSource, TreeNode } from '../map/code-map.ts';
 
 // Finds the features in the tree. It uses only the `name` and the `file` of the nodes, thus it
 // works for each language.
@@ -72,20 +72,34 @@ interface TreeIndex {
   namedFeatureByNode: ReadonlyMap<TreeNode, NamedFeature>;
 }
 
+/** The feature that the engine found at a node. `collectFeatures` makes the list of the map from them. */
+export interface NodeFeature {
+  name: string;
+  /** `guessed` — from the names of the code; `file` — from an entry of the feature file. */
+  source: FeatureSource;
+  /** What the feature does. Only the feature file gives it. */
+  description?: string;
+  /** The ids of the sibling nodes that the feature holds: the calls of the parent into its module. */
+  parts?: string[];
+}
+
 /**
- * Adds `feature` to the nodes of a new tree (it changes the tree). The search for the guessed
- * features comes first. A node of an entry of the feature file is a feature in this search too,
- * also when the engine does not guess it. Then the named features replace the guessed names or add
- * more features. Then each feature on the load of a module gets its parts.
+ * The features of the tree, by the id of the feature node. The tree does not change. The search for
+ * the guessed features comes first. A node of an entry of the feature file is a feature in this
+ * search too, also when the engine does not guess it. Then the named features replace the guessed
+ * names or add more features. Then each feature on the load of a module gets its parts.
  */
-export function addFeatures(root: TreeNode, namedFeatures: readonly NamedFeature[] = []): void {
+export function findFeatures(root: TreeNode, namedFeatures: readonly NamedFeature[] = []): Map<string, NodeFeature> {
   const tree = indexTree(root, namedFeatures);
-  markGuessedFeatures(root, tree);
+  const featureByNodeId = new Map<string, NodeFeature>();
+  markGuessedFeatures(root, tree, featureByNodeId);
   for (const [node, namedFeature] of tree.namedFeatureByNode) {
-    node.feature = { name: namedFeature.name, source: 'file' };
-    if (namedFeature.description !== undefined) node.feature.description = namedFeature.description;
+    const feature: NodeFeature = { name: namedFeature.name, source: 'file' };
+    if (namedFeature.description !== undefined) feature.description = namedFeature.description;
+    featureByNodeId.set(node.id, feature);
   }
-  addFeatureParts(root, tree);
+  addFeatureParts(root, tree, featureByNodeId);
+  return featureByNodeId;
 }
 
 function indexTree(root: TreeNode, namedFeatures: readonly NamedFeature[]): TreeIndex {
@@ -159,9 +173,10 @@ function findLoadedFileDepths(load: TreeNode, nodeById: ReadonlyMap<string, Tree
   return depthByFile;
 }
 
-function markGuessedFeatures(node: TreeNode, tree: TreeIndex): void {
+function markGuessedFeatures(node: TreeNode, tree: TreeIndex, featureByNodeId: Map<string, NodeFeature>): void {
   const guessedFeatures = findGuessedFeatures(node.children, FEATURE_GROUP_RULE);
-  for (const { node: featureNode, name } of guessedFeatures) featureNode.feature = { name, source: 'guessed' };
+  for (const { node: featureNode, name } of guessedFeatures)
+    featureByNodeId.set(featureNode.id, { name, source: 'guessed' });
   // A node of the feature file is a feature too: the search finds its parts and its actions.
   const featureNodes = new Set([
     ...guessedFeatures.map((feature) => feature.node),
@@ -175,20 +190,21 @@ function markGuessedFeatures(node: TreeNode, tree: TreeIndex): void {
     for (const part of parts) nodesInFeatures.add(part);
     const actionCandidates = [featureNode, ...parts].flatMap((top) => top.children);
     for (const action of findGuessedFeatures(actionCandidates, ACTION_GROUP_RULE))
-      action.node.feature = { name: action.name, source: 'guessed' };
+      featureByNodeId.set(action.node.id, { name: action.name, source: 'guessed' });
   }
-  for (const child of node.children) if (!nodesInFeatures.has(child)) markGuessedFeatures(child, tree);
+  for (const child of node.children) if (!nodesInFeatures.has(child)) markGuessedFeatures(child, tree, featureByNodeId);
 }
 
 /** Gives each feature on the load of a module its parts. A call with a feature of its own is not a part. */
-function addFeatureParts(node: TreeNode, tree: TreeIndex): void {
-  if (node.children.some((child) => child.feature && child.kind === 'file')) {
+function addFeatureParts(node: TreeNode, tree: TreeIndex, featureByNodeId: Map<string, NodeFeature>): void {
+  if (node.children.some((child) => featureByNodeId.has(child.id) && child.kind === 'file')) {
     for (const [load, calls] of findModuleCalls(node, tree)) {
-      const parts = calls.filter((call) => !call.feature);
-      if (load.feature && parts.length > 0) load.feature.parts = parts.map((part) => part.id);
+      const parts = calls.filter((call) => !featureByNodeId.has(call.id));
+      const loadFeature = featureByNodeId.get(load.id);
+      if (loadFeature && parts.length > 0) loadFeature.parts = parts.map((part) => part.id);
     }
   }
-  for (const child of node.children) addFeatureParts(child, tree);
+  for (const child of node.children) addFeatureParts(child, tree, featureByNodeId);
 }
 
 /**

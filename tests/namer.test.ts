@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { addFeatures } from '../src/features/add-features.ts';
-import { collectFeatures } from '../src/features/collect-features.ts';
+import { findFeatures, type NodeFeature } from '../src/features/find-features.ts';
 import type { NamedFeature } from '../src/knowledge/feature-file-schema.ts';
-import type { CodeMap, TreeNode, TreeNodeFeature } from '../src/map/code-map.ts';
+import type { CodeMap, Feature, TreeNode } from '../src/map/code-map.ts';
 import { findLongSentences } from '../src/namer/description-check.ts';
 import { findFeatureGroups, findFeaturePaths, formatGroupOutline } from '../src/namer/feature-groups.ts';
 import type { Llm, LlmRequest } from '../src/namer/llm.ts';
@@ -13,20 +12,21 @@ import {
   MAX_CODE_CHARACTERS,
   nameFeatures,
 } from '../src/namer/name-features.ts';
+import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 let count = 0;
 function node(
   name: string,
   file: string,
   line: number,
-  children: TreeNode[] = [],
-  more: { feature?: TreeNodeFeature; mark?: 'repeat'; ref?: string } = {},
-): TreeNode {
+  children: FeatureTreeNode[] = [],
+  more: { feature?: NodeFeature; mark?: 'repeat'; ref?: string } = {},
+): FeatureTreeNode {
   const kind = name === file ? 'file' : name.includes('.') ? 'method' : 'function';
   return { id: `n${count++}`, name, kind, file, line, children, ...more };
 }
-const guessed = (name: string): { feature: TreeNodeFeature } => ({ feature: { name, source: 'guessed' } });
-const named = (name: string, description?: string): { feature: TreeNodeFeature } => ({
+const guessed = (name: string): { feature: NodeFeature } => ({ feature: { name, source: 'guessed' } });
+const named = (name: string, description?: string): { feature: NodeFeature } => ({
   feature: description === undefined ? { name, source: 'file' } : { name, source: 'file', description },
 });
 
@@ -47,7 +47,7 @@ const FILE_ENTRIES: NamedFeature[] = [
  * action has one. `like`: one action is named and described in the file, the feature and the other
  * action are guessed.
  */
-function sampleMap(): { map: CodeMap; nodes: Record<string, TreeNode> } {
+function sampleMap(): { map: CodeMap & { root: FeatureTreeNode }; nodes: Record<string, FeatureTreeNode> } {
   const check = node('check', 'utils.js', 1);
   const login = node(
     'UserController.login',
@@ -72,7 +72,7 @@ function sampleMap(): { map: CodeMap; nodes: Record<string, TreeNode> } {
   const routes = node('routes/index.js', 'routes/index.js', 1, [user, chat, like]);
   const root = node('index.js', 'index.js', 1, [routes]);
   return {
-    map: { repo: 'app', language: 'javascript', entry: 'index.js', root, features: collectFeatures(root) },
+    map: { repo: 'app', language: 'javascript', entry: 'index.js', root, features: collectTestFeatures(root) },
     nodes: { user, login, logout, chat, send, like, add, remove, routes },
   };
 }
@@ -111,19 +111,25 @@ const summarizeTexts = (texts: readonly FeatureText[]) =>
 
 const readCode = (file: string): string => `// the code of ${file}`;
 
+/** The tree and the list of the features of a test tree: the data of a map that the namer uses. */
+const testMap = (root: FeatureTreeNode) => ({ root, features: collectTestFeatures(root) });
+/** The feature of a node in the list of the features of a map. */
+const findFeatureOf = (map: { features: readonly Feature[] }, node: TreeNode | undefined): Feature =>
+  map.features.find((feature) => feature.id === node?.id) as Feature;
+
 describe('the groups of features', () => {
   it('makes one group for each feature at the top, with the features of its branch', () => {
     const { map, nodes } = sampleMap();
-    const groups = findFeatureGroups(map.root);
+    const groups = findFeatureGroups(map);
     expect(groups.map((group) => group.top)).toEqual([nodes.user, nodes.chat, nodes.like]);
     const [user] = groups;
     expect(user?.parent).toBe(nodes.routes);
-    expect(user?.features).toEqual([nodes.user, nodes.login, nodes.logout]);
+    expect(user?.features.map((feature) => feature.id)).toEqual([nodes.user?.id, nodes.login?.id, nodes.logout?.id]);
   });
 
   it('gives the files of the parent and of the branch, near the top first, without marked nodes', () => {
     const { map } = sampleMap();
-    const [user] = findFeatureGroups(map.root);
+    const [user] = findFeatureGroups(map);
     expect(user?.files).toEqual([
       'routes/index.js',
       'routes/userRouter.js',
@@ -135,7 +141,7 @@ describe('the groups of features', () => {
 
   it('shows the tree of the calls with the ids and the names of the features', () => {
     const { map, nodes } = sampleMap();
-    const outline = formatGroupOutline(findFeatureGroups(map.root)[0] as ReturnType<typeof findFeatureGroups>[number]);
+    const outline = formatGroupOutline(findFeatureGroups(map)[0] as ReturnType<typeof findFeatureGroups>[number]);
     expect(outline.split('\n')).toEqual([
       '- routes/index.js (file routes/index.js) — the node above the feature',
       `  - [${nodes.user?.id}] routes/userRouter.js (file routes/userRouter.js) — guessed name: user`,
@@ -152,9 +158,9 @@ describe('the groups of features', () => {
     const last = node('Jobs.finish', 'jobs.js', 7, [], guessed('finish'));
     const top = node('jobs.js', 'jobs.js', 1, [...many, last], guessed('jobs'));
     const root = node('index.js', 'index.js', 1, [top]);
-    const lines = formatGroupOutline(findFeatureGroups(root)[0] as ReturnType<typeof findFeatureGroups>[number]).split(
-      '\n',
-    );
+    const lines = formatGroupOutline(
+      findFeatureGroups(testMap(root))[0] as ReturnType<typeof findFeatureGroups>[number],
+    ).split('\n');
     expect(lines).toContain(`    - [${last.id}] Jobs.finish (method, jobs.js:7) — guessed name: finish`);
     expect(lines.at(-1)).toMatch(/^- … \d+ more nodes are not shown$/);
     expect(lines.length).toBeLessThanOrEqual(400 + 2 + 1);
@@ -163,8 +169,8 @@ describe('the groups of features', () => {
   it('tells the feature that expands a repeated function: the feature uses its code', () => {
     const { map } = sampleMap();
     const outline = formatGroupOutline(
-      findFeatureGroups(map.root)[0] as ReturnType<typeof findFeatureGroups>[number],
-      findFeaturePaths(map.root),
+      findFeatureGroups(map)[0] as ReturnType<typeof findFeatureGroups>[number],
+      findFeaturePaths(map),
     );
     expect(outline.split('\n').at(-1)).toBe(
       '      - check (function, utils.js:1) — expanded in another branch, in the feature "user (guessed name) › login (guessed name)"',
@@ -187,10 +193,10 @@ function moduleMap() {
 describe('the groups of a feature with parts', () => {
   it('puts the parts into the group of the feature: their files and the features below them', () => {
     const { root, load, run, read, update } = moduleMap();
-    const groups = findFeatureGroups(root);
+    const groups = findFeatureGroups(testMap(root));
     expect(groups).toHaveLength(1);
     expect(groups[0]?.parts).toEqual([run]);
-    expect(groups[0]?.features).toEqual([load, read, update]);
+    expect(groups[0]?.features.map((feature) => feature.id)).toEqual([load.id, read.id, update.id]);
     expect(groups[0]?.files).toEqual([
       'bin/cli.ts',
       'src/namer/main.ts',
@@ -201,7 +207,9 @@ describe('the groups of a feature with parts', () => {
 
   it('shows each part in the outline of the group, below the node above the feature, before the load', () => {
     const { root, load, read, update } = moduleMap();
-    const outline = formatGroupOutline(findFeatureGroups(root)[0] as ReturnType<typeof findFeatureGroups>[number]);
+    const outline = formatGroupOutline(
+      findFeatureGroups(testMap(root))[0] as ReturnType<typeof findFeatureGroups>[number],
+    );
     expect(outline.split('\n')).toEqual([
       '- bin/cli.ts (file bin/cli.ts) — the node above the feature',
       `  - runNamer (function, src/namer/main.ts:22) — a part of the feature [${load.id}]: the node above calls this code of its module`,
@@ -220,9 +228,9 @@ describe('the groups of a feature with parts', () => {
       feature: { name: 'namer/main', source: 'guessed', parts: [run.id] },
     });
     const root = node('bin/cli.ts', 'bin/cli.ts', 1, [load, run]);
-    const lines = formatGroupOutline(findFeatureGroups(root)[0] as ReturnType<typeof findFeatureGroups>[number]).split(
-      '\n',
-    );
+    const lines = formatGroupOutline(
+      findFeatureGroups(testMap(root))[0] as ReturnType<typeof findFeatureGroups>[number],
+    ).split('\n');
     expect(lines).toContain(
       `  - runNamer (function, src/namer/main.ts:22) — a part of the feature [${load.id}]: the node above calls this code of its module`,
     );
@@ -232,7 +240,7 @@ describe('the groups of a feature with parts', () => {
 
   it('gives a part and the nodes below it the path of the feature', () => {
     const { root, run, read } = moduleMap();
-    const paths = findFeaturePaths(root);
+    const paths = findFeaturePaths(testMap(root));
     expect(paths.get(run.id)).toBe('namer/main (guessed name)');
     expect(paths.get(read.id)).toBe('namer/main (guessed name) › readFeatureFile (guessed name)');
     expect(paths.has(root.id)).toBe(false);
@@ -380,6 +388,7 @@ describe('the namer', () => {
     for (const feature of [nodes.user, nodes.login, nodes.logout, nodes.chat, nodes.like, nodes.remove]) {
       if (feature?.feature) feature.feature = { name: feature.feature.name, source: 'file', description: 'Done.' };
     }
+    map.features = collectTestFeatures(map.root);
     const llm = new FakeLlm();
     expect(await nameFeatures(map, { llm, readFile: readCode })).toEqual([]);
     expect(llm.requests).toEqual([]);
@@ -390,8 +399,18 @@ describe('the entries of the feature file', () => {
   it('adds an entry for a guessed feature: a file node by its file, a function by its name', () => {
     const { map, nodes } = sampleMap();
     const texts = [
-      { node: nodes.user as TreeNode, name: 'User accounts', description: 'Keeps the accounts.' },
-      { node: nodes.login as TreeNode, name: 'Log in', description: 'Checks the password.' },
+      {
+        feature: findFeatureOf(map, nodes.user),
+        node: nodes.user as TreeNode,
+        name: 'User accounts',
+        description: 'Keeps the accounts.',
+      },
+      {
+        feature: findFeatureOf(map, nodes.login),
+        node: nodes.login as TreeNode,
+        name: 'Log in',
+        description: 'Checks the password.',
+      },
     ];
     expect(addTextsToNamedFeatures(map.root, FILE_ENTRIES, texts)).toEqual([
       ...FILE_ENTRIES,
@@ -410,9 +429,9 @@ describe('the entries of the feature file', () => {
     const old = { name: 'Old chats', file: 'routes/chatRouter.js' };
     const features = [old, ...FILE_ENTRIES];
     const entries = addTextsToNamedFeatures(map.root, features, [
-      { node: nodes.chat as TreeNode, description: 'Keeps the chats.' },
+      { feature: findFeatureOf(map, nodes.chat), node: nodes.chat as TreeNode, description: 'Keeps the chats.' },
     ]);
-    // The second entry wins in `addFeatures`: it gets the description. The order of the fields stays.
+    // The second entry wins in `findFeatures`: it gets the description. The order of the fields stays.
     expect(entries).toEqual([
       old,
       { name: 'Chats', description: 'Keeps the chats.', file: 'routes/chatRouter.js' },
@@ -424,9 +443,19 @@ describe('the entries of the feature file', () => {
   it('keeps the text that a person wrote into the file while the model worked', () => {
     const { map, nodes } = sampleMap();
     const texts = [
-      { node: nodes.user as TreeNode, name: 'User accounts', description: 'Keeps the accounts.' },
-      { node: nodes.login as TreeNode, name: 'Log in', description: 'Checks the password.' },
-      { node: nodes.chat as TreeNode, description: 'Keeps the chats.' },
+      {
+        feature: findFeatureOf(map, nodes.user),
+        node: nodes.user as TreeNode,
+        name: 'User accounts',
+        description: 'Keeps the accounts.',
+      },
+      {
+        feature: findFeatureOf(map, nodes.login),
+        node: nodes.login as TreeNode,
+        name: 'Log in',
+        description: 'Checks the password.',
+      },
+      { feature: findFeatureOf(map, nodes.chat), node: nodes.chat as TreeNode, description: 'Keeps the chats.' },
     ];
     // The person named `user` and `login`, gave a description to `user` and to `chat`.
     const person = [
@@ -451,9 +480,11 @@ describe('the entries of the feature file', () => {
     const second = node('handler', 'a.js', 8, [], guessed('second'));
     const other = node('other', 'a.js', 12, [], guessed('other'));
     const root = node('index.js', 'index.js', 1, [first, second, other]);
-    const texts = [first, second, other].map((feature) => ({
-      node: feature,
-      name: `Name ${feature.line}`,
+    const map = testMap(root);
+    const texts = [first, second, other].map((featureNode) => ({
+      feature: findFeatureOf(map, featureNode),
+      node: featureNode,
+      name: `Name ${featureNode.line}`,
       description: 'Does it.',
     }));
     expect(addTextsToNamedFeatures(root, [], texts)).toEqual([
@@ -472,18 +503,23 @@ describe('the entries of the feature file', () => {
       results.flatMap((result) => result.texts),
     );
     const fresh = sampleMap();
-    addFeatures(fresh.map.root, entries);
-    expect(fresh.nodes.login?.feature).toEqual({
+    const featureByNodeId = findFeatures(fresh.map.root, entries);
+    const findFreshFeature = (node: TreeNode | undefined) => featureByNodeId.get(node?.id ?? '');
+    expect(findFreshFeature(fresh.nodes.login)).toEqual({
       name: `Name of ${nodes.login?.id}`,
       source: 'file',
       description: `Description of ${nodes.login?.id}`,
     });
-    expect(fresh.nodes.chat?.feature).toEqual({
+    expect(findFreshFeature(fresh.nodes.chat)).toEqual({
       name: 'Chats',
       source: 'file',
       description: `Description of ${nodes.chat?.id}`,
     });
-    expect(fresh.nodes.add?.feature).toEqual({ name: 'Add a like', source: 'file', description: 'Adds a like.' });
+    expect(findFreshFeature(fresh.nodes.add)).toEqual({
+      name: 'Add a like',
+      source: 'file',
+      description: 'Adds a like.',
+    });
     expect(entries).toHaveLength(FILE_ENTRIES.length + 5);
   });
 });

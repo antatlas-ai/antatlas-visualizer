@@ -1,17 +1,23 @@
-import type { TreeNode, TreeNodeFeature } from '../map/code-map.ts';
+import type { CodeMap, Feature, TreeNode } from '../map/code-map.ts';
 
 // A group is a feature at the top (no feature above it) with all of the features in its branch,
 // for example `user` with `login` and `logout`. The model names one group in one request, so the
 // names in a group agree with each other.
 
+/** The data of a map that the groups use: the tree and the list of the features. */
+export type FeatureMap = Pick<CodeMap, 'root' | 'features'>;
+
 export interface FeatureGroup {
+  /** The feature at the top of the group. */
+  topFeature: Feature;
+  /** The node of the top feature. */
   top: TreeNode;
   /** The node above the top feature: it connects the feature, for example `routes/index.js`. */
   parent: TreeNode | undefined;
-  /** The parts of the top feature (`feature.parts`): the calls of the parent into its module. */
+  /** The parts of the top feature (its `nodes` after the feature node): the calls of the parent into its module. */
   parts: TreeNode[];
   /** The top feature and the features in its branch and in its parts, in the order of the tree. */
-  features: TreeNode[];
+  features: Feature[];
   /**
    * The files of the parent, of the branch and of the parts, in the order of the tree. A marked node
    * does not count: another branch expands its function.
@@ -19,36 +25,54 @@ export interface FeatureGroup {
   files: string[];
 }
 
-/** The groups of the tree, in the order of the tree. A part of a feature is in the group of the feature. */
-export function findFeatureGroups(root: TreeNode): FeatureGroup[] {
+/** The groups of the map, in the order of the tree. A part of a feature is in the group of the feature. */
+export function findFeatureGroups(map: FeatureMap): FeatureGroup[] {
+  const featureById = indexFeatures(map.features);
   const groups: FeatureGroup[] = [];
   const visit = (node: TreeNode, parent: TreeNode | undefined): void => {
-    if (node.feature) {
-      groups.push(buildFeatureGroup(node, parent));
+    const feature = featureById.get(node.id);
+    if (feature) {
+      groups.push(buildFeatureGroup(feature, node, parent, featureById));
       return;
     }
-    const partIds = new Set(node.children.flatMap((child) => child.feature?.parts ?? []));
+    const partIds = new Set(node.children.flatMap((child) => listPartIds(featureById.get(child.id))));
     for (const child of node.children) if (!partIds.has(child.id)) visit(child, node);
   };
-  visit(root, undefined);
+  visit(map.root, undefined);
   return groups;
 }
 
-function buildFeatureGroup(top: TreeNode, parent: TreeNode | undefined): FeatureGroup {
-  const partIds = new Set(top.feature?.parts ?? []);
+function buildFeatureGroup(
+  topFeature: Feature,
+  top: TreeNode,
+  parent: TreeNode | undefined,
+  featureById: ReadonlyMap<string, Feature>,
+): FeatureGroup {
+  const partIds = new Set(listPartIds(topFeature));
   const parts = parent ? parent.children.filter((child) => partIds.has(child.id)) : [];
-  const features: TreeNode[] = [];
+  const features: Feature[] = [];
   const files = new Set<string>(parent ? [parent.file] : []);
   // The order of the files is breadth first: the files near the top tell the most about the feature.
   for (let level = [top, ...parts]; level.length > 0; level = level.flatMap((node) => node.children)) {
     for (const node of level) if (!node.mark) files.add(node.file);
   }
-  const collectFeatures = (node: TreeNode): void => {
-    if (node.feature) features.push(node);
-    node.children.forEach(collectFeatures);
+  const addFeaturesOfBranch = (node: TreeNode): void => {
+    const feature = featureById.get(node.id);
+    if (feature) features.push(feature);
+    node.children.forEach(addFeaturesOfBranch);
   };
-  [top, ...parts].forEach(collectFeatures);
-  return { top, parent, parts, features, files: [...files] };
+  [top, ...parts].forEach(addFeaturesOfBranch);
+  return { topFeature, top, parent, parts, features, files: [...files] };
+}
+
+/** The features of a list by the id of the feature node. */
+function indexFeatures(features: readonly Feature[]): Map<string, Feature> {
+  return new Map(features.map((feature) => [feature.id, feature]));
+}
+
+/** The parts of a feature: its nodes after the feature node. */
+function listPartIds(feature: Feature | undefined): string[] {
+  return feature ? feature.nodes.slice(1) : [];
 }
 
 /**
@@ -56,7 +80,7 @@ function buildFeatureGroup(top: TreeNode, parent: TreeNode | undefined): Feature
  * model sees the guessed names of the other features. A guessed name comes from the names of the
  * code: the mark tells the model not to write it in a description.
  */
-export function formatModelLabel(feature: TreeNodeFeature): string {
+export function formatModelLabel(feature: Pick<Feature, 'name' | 'source'>): string {
   return feature.source === 'guessed' ? `${feature.name} (guessed name)` : feature.name;
 }
 
@@ -65,21 +89,25 @@ export function formatModelLabel(feature: TreeNodeFeature): string {
  * `user (guessed name) › login (guessed name)`. A part of a feature and the nodes below it are in that
  * feature. A node that is not in a feature is not in the map.
  */
-export function findFeaturePaths(root: TreeNode): Map<string, string> {
+export function findFeaturePaths(map: FeatureMap): Map<string, string> {
+  const featureById = indexFeatures(map.features);
   const paths = new Map<string, string>();
-  const joinPath = (parentPath: string | undefined, feature: TreeNodeFeature): string =>
+  const joinPath = (parentPath: string | undefined, feature: Feature): string =>
     parentPath ? `${parentPath} › ${formatModelLabel(feature)}` : formatModelLabel(feature);
   const visit = (node: TreeNode, path: string | undefined): void => {
     if (path) paths.set(node.id, path);
-    const featureByPartId = new Map(
-      node.children.flatMap((child) => (child.feature?.parts ?? []).map((id) => [id, child.feature] as const)),
-    );
+    const featureByPartId = new Map<string, Feature>();
     for (const child of node.children) {
-      const feature = child.feature ?? featureByPartId.get(child.id);
+      const feature = featureById.get(child.id);
+      for (const partId of listPartIds(feature)) if (feature) featureByPartId.set(partId, feature);
+    }
+    for (const child of node.children) {
+      const feature = featureById.get(child.id) ?? featureByPartId.get(child.id);
       visit(child, feature ? joinPath(path, feature) : path);
     }
   };
-  visit(root, root.feature ? formatModelLabel(root.feature) : undefined);
+  const rootFeature = featureById.get(map.root.id);
+  visit(map.root, rootFeature ? formatModelLabel(rootFeature) : undefined);
   return paths;
 }
 
@@ -96,19 +124,19 @@ const MAX_OUTLINE_LINES = 400;
  * the feature that expands it (from `findFeaturePaths`): the feature uses the code of that feature.
  */
 export function formatGroupOutline(group: FeatureGroup, featurePaths: ReadonlyMap<string, string> = new Map()): string {
+  const featureById = indexFeatures(group.features);
   const lines: string[] = [];
   let hiddenCount = 0;
   let featureLineCount = 0;
   const addLine = (node: TreeNode, depth: number, partNote = ''): void => {
-    if (lines.length - featureLineCount >= MAX_OUTLINE_LINES && !node.feature) {
+    const feature = featureById.get(node.id);
+    if (lines.length - featureLineCount >= MAX_OUTLINE_LINES && !feature) {
       hiddenCount++;
     } else {
-      if (node.feature) featureLineCount++;
-      const idLabel = node.feature ? `[${node.id}] ` : '';
+      if (feature) featureLineCount++;
+      const idLabel = feature ? `[${node.id}] ` : '';
       const location = node.kind === 'file' ? `file ${node.file}` : `${node.kind}, ${node.file}:${node.line}`;
-      const nameNote = node.feature
-        ? ` — ${node.feature.source === 'file' ? 'name' : 'guessed name'}: ${node.feature.name}`
-        : '';
+      const nameNote = feature ? ` — ${feature.source === 'file' ? 'name' : 'guessed name'}: ${feature.name}` : '';
       const markNote =
         node.mark === undefined ? '' : node.mark === 'repeat' ? formatRepeatNote(node, featurePaths) : ' — recursion';
       lines.push(`${'  '.repeat(depth)}- ${idLabel}${node.name} (${location})${nameNote}${partNote}${markNote}`);

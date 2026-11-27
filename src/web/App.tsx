@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { findFeatureBranch, listFeatureModules } from '../features/feature-branch.ts';
+import { findFeatureBranch } from '../features/feature-branch.ts';
 import type { TreeNode } from '../map/code-map.ts';
 import {
   buildVisibleTree,
@@ -44,31 +44,32 @@ export function App() {
   useEffect(() => {
     fetchMap()
       .then(async (map) => {
-        const fullLayout = await layoutTree(map.root);
+        const fullLayout = await layoutTree(map.root, map.features);
         const viewSize = {
           width: mapArea.current?.clientWidth ?? 1200,
           height: mapArea.current?.clientHeight ?? 800,
         };
         const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
-        setCollapse({ collapsed: isTooLarge ? findCollapsibleFeatures(map.root) : new Set() });
+        setCollapse({ collapsed: isTooLarge ? findCollapsibleFeatures(map.root, map.features) : new Set() });
         setState({
           kind: 'ready',
           title: `${map.repo} · ${map.entry}`,
           root: map.root,
-          features: listFeatures(map.root),
+          features: listFeatures(map.root, map.features),
         });
       })
       .catch((error: unknown) => setState({ kind: 'error', message: String(error) }));
   }, []);
 
   const root = state.kind === 'ready' ? state.root : undefined;
+  const features = state.kind === 'ready' ? state.features : undefined;
 
   // ELK computes the layout of the visible tree again after each change of the collapsed nodes.
   useEffect(() => {
-    if (!root) return;
+    if (!root || !features) return;
     let isCurrent = true;
     const { root: visibleRoot, hiddenCounts } = buildVisibleTree(root, collapse.collapsed);
-    layoutTree(visibleRoot, hiddenCounts)
+    layoutTree(visibleRoot, features, hiddenCounts)
       .then((nextLayout) => {
         if (isCurrent) setLayout({ ...nextLayout, anchor: collapse.anchor, fit: collapse.fit });
       })
@@ -79,15 +80,11 @@ export function App() {
     return () => {
       isCurrent = false;
     };
-  }, [root, collapse]);
+  }, [root, features, collapse]);
 
   const featureBranch = useMemo(
-    () => (root && selected ? findFeatureBranch(root, selected.nodeId) : undefined),
+    () => (root && selected ? findFeatureBranch(root, selected) : undefined),
     [root, selected],
-  );
-  const modules = useMemo(
-    () => (root && featureBranch ? listFeatureModules(root, featureBranch) : []),
-    [root, featureBranch],
   );
 
   // A selected feature expands: the path to it, all of the nodes below it, and the paths to the code
@@ -96,7 +93,7 @@ export function App() {
   const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
     setSelected(feature);
     if (!root || !feature) return;
-    const { highlighted, featureNodes, sharedNodes } = findFeatureBranch(root, feature.nodeId);
+    const { highlighted, featureNodes, sharedNodes } = findFeatureBranch(root, feature);
     const fit = { key: ++fitRequestCount.current, nodes: [...featureNodes] };
     setCollapse((previous) => ({
       collapsed: removeIds(previous.collapsed, [...highlighted, ...findPathsTo(root, sharedNodes)]),
@@ -144,7 +141,7 @@ export function App() {
             }
           />
         )}
-        {state.kind === 'ready' && selected && <FeaturePanel feature={selected} modules={modules} />}
+        {state.kind === 'ready' && selected && <FeaturePanel feature={selected} />}
       </main>
     </div>
   );

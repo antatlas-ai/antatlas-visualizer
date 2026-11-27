@@ -2,7 +2,8 @@ import { z } from 'zod';
 
 // The map contract between the server, the page and an AI agent.
 // The map is the tree of the code workflow: the root is the entry point, and each child is a
-// function that its parent calls. The tree goes down to the deepest function.
+// function that its parent calls. The tree goes down to the deepest function. Next to the tree, the
+// map has the list of the features: each feature points to its nodes of the tree.
 
 export const TreeNodeKindSchema = z.enum(['file', 'function', 'method']);
 
@@ -10,20 +11,10 @@ export const TreeNodeKindSchema = z.enum(['file', 'function', 'method']);
 // `recursion` — the function is already on the path from the root; `ref` is the id of that node.
 export const TreeNodeMarkSchema = z.enum(['repeat', 'recursion']);
 
-// A feature is a branch of the tree with a name: the node and all of the nodes below it.
+// The source of the name of a feature.
 // `guessed` — the engine found the name in the names of the code.
 // `file` — the name comes from `.antatlas/features.json` in the repo.
-// `description` tells what the feature does. Only the feature file gives it.
-// `parts` — the other nodes at the top of the feature, with the nodes below them: the calls of the
-// parent into the module that the feature node loads. For example, the entry loads
-// `src/namer/main.ts` and then calls `runNamer`. Each part is a sibling of the feature node.
 export const FeatureSourceSchema = z.enum(['guessed', 'file']);
-export const TreeNodeFeatureSchema = z.object({
-  name: z.string().min(1),
-  source: FeatureSourceSchema,
-  description: z.string().min(1).optional(),
-  parts: z.array(z.string().min(1)).min(1).optional(),
-});
 
 export const TreeNodeSchema = z.object({
   /** Unique in the tree. One function can have more than one node (see `mark`). */
@@ -36,8 +27,6 @@ export const TreeNodeSchema = z.object({
   line: z.number().int().min(1),
   mark: TreeNodeMarkSchema.optional(),
   ref: z.string().min(1).optional(),
-  /** This node is the top of a feature. */
-  feature: TreeNodeFeatureSchema.optional(),
   get children() {
     return z.array(TreeNodeSchema);
   },
@@ -46,7 +35,6 @@ export const TreeNodeSchema = z.object({
 export type TreeNodeKind = z.infer<typeof TreeNodeKindSchema>;
 export type TreeNodeMark = z.infer<typeof TreeNodeMarkSchema>;
 export type FeatureSource = z.infer<typeof FeatureSourceSchema>;
-export type TreeNodeFeature = z.infer<typeof TreeNodeFeatureSchema>;
 export interface TreeNode {
   id: string;
   name: string;
@@ -55,14 +43,16 @@ export interface TreeNode {
   line: number;
   mark?: TreeNodeMark | undefined;
   ref?: string | undefined;
-  feature?: TreeNodeFeature | undefined;
   children: TreeNode[];
 }
 
-// A feature in the list of the features of the map, next to the tree (S15). The page, the namer and
-// the AI agent read this list, not the tree, to find the features.
-// `id` — the id of the feature node.
-// `nodes` — the feature node first, then its parts: sibling nodes (see `parts` above).
+// A feature: a part of the code with a name. The page, the namer and the AI agent read the list of
+// the features, not the tree, to find the features (S15).
+// `id` — the id of the feature node: the feature is this node and all of the nodes below it.
+// `description` — what the feature does. Only the feature file gives it.
+// `nodes` — the feature node first, then its parts: the calls of the parent into the module that the
+// feature node loads, with the nodes below them. For example, the entry loads `src/namer/main.ts`
+// and then calls `runNamer`. Each part is a sibling of the feature node.
 // `parent` — the id of the nearest feature above it, also through the parts of that feature.
 // `modules` — the files that the feature touches: its nodes, the nodes below them and the shared
 // code that it runs (the target of a `repeat` node below the feature).
@@ -105,17 +95,8 @@ export const CodeMapSchema = z
         context.addIssue({ code: 'custom', message: `node ${node.id}: a marked node has no children` });
       }
       if (node.ref !== undefined) refs.push(node.ref);
-      const siblingIds = new Set(node.children.map((child) => child.id));
-      for (const child of node.children) {
-        for (const part of child.feature?.parts ?? []) {
-          if (part === child.id || !siblingIds.has(part)) {
-            context.addIssue({ code: 'custom', message: `node ${child.id}: the part ${part} is not a sibling` });
-          }
-        }
-      }
       node.children.forEach(visit);
     };
-    if (map.root.feature?.parts) context.addIssue({ code: 'custom', message: 'the root has no siblings for parts' });
     visit(map.root);
     for (const ref of refs) {
       if (!ids.has(ref)) context.addIssue({ code: 'custom', message: `unknown node id in "ref": ${ref}` });

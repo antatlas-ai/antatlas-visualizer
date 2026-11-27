@@ -1,7 +1,7 @@
 import type { Edge, Node } from '@xyflow/react';
 import ElkModule from 'elkjs/lib/elk.bundled.js';
 import type { ELK } from 'elkjs/lib/elk-api.js';
-import type { TreeNode, TreeNodeFeature } from '../../map/code-map.ts';
+import type { Feature, TreeNode } from '../../map/code-map.ts';
 
 /** Below this zoom, the text on a node is too small to read. */
 export const MIN_READABLE_ZOOM = 0.5;
@@ -49,19 +49,18 @@ export function flattenTree(root: TreeNode): { nodes: TreeNode[]; links: { sourc
 
 /**
  * ELK computes the positions of a top-down tree: the entry point is at the top. React Flow draws it.
- * `hiddenCounts` gives the number of the nodes below each collapsed node (see `buildVisibleTree`).
+ * `features` give the label `◆` to their nodes. `hiddenCounts` gives the number of the nodes below
+ * each collapsed node (see `buildVisibleTree`).
  */
 export async function layoutTree(
   root: TreeNode,
+  features: readonly Feature[],
   hiddenCounts: ReadonlyMap<string, number> = new Map(),
 ): Promise<TreeLayout> {
   const { nodes, links } = flattenTree(root);
-  const featureByPartId = findFeatureOfEachPart(nodes);
+  const featureByNodeId = findFeatureOfEachNode(features);
   const labelById = new Map(
-    nodes.map((node) => [
-      node.id,
-      formatNodeLabel(node, node.feature ?? featureByPartId.get(node.id), hiddenCounts.get(node.id)),
-    ]),
+    nodes.map((node) => [node.id, formatNodeLabel(node, featureByNodeId.get(node.id), hiddenCounts.get(node.id))]),
   );
   const elkGraph = await elk.layout({
     id: 'root',
@@ -84,7 +83,7 @@ export async function layoutTree(
     nodes: nodes.map((node) => {
       const isCollapsed = hiddenCounts.has(node.id);
       const isBranch = isCollapsed || node.children.length > 0;
-      const isFeatureTop = node.feature !== undefined || featureByPartId.has(node.id);
+      const isFeatureTop = featureByNodeId.has(node.id);
       const baseClassName = buildNodeClassName(node, isFeatureTop, isBranch, isCollapsed);
       return {
         id: node.id,
@@ -131,13 +130,11 @@ function computeNodeHeight(label: string): number {
   return Math.max(NODE_HEIGHT, NODE_HEIGHT + (lines - 2) * LINE_HEIGHT);
 }
 
-/** The feature of each part: the part shows the name of its feature, as the feature node does. */
-function findFeatureOfEachPart(nodes: readonly TreeNode[]): Map<string, TreeNodeFeature> {
-  const featureByPartId = new Map<string, TreeNodeFeature>();
-  for (const { feature } of nodes) {
-    for (const partId of feature?.parts ?? []) if (feature) featureByPartId.set(partId, feature);
-  }
-  return featureByPartId;
+/** The feature of each node of a feature: a part shows the name of its feature, as the feature node does. */
+function findFeatureOfEachNode(features: readonly Feature[]): Map<string, Feature> {
+  const featureByNodeId = new Map<string, Feature>();
+  for (const feature of features) for (const nodeId of feature.nodes) featureByNodeId.set(nodeId, feature);
+  return featureByNodeId;
 }
 
 function buildNodeClassName(node: TreeNode, isFeatureTop: boolean, isBranch: boolean, isCollapsed: boolean): string {
@@ -152,11 +149,7 @@ function buildNodeClassName(node: TreeNode, isFeatureTop: boolean, isBranch: boo
 // A file node shows its path one time: the name of a file node is its path.
 // The top node of a feature and each of its parts show the name of the feature on the first line.
 // A collapsed node shows the number of the nodes below it on the last line.
-function formatNodeLabel(
-  node: TreeNode,
-  feature: TreeNodeFeature | undefined,
-  hiddenCount: number | undefined,
-): string {
+function formatNodeLabel(node: TreeNode, feature: Feature | undefined, hiddenCount: number | undefined): string {
   const featureLine = feature ? `◆ ${feature.name}\n` : '';
   const locationLine = node.kind === 'file' ? '' : `\n${node.file}:${node.line}`;
   const markNote = node.mark ? ` · ${node.mark}` : '';

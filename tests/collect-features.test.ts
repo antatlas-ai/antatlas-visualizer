@@ -1,11 +1,17 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { buildMap, findTarget } from '../src/engine/index.ts';
-import { collectFeatures } from '../src/features/collect-features.ts';
-import type { TreeNode, TreeNodeFeature } from '../src/map/code-map.ts';
+import type { NodeFeature } from '../src/features/find-features.ts';
+import type { TreeNode } from '../src/map/code-map.ts';
+import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 let count = 0;
-const node = (name: string, file: string, children: TreeNode[] = [], extra: Partial<TreeNode> = {}): TreeNode => ({
+const node = (
+  name: string,
+  file: string,
+  children: FeatureTreeNode[] = [],
+  extra: Partial<FeatureTreeNode> = {},
+): FeatureTreeNode => ({
   id: `n${count++}`,
   name,
   kind: name === file ? 'file' : 'function',
@@ -14,7 +20,7 @@ const node = (name: string, file: string, children: TreeNode[] = [], extra: Part
   children,
   ...extra,
 });
-const guessed = (name: string, extra: Partial<TreeNodeFeature> = {}): Partial<TreeNode> => ({
+const guessed = (name: string, extra: Partial<NodeFeature> = {}): Partial<FeatureTreeNode> => ({
   feature: { name, source: 'guessed', ...extra },
 });
 
@@ -48,7 +54,7 @@ function esModuleApp() {
 describe('the list of the features of the map', () => {
   it('lists each feature of the tree in the order of the tree', () => {
     const { root, user, login, logout, chat } = expressApp();
-    expect(collectFeatures(root).map(({ id, name, source, nodes }) => ({ id, name, source, nodes }))).toEqual([
+    expect(collectTestFeatures(root).map(({ id, name, source, nodes }) => ({ id, name, source, nodes }))).toEqual([
       { id: user.id, name: 'user', source: 'guessed', nodes: [user.id] },
       { id: login.id, name: 'login', source: 'guessed', nodes: [login.id] },
       { id: logout.id, name: 'logout', source: 'guessed', nodes: [logout.id] },
@@ -58,7 +64,7 @@ describe('the list of the features of the map', () => {
 
   it('gives each action the feature above it as its parent, and keeps the description', () => {
     const { root, user, chat } = expressApp();
-    const features = collectFeatures(root);
+    const features = collectTestFeatures(root);
     expect(features.map((feature) => feature.parent)).toEqual([undefined, user.id, user.id, undefined]);
     expect(features.find((feature) => feature.id === chat.id)).toMatchObject({ description: 'Sends the messages.' });
     expect(features.find((feature) => feature.id === user.id)).not.toHaveProperty('description');
@@ -67,7 +73,7 @@ describe('the list of the features of the map', () => {
 
   it('puts the parts into the nodes of a feature, and an action below a part gets that feature as its parent', () => {
     const { root, load, run, ask } = esModuleApp();
-    const features = collectFeatures(root);
+    const features = collectTestFeatures(root);
     expect(features.find((feature) => feature.id === load.id)?.nodes).toEqual([load.id, run.id]);
     expect(features.find((feature) => feature.id === ask.id)?.parent).toBe(load.id);
   });
@@ -75,12 +81,12 @@ describe('the list of the features of the map', () => {
   it('gives a part with its own feature the feature of its sibling as its parent', () => {
     const { root, load, run } = esModuleApp();
     run.feature = { name: 'Run the namer', source: 'file' };
-    expect(collectFeatures(root).find((feature) => feature.id === run.id)?.parent).toBe(load.id);
+    expect(collectTestFeatures(root).find((feature) => feature.id === run.id)?.parent).toBe(load.id);
   });
 
   it('gives the modules of a feature: its nodes, its parts, the nodes below them and the shared code', () => {
     const { root, load, ask } = esModuleApp();
-    const features = collectFeatures(root);
+    const features = collectTestFeatures(root);
     expect(features.find((feature) => feature.id === load.id)?.modules).toEqual([
       'namer/ask.ts',
       'namer/main.ts',
@@ -93,32 +99,22 @@ describe('the list of the features of the map', () => {
 const SAMPLE_JS = fileURLToPath(new URL('./fixtures/sample-js', import.meta.url));
 
 describe('the list of the features in a map of the engine', () => {
-  it('has one entry for each node with a feature, with the parts of that node', async () => {
+  it('gives each feature its parent, and the nodes of the tree have no feature', async () => {
     // The sample has one router: the engine guesses no feature, the entries of the feature file name two.
     const map = await buildMap(findTarget(SAMPLE_JS), [
       { name: 'Users', file: 'routes/userRouter.js' },
       { name: 'Log in', file: 'controllers/userController.js', function: 'UserController.login' },
     ]);
-    const featureNodes: TreeNode[] = [];
-    const visit = (current: TreeNode): void => {
-      if (current.feature) featureNodes.push(current);
-      current.children.forEach(visit);
-    };
-    visit(map.root);
     // The engine also finds the actions of a named feature (S13): `constructor` and `get` of the router.
-    expect(featureNodes.map((current) => current.feature?.name)).toEqual(['Users', 'constructor', 'get', 'Log in']);
     const users = map.features.find((feature) => feature.name === 'Users');
-    expect(map.features.filter((feature) => feature.parent === users?.id).map((feature) => feature.name)).toEqual([
-      'constructor',
-      'get',
-      'Log in',
+    expect(map.features.map((feature) => [feature.name, feature.parent === users?.id])).toEqual([
+      ['Users', false],
+      ['constructor', true],
+      ['get', true],
+      ['Log in', true],
     ]);
-    expect(map.features.map((feature) => [feature.id, feature.name, feature.nodes])).toEqual(
-      featureNodes.map((current) => [
-        current.id,
-        current.feature?.name,
-        [current.id, ...(current.feature?.parts ?? [])],
-      ]),
-    );
+    const hasFeatureField = (current: TreeNode): boolean =>
+      'feature' in current || current.children.some(hasFeatureField);
+    expect(hasFeatureField(map.root)).toBe(false);
   });
 });

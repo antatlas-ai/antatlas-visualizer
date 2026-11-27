@@ -1,15 +1,15 @@
 import { type FeatureListItem, formatFeaturePath } from './feature-list.ts';
 
 interface Props {
+  /** The selected feature. `feature.modules` are the modules that it touches (from the map). */
   feature: FeatureListItem;
-  /** The modules that the feature touches (see `listFeatureModules`). */
-  modules: readonly string[];
 }
 
 // The panel of the selected feature, in the corner of the map: its name, what it does, the number of
 // the modules that it touches, and the node at its top. A feature without a description tells the
 // command that writes one. A click on the number shows the list of the modules.
-export function FeaturePanel({ feature, modules }: Props) {
+export function FeaturePanel({ feature }: Props) {
+  const { modules } = feature;
   return (
     <section className="feature-panel" aria-label="The selected feature" aria-live="polite">
       <h2 className="feature-panel__name">{formatFeaturePath(feature)}</h2>

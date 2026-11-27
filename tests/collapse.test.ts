@@ -9,8 +9,9 @@ import {
   toggleId,
 } from '../src/web/map-view/collapse.ts';
 import { computeFitZoom, layoutTree } from '../src/web/map-view/layout.ts';
+import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
-const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
+const node = (id: string, extra: Partial<FeatureTreeNode> = {}): FeatureTreeNode => ({
   id,
   name: id,
   kind: 'function',
@@ -25,7 +26,7 @@ const guessed = (name: string) => ({ name, source: 'guessed' as const });
 //                → n5
 //    → n6 «report» (no children)
 //    → n7 → n8
-function tree(): TreeNode {
+function tree(): FeatureTreeNode {
   return node('n0', {
     children: [
       node('n1', {
@@ -44,7 +45,7 @@ function tree(): TreeNode {
 // n0 → n1 «namer» (the load of a module) → n3
 //    → n2 (a part of «namer») → n4
 //    → n5 → n6
-function treeWithParts(): TreeNode {
+function treeWithParts(): FeatureTreeNode {
   return node('n0', {
     children: [
       node('n1', { kind: 'file', feature: { ...guessed('namer'), parts: ['n2'] }, children: [node('n3')] }),
@@ -86,7 +87,7 @@ describe('the collapse of branches', () => {
   });
 
   it('collapses each feature with children: the user expands one part at a time', () => {
-    const collapsed = findCollapsibleFeatures(tree());
+    const collapsed = findCollapsibleFeatures(tree(), collectTestFeatures(tree()));
     expect([...collapsed].sort()).toEqual(['n1', 'n2']);
     const expanded = toggleId(collapsed, 'n1');
     expect(listIds(buildVisibleTree(tree(), expanded).root)).toEqual(['n0', 'n1', 'n2', 'n5', 'n6', 'n7', 'n8']);
@@ -94,7 +95,9 @@ describe('the collapse of branches', () => {
   });
 
   it('collapses the parts of a feature too', () => {
-    expect(findCollapsibleFeatures(treeWithParts())).toEqual(new Set(['n1', 'n2']));
+    expect(findCollapsibleFeatures(treeWithParts(), collectTestFeatures(treeWithParts()))).toEqual(
+      new Set(['n1', 'n2']),
+    );
   });
 
   it('expands the nodes of a selected feature', () => {
@@ -110,7 +113,7 @@ describe('the collapse of branches', () => {
 describe('the layout of a collapsed tree', () => {
   it('shows the number of the hidden nodes on a collapsed node', async () => {
     const { root, hiddenCounts } = buildVisibleTree(tree(), new Set(['n1']));
-    const layout = await layoutTree(root, hiddenCounts);
+    const layout = await layoutTree(root, collectTestFeatures(tree()), hiddenCounts);
     const user = layout.nodes.find((current) => current.id === 'n1');
     expect(user?.data.label).toMatch(/▸ \+4$/);
     expect(user?.data).toMatchObject({ isBranch: true });
@@ -123,7 +126,7 @@ describe('the layout of a collapsed tree', () => {
   });
 
   it('shows the name of the feature on each part of the feature', async () => {
-    const layout = await layoutTree(treeWithParts());
+    const layout = await layoutTree(treeWithParts(), collectTestFeatures(treeWithParts()));
     const part = layout.nodes.find((current) => current.id === 'n2');
     expect(part?.data.label.split('\n')[0]).toBe('◆ namer');
     expect(part?.className).toContain('tree-node--feature');
@@ -131,9 +134,9 @@ describe('the layout of a collapsed tree', () => {
   });
 
   it('keeps the id of a link when other branches change', async () => {
-    const open = await layoutTree(tree());
+    const open = await layoutTree(tree(), collectTestFeatures(tree()));
     const { root, hiddenCounts } = buildVisibleTree(tree(), new Set(['n1']));
-    const closed = await layoutTree(root, hiddenCounts);
+    const closed = await layoutTree(root, collectTestFeatures(tree()), hiddenCounts);
     const link = (layout: typeof open) => layout.edges.find((edge) => edge.target === 'n8')?.id;
     expect(link(closed)).toBe(link(open));
   });

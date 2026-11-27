@@ -1,4 +1,4 @@
-import type { TreeNode } from '../../map/code-map.ts';
+import type { Feature, TreeNode } from '../../map/code-map.ts';
 
 /** The tree that the page shows, and the number of nodes below each collapsed node. */
 export interface VisibleTree {
@@ -35,20 +35,18 @@ export function findBranchesBelowRoot(root: TreeNode): Set<string> {
 }
 
 /**
- * Each feature with children: the features and their actions, and the parts of a feature
- * (`feature.parts`). When they are collapsed, the page shows the parts of the app, and the user
- * expands one part at a time.
+ * The nodes of each feature (the feature node and its parts) that have children: the features and
+ * their actions. When they are collapsed, the page shows the parts of the app, and the user expands
+ * one part at a time.
  */
-export function findCollapsibleFeatures(root: TreeNode): Set<string> {
+export function findCollapsibleFeatures(root: TreeNode, features: readonly Feature[]): Set<string> {
+  const featureNodeIds = new Set(features.flatMap((feature) => feature.nodes));
   const ids = new Set<string>();
-  const visit = (node: TreeNode, siblings: readonly TreeNode[]): void => {
-    if (node.feature) {
-      const parts = siblings.filter((sibling) => node.feature?.parts?.includes(sibling.id));
-      for (const top of [node, ...parts]) if (top.children.length > 0) ids.add(top.id);
-    }
-    for (const child of node.children) visit(child, node.children);
+  const visit = (node: TreeNode): void => {
+    if (featureNodeIds.has(node.id) && node.children.length > 0) ids.add(node.id);
+    node.children.forEach(visit);
   };
-  visit(root, []);
+  visit(root);
   return ids;
 }
 

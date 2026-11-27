@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { TreeNode } from '../src/map/code-map.ts';
 import { layoutTree } from '../src/web/map-view/layout.ts';
+import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
-const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
+const node = (id: string, extra: Partial<FeatureTreeNode> = {}): FeatureTreeNode => ({
   id,
   name: id,
   kind: 'function',
@@ -17,7 +17,7 @@ async function measureSpaceBelow(feature: string): Promise<number> {
   const root = node('n0', {
     children: [node('n1', { feature: { name: feature, source: 'file' }, children: [node('n2')] })],
   });
-  const { nodes } = await layoutTree(root);
+  const { nodes } = await layoutTree(root, collectTestFeatures(root));
   const y = (id: string) => nodes.find((item) => item.id === id)?.position.y ?? 0;
   return y('n2') - y('n1');
 }

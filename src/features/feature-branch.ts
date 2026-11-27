@@ -1,4 +1,4 @@
-import type { TreeNode } from '../map/code-map.ts';
+import type { Feature, TreeNode } from '../map/code-map.ts';
 
 // The branch of a feature: the path from the entry point, the feature node and its parts with the
 // nodes below them, the code that the feature also runs through a `repeat` node, and the modules
@@ -9,7 +9,7 @@ import type { TreeNode } from '../map/code-map.ts';
 export interface FeatureBranch {
   /** The path from the entry point to the feature, and all of the nodes of the feature. */
   highlighted: Set<string>;
-  /** The feature node, its parts (`feature.parts`) and all of the nodes below them: a part of `highlighted`. */
+  /** The nodes of the feature (`Feature.nodes`) and all of the nodes below them: a part of `highlighted`. */
   featureNodes: Set<string>;
   /**
    * Code that the feature also runs, which another branch expands: the target of each `repeat` node
@@ -18,7 +18,8 @@ export interface FeatureBranch {
   sharedNodes: Set<string>;
 }
 
-export function findFeatureBranch(root: TreeNode, nodeId: string): FeatureBranch {
+/** The branch of a feature: `nodes` are the feature node first, then its parts (see `Feature.nodes`). */
+export function findFeatureBranch(root: TreeNode, { nodes }: Pick<Feature, 'nodes'>): FeatureBranch {
   const nodeById = new Map<string, TreeNode>();
   const indexNode = (node: TreeNode): void => {
     nodeById.set(node.id, node);
@@ -28,7 +29,8 @@ export function findFeatureBranch(root: TreeNode, nodeId: string): FeatureBranch
   const highlighted = new Set<string>();
   const featureNodes = new Set<string>();
   const sharedNodes = new Set<string>();
-  const path = findPathTo(root, nodeId);
+  const [featureNodeId, ...partIds] = nodes;
+  const path = featureNodeId === undefined ? undefined : findPathTo(root, featureNodeId);
   if (!path) return { highlighted, featureNodes, sharedNodes };
   const repeatTargetIds: string[] = [];
   const collectNodes = (node: TreeNode, into: Set<string>): void => {
@@ -38,7 +40,7 @@ export function findFeatureBranch(root: TreeNode, nodeId: string): FeatureBranch
   };
   const featureNode = path[path.length - 1] as TreeNode;
   collectNodes(featureNode, featureNodes);
-  for (const partId of featureNode.feature?.parts ?? []) {
+  for (const partId of partIds) {
     const part = nodeById.get(partId);
     if (part) collectNodes(part, featureNodes);
   }

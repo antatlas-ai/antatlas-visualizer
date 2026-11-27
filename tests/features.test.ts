@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { addFeatures, splitNameIntoWords } from '../src/features/add-features.ts';
-import type { TreeNode } from '../src/map/code-map.ts';
+import { findFeatures, splitNameIntoWords } from '../src/features/find-features.ts';
+import type { NamedFeature } from '../src/knowledge/feature-file-schema.ts';
+import type { FeatureTreeNode } from './support/feature-tree.ts';
 
 let count = 0;
-const node = (name: string, extra: Partial<TreeNode> = {}): TreeNode => ({
+const node = (name: string, extra: Partial<FeatureTreeNode> = {}): FeatureTreeNode => ({
   id: `n${count++}`,
   name,
   kind: 'function',
@@ -12,14 +13,30 @@ const node = (name: string, extra: Partial<TreeNode> = {}): TreeNode => ({
   children: [],
   ...extra,
 });
-const file = (path: string, children: TreeNode[] = []): TreeNode => node(path, { kind: 'file', file: path, children });
-const method = (name: string, path: string, children: TreeNode[] = []): TreeNode =>
+const file = (path: string, children: FeatureTreeNode[] = []): FeatureTreeNode =>
+  node(path, { kind: 'file', file: path, children });
+const method = (name: string, path: string, children: FeatureTreeNode[] = []): FeatureTreeNode =>
   node(name, { kind: 'method', file: path, children });
 
+/**
+ * Puts the features that `findFeatures` gives into the test nodes (the field `feature` of a test
+ * node): the checks below read them there. `findFeatures` does not change the tree.
+ */
+function markFeatures(root: FeatureTreeNode, namedFeatures: readonly NamedFeature[] = []): void {
+  const featureByNodeId = findFeatures(root, namedFeatures);
+  const visit = (current: FeatureTreeNode): void => {
+    const feature = featureByNodeId.get(current.id);
+    if (feature) current.feature = feature;
+    else delete current.feature;
+    current.children.forEach(visit);
+  };
+  visit(root);
+}
+
 /** The feature names of the tree: `path › of › names ← node`. */
-function listFeatureNames(root: TreeNode): string[] {
+function listFeatureNames(root: FeatureTreeNode): string[] {
   const lines: string[] = [];
-  const visit = (current: TreeNode, path: string[]): void => {
+  const visit = (current: FeatureTreeNode, path: string[]): void => {
     const here = current.feature ? [...path, current.feature.name] : path;
     if (current.feature) lines.push(`${here.join(' › ')} ← ${current.name} (${current.feature.source})`);
     for (const child of current.children) visit(child, here);
@@ -29,7 +46,7 @@ function listFeatureNames(root: TreeNode): string[] {
 }
 
 // The shape of an Express app: index.js loads the routes, each router calls the methods of a controller.
-function expressApp(): TreeNode {
+function expressApp(): FeatureTreeNode {
   const userRouter = file('routes/userRouter.js', [
     method('UserController.login', 'controllers/userController.js', [
       method('TokenService.generate', 'services/tokenService.js'),
@@ -62,7 +79,7 @@ describe('the words of a name', () => {
 describe('the features of a tree', () => {
   it('finds the features below a dispatch node and the actions of each feature', () => {
     const root = expressApp();
-    addFeatures(root);
+    markFeatures(root);
     expect(listFeatureNames(root)).toEqual([
       'user ← routes/userRouter.js (guessed)',
       'user › login ← UserController.login (guessed)',
@@ -75,7 +92,7 @@ describe('the features of a tree', () => {
 
   it('does not look for features below an action', () => {
     const root = expressApp();
-    addFeatures(root);
+    markFeatures(root);
     expect(listFeatureNames(root).some((line) => line.includes('TokenService'))).toBe(false);
   });
 
@@ -85,7 +102,7 @@ describe('the features of a tree', () => {
       method('Store.save', 'store.js'),
       method('Store.clear', 'store.js'),
     ]);
-    addFeatures(root);
+    markFeatures(root);
     expect(listFeatureNames(root)).toEqual([]);
   });
 
@@ -98,7 +115,7 @@ describe('the features of a tree', () => {
         method('PasswordController.changePassword', 'controllers/passController.js'),
       ]),
     ]);
-    addFeatures(root);
+    markFeatures(root);
     expect(listFeatureNames(root)).toContain(
       'password › checkOldPassword ← PasswordController.checkOldPassword (guessed)',
     );
@@ -113,7 +130,7 @@ describe('the features of a tree', () => {
       file('routes/messageRouter.js'),
       file('commands/test.js'),
     ]);
-    addFeatures(root);
+    markFeatures(root);
     expect(listFeatureNames(root).map((line) => line.split(' ←')[0])).toEqual([
       'user',
       'build',
@@ -139,7 +156,7 @@ describe('the features of a tree', () => {
       ...names.map((name, index) => node(name, { file: `f${index}.js` })),
       node('messageRouter', { file: 'g.js' }),
     ]);
-    addFeatures(root);
+    markFeatures(root);
     // The group `user*` keeps 3 children: still a group.
     expect(listFeatureNames(root).map((line) => line.split(' ←')[0])).toEqual([
       'user',
@@ -153,15 +170,22 @@ describe('the features of a tree', () => {
     ]);
   });
 
+  it('does not change the tree', () => {
+    const root = expressApp();
+    const before = JSON.stringify(root);
+    expect(findFeatures(root).size).toBeGreaterThan(0);
+    expect(JSON.stringify(root)).toBe(before);
+  });
+
   it('finds no feature in a tree without a dispatch node', () => {
     const root = file('index.ts', [node('main', { children: [node('createApp'), node('startServer')] })]);
-    addFeatures(root);
+    markFeatures(root);
     expect(listFeatureNames(root)).toEqual([]);
   });
 
   it('gives the names from the feature file priority over the guessed names', () => {
     const root = expressApp();
-    addFeatures(root, [
+    markFeatures(root, [
       { name: 'accounts', file: 'routes/userRouter.js' },
       { name: 'sign in', file: 'controllers/userController.js', function: 'UserController.login' },
       { name: 'server', file: 'index.js', function: 'startServer' },
@@ -177,13 +201,13 @@ describe('the features of a tree', () => {
 
   it('does not give the name of a function entry to a file node', () => {
     const root = expressApp();
-    addFeatures(root, [{ name: 'wrong', file: 'routes/userRouter.js', function: 'routes/userRouter.js' }]);
+    markFeatures(root, [{ name: 'wrong', file: 'routes/userRouter.js', function: 'routes/userRouter.js' }]);
     expect(listFeatureNames(root).some((line) => line.includes('wrong'))).toBe(false);
   });
 
-  it('copies the description from the feature file into the node', () => {
+  it('copies the description from the feature file into the feature', () => {
     const root = expressApp();
-    addFeatures(root, [
+    markFeatures(root, [
       { name: 'accounts', description: 'Keeps the accounts.', file: 'routes/userRouter.js' },
       { name: 'sign in', file: 'controllers/userController.js', function: 'UserController.login' },
     ]);
@@ -197,7 +221,7 @@ describe('the features of a tree', () => {
       node('handler', { file: 'api.js', line: 3 }),
       node('handler', { file: 'api.js', line: 9 }),
     ]);
-    addFeatures(root, [{ name: 'upload', file: 'api.js', function: 'handler', line: 9 }]);
+    markFeatures(root, [{ name: 'upload', file: 'api.js', function: 'handler', line: 9 }]);
     expect(root.children.map((child) => child.feature?.name)).toEqual([undefined, 'upload']);
   });
 });
@@ -208,7 +232,7 @@ function moduleCli() {
   const engine = file('src/engine/index.ts', [
     file('src/engine/target.ts', [node('createEntryFinder', { file: 'src/engine/target.ts' })]),
   ]);
-  const loadEngineAgain = (): TreeNode =>
+  const loadEngineAgain = (): FeatureTreeNode =>
     node('src/engine/index.ts', { kind: 'file', file: 'src/engine/index.ts', mark: 'repeat', ref: engine.id });
   const namer = file('src/namer/main.ts', [loadEngineAgain()]);
   const server = file('src/server/main.ts', [loadEngineAgain()]);
@@ -251,15 +275,15 @@ function reExportApp() {
 }
 
 /** The parts of each feature of the tree: `feature name → the names of the parts`. */
-function listFeatureParts(root: TreeNode): string[] {
+function listFeatureParts(root: FeatureTreeNode): string[] {
   const nameById = new Map<string, string>();
-  const index = (current: TreeNode): void => {
+  const index = (current: FeatureTreeNode): void => {
     nameById.set(current.id, current.name);
     current.children.forEach(index);
   };
   index(root);
   const lines: string[] = [];
-  const visit = (current: TreeNode): void => {
+  const visit = (current: FeatureTreeNode): void => {
     const parts = current.feature?.parts;
     if (current.feature && parts)
       lines.push(`${current.feature.name} → ${parts.map((id) => nameById.get(id)).join(', ')}`);
@@ -272,7 +296,7 @@ function listFeatureParts(root: TreeNode): string[] {
 describe('the parts of a feature', () => {
   it('gives a feature on the load of a module the calls of the parent into that module', () => {
     const cli = moduleCli();
-    addFeatures(cli.root);
+    markFeatures(cli.root);
     expect(listFeatureParts(cli.root)).toEqual([
       'engine/index → findTarget',
       'namer/main → runNamer',
@@ -282,14 +306,14 @@ describe('the parts of a feature', () => {
 
   it('does not make a part of a call of a function in the file of the parent', () => {
     const cli = moduleCli();
-    addFeatures(cli.root);
+    markFeatures(cli.root);
     expect(cli.exitWithUsage.feature).toBeUndefined();
     expect(listFeatureParts(cli.root).some((line) => line.includes('exitWithUsage'))).toBe(false);
   });
 
   it('finds the actions of a feature in the children of its parts', () => {
     const cli = moduleCli();
-    addFeatures(cli.root);
+    markFeatures(cli.root);
     expect(cli.runNamer.children.map((child) => child.feature)).toEqual([
       { name: 'readFeatureFile', source: 'guessed' },
       { name: 'updateFeatureFile', source: 'guessed' },
@@ -298,13 +322,13 @@ describe('the parts of a feature', () => {
 
   it('does not look for features below a part', () => {
     const cli = moduleCli();
-    addFeatures(cli.root);
+    markFeatures(cli.root);
     expect(cli.routes.map((route) => route.feature)).toEqual([undefined, undefined, undefined]);
   });
 
   it('gives no parts when the parent does not call into the module of the feature', () => {
     const root = expressApp();
-    addFeatures(root);
+    markFeatures(root);
     expect(listFeatureParts(root)).toEqual([]);
   });
 
@@ -315,7 +339,7 @@ describe('the parts of a feature', () => {
       file('src/server/main.ts', [node('setup', { file: 'src/server/setup.ts' })]),
       runNamer,
     ]);
-    addFeatures(root, [{ name: 'Feature naming', file: 'src/namer/main.ts' }]);
+    markFeatures(root, [{ name: 'Feature naming', file: 'src/namer/main.ts' }]);
     expect(root.children[0]?.feature).toEqual({ name: 'Feature naming', source: 'file', parts: [runNamer.id] });
   });
 
@@ -325,21 +349,21 @@ describe('the parts of a feature', () => {
     const lazy = file('src/lazy.ts', [file('src/x.ts', [node('init', { file: 'src/x.ts' })])]);
     const foo = node('foo', { file: 'src/x.ts', children: [lazy, bar] });
     const root = file('bin/cli.ts', [foo]);
-    addFeatures(root, [{ name: 'Lazy work', file: 'src/lazy.ts' }]);
+    markFeatures(root, [{ name: 'Lazy work', file: 'src/lazy.ts' }]);
     expect(lazy.feature).toEqual({ name: 'Lazy work', source: 'file' });
   });
 
   it('follows a repeat node: an index file can export a module that another branch loads first', () => {
     const { root, features, runUser } = reExportApp();
-    addFeatures(root, [{ name: 'Users', file: 'src/features.ts' }]);
+    markFeatures(root, [{ name: 'Users', file: 'src/features.ts' }]);
     expect(features.feature?.parts).toEqual([runUser.id]);
   });
 
   it('does not make a part of a call into a module that the parent loads itself', () => {
     const { root, features, user, runUser } = reExportApp();
-    const app = root.children[1] as TreeNode;
+    const app = root.children[1] as FeatureTreeNode;
     app.children.splice(1, 0, node('src/user.ts', { kind: 'file', file: 'src/user.ts', mark: 'repeat', ref: user.id }));
-    addFeatures(root, [{ name: 'Users', file: 'src/features.ts' }]);
+    markFeatures(root, [{ name: 'Users', file: 'src/features.ts' }]);
     expect(features.feature?.parts).toBeUndefined();
     expect(runUser.feature).toBeUndefined();
   });
@@ -352,7 +376,7 @@ describe('the parts of a feature', () => {
       node('src/user.ts', { kind: 'file', file: 'src/user.ts', mark: 'repeat', ref: user.id }),
     ]);
     const root = file('bin/cli.ts', [far, near, runUser]);
-    addFeatures(root, [
+    markFeatures(root, [
       { name: 'Far', file: 'src/far.ts' },
       { name: 'Near', file: 'src/near.ts' },
     ]);
@@ -367,7 +391,7 @@ describe('the parts of a feature', () => {
       file('src/namer/main.ts', [node('setup', { file: 'src/namer/setup.ts' })]),
       runNamer,
     ]);
-    addFeatures(root, [{ name: 'Feature naming', file: 'src/namer/main.ts' }]);
+    markFeatures(root, [{ name: 'Feature naming', file: 'src/namer/main.ts' }]);
     expect([read.feature, update.feature]).toEqual([
       { name: 'readFeatureFile', source: 'guessed' },
       { name: 'updateFeatureFile', source: 'guessed' },
@@ -377,14 +401,14 @@ describe('the parts of a feature', () => {
   it('does not look for features below a part of a named feature that the engine does not guess', () => {
     const cli = moduleCli();
     const root = file('bin/cli.ts', [cli.server, cli.startServer]);
-    addFeatures(root, [{ name: 'Local server', file: 'src/server/main.ts' }]);
+    markFeatures(root, [{ name: 'Local server', file: 'src/server/main.ts' }]);
     expect(cli.server.feature?.parts).toEqual([cli.startServer.id]);
     expect(cli.routes.map((route) => route.feature)).toEqual([undefined, undefined, undefined]);
   });
 
   it('does not make a part of a call with a feature of its own', () => {
     const cli = moduleCli();
-    addFeatures(cli.root, [{ name: 'Name the features', file: 'src/namer/main.ts', function: 'runNamer' }]);
+    markFeatures(cli.root, [{ name: 'Name the features', file: 'src/namer/main.ts', function: 'runNamer' }]);
     expect(cli.runNamer.feature).toEqual({ name: 'Name the features', source: 'file' });
     expect(cli.namer.feature?.parts).toBeUndefined();
   });

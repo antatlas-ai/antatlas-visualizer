@@ -15,7 +15,7 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const matches = useMemo(() => filterFeatures(features, query), [features, query]);
-  const activeOptionId = isOpen && matches[activeIndex] ? `${listId}-${matches[activeIndex].nodeId}` : undefined;
+  const activeOptionId = isOpen && matches[activeIndex] ? `${listId}-${matches[activeIndex].id}` : undefined;
 
   // The arrow keys move the active line. Keep it in the visible part of the list.
   useEffect(() => {
@@ -80,8 +80,8 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
           {matches.length === 0 && <div className="feature-search__empty">No match</div>}
           {matches.map((feature, index) => (
             <div
-              key={feature.nodeId}
-              id={`${listId}-${feature.nodeId}`}
+              key={feature.id}
+              id={`${listId}-${feature.id}`}
               role="option"
               tabIndex={-1}
               aria-selected={index === activeIndex}

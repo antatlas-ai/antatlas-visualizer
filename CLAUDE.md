@@ -25,10 +25,11 @@ the map. ⑤ the namer and ⑥ the views use the map.
 
 - `bin/antatlas-viz.ts` — the CLI: `--repo`, `--entry` (from the repo root), `--port`; selects the
   language and the entry file, then starts the server. The command `name` runs the namer instead.
-- `src/map/` — the contract of the map. `code-map.ts`: the `zod` schema (a nested tree; a node can
-  be the top of a `feature`; `feature.parts` are the sibling nodes of the feature: the calls of the
-  parent into the module that the feature node loads; `features` next to the tree: the list of the
-  features with their `nodes`, `parent` and `modules`). The server, the page and the AI agent read it.
+- `src/map/` — the contract of the map. `code-map.ts`: the `zod` schema: a nested tree, and next to
+  it the list `features` (S15). A feature has `nodes` (the feature node, then its parts: the calls
+  of the parent into the module that the feature node loads), `parent` (the nearest feature above,
+  also through the parts) and `modules`. A node of the tree has no feature. The server, the page
+  and the AI agent read it.
 - `src/repo/` — the only code that reads and writes the files of the analysed repo. `repo-path.ts`
   (`isFileInRepo`, `readRepoFile`, `writeRepoFile`: only a regular file that is really inside the
   repo; a write replaces the file in one step).
@@ -41,9 +42,10 @@ the map. ⑤ the namer and ⑥ the views use the map.
 - `src/call-tree/` — ② `walk-call-tree.ts`: the tree of the calls from the entry point down to the
   deepest function. It does not depend on the language.
 - `src/features/` — ③ the features over the tree; no `node:` modules, so the page uses them too.
-  `add-features.ts` (finds the features in the tree, for each language; a feature on the load of a
-  module gets its parts; an entry of the feature file wins), `collect-features.ts` (the list
-  `features` of the map, with the parent of each feature, also through the parts), `feature-branch.ts`
+  `find-features.ts` (finds the features in the tree, for each language, and does not change the
+  tree; a feature on the load of a module gets its parts; an entry of the feature file wins),
+  `collect-features.ts` (the list `features` of the map, with the parent of each feature, also
+  through the parts), `feature-branch.ts`
   (`findFeatureBranch`, `listFeatureModules`: the branch of a feature and the modules that it
   touches).
 - `src/knowledge/` — ④ what a person, an AI agent or the namer tells about the code, and its anchor.
@@ -78,6 +80,8 @@ the map. ⑤ the namer and ⑥ the views use the map.
 ## Conventions
 
 - Tests: `tests/**/*.test.ts` — QA writes new files here.
+  A test tree writes the feature of a node next to the node; `tests/support/feature-tree.ts` makes
+  the list `features` from it.
 - Node 26 runs the Node-side `.ts` files directly (type stripping): no build step for them. Use
   only erasable TypeScript syntax (no `enum`, no parameter properties) and import relative files
   with the `.ts` extension.
