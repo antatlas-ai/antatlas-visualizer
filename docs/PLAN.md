@@ -53,6 +53,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > расположение папок директорий. По фичам. Смотри, к примеру, все, что относится к engine, должно
 > относиться, блядь, только к engine. […] ты должен типа, выделять большие абстракции»
 
+> «давай S17, один блок на фичу»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -72,6 +74,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S15a | Features: a separate layer of the map — the engine writes `features` | Claude proposes | done |
 | S15b | Features: a separate layer of the map — the page and the namer read `features` | — | done |
 | S16 | Folders: one folder for each feature of the product | Claude proposes | done |
+| S17 | One box for each feature on the page | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -572,6 +575,34 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   --repo .` has nothing to do. Each feature still has two boxes below the entry (`## Later`).
   Commit `stage(S16): Folders: one folder for each feature of the product`.
 
+### S17 — One box for each feature on the page
+
+- Details — the owner said «go» for the card of Claude.
+  - The problem: below the entry, each feature has two boxes with the same name: the load of its
+    module (`src/name-and-describe-features/index.ts`) and the call into it (`runNamer`). The S15
+    parts make this, and the page writes the name of the feature on each part.
+  - The page draws a copy of the tree: each part of a feature moves from its parent to the box of
+    the feature, after the children of that box (`nestFeatureParts`). The full tree does not change.
+  - Only the box of the feature shows `◆` and the name. A part is a normal box. The line from the
+    feature to a part is a normal line.
+  - `/api/map`, the engine, the namer and the contract of the map do not change. The AI agent sees
+    the parts in `features[].nodes`, as before.
+- Done when: after «Collapse all», the map of this repo shows 4 boxes below the entry (the 3
+  features and `exitWithUsage`), and each name is on one box only; «Feature naming with Claude»
+  holds `src/build-code-map/index.ts · repeat` and `runNamer`; the search finds the feature,
+  highlights it and lists 21 modules; `/api/map` of `cc_api` gives the same JSON as before S17;
+  `scripts/gate.sh` passes.
+- Result: `src/show-code-map/web-page/map-view/nest-feature-parts.ts` gives the page a copy of the
+  tree with each part below the box of its feature. The page draws, collapses and highlights this
+  copy. Only the node of a feature shows `◆` and the name. After «Collapse all», the map of this
+  repo shows 4 boxes below the entry: «Code map engine» (+25), «Feature naming with Claude» (+99),
+  «Local map web server» (+8) and `exitWithUsage`. «Feature naming with Claude» holds
+  `src/build-code-map/index.ts · repeat` and `runNamer`. The search highlights «Feature naming with
+  Claude › Ask Claude for names and descriptions» through the box of the feature and `runNamer`.
+  «Feature naming with Claude» lists 21 modules. `/api/map` of `cc_api` gives the same JSON as
+  before S17. `cc_api` has no parts, so its page does not change. 5 new tests; 1 test now checks
+  the reverse: a part has no name. Commit `stage(S17): One box for each feature on the page`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -744,13 +775,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   map of this repo did not show the features. The name of a feature folder is a verb; the name of a
   shared folder is a noun. Another feature imports only the `index.ts` of a feature. Accepted by
   the owner. This replaces the S14 folders.
+- **S17** — the page moves the parts of a feature below the box of the feature; `/api/map` keeps
+  the parts as siblings — the parent calls a part, thus the tree of the map stays true to the code,
+  and only the view shows one box for each feature.
 
 ## Later
 
-- Each feature below the entry has two boxes with the same name: the load of its module and the
-  call into it (`src/name-and-describe-features/index.ts` and `runNamer`). The S15 parts make this,
-  and `src/show-code-map/web-page/map-view/layout.ts` writes the name on each box. Show one box
-  for each feature.
 
 - The entry calls the commands through names of different forms (`runNamer`, `startServer`), and
   it calls `findTarget` of the engine itself. Thus the top of the map mixes the engine and the

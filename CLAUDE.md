@@ -54,8 +54,9 @@ feature imports only the `index.ts` of a feature.
     (refuses a Host that is not local).
   - `web-page/` — React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes the
     layout. `map-view/`: `layout.ts`, `fetch-map.ts` (`GET /api/map`), `feature-list.ts` (the
-    feature list and its search), `collapse.ts` (the visible tree when the user collapses
-    branches), `MapView.tsx`, `FeatureSearch.tsx` (the search field with the dropdown list),
+    feature list and its search), `nest-feature-parts.ts` (one box for each feature: the page
+    moves the parts of a feature below its box; the map does not change), `collapse.ts` (the
+    visible tree when the user collapses branches), `MapView.tsx`, `FeatureSearch.tsx` (the search field with the dropdown list),
     `FeaturePanel.tsx` (the name, the description and the modules of the selected feature).
 - `src/code-map-contract/` — shared: the shape of the map and the rules to read it. The server, the
   page and the AI agent read it. `code-map.ts`: the `zod` schema: a nested tree, and next to it the

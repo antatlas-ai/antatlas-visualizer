@@ -15,6 +15,7 @@ import { type FeatureListItem, listFeatures } from './map-view/feature-list.ts';
 import { fetchMap } from './map-view/fetch-map.ts';
 import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout.ts';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
+import { nestFeatureParts } from './map-view/nest-feature-parts.ts';
 
 type PageState =
   | { kind: 'loading' }
@@ -44,18 +45,20 @@ export function App() {
   useEffect(() => {
     fetchMap()
       .then(async (map) => {
-        const fullLayout = await layoutTree(map.root, map.features);
+        // One box for each feature: the parts of a feature are below its box.
+        const root = nestFeatureParts(map.root, map.features);
+        const fullLayout = await layoutTree(root, map.features);
         const viewSize = {
           width: mapArea.current?.clientWidth ?? 1200,
           height: mapArea.current?.clientHeight ?? 800,
         };
         const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
-        setCollapse({ collapsed: isTooLarge ? findCollapsibleFeatures(map.root, map.features) : new Set() });
+        setCollapse({ collapsed: isTooLarge ? findCollapsibleFeatures(root, map.features) : new Set() });
         setState({
           kind: 'ready',
           title: `${map.repo} · ${map.entry}`,
-          root: map.root,
-          features: listFeatures(map.root, map.features),
+          root,
+          features: listFeatures(root, map.features),
         });
       })
       .catch((error: unknown) => setState({ kind: 'error', message: String(error) }));

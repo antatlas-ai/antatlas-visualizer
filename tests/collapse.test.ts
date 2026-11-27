@@ -125,12 +125,14 @@ describe('the layout of a collapsed tree', () => {
     expect(leaf?.domAttributes).toBeUndefined();
   });
 
-  it('shows the name of the feature on each part of the feature', async () => {
+  it('shows the name of a feature only on the node of the feature, not on its parts', async () => {
     const layout = await layoutTree(treeWithParts(), collectTestFeatures(treeWithParts()));
+    const feature = layout.nodes.find((current) => current.id === 'n1');
+    expect(feature?.data.label.split('\n')[0]).toBe('◆ namer');
+    expect(feature?.className).toContain('tree-node--feature');
     const part = layout.nodes.find((current) => current.id === 'n2');
-    expect(part?.data.label.split('\n')[0]).toBe('◆ namer');
-    expect(part?.className).toContain('tree-node--feature');
-    expect(layout.nodes.find((current) => current.id === 'n5')?.data.label).not.toContain('◆');
+    expect(part?.data.label).not.toContain('◆');
+    expect(part?.className).not.toContain('tree-node--feature');
   });
 
   it('keeps the id of a link when other branches change', async () => {

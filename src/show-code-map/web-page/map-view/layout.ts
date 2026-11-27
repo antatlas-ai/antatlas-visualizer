@@ -58,7 +58,8 @@ export async function layoutTree(
   hiddenCounts: ReadonlyMap<string, number> = new Map(),
 ): Promise<TreeLayout> {
   const { nodes, links } = flattenTree(root);
-  const featureByNodeId = findFeatureOfEachNode(features);
+  // Only the node of a feature shows the feature. A part is a normal node below it (`nestFeatureParts`).
+  const featureByNodeId = new Map(features.map((feature) => [feature.id, feature]));
   const labelById = new Map(
     nodes.map((node) => [node.id, formatNodeLabel(node, featureByNodeId.get(node.id), hiddenCounts.get(node.id))]),
   );
@@ -130,13 +131,6 @@ function computeNodeHeight(label: string): number {
   return Math.max(NODE_HEIGHT, NODE_HEIGHT + (lines - 2) * LINE_HEIGHT);
 }
 
-/** The feature of each node of a feature: a part shows the name of its feature, as the feature node does. */
-function findFeatureOfEachNode(features: readonly Feature[]): Map<string, Feature> {
-  const featureByNodeId = new Map<string, Feature>();
-  for (const feature of features) for (const nodeId of feature.nodes) featureByNodeId.set(nodeId, feature);
-  return featureByNodeId;
-}
-
 function buildNodeClassName(node: TreeNode, isFeatureTop: boolean, isBranch: boolean, isCollapsed: boolean): string {
   const classes = ['tree-node', node.mark ? `tree-node--${node.mark}` : `tree-node--${node.kind}`];
   if (isFeatureTop) classes.push('tree-node--feature');
@@ -147,7 +141,7 @@ function buildNodeClassName(node: TreeNode, isFeatureTop: boolean, isBranch: boo
 
 // A marked node is not expanded here: `repeat` — another branch expands it; `recursion` — a node above it does.
 // A file node shows its path one time: the name of a file node is its path.
-// The top node of a feature and each of its parts show the name of the feature on the first line.
+// The node of a feature shows the name of the feature on the first line.
 // A collapsed node shows the number of the nodes below it on the last line.
 function formatNodeLabel(node: TreeNode, feature: Feature | undefined, hiddenCount: number | undefined): string {
   const featureLine = feature ? `◆ ${feature.name}\n` : '';
