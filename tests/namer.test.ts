@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { addFeatures } from '../src/engine/features.ts';
-import { longSentences } from '../src/namer/description-check.ts';
-import { featureGroups, featurePaths, outlineOf } from '../src/namer/feature-groups.ts';
+import { addFeatures } from '../src/engine/add-features.ts';
+import { findLongSentences } from '../src/namer/description-check.ts';
+import { findFeatureGroups, findFeaturePaths, formatGroupOutline } from '../src/namer/feature-groups.ts';
 import type { Llm, LlmRequest } from '../src/namer/llm.ts';
-import { type FeatureText, MAX_CODE_CHARS, nameFeatures, withTexts } from '../src/namer/name-features.ts';
+import {
+  addTextsToNamedFeatures,
+  type FeatureText,
+  MAX_CODE_CHARACTERS,
+  nameFeatures,
+} from '../src/namer/name-features.ts';
 import type { NamedFeature } from '../src/shared/feature-file.ts';
 import type { CodeMap, TreeNode, TreeNodeFeature } from '../src/shared/map.ts';
 
@@ -72,7 +77,7 @@ function sampleMap(): { map: CodeMap; nodes: Record<string, TreeNode> } {
 }
 
 /** The fields that the schema of a request needs for each id. */
-function fieldsOf(request: LlmRequest<unknown> | undefined): Record<string, string[]> {
+function listRequestedFields(request: LlmRequest<unknown> | undefined): Record<string, string[]> {
   const shape = request ? (request.schema as unknown as z.ZodObject).shape : {};
   return Object.fromEntries(
     Object.entries(shape).map(([id, schema]) => [id, Object.keys((schema as z.ZodObject).shape)]),
@@ -84,14 +89,14 @@ function fieldsOf(request: LlmRequest<unknown> | undefined): Record<string, stri
  * `Description of <id>`. As the real adapter, it gives the answer through the schema of the request.
  */
 class FakeLlm implements Llm {
-  readonly name = 'fake';
+  readonly modelName = 'fake';
   readonly requests: LlmRequest<unknown>[] = [];
   fail: (prompt: string) => boolean = () => false;
 
   async ask<T>(request: LlmRequest<T>): Promise<T> {
     this.requests.push(request as LlmRequest<unknown>);
     if (this.fail(request.prompt)) throw new Error('the model is busy');
-    const answer = Object.entries(fieldsOf(request as LlmRequest<unknown>)).map(([id, fields]) => [
+    const answer = Object.entries(listRequestedFields(request as LlmRequest<unknown>)).map(([id, fields]) => [
       id,
       Object.fromEntries(fields.map((field) => [field, ` ${field === 'name' ? 'Name' : 'Description'} of ${id} `])),
     ]);
@@ -100,7 +105,7 @@ class FakeLlm implements Llm {
 }
 
 /** The texts of the results: `[node name, new name, description]`. */
-const textsOf = (texts: readonly FeatureText[]) =>
+const summarizeTexts = (texts: readonly FeatureText[]) =>
   texts.map(({ node, name, description }) => [node.name, name, description]);
 
 const readCode = (file: string): string => `// the code of ${file}`;
@@ -108,7 +113,7 @@ const readCode = (file: string): string => `// the code of ${file}`;
 describe('the groups of features', () => {
   it('makes one group for each feature at the top, with the features of its branch', () => {
     const { map, nodes } = sampleMap();
-    const groups = featureGroups(map.root);
+    const groups = findFeatureGroups(map.root);
     expect(groups.map((group) => group.top)).toEqual([nodes.user, nodes.chat, nodes.like]);
     const [user] = groups;
     expect(user?.parent).toBe(nodes.routes);
@@ -117,7 +122,7 @@ describe('the groups of features', () => {
 
   it('gives the files of the parent and of the branch, near the top first, without marked nodes', () => {
     const { map } = sampleMap();
-    const [user] = featureGroups(map.root);
+    const [user] = findFeatureGroups(map.root);
     expect(user?.files).toEqual([
       'routes/index.js',
       'routes/userRouter.js',
@@ -129,7 +134,7 @@ describe('the groups of features', () => {
 
   it('shows the tree of the calls with the ids and the names of the features', () => {
     const { map, nodes } = sampleMap();
-    const outline = outlineOf(featureGroups(map.root)[0] as ReturnType<typeof featureGroups>[number]);
+    const outline = formatGroupOutline(findFeatureGroups(map.root)[0] as ReturnType<typeof findFeatureGroups>[number]);
     expect(outline.split('\n')).toEqual([
       '- routes/index.js (file routes/index.js) — the node above the feature',
       `  - [${nodes.user?.id}] routes/userRouter.js (file routes/userRouter.js) — guessed name: user`,
@@ -146,7 +151,9 @@ describe('the groups of features', () => {
     const last = node('Jobs.finish', 'jobs.js', 7, [], guessed('finish'));
     const top = node('jobs.js', 'jobs.js', 1, [...many, last], guessed('jobs'));
     const root = node('index.js', 'index.js', 1, [top]);
-    const lines = outlineOf(featureGroups(root)[0] as ReturnType<typeof featureGroups>[number]).split('\n');
+    const lines = formatGroupOutline(findFeatureGroups(root)[0] as ReturnType<typeof findFeatureGroups>[number]).split(
+      '\n',
+    );
     expect(lines).toContain(`    - [${last.id}] Jobs.finish (method, jobs.js:7) — guessed name: finish`);
     expect(lines.at(-1)).toMatch(/^- … \d+ more nodes are not shown$/);
     expect(lines.length).toBeLessThanOrEqual(400 + 2 + 1);
@@ -154,9 +161,9 @@ describe('the groups of features', () => {
 
   it('tells the feature that expands a repeated function: the feature uses its code', () => {
     const { map } = sampleMap();
-    const outline = outlineOf(
-      featureGroups(map.root)[0] as ReturnType<typeof featureGroups>[number],
-      featurePaths(map.root),
+    const outline = formatGroupOutline(
+      findFeatureGroups(map.root)[0] as ReturnType<typeof findFeatureGroups>[number],
+      findFeaturePaths(map.root),
     );
     expect(outline.split('\n').at(-1)).toBe(
       '      - check (function, utils.js:1) — expanded in another branch, in the feature "user (guessed name) › login (guessed name)"',
@@ -169,7 +176,7 @@ describe('the namer', () => {
     const { map, nodes } = sampleMap();
     const llm = new FakeLlm();
     const results = await nameFeatures(map, { llm, readFile: readCode });
-    expect(llm.requests.map(fieldsOf)).toEqual([
+    expect(llm.requests.map(listRequestedFields)).toEqual([
       {
         [nodes.user?.id ?? '']: ['name', 'description'],
         [nodes.login?.id ?? '']: ['name', 'description'],
@@ -178,7 +185,7 @@ describe('the namer', () => {
       { [nodes.chat?.id ?? '']: ['description'] },
       { [nodes.like?.id ?? '']: ['name', 'description'], [nodes.remove?.id ?? '']: ['name', 'description'] },
     ]);
-    expect(results.map((result) => textsOf(result.texts))).toEqual([
+    expect(results.map((result) => summarizeTexts(result.texts))).toEqual([
       [
         ['routes/userRouter.js', `Name of ${nodes.user?.id}`, `Description of ${nodes.user?.id}`],
         ['UserController.login', `Name of ${nodes.login?.id}`, `Description of ${nodes.login?.id}`],
@@ -293,7 +300,7 @@ describe('the namer', () => {
   it('omits the files after the limit of the code and tells which ones', async () => {
     const { map } = sampleMap();
     const llm = new FakeLlm();
-    const readFile = (file: string) => (file === 'services/user.js' ? 'x'.repeat(MAX_CODE_CHARS) : readCode(file));
+    const readFile = (file: string) => (file === 'services/user.js' ? 'x'.repeat(MAX_CODE_CHARACTERS) : readCode(file));
     const [user] = await nameFeatures(map, { llm, readFile });
     expect(user?.omitted).toEqual(['services/user.js']);
     expect(llm.requests[0]?.prompt).toContain('These files of the group are too large to show: services/user.js.');
@@ -318,7 +325,7 @@ describe('the entries of the feature file', () => {
       { node: nodes.user as TreeNode, name: 'User accounts', description: 'Keeps the accounts.' },
       { node: nodes.login as TreeNode, name: 'Log in', description: 'Checks the password.' },
     ];
-    expect(withTexts(map.root, FILE_ENTRIES, texts)).toEqual([
+    expect(addTextsToNamedFeatures(map.root, FILE_ENTRIES, texts)).toEqual([
       ...FILE_ENTRIES,
       { name: 'User accounts', description: 'Keeps the accounts.', file: 'routes/userRouter.js' },
       {
@@ -334,7 +341,9 @@ describe('the entries of the feature file', () => {
     const { map, nodes } = sampleMap();
     const old = { name: 'Old chats', file: 'routes/chatRouter.js' };
     const features = [old, ...FILE_ENTRIES];
-    const entries = withTexts(map.root, features, [{ node: nodes.chat as TreeNode, description: 'Keeps the chats.' }]);
+    const entries = addTextsToNamedFeatures(map.root, features, [
+      { node: nodes.chat as TreeNode, description: 'Keeps the chats.' },
+    ]);
     // The second entry wins in `addFeatures`: it gets the description. The order of the fields stays.
     expect(entries).toEqual([
       old,
@@ -357,7 +366,7 @@ describe('the entries of the feature file', () => {
       { name: 'Sign in', file: 'controllers/user.js', function: 'UserController.login' },
       { name: 'Chats', description: 'From a person too.', file: 'routes/chatRouter.js' },
     ];
-    expect(withTexts(map.root, person, texts)).toEqual([
+    expect(addTextsToNamedFeatures(map.root, person, texts)).toEqual([
       person[0],
       {
         name: 'Sign in',
@@ -379,7 +388,7 @@ describe('the entries of the feature file', () => {
       name: `Name ${feature.line}`,
       description: 'Does it.',
     }));
-    expect(withTexts(root, [], texts)).toEqual([
+    expect(addTextsToNamedFeatures(root, [], texts)).toEqual([
       { name: 'Name 2', description: 'Does it.', file: 'a.js', function: 'handler', line: 2 },
       { name: 'Name 8', description: 'Does it.', file: 'a.js', function: 'handler', line: 8 },
       { name: 'Name 12', description: 'Does it.', file: 'a.js', function: 'other' },
@@ -389,7 +398,7 @@ describe('the entries of the feature file', () => {
   it('gives entries that give the new names and the descriptions to a new tree', async () => {
     const { map, nodes } = sampleMap();
     const results = await nameFeatures(map, { llm: new FakeLlm(), readFile: readCode });
-    const entries = withTexts(
+    const entries = addTextsToNamedFeatures(
       map.root,
       FILE_ENTRIES,
       results.flatMap((result) => result.texts),
@@ -415,12 +424,12 @@ describe('the check of a description', () => {
   const words = (count: number): string => `${Array.from({ length: count }, () => 'word').join(' ')}.`;
 
   it('finds each sentence of more than 25 words, and accepts a sentence of 25 words', () => {
-    expect(longSentences(`${words(25)} ${words(3)}`)).toEqual([]);
-    expect(longSentences(`${words(3)} ${words(26)}\n${words(30)}`)).toEqual([words(26), words(30)]);
+    expect(findLongSentences(`${words(25)} ${words(3)}`)).toEqual([]);
+    expect(findLongSentences(`${words(3)} ${words(26)}\n${words(30)}`)).toEqual([words(26), words(30)]);
   });
 
   it('counts a text without a full stop as one sentence', () => {
-    expect(longSentences(words(26).slice(0, -1))).toEqual([words(26).slice(0, -1)]);
-    expect(longSentences('  ')).toEqual([]);
+    expect(findLongSentences(words(26).slice(0, -1))).toEqual([words(26).slice(0, -1)]);
+    expect(findLongSentences('  ')).toEqual([]);
   });
 });

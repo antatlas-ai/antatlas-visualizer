@@ -27,11 +27,11 @@ export interface CallGraph {
   /** The top-level code of the entry file. */
   readonly root: CodeFunction;
   /**
-   * The functions of the repo that `fn` calls or gives to a call as an argument, in source order.
+   * The functions of the repo that `caller` calls or gives to a call as an argument, in source order.
    * Functions from dependencies and from the runtime are not included.
    * Async, so that an adapter can ask an external process (for example, a language server).
    */
-  callsOf(fn: CodeFunction): Promise<CodeFunction[]>;
+  findCallees(caller: CodeFunction): Promise<CodeFunction[]>;
   close(): void;
 }
 
@@ -39,8 +39,8 @@ export interface Language {
   /** For example, `typescript`. The map shows it. */
   id: string;
   /** True when the file is a source file of the language, for example `app.ts`, but not `app.d.ts`. */
-  accepts(file: string): boolean;
+  isSourceFile(file: string): boolean;
   /** The entry file from the repo root, or `undefined` when the repo has no entry point for this language. */
-  findEntry(repoPath: string): string | undefined;
-  openGraph(repoPath: string, entry: string): Promise<CallGraph>;
+  findEntryFile(repoPath: string): string | undefined;
+  openCallGraph(repoPath: string, entryFile: string): Promise<CallGraph>;
 }

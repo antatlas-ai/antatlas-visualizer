@@ -4,7 +4,7 @@ import type { CallGraph, CodeFunction } from '../src/engine/language.ts';
 import { renderTree } from './support/render-tree.ts';
 
 // A name that ends with `.ts` is a file (the load of a module); other names are functions.
-const fn = (name: string): CodeFunction => ({
+const codeFunction = (name: string): CodeFunction => ({
   id: name,
   name,
   kind: name.endsWith('.ts') ? 'file' : 'function',
@@ -18,9 +18,9 @@ function fakeGraph(calls: Record<string, string[]>): CallGraph & { asked: string
   return {
     root: { id: 'root', name: 'a.ts', kind: 'file', file: 'a.ts', line: 1 },
     asked,
-    callsOf: async (caller) => {
+    findCallees: async (caller) => {
       asked.push(caller.id);
-      return (calls[caller.id] ?? []).map(fn);
+      return (calls[caller.id] ?? []).map(codeFunction);
     },
     close: () => {},
   };

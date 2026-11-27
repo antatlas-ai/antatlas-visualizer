@@ -13,7 +13,7 @@ const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
 });
 
 /** The space from the top of a feature node to the top of its child. */
-async function spaceBelow(feature: string): Promise<number> {
+async function measureSpaceBelow(feature: string): Promise<number> {
   const root = node('n0', {
     children: [node('n1', { feature: { name: feature, source: 'file' }, children: [node('n2')] })],
   });
@@ -25,6 +25,8 @@ async function spaceBelow(feature: string): Promise<number> {
 describe('the layout of the page', () => {
   it('keeps more space below a node whose long name takes two lines', async () => {
     // `◆ Suggest characters from saved interests` has 41 characters: it does not fit on one line.
-    expect(await spaceBelow('Suggest characters from saved interests')).toBeGreaterThan(await spaceBelow('User'));
+    expect(await measureSpaceBelow('Suggest characters from saved interests')).toBeGreaterThan(
+      await measureSpaceBelow('User'),
+    );
   });
 });

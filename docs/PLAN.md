@@ -34,6 +34,9 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > «теперь давай подумаем над правильной scale архитектурой директорийц antatlas-visualizer . я хочу
 > чтобы карта строилась правила, а абстракции не протекали»
 
+> «теперь давай посмотрим на naming во всем проекте antatlas-visualizer. все имена функции и тд
+> должны быть self descriptive, проверь и исправь»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -47,6 +50,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S09 | Show the number of modules in a selected feature | — | done |
 | S10 | Use ASD-STE100 for the descriptions of the features | — | done |
 | S11 | Architecture: module boundaries and their check | Claude proposes | done |
+| S12 | Names: each name of the code tells what the code does | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -102,6 +106,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   move changed no behaviour.
 - S11: the namer gives the model the files of a group in its own order and without the shared
   code. S11 does not change this, because a change also changes the request of the namer.
+- S12: the fields of `.antatlas/features.json` and of `/api/map` are data of the users and the
+  contract of the AI agent. S12 renames only the names inside the code, not these fields.
+- S12: the engine finds the features from the names of the code. Thus the names of this repo
+  change its own map. Compare `/api/map` of `cc_api` before and after: its code does not change,
+  thus its JSON must stay the same.
 
 ## Stages
 
@@ -312,6 +321,21 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   page shows `5 modules` for `Log in with email and password`, as in S09. 21 new tests; 156 tests.
   Commit `stage(S11): Architecture: module boundaries and their check`.
 
+### S12 — Names: each name of the code tells what the code does
+
+- Done when: `/api/map` of `cc_api` gives the same JSON as before S12 (an empty diff); the map of
+  this repo shows the new names; the page finds a feature, highlights it and shows `5 modules` for
+  `Log in with email and password` as before; `scripts/gate.sh` passes.
+- Result: about 130 names in `src/`, `bin/` and the helpers of `tests/` tell what the code does.
+  The functions start with a verb (`highlightOf` → `findFeatureBranch`), the booleans are questions
+  (`accepts` → `isSourceFile`), and the short forms are full words (`AppDeps` →
+  `AppDependencies`). Names that did not tell the truth are correct now: `wordsOf` gave a number
+  (`countWords`), and two different `moduleOf` were in one file. `entry` is now only the entry
+  file. 6 files have new names, for example `engine/features.ts` → `engine/add-features.ts`.
+  `/api/map` of `cc_api` gives the same 39 838 bytes as before S12. The map of this repo shows the
+  new names. The page finds `Log in with email and password`, highlights it and shows `5 modules`.
+  157 tests. Commit `stage(S12): Names: each name of the code tells what the code does`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -445,6 +469,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   — the engine reads no file, and the module that makes the map guarantees its invariants.
 - **S11** — `src/map/` gets a rule only when two or more modules use it — no abstraction without a
   second case.
+- **S12** — `entry` means only the entry file; an entry of the feature file is a `NamedFeature` —
+  one word for one meaning. The fields of `/api/map` and `.antatlas/features.json` keep their
+  names: they are the data of the users and the contract of the AI agent.
+- **S12** — `Llm` keeps its name: `LanguageModel` is easy to confuse with `Language`, the
+  programming language of the engine.
 
 ## Later
 
@@ -475,3 +504,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   After S11, `src/map/` has that code. Let the namer use it.
 - `/api/map` does not give the modules of a feature to the AI agent. After S11, `src/map/` can
   count them for the agent too.
+- `src/web/lib/` is a generic folder name. Its files (`collapse.ts`, `feature-list.ts`,
+  `layout.ts`, `fetch-map.ts`) are the code of the map page. Move them into
+  `src/web/features/map/`. S12 did not move folders.
+- The test fixtures build nodes with nouns (`node('n1')`, `tree()`, `file('a.js')`). S12 kept
+  them: they read as test data, not as logic.

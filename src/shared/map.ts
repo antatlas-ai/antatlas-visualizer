@@ -63,24 +63,24 @@ export const CodeMapSchema = z
     entry: z.string().min(1),
     root: TreeNodeSchema,
   })
-  .superRefine((map, ctx) => {
+  .superRefine((map, context) => {
     const ids = new Set<string>();
     const refs: string[] = [];
     const visit = (node: TreeNode) => {
-      if (ids.has(node.id)) ctx.addIssue({ code: 'custom', message: `duplicate node id: ${node.id}` });
+      if (ids.has(node.id)) context.addIssue({ code: 'custom', message: `duplicate node id: ${node.id}` });
       ids.add(node.id);
       if ((node.mark === undefined) !== (node.ref === undefined)) {
-        ctx.addIssue({ code: 'custom', message: `node ${node.id}: "mark" and "ref" must come together` });
+        context.addIssue({ code: 'custom', message: `node ${node.id}: "mark" and "ref" must come together` });
       }
       if (node.mark !== undefined && node.children.length > 0) {
-        ctx.addIssue({ code: 'custom', message: `node ${node.id}: a marked node has no children` });
+        context.addIssue({ code: 'custom', message: `node ${node.id}: a marked node has no children` });
       }
       if (node.ref !== undefined) refs.push(node.ref);
       node.children.forEach(visit);
     };
     visit(map.root);
     for (const ref of refs) {
-      if (!ids.has(ref)) ctx.addIssue({ code: 'custom', message: `unknown node id in "ref": ${ref}` });
+      if (!ids.has(ref)) context.addIssue({ code: 'custom', message: `unknown node id in "ref": ${ref}` });
     }
   });
 

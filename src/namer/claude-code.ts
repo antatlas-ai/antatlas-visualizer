@@ -14,12 +14,16 @@ export interface CommandResult {
 export type RunCommand = (command: string, args: readonly string[], input: string) => Promise<CommandResult>;
 
 /** A request with a large repo can take minutes. */
-const TIMEOUT_MS = 10 * 60 * 1000;
+const TIMEOUT_MILLISECONDS = 10 * 60 * 1000;
 
 /** The command runs in a temporary folder: it must not read the `CLAUDE.md` of a project. */
 export const runCommand: RunCommand = (command, args, input) =>
   new Promise((resolve, reject) => {
-    const child = spawn(command, args, { cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'], timeout: TIMEOUT_MS });
+    const child = spawn(command, args, {
+      cwd: tmpdir(),
+      stdio: ['pipe', 'pipe', 'pipe'],
+      timeout: TIMEOUT_MILLISECONDS,
+    });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
@@ -37,7 +41,7 @@ export const runCommand: RunCommand = (command, args, input) =>
   });
 
 // The part of the output of `claude -p --output-format json` that the adapter uses.
-const OutputSchema = z.object({
+const ClaudeOutputSchema = z.object({
   is_error: z.boolean(),
   result: z.string().optional(),
   structured_output: z.unknown().optional(),
@@ -48,24 +52,24 @@ const OutputSchema = z.object({
  * computer, thus it needs no API key. The request has no tools, no session on the disk and no
  * settings: the hooks and the plugins of the user do not change the prompt.
  */
-export class ClaudeCode implements Llm {
-  readonly name: string;
-  readonly #run: RunCommand;
+export class ClaudeCodeLlm implements Llm {
+  readonly modelName: string;
+  readonly #runCommand: RunCommand;
 
   constructor(options: { model?: string; run?: RunCommand } = {}) {
-    this.name = options.model ?? 'claude-opus-5-5';
-    this.#run = options.run ?? runCommand;
+    this.modelName = options.model ?? 'claude-opus-5-5';
+    this.#runCommand = options.run ?? runCommand;
   }
 
   async ask<T>({ system, prompt, schema }: LlmRequest<T>): Promise<T> {
     const args = [
       '-p',
       '--model',
-      this.name,
+      this.modelName,
       '--output-format',
       'json',
       '--json-schema',
-      JSON.stringify(jsonSchemaOf(schema)),
+      JSON.stringify(toCliJsonSchema(schema)),
       '--system-prompt',
       system,
       // No tools: the prompt has the code of another repo, and the code can have instructions.
@@ -79,14 +83,14 @@ export class ClaudeCode implements Llm {
     ];
     let result: CommandResult;
     try {
-      result = await this.#run('claude', args, prompt);
+      result = await this.#runCommand('claude', args, prompt);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         throw new Error('the `claude` command is not found: install Claude Code and log in (`claude`)');
       }
       throw error;
     }
-    const output = parseOutput(result.stdout);
+    const output = parseClaudeOutput(result.stdout);
     if (output?.is_error) throw new Error(`claude: ${output.result ?? 'the request failed'}`);
     if (result.code !== 0 || !output) {
       const text = (result.stderr.trim() || result.stdout.trim()).slice(0, 2000);
@@ -99,14 +103,14 @@ export class ClaudeCode implements Llm {
 }
 
 /** The JSON Schema without `$schema`: the CLI does not know the URL of draft 2020-12 and refuses it. */
-function jsonSchemaOf(schema: z.ZodType): object {
+function toCliJsonSchema(schema: z.ZodType): object {
   const { $schema: _, ...rest } = z.toJSONSchema(schema);
   return rest;
 }
 
-function parseOutput(stdout: string): z.infer<typeof OutputSchema> | undefined {
+function parseClaudeOutput(stdout: string): z.infer<typeof ClaudeOutputSchema> | undefined {
   try {
-    const parsed = OutputSchema.safeParse(JSON.parse(stdout));
+    const parsed = ClaudeOutputSchema.safeParse(JSON.parse(stdout));
     return parsed.success ? parsed.data : undefined;
   } catch {
     return undefined;

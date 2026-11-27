@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { highlightOf, modulesOf } from '../src/map/feature-branch.ts';
+import { findFeatureBranch, listFeatureModules } from '../src/map/feature-branch.ts';
 import type { TreeNode } from '../src/shared/map.ts';
-import { featureLabel, filterFeatures, listFeatures } from '../src/web/lib/features.ts';
+import { filterFeatures, formatFeaturePath, listFeatures } from '../src/web/lib/feature-list.ts';
 
 const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
   id,
@@ -47,14 +47,16 @@ function tree(): TreeNode {
 
 describe('the feature list of the page', () => {
   it('lists the features in the order of the tree, with the path of names', () => {
-    expect(listFeatures(tree()).map(featureLabel)).toEqual(['user', 'user › login', 'profile']);
+    expect(listFeatures(tree()).map(formatFeaturePath)).toEqual(['user', 'user › login', 'profile']);
   });
 
   it('gives the place and the description of each feature', () => {
     const root = tree();
     const login = root.children[0]?.children[0]?.children[0];
     if (login) login.feature = { name: 'Log in', source: 'file', description: 'Checks the password.' };
-    expect(listFeatures(root).map(({ path, where, description }) => [path.at(-1), where, description])).toEqual([
+    expect(
+      listFeatures(root).map(({ namePath, location, description }) => [namePath.at(-1), location, description]),
+    ).toEqual([
       ['user', 'a.js:1', undefined],
       ['Log in', 'a.js:1', 'Checks the password.'],
       ['profile', 'a.js:1', undefined],
@@ -63,28 +65,28 @@ describe('the feature list of the page', () => {
 
   it('finds a feature by a part of its label or of its node name', () => {
     const items = listFeatures(tree());
-    expect(filterFeatures(items, 'LOG').map(featureLabel)).toEqual(['user › login']);
-    expect(filterFeatures(items, 'profileRouter').map(featureLabel)).toEqual(['profile']);
+    expect(filterFeatures(items, 'LOG').map(formatFeaturePath)).toEqual(['user › login']);
+    expect(filterFeatures(items, 'profileRouter').map(formatFeaturePath)).toEqual(['profile']);
     expect(filterFeatures(items, '  ')).toHaveLength(3);
   });
 
   it('highlights the path from the entry point and all of the nodes below the feature', () => {
-    const { lit, below } = highlightOf(tree(), 'n3');
-    expect([...lit].sort()).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n5'].sort());
-    expect([...below].sort()).toEqual(['n3', 'n4', 'n5']);
+    const { highlighted, featureNodes } = findFeatureBranch(tree(), 'n3');
+    expect([...highlighted].sort()).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n5'].sort());
+    expect([...featureNodes].sort()).toEqual(['n3', 'n4', 'n5']);
   });
 
   it('marks the code that a repeat node points to as shared', () => {
-    const { lit, shared } = highlightOf(tree(), 'n2');
-    expect(lit.has('n8')).toBe(false);
-    expect([...shared].sort()).toEqual(['n8', 'n9']);
-    expect(lit.has('n6')).toBe(false);
-    expect(lit.has('n10')).toBe(false);
+    const { highlighted, sharedNodes } = findFeatureBranch(tree(), 'n2');
+    expect(highlighted.has('n8')).toBe(false);
+    expect([...sharedNodes].sort()).toEqual(['n8', 'n9']);
+    expect(highlighted.has('n6')).toBe(false);
+    expect(highlighted.has('n10')).toBe(false);
   });
 
   it('highlights nothing for an id that is not in the tree', () => {
-    const { lit, below, shared } = highlightOf(tree(), 'n99');
-    expect(lit.size + below.size + shared.size).toBe(0);
+    const { highlighted, featureNodes, sharedNodes } = findFeatureBranch(tree(), 'n99');
+    expect(highlighted.size + featureNodes.size + sharedNodes.size).toBe(0);
   });
 });
 
@@ -127,7 +129,7 @@ function modulesTree(): TreeNode {
 describe('the modules of a feature', () => {
   it('lists each file of the feature and of its shared code one time, in alphabetical order', () => {
     const root = modulesTree();
-    expect(modulesOf(root, highlightOf(root, 'm2'))).toEqual([
+    expect(listFeatureModules(root, findFeatureBranch(root, 'm2'))).toEqual([
       'controllers/user.js',
       'lib/jwt.js',
       'routes/user.js',
@@ -138,11 +140,15 @@ describe('the modules of a feature', () => {
 
   it('does not count the path from the entry point or the other branches', () => {
     const root = modulesTree();
-    expect(modulesOf(root, highlightOf(root, 'm7'))).toEqual(['lib/jwt.js', 'routes/profile.js', 'services/token.js']);
+    expect(listFeatureModules(root, findFeatureBranch(root, 'm7'))).toEqual([
+      'lib/jwt.js',
+      'routes/profile.js',
+      'services/token.js',
+    ]);
   });
 
   it('gives no modules for an id that is not in the tree', () => {
     const root = modulesTree();
-    expect(modulesOf(root, highlightOf(root, 'm99'))).toEqual([]);
+    expect(listFeatureModules(root, findFeatureBranch(root, 'm99'))).toEqual([]);
   });
 });

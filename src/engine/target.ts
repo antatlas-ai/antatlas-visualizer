@@ -8,28 +8,28 @@ export interface Target {
   repoPath: string;
   language: Language;
   /** The entry file from the repo root. */
-  entry: string;
+  entryFile: string;
 }
 
 /** A problem with the repo that the user can correct, for example no supported language. */
 export class EngineError extends Error {}
 
 // Selects the language and the entry file of a repo.
-// With `entry`, the first language that accepts the file wins.
+// With `entryFile`, the first language for which it is a source file wins.
 // Without it, the first language that finds an entry point wins.
-export function findTarget(repo: string, entry?: string, languages: readonly Language[] = LANGUAGES): Target {
+export function findTarget(repo: string, entryFile?: string, languages: readonly Language[] = LANGUAGES): Target {
   const repoPath = resolve(repo);
-  const supported = languages.map((language) => language.id).join(', ');
-  if (entry !== undefined) {
-    const file = toRepoPath(isAbsolute(entry) ? relative(repoPath, entry) : entry);
-    if (!isFileInRepo(repoPath, file)) throw new EngineError(`the entry file is not in the repo: ${entry}`);
-    const language = languages.find((candidate) => candidate.accepts(file));
-    if (!language) throw new EngineError(`no supported language for ${file} (supported: ${supported})`);
-    return { repoPath, language, entry: file };
+  const supportedLanguages = languages.map((language) => language.id).join(', ');
+  if (entryFile !== undefined) {
+    const file = toRepoPath(isAbsolute(entryFile) ? relative(repoPath, entryFile) : entryFile);
+    if (!isFileInRepo(repoPath, file)) throw new EngineError(`the entry file is not in the repo: ${entryFile}`);
+    const language = languages.find((candidate) => candidate.isSourceFile(file));
+    if (!language) throw new EngineError(`no supported language for ${file} (supported: ${supportedLanguages})`);
+    return { repoPath, language, entryFile: file };
   }
   for (const language of languages) {
-    const found = language.findEntry(repoPath);
-    if (found !== undefined) return { repoPath, language, entry: found };
+    const foundEntryFile = language.findEntryFile(repoPath);
+    if (foundEntryFile !== undefined) return { repoPath, language, entryFile: foundEntryFile };
   }
-  throw new EngineError(`no supported language in ${repoPath} (supported: ${supported})`);
+  throw new EngineError(`no supported language in ${repoPath} (supported: ${supportedLanguages})`);
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/server/app.ts';
-import { hostName } from '../src/server/host-guard.ts';
+import { parseHostName } from '../src/server/host-guard.ts';
 import { type CodeMap, CodeMapSchema } from '../src/shared/map.ts';
 
 const MAP: CodeMap = {
@@ -38,13 +38,13 @@ describe('GET /api/map', () => {
   });
 });
 
-describe('hostName', () => {
+describe('parseHostName', () => {
   it.each([
     ['localhost:5173', 'localhost'],
     ['127.0.0.1', '127.0.0.1'],
     ['[::1]:4747', '[::1]'],
     [undefined, ''],
   ])('%s → %s', (header, expected) => {
-    expect(hostName(header)).toBe(expected);
+    expect(parseHostName(header)).toBe(expected);
   });
 });

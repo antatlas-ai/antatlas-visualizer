@@ -1,4 +1,4 @@
-import { nodeOfEntry } from '../map/feature-entry.ts';
+import { findNamedFeatureNode } from '../map/named-feature-node.ts';
 import type { NamedFeature } from '../shared/feature-file.ts';
 import type { TreeNode } from '../shared/map.ts';
 
@@ -17,36 +17,42 @@ import type { TreeNode } from '../shared/map.ts';
 // Deeper, the same rule finds false features (calls of one helper class), so the search stops there.
 
 interface GroupRule {
-  size: number;
-  files: number;
+  minMembers: number;
+  minFiles: number;
   /** Remove the words that the group shares at the end of the names. */
-  end: boolean;
+  shouldTrimSharedEnd: boolean;
 }
 
 /** A group of features: 3 or more children, in 3 or more files. */
-const FEATURES: GroupRule = { size: 3, files: 3, end: true };
+const FEATURE_GROUP_RULE: GroupRule = { minMembers: 3, minFiles: 3, shouldTrimSharedEnd: true };
 /** A group of actions inside a feature: 2 or more children. */
-const ACTIONS: GroupRule = { size: 2, files: 1, end: false };
+const ACTION_GROUP_RULE: GroupRule = { minMembers: 2, minFiles: 1, shouldTrimSharedEnd: false };
 
-interface Word {
+interface NameWord {
   key: string;
   start: number;
   end: number;
 }
 
-interface Member {
+/** A node and the name that the engine guessed for it. */
+interface GuessedFeature {
   node: TreeNode;
-  words: Word[];
+  name: string;
+}
+
+interface GroupMember {
+  node: TreeNode;
+  words: NameWord[];
 }
 
 // Words: a run of capital letters before a word or the end, or an optional capital letter and small
 // letters or digits. `UserController.getUser` → User, Controller, get, User.
-const WORD = /\p{Lu}+(?!\p{Ll})|\p{Lu}?[\p{Ll}\p{N}]+/gu;
+const WORD_PATTERN = /\p{Lu}+(?!\p{Ll})|\p{Lu}?[\p{Ll}\p{N}]+/gu;
 
 /** The words of the name of a node. The name of a file node is its path: the extension is not a word. */
-export function wordsOf(node: Pick<TreeNode, 'name' | 'kind'>): Word[] {
+export function splitNameIntoWords(node: Pick<TreeNode, 'name' | 'kind'>): NameWord[] {
   const text = node.kind === 'file' ? node.name.replace(/\.[^./]+$/, '') : node.name;
-  return [...text.matchAll(WORD)].map((match) => ({
+  return [...text.matchAll(WORD_PATTERN)].map((match) => ({
     key: match[0].toLowerCase(),
     start: match.index,
     end: match.index + match[0].length,
@@ -57,25 +63,25 @@ export function wordsOf(node: Pick<TreeNode, 'name' | 'kind'>): Word[] {
  * Adds `feature` to the nodes of a new tree (it changes the tree). The guessed features come first.
  * Then the named features replace them or add more.
  */
-export function addFeatures(root: TreeNode, named: readonly NamedFeature[] = []): void {
-  findDispatch(root);
-  for (const entry of named) {
-    const node = nodeOfEntry(root, entry);
+export function addFeatures(root: TreeNode, namedFeatures: readonly NamedFeature[] = []): void {
+  markGuessedFeatures(root);
+  for (const namedFeature of namedFeatures) {
+    const node = findNamedFeatureNode(root, namedFeature);
     if (!node) continue;
-    node.feature = { name: entry.name, source: 'file' };
-    if (entry.description !== undefined) node.feature.description = entry.description;
+    node.feature = { name: namedFeature.name, source: 'file' };
+    if (namedFeature.description !== undefined) node.feature.description = namedFeature.description;
   }
 }
 
-function findDispatch(node: TreeNode): void {
-  const features = dispatchOf(node.children, FEATURES);
-  const members = new Set(features.map((feature) => feature.node));
-  for (const { node: top, name } of features) {
-    top.feature = { name, source: 'guessed' };
-    for (const action of dispatchOf(top.children, ACTIONS))
+function markGuessedFeatures(node: TreeNode): void {
+  const features = findGuessedFeatures(node.children, FEATURE_GROUP_RULE);
+  const featureNodes = new Set(features.map((feature) => feature.node));
+  for (const { node: featureNode, name } of features) {
+    featureNode.feature = { name, source: 'guessed' };
+    for (const action of findGuessedFeatures(featureNode.children, ACTION_GROUP_RULE))
       action.node.feature = { name: action.name, source: 'guessed' };
   }
-  for (const child of node.children) if (!members.has(child)) findDispatch(child);
+  for (const child of node.children) if (!featureNodes.has(child)) markGuessedFeatures(child);
 }
 
 /**
@@ -84,11 +90,11 @@ function findDispatch(node: TreeNode): void {
  * group. A group that has too few children after that is not a group. A marked node is not in a
  * group: another node expands it.
  */
-function dispatchOf(children: readonly TreeNode[], rule: GroupRule): { node: TreeNode; name: string }[] {
-  const groups = new Map<string, Member[]>();
+function findGuessedFeatures(children: readonly TreeNode[], rule: GroupRule): GuessedFeature[] {
+  const groups = new Map<string, GroupMember[]>();
   for (const node of children) {
     if (node.mark) continue;
-    const words = wordsOf(node);
+    const words = splitNameIntoWords(node);
     const first = words[0];
     const last = words.at(-1);
     // A name of one word has no word to share and no word to keep.
@@ -101,44 +107,48 @@ function dispatchOf(children: readonly TreeNode[], rule: GroupRule): { node: Tre
   }
   // The larger group comes first. For two groups of one size, the order of the code decides: a
   // stable sort keeps the order in which the groups started.
-  const taken = new Set<TreeNode>();
-  const named: { node: TreeNode; name: string }[] = [];
+  const groupedNodes = new Set<TreeNode>();
+  const guessedFeatures: GuessedFeature[] = [];
   for (const members of [...groups.values()].sort((a, b) => b.length - a.length)) {
-    const group = members.filter((member) => !taken.has(member.node));
-    const files = new Set(group.map((member) => member.node.file)).size;
-    if (group.length < rule.size || files < rule.files) continue;
-    for (const member of group) taken.add(member.node);
-    named.push(...namesOf(group, rule));
+    const group = members.filter((member) => !groupedNodes.has(member.node));
+    const fileCount = new Set(group.map((member) => member.node.file)).size;
+    if (group.length < rule.minMembers || fileCount < rule.minFiles) continue;
+    for (const member of group) groupedNodes.add(member.node);
+    guessedFeatures.push(...nameGroupMembers(group, rule));
   }
   // The order of the children is the order of the code.
   const order = new Map(children.map((child, index) => [child, index]));
-  return named.sort((a, b) => (order.get(a.node) ?? 0) - (order.get(b.node) ?? 0));
+  return guessedFeatures.sort((a, b) => (order.get(a.node) ?? 0) - (order.get(b.node) ?? 0));
 }
 
 /** The name of each member: the words that the members of the group do not share. */
-function namesOf(group: readonly Member[], rule: GroupRule): { node: TreeNode; name: string }[] {
-  const start = sharedCount(group, (words, index) => words[index]);
-  const end = rule.end ? sharedCount(group, (words, index) => words[words.length - 1 - index], start) : 0;
+function nameGroupMembers(group: readonly GroupMember[], rule: GroupRule): GuessedFeature[] {
+  const sharedAtStart = countSharedWords(group, (words, index) => words[index]);
+  const sharedAtEnd = rule.shouldTrimSharedEnd
+    ? countSharedWords(group, (words, index) => words[words.length - 1 - index], sharedAtStart)
+    : 0;
   return group.map(({ node, words }) => {
-    const first = words[start] as Word;
-    const last = words[words.length - 1 - end] as Word;
+    const first = words[sharedAtStart] as NameWord;
+    const last = words[words.length - 1 - sharedAtEnd] as NameWord;
     return { node, name: node.name.slice(first.start, last.end) };
   });
 }
 
 // The number of words that all members share, from one end. Each member keeps one word or more:
-// `taken` words at the other end are already removed.
-function sharedCount(
-  group: readonly Member[],
-  at: (words: Word[], index: number) => Word | undefined,
-  taken = 0,
+// `removedAtOtherEnd` words at the other end are already removed.
+function countSharedWords(
+  group: readonly GroupMember[],
+  wordAt: (words: NameWord[], index: number) => NameWord | undefined,
+  removedAtOtherEnd = 0,
 ): number {
   const [head] = group;
   if (!head) return 0;
   let count = 0;
   for (;;) {
-    const key = at(head.words, count)?.key;
-    const shared = group.every(({ words }) => words.length - taken - count > 1 && at(words, count)?.key === key);
+    const key = wordAt(head.words, count)?.key;
+    const shared = group.every(
+      ({ words }) => words.length - removedAtOtherEnd - count > 1 && wordAt(words, count)?.key === key,
+    );
     if (key === undefined || !shared) return count;
     count++;
   }

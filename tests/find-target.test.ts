@@ -24,18 +24,18 @@ describe('findTarget', () => {
   it('selects TypeScript and finds the entry file', () => {
     const target = findTarget(SAMPLE_APP);
     expect(target.language.id).toBe('typescript');
-    expect(target.entry).toBe('src/index.ts');
+    expect(target.entryFile).toBe('src/index.ts');
   });
 
   it('selects JavaScript for a repo without TypeScript', () => {
     const target = findTarget(SAMPLE_JS);
     expect(target.language.id).toBe('javascript');
-    expect(target.entry).toBe('index.js');
+    expect(target.entryFile).toBe('index.js');
   });
 
   it('uses the entry file that the user gives', () => {
-    expect(findTarget(SAMPLE_APP, 'src/log.ts').entry).toBe('src/log.ts');
-    expect(findTarget(SAMPLE_APP, join(SAMPLE_APP, 'src/math.ts')).entry).toBe('src/math.ts');
+    expect(findTarget(SAMPLE_APP, 'src/log.ts').entryFile).toBe('src/log.ts');
+    expect(findTarget(SAMPLE_APP, join(SAMPLE_APP, 'src/math.ts')).entryFile).toBe('src/math.ts');
   });
 
   it('refuses an entry file that is not in the repo', () => {
@@ -60,9 +60,9 @@ describe('findTarget', () => {
   it('selects a new language from the list without a change to the engine', () => {
     const go: Language = {
       id: 'go',
-      accepts: (file) => file.endsWith('.go'),
-      findEntry: () => 'main.go',
-      openGraph: () => Promise.reject(new Error('not used')),
+      isSourceFile: (file) => file.endsWith('.go'),
+      findEntryFile: () => 'main.go',
+      openCallGraph: () => Promise.reject(new Error('not used')),
     };
     expect(findTarget(goRepo, undefined, [go]).language.id).toBe('go');
   });

@@ -20,8 +20,8 @@ export function isJavaScriptFile(path: string): boolean {
   return JAVASCRIPT_EXTENSIONS.some((extension) => path.endsWith(extension));
 }
 
-export const findTypeScriptEntry = entryFinder(TYPESCRIPT_EXTENSIONS, isTypeScriptFile);
-export const findJavaScriptEntry = entryFinder(JAVASCRIPT_EXTENSIONS, isJavaScriptFile);
+export const findTypeScriptEntryFile = createEntryFinder(TYPESCRIPT_EXTENSIONS, isTypeScriptFile);
+export const findJavaScriptEntryFile = createEntryFinder(JAVASCRIPT_EXTENSIONS, isJavaScriptFile);
 
 // Finds the entry file of a repo. The order:
 // 1. `bin` in `package.json` (a string, or the first value of an object);
@@ -31,20 +31,20 @@ export const findJavaScriptEntry = entryFinder(JAVASCRIPT_EXTENSIONS, isJavaScri
 // A candidate counts only when it is a source file of the language and really inside the repo.
 // Thus, for TypeScript, a `bin` that points to built JavaScript (for example, `dist/cli.js`) does
 // not count.
-function entryFinder(
+function createEntryFinder(
   extensions: readonly string[],
-  accepts: (file: string) => boolean,
+  isSourceFile: (file: string) => boolean,
 ): (repoPath: string) => string | undefined {
-  const fallbacks = ['index', 'src/index', 'main', 'src/main'].flatMap((name) =>
+  const conventionalEntryFiles = ['index', 'src/index', 'main', 'src/main'].flatMap((name) =>
     extensions.map((extension) => `${name}${extension}`),
   );
   return (repoPath) =>
-    [...packageEntries(repoPath), ...fallbacks].find(
-      (candidate) => accepts(candidate) && isFileInRepo(repoPath, candidate),
+    [...readPackageEntryFiles(repoPath), ...conventionalEntryFiles].find(
+      (candidate) => isSourceFile(candidate) && isFileInRepo(repoPath, candidate),
     );
 }
 
-function packageEntries(repoPath: string): string[] {
+function readPackageEntryFiles(repoPath: string): string[] {
   const text = readRepoFile(repoPath, 'package.json');
   if (text === undefined) return [];
   let manifest: unknown;
@@ -55,6 +55,7 @@ function packageEntries(repoPath: string): string[] {
   }
   if (typeof manifest !== 'object' || manifest === null) return [];
   const { bin, main } = manifest as { bin?: unknown; main?: unknown };
-  const binEntry = typeof bin === 'string' ? bin : typeof bin === 'object' && bin ? Object.values(bin)[0] : undefined;
-  return [binEntry, main].filter((value): value is string => typeof value === 'string').map(toRepoPath);
+  const binEntryFile =
+    typeof bin === 'string' ? bin : typeof bin === 'object' && bin ? Object.values(bin)[0] : undefined;
+  return [binEntryFile, main].filter((value): value is string => typeof value === 'string').map(toRepoPath);
 }

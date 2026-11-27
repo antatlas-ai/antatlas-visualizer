@@ -2,14 +2,14 @@ import { join } from 'node:path';
 import { buildMap, type Target } from '../engine/index.ts';
 import { readFeatureFile, updateFeatureFile } from '../repo/feature-file.ts';
 import { readRepoFile } from '../repo/repo-path.ts';
-import { FEATURE_FILE } from '../shared/feature-file.ts';
-import { ClaudeCode } from './claude-code.ts';
-import { longSentences, MAX_SENTENCE_WORDS } from './description-check.ts';
+import { FEATURE_FILE_PATH } from '../shared/feature-file.ts';
+import { ClaudeCodeLlm } from './claude-code.ts';
+import { findLongSentences, MAX_SENTENCE_WORDS } from './description-check.ts';
 import type { Llm } from './llm.ts';
-import { type GroupResult, groupsToName, nameFeatures, withTexts } from './name-features.ts';
+import { addTextsToNamedFeatures, findGroupsToName, type GroupResult, nameFeatures } from './name-features.ts';
 
 /** The output of the command: the progress and the result go to stderr and stdout. */
-export interface Output {
+export interface CommandOutput {
   info: (text: string) => void;
   error: (text: string) => void;
 }
@@ -19,61 +19,64 @@ export interface Output {
  * feature that has none. Writes them into the feature file of the repo. Returns the exit code: 1
  * when a request failed.
  */
-export async function runNamer(target: Target, output: Output, llm: Llm = new ClaudeCode()): Promise<number> {
+export async function runNamer(target: Target, output: CommandOutput, llm: Llm = new ClaudeCodeLlm()): Promise<number> {
   const map = await buildMap(target, readFeatureFile(target.repoPath));
   // A file that cannot be read (for example, no permission) gives `undefined`: the request goes without it.
   const readFile = (file: string): string | undefined => readRepoFile(target.repoPath, file);
-  const groups = groupsToName(map.root).length;
-  if (groups === 0) {
+  const groupCount = findGroupsToName(map.root).length;
+  if (groupCount === 0) {
     output.info('antatlas-viz: all of the features have a name and a description in the feature file. Nothing to do.');
     return 0;
   }
-  output.error(`antatlas-viz: describes ${groups} groups of features of ${map.repo} with ${llm.name} — about a minute`);
+  output.error(
+    `antatlas-viz: describes ${groupCount} groups of features of ${map.repo} with ${llm.modelName} — about a minute`,
+  );
   const results = await nameFeatures(map, {
     llm,
     readFile,
-    onGroup: (result) => output.error(progressOf(result)),
+    onGroupDone: (result) => output.error(formatGroupProgress(result)),
   });
   const texts = results.flatMap((result) => result.texts);
-  if (texts.length > 0) updateFeatureFile(target.repoPath, (features) => withTexts(map.root, features, texts));
-  let long = 0;
+  if (texts.length > 0)
+    updateFeatureFile(target.repoPath, (namedFeatures) => addTextsToNamedFeatures(map.root, namedFeatures, texts));
+  let longDescriptionCount = 0;
   for (const result of results) {
     for (const { node, name, description } of result.texts) {
-      const depth = node === result.group.top ? '' : '  ';
+      const indent = node === result.group.top ? '' : '  ';
       output.info(
-        `${depth}${name === undefined ? node.feature?.name : `${name}  ← ${node.feature?.name} (${node.name})`}`,
+        `${indent}${name === undefined ? node.feature?.name : `${name}  ← ${node.feature?.name} (${node.name})`}`,
       );
-      output.info(`${depth}    ${description}`);
+      output.info(`${indent}    ${description}`);
       // The text stays: a sentence that is a little too long is not a reason to lose it (see S08).
-      const sentences = longSentences(description);
-      if (sentences.length > 0) long++;
-      for (const sentence of sentences) {
-        output.error(`${depth}    ⚠ more than ${MAX_SENTENCE_WORDS} words in a sentence: ${sentence}`);
+      const longSentences = findLongSentences(description);
+      if (longSentences.length > 0) longDescriptionCount++;
+      for (const sentence of longSentences) {
+        output.error(`${indent}    ⚠ more than ${MAX_SENTENCE_WORDS} words in a sentence: ${sentence}`);
       }
     }
   }
-  const failed = results.filter((result) => result.error !== undefined);
-  const file = join(target.repoPath, FEATURE_FILE);
-  const names = texts.filter((text) => text.name !== undefined).length;
+  const failedResults = results.filter((result) => result.error !== undefined);
+  const featureFilePath = join(target.repoPath, FEATURE_FILE_PATH);
+  const nameCount = texts.filter((text) => text.name !== undefined).length;
   output.info(
-    `antatlas-viz: ${texts.length > 0 ? `${names} new names and ${texts.length} new descriptions in ${file}` : `no new texts; ${file} is not changed`}`,
+    `antatlas-viz: ${texts.length > 0 ? `${nameCount} new names and ${texts.length} new descriptions in ${featureFilePath}` : `no new texts; ${featureFilePath} is not changed`}`,
   );
-  if (long > 0) {
+  if (longDescriptionCount > 0) {
     output.error(
-      `antatlas-viz: ${long} ${long === 1 ? 'description has' : 'descriptions have'} a sentence of more than ${MAX_SENTENCE_WORDS} words. To get a new text, remove the \`description\` field of the entry and run the command again.`,
+      `antatlas-viz: ${longDescriptionCount} ${longDescriptionCount === 1 ? 'description has' : 'descriptions have'} a sentence of more than ${MAX_SENTENCE_WORDS} words. To get a new text, remove the \`description\` field of the entry and run the command again.`,
     );
   }
-  if (failed.length > 0) {
-    output.error(`antatlas-viz: ${failed.length} groups got no texts. Run the command again for them.`);
+  if (failedResults.length > 0) {
+    output.error(`antatlas-viz: ${failedResults.length} groups got no texts. Run the command again for them.`);
     return 1;
   }
   return 0;
 }
 
-function progressOf(result: GroupResult): string {
-  const group = result.group.top.feature?.name ?? result.group.top.name;
-  if (result.error !== undefined) return `✗ ${group}: ${result.error}`;
-  const names = result.texts.filter((text) => text.name !== undefined).length;
-  const omitted = result.omitted.length > 0 ? ` (too large to show: ${result.omitted.join(', ')})` : '';
-  return `✓ ${group}: ${names} names, ${result.texts.length} descriptions${omitted}`;
+function formatGroupProgress(result: GroupResult): string {
+  const groupName = result.group.top.feature?.name ?? result.group.top.name;
+  if (result.error !== undefined) return `✗ ${groupName}: ${result.error}`;
+  const nameCount = result.texts.filter((text) => text.name !== undefined).length;
+  const omittedNote = result.omitted.length > 0 ? ` (too large to show: ${result.omitted.join(', ')})` : '';
+  return `✓ ${groupName}: ${nameCount} names, ${result.texts.length} descriptions${omittedNote}`;
 }

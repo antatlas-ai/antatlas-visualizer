@@ -16,7 +16,7 @@ const USAGE = [
   '         a name that is in the file stays',
 ].join('\n');
 
-function fail(message: string): never {
+function exitWithUsage(message: string): never {
   console.error(`antatlas-viz: ${message}\n${USAGE}`);
   process.exit(2);
 }
@@ -36,18 +36,18 @@ if (values.help) {
   process.exit(0);
 }
 
-const [command, ...extra] = positionals;
-if ((command !== undefined && command !== 'name') || extra.length > 0)
-  fail(`unknown command: ${positionals.join(' ')}`);
+const [command, ...extraArguments] = positionals;
+if ((command !== undefined && command !== 'name') || extraArguments.length > 0)
+  exitWithUsage(`unknown command: ${positionals.join(' ')}`);
 
 const repoPath = resolve(values.repo);
-if (!statSync(repoPath, { throwIfNoEntry: false })?.isDirectory()) fail(`not a directory: ${repoPath}`);
+if (!statSync(repoPath, { throwIfNoEntry: false })?.isDirectory()) exitWithUsage(`not a directory: ${repoPath}`);
 
 let target: Target;
 try {
   target = findTarget(repoPath, values.entry);
 } catch (error) {
-  if (error instanceof EngineError) fail(error.message);
+  if (error instanceof EngineError) exitWithUsage(error.message);
   throw error;
 }
 
@@ -61,8 +61,8 @@ if (command === 'name') {
 }
 
 const port = Number(values.port);
-if (!Number.isInteger(port) || port < 1 || port > 65535) fail(`not a port number: ${values.port}`);
+if (!Number.isInteger(port) || port < 1 || port > 65535) exitWithUsage(`not a port number: ${values.port}`);
 
-const webDir = fileURLToPath(new URL('../dist/web', import.meta.url));
-const { url } = startServer({ target, port, webDir });
-console.log(`antatlas-viz: ${url} — repo ${repoPath}, ${target.language.id}, entry ${target.entry}`);
+const webFolder = fileURLToPath(new URL('../dist/web', import.meta.url));
+const { url } = startServer({ target, port, webFolder });
+console.log(`antatlas-viz: ${url} — repo ${repoPath}, ${target.language.id}, entry ${target.entryFile}`);

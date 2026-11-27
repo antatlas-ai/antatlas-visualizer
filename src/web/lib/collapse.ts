@@ -4,27 +4,27 @@ import type { TreeNode } from '../../shared/map.ts';
 export interface VisibleTree {
   root: TreeNode;
   /** For each collapsed node: the number of the nodes below it that the page does not show. */
-  hidden: Map<string, number>;
+  hiddenCounts: Map<string, number>;
 }
 
 /**
  * The tree without the nodes below each collapsed node. A collapsed node without children stays a
  * normal node. The function does not change the full tree.
  */
-export function visibleTree(root: TreeNode, collapsed: ReadonlySet<string>): VisibleTree {
-  const hidden = new Map<string, number>();
+export function buildVisibleTree(root: TreeNode, collapsed: ReadonlySet<string>): VisibleTree {
+  const hiddenCounts = new Map<string, number>();
   const visit = (node: TreeNode): TreeNode => {
     if (collapsed.has(node.id) && node.children.length > 0) {
-      hidden.set(node.id, countBelow(node));
+      hiddenCounts.set(node.id, countNodesBelow(node));
       return { ...node, children: [] };
     }
     return { ...node, children: node.children.map(visit) };
   };
-  return { root: visit(root), hidden };
+  return { root: visit(root), hiddenCounts };
 }
 
 /** «Collapse all»: each node with children, except the root. The page then shows the root and its children. */
-export function allBranches(root: TreeNode): Set<string> {
+export function findAllBranches(root: TreeNode): Set<string> {
   const ids = new Set<string>();
   const visit = (node: TreeNode): void => {
     if (node !== root && node.children.length > 0) ids.add(node.id);
@@ -38,7 +38,7 @@ export function allBranches(root: TreeNode): Set<string> {
  * Each feature with children: the features and their actions. When they are collapsed, the page
  * shows the parts of the app, and the user expands one part at a time.
  */
-export function featureBranches(root: TreeNode): Set<string> {
+export function findCollapsibleFeatures(root: TreeNode): Set<string> {
   const ids = new Set<string>();
   const visit = (node: TreeNode): void => {
     if (node.feature && node.children.length > 0) ids.add(node.id);
@@ -49,32 +49,32 @@ export function featureBranches(root: TreeNode): Set<string> {
 }
 
 /** The nodes from the root to each of the ids, with the ids. */
-export function pathsTo(root: TreeNode, ids: ReadonlySet<string>): Set<string> {
-  const result = new Set<string>();
+export function findPathsTo(root: TreeNode, ids: ReadonlySet<string>): Set<string> {
+  const pathIds = new Set<string>();
   const visit = (node: TreeNode): boolean => {
-    let found = ids.has(node.id);
-    for (const child of node.children) if (visit(child)) found = true;
-    if (found) result.add(node.id);
-    return found;
+    let isOnPath = ids.has(node.id);
+    for (const child of node.children) if (visit(child)) isOnPath = true;
+    if (isOnPath) pathIds.add(node.id);
+    return isOnPath;
   };
   visit(root);
-  return result;
+  return pathIds;
 }
 
-/** The set without the ids. */
-export function without(collapsed: ReadonlySet<string>, ids: Iterable<string>): Set<string> {
-  const result = new Set(collapsed);
-  for (const id of ids) result.delete(id);
-  return result;
+/** The collapsed nodes without the ids: the page expands these nodes. */
+export function removeIds(collapsed: ReadonlySet<string>, ids: Iterable<string>): Set<string> {
+  const remaining = new Set(collapsed);
+  for (const id of ids) remaining.delete(id);
+  return remaining;
 }
 
-/** The set with the id when it was not in it, else without the id. */
-export function toggle(collapsed: ReadonlySet<string>, id: string): Set<string> {
-  const result = new Set(collapsed);
-  if (!result.delete(id)) result.add(id);
-  return result;
+/** The collapsed nodes with the id when it was not in them, else without the id. */
+export function toggleId(collapsed: ReadonlySet<string>, id: string): Set<string> {
+  const toggled = new Set(collapsed);
+  if (!toggled.delete(id)) toggled.add(id);
+  return toggled;
 }
 
-function countBelow(node: TreeNode): number {
-  return node.children.reduce((sum, child) => sum + 1 + countBelow(child), 0);
+function countNodesBelow(node: TreeNode): number {
+  return node.children.reduce((sum, child) => sum + 1 + countNodesBelow(child), 0);
 }

@@ -9,50 +9,53 @@ import type { CallGraph, CodeFunction } from './language.ts';
 // A file (the load of a module) without branches is not in the tree: most modules only declare
 // functions, and an empty node for each import is noise.
 export async function walkCallTree(graph: CallGraph): Promise<TreeNode> {
-  const expanded = new Map<string, string>();
-  const onPath = new Map<string, string>();
-  const emptyFiles = new Set<string>();
-  let count = 0;
+  /** The id of the node that expanded each function. */
+  const expandedNodeIds = new Map<string, string>();
+  /** The id of the node of each function on the path from the root to the current node. */
+  const pathNodeIds = new Map<string, string>();
+  /** The functions of the files without branches. */
+  const emptyFileIds = new Set<string>();
+  let nodeCount = 0;
 
-  const toNode = (fn: CodeFunction): TreeNode => ({
-    id: `n${count++}`,
-    name: fn.name,
-    kind: fn.kind,
-    file: fn.file,
-    line: fn.line,
+  const createNode = (codeFunction: CodeFunction): TreeNode => ({
+    id: `n${nodeCount++}`,
+    name: codeFunction.name,
+    kind: codeFunction.kind,
+    file: codeFunction.file,
+    line: codeFunction.line,
     children: [],
   });
 
-  const expand = async (fn: CodeFunction, node: TreeNode): Promise<void> => {
-    expanded.set(fn.id, node.id);
-    onPath.set(fn.id, node.id);
-    const seen = new Set<string>();
-    for (const callee of await graph.callsOf(fn)) {
-      if (seen.has(callee.id) || emptyFiles.has(callee.id)) continue;
-      seen.add(callee.id);
-      const child = toNode(callee);
+  const expandFunction = async (codeFunction: CodeFunction, node: TreeNode): Promise<void> => {
+    expandedNodeIds.set(codeFunction.id, node.id);
+    pathNodeIds.set(codeFunction.id, node.id);
+    const addedCallees = new Set<string>();
+    for (const callee of await graph.findCallees(codeFunction)) {
+      if (addedCallees.has(callee.id) || emptyFileIds.has(callee.id)) continue;
+      addedCallees.add(callee.id);
+      const child = createNode(callee);
       node.children.push(child);
-      const ancestor = onPath.get(callee.id);
-      const first = expanded.get(callee.id);
-      if (ancestor !== undefined) {
+      const ancestorNodeId = pathNodeIds.get(callee.id);
+      const firstNodeId = expandedNodeIds.get(callee.id);
+      if (ancestorNodeId !== undefined) {
         child.mark = 'recursion';
-        child.ref = ancestor;
-      } else if (first !== undefined) {
+        child.ref = ancestorNodeId;
+      } else if (firstNodeId !== undefined) {
         child.mark = 'repeat';
-        child.ref = first;
+        child.ref = firstNodeId;
       } else {
-        await expand(callee, child);
+        await expandFunction(callee, child);
         if (callee.kind === 'file' && child.children.length === 0) {
           node.children.pop();
-          expanded.delete(callee.id);
-          emptyFiles.add(callee.id);
+          expandedNodeIds.delete(callee.id);
+          emptyFileIds.add(callee.id);
         }
       }
     }
-    onPath.delete(fn.id);
+    pathNodeIds.delete(codeFunction.id);
   };
 
-  const root = toNode(graph.root);
-  await expand(graph.root, root);
+  const root = createNode(graph.root);
+  await expandFunction(graph.root, root);
   return root;
 }

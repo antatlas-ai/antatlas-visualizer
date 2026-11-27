@@ -28,13 +28,14 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   function. Other modules use only `index.ts` (`findTarget`, `buildMap`). `target.ts` (selects the
   language and the entry), `build-map.ts` (the steps: the call graph → the walk → the features →
   `CodeMapSchema.parse`; the caller gives the named features), `language.ts` (the contract of a
-  language), `call-tree.ts` (the walk), `features.ts` (finds the features in the tree, for each
+  language), `call-tree.ts` (the walk), `add-features.ts` (finds the features in the tree, for each
   language), `languages/index.ts` (the list of languages), `languages/typescript/` (the adapter on
-  the checker of `typescript/unstable/sync`; it reads TypeScript and JavaScript). The languages
-  now: `typescript`, `javascript`.
+  the checker of `typescript/unstable/sync`; it reads TypeScript and JavaScript: `call-graph.ts`,
+  `entry-file.ts`). The languages now: `typescript`, `javascript`.
 - `src/map/` — pure rules on the map that two or more modules use; no `node:` modules, so the page
-  uses them too. `feature-entry.ts` (`nodeOfEntry`: the node of an entry of the feature file),
-  `feature-branch.ts` (the branch of a feature and the modules that it touches).
+  uses them too. `named-feature-node.ts` (`findNamedFeatureNode`: the node of an entry of the
+  feature file), `feature-branch.ts` (`findFeatureBranch`, `listFeatureModules`: the branch of a
+  feature and the modules that it touches).
 - `src/repo/` — the only code that reads and writes the files of the analysed repo. `repo-path.ts`
   (`isFileInRepo`, `readRepoFile`: only a regular file that is really inside the repo),
   `feature-file.ts` (reads and writes `.antatlas/features.json` of the repo).
@@ -44,16 +45,15 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   `feature-groups.ts` (a feature at the top with the features of its branch, the outline of its
   calls and relations, its files), `name-features.ts` (one request for each group, 4 at a time;
   the entries of the feature file), `description-check.ts` (finds a sentence of more than 25
-  words: the descriptions are in ASD-STE100), `main.ts` (the `name` command). A name or a description that
-  is in the feature file stays.
+  words: the descriptions are in ASD-STE100), `main.ts` (the `name` command). A name or a
+  description that is in the feature file stays.
 - `src/shared/map.ts` — the `zod` map contract (a nested tree; a node can be the top of a
   `feature`), shared by the server, the page and the AI agent. `src/shared/feature-file.ts` — the
   `zod` contract of `.antatlas/features.json`: a person or an AI agent gives names to features.
 - `src/web/` — the page: React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes
-  the layout (`lib/layout.ts`). `lib/features.ts` (the feature list and its search),
-  `lib/collapse.ts` (the visible tree when the user collapses
-  branches),
-  `features/map/FeatureSearch.tsx` (the search field with the dropdown list),
+  the layout (`lib/layout.ts`). `lib/fetch-map.ts` (`GET /api/map`), `lib/feature-list.ts` (the
+  feature list and its search), `lib/collapse.ts` (the visible tree when the user collapses
+  branches), `features/map/FeatureSearch.tsx` (the search field with the dropdown list),
   `features/map/FeaturePanel.tsx` (the name, the description and the modules of the selected
   feature).
 - `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` (TypeScript),
@@ -78,6 +78,11 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   only when two or more modules use it.
 - `typescript` is pinned (the engine uses its unstable API). Change it only when
   `tests/typescript-calls.test.ts` passes.
+- Names: a function starts with a verb (`findFeatureBranch`), a boolean is a question (`isBranch`,
+  `hasOnlyTypes`), an event handler starts with `on` (`onFeatureSelect`). Use full words; only
+  `id`, `url`, `http`, `db`, `api`, `io` are short. `entry` is only the entry file; an entry of
+  the feature file is a `NamedFeature`. The fields of `/api/map` and `.antatlas/features.json` do
+  not change with a rename: they are the data of the users.
 - Design: SOLID at solo scale — one responsibility for each module; external services, the clock
   and random values behind small interfaces; no abstraction without a second case or a test need.
 

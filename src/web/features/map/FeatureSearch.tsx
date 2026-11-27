@@ -1,10 +1,10 @@
 import { type KeyboardEvent, useEffect, useId, useMemo, useState } from 'react';
-import { type FeatureItem, featureLabel, filterFeatures } from '../../lib/features.ts';
+import { type FeatureListItem, filterFeatures, formatFeaturePath } from '../../lib/feature-list.ts';
 
 interface Props {
-  features: readonly FeatureItem[];
-  selected: FeatureItem | undefined;
-  onSelect: (item: FeatureItem | undefined) => void;
+  features: readonly FeatureListItem[];
+  selected: FeatureListItem | undefined;
+  onSelect: (feature: FeatureListItem | undefined) => void;
 }
 
 // A search field with a dropdown list of the features. The user types a part of a name, then
@@ -12,41 +12,41 @@ interface Props {
 export function FeatureSearch({ features, selected, onSelect }: Props) {
   const listId = useId();
   const [query, setQuery] = useState('');
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
   const matches = useMemo(() => filterFeatures(features, query), [features, query]);
-  const activeId = open && matches[active] ? `${listId}-${matches[active].nodeId}` : undefined;
+  const activeOptionId = isOpen && matches[activeIndex] ? `${listId}-${matches[activeIndex].nodeId}` : undefined;
 
   // The arrow keys move the active line. Keep it in the visible part of the list.
   useEffect(() => {
-    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' });
-  }, [activeId]);
+    if (activeOptionId) document.getElementById(activeOptionId)?.scrollIntoView({ block: 'nearest' });
+  }, [activeOptionId]);
 
   if (features.length === 0) {
     return <input className="feature-search__input" disabled placeholder="No features found" aria-label="Features" />;
   }
 
-  const choose = (item: FeatureItem): void => {
-    onSelect(item);
-    setQuery(featureLabel(item));
-    setOpen(false);
+  const chooseFeature = (feature: FeatureListItem): void => {
+    onSelect(feature);
+    setQuery(formatFeaturePath(feature));
+    setIsOpen(false);
   };
-  const clear = (): void => {
+  const clearSelection = (): void => {
     onSelect(undefined);
     setQuery('');
-    setActive(0);
+    setActiveIndex(0);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      setOpen(true);
-      setActive((index) => (matches.length === 0 ? 0 : (index + step + matches.length) % matches.length));
+      setIsOpen(true);
+      setActiveIndex((index) => (matches.length === 0 ? 0 : (index + step + matches.length) % matches.length));
     } else if (event.key === 'Enter') {
-      const item = matches[active];
-      if (open && item) choose(item);
+      const feature = matches[activeIndex];
+      if (isOpen && feature) chooseFeature(feature);
     } else if (event.key === 'Escape') {
-      setOpen(false);
+      setIsOpen(false);
     }
   };
 
@@ -56,49 +56,49 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
         className="feature-search__input"
         role="combobox"
         aria-label="Find a feature"
-        aria-expanded={open}
+        aria-expanded={isOpen}
         aria-controls={listId}
-        aria-activedescendant={activeId}
+        aria-activedescendant={activeOptionId}
         placeholder={`Find a feature (${features.length})…`}
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
-          setActive(0);
-          setOpen(true);
+          setActiveIndex(0);
+          setIsOpen(true);
         }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
+        onFocus={() => setIsOpen(true)}
+        onBlur={() => setIsOpen(false)}
         onKeyDown={onKeyDown}
       />
       {(selected || query !== '') && (
-        <button type="button" className="feature-search__clear" aria-label="Clear the feature" onClick={clear}>
+        <button type="button" className="feature-search__clear" aria-label="Clear the feature" onClick={clearSelection}>
           ×
         </button>
       )}
-      {open && (
+      {isOpen && (
         <div className="feature-search__list" id={listId} role="listbox">
           {matches.length === 0 && <div className="feature-search__empty">No match</div>}
-          {matches.map((item, index) => (
+          {matches.map((feature, index) => (
             <div
-              key={item.nodeId}
-              id={`${listId}-${item.nodeId}`}
+              key={feature.nodeId}
+              id={`${listId}-${feature.nodeId}`}
               role="option"
               tabIndex={-1}
-              aria-selected={index === active}
-              className={`feature-search__item${index === active ? ' feature-search__item--active' : ''}`}
-              style={{ paddingLeft: `${8 + (item.path.length - 1) * 16}px` }}
+              aria-selected={index === activeIndex}
+              className={`feature-search__item${index === activeIndex ? ' feature-search__item--active' : ''}`}
+              style={{ paddingLeft: `${8 + (feature.namePath.length - 1) * 16}px` }}
               // `mousedown` comes before the `blur` of the field, which closes the list.
               onMouseDown={(event) => {
                 event.preventDefault();
-                choose(item);
+                chooseFeature(feature);
               }}
-              onMouseEnter={() => setActive(index)}
+              onMouseEnter={() => setActiveIndex(index)}
             >
               <span className="feature-search__text">
-                <span className="feature-search__name">{featureLabel(item)}</span>
-                {item.description && <span className="feature-search__description">{item.description}</span>}
+                <span className="feature-search__name">{formatFeaturePath(feature)}</span>
+                {feature.description && <span className="feature-search__description">{feature.description}</span>}
               </span>
-              <span className="feature-search__node">{item.node}</span>
+              <span className="feature-search__node">{feature.nodeName}</span>
             </div>
           ))}
         </div>

@@ -1,9 +1,15 @@
 import { z } from 'zod';
-import { nodeOfEntry } from '../map/feature-entry.ts';
+import { findNamedFeatureNode } from '../map/named-feature-node.ts';
 import type { NamedFeature } from '../shared/feature-file.ts';
 import type { CodeMap, TreeNode } from '../shared/map.ts';
 import { MAX_SENTENCE_WORDS } from './description-check.ts';
-import { type FeatureGroup, featureGroups, featurePaths, labelOf, outlineOf } from './feature-groups.ts';
+import {
+  type FeatureGroup,
+  findFeatureGroups,
+  findFeaturePaths,
+  formatGroupOutline,
+  formatModelLabel,
+} from './feature-groups.ts';
 import type { Llm } from './llm.ts';
 
 // The namer gives a correct name and a description to each feature that the engine guessed. A
@@ -12,12 +18,12 @@ import type { Llm } from './llm.ts';
 // group and the code of its files, because the names of the code (`user`, `login`) do not tell
 // what a feature does.
 
-export interface NamerDeps {
+export interface NamerDependencies {
   llm: Llm;
   /** The text of a file of the repo (from the repo root); `undefined` when it cannot be read. */
   readFile: (file: string) => string | undefined;
   /** Called when the request of a group is complete: for the progress of a long run. */
-  onGroup?: (result: GroupResult) => void;
+  onGroupDone?: (result: GroupResult) => void;
 }
 
 /** The new text of a feature. */
@@ -39,9 +45,9 @@ export interface GroupResult {
 }
 
 /** The most characters of code in one request (about 50 000 tokens). */
-export const MAX_CODE_CHARS = 200_000;
+export const MAX_CODE_CHARACTERS = 200_000;
 /** The number of requests that run at the same time. */
-const PARALLEL = 4;
+const PARALLEL_REQUESTS = 4;
 
 // The schema removes the spaces at the two ends before it checks the length: a text of spaces only
 // is not a text.
@@ -89,71 +95,76 @@ Rules for all of the text:
  * The new texts of the features of the map that have no description, one result for each group
  * that has such a feature. The requests run 4 at a time.
  */
-export async function nameFeatures(map: CodeMap, deps: NamerDeps): Promise<GroupResult[]> {
-  const tops = featureGroups(map.root).map(topLabelOf);
-  const paths = featurePaths(map.root);
-  const groups = groupsToName(map.root);
+export async function nameFeatures(map: CodeMap, dependencies: NamerDependencies): Promise<GroupResult[]> {
+  const topLabels = findFeatureGroups(map.root).map(formatTopLabel);
+  const featurePaths = findFeaturePaths(map.root);
+  const groups = findGroupsToName(map.root);
   const results: GroupResult[] = new Array(groups.length);
   let next = 0;
-  const worker = async (): Promise<void> => {
+  const nameNextGroups = async (): Promise<void> => {
     for (let index = next++; index < groups.length; index = next++) {
-      const result = await nameGroup(map, groups[index] as FeatureGroup, { tops, paths }, deps);
+      const result = await nameGroup(map, groups[index] as FeatureGroup, { topLabels, featurePaths }, dependencies);
       results[index] = result;
-      deps.onGroup?.(result);
+      dependencies.onGroupDone?.(result);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(PARALLEL, groups.length) }, worker));
+  await Promise.all(Array.from({ length: Math.min(PARALLEL_REQUESTS, groups.length) }, nameNextGroups));
   return results;
 }
 
 /** The groups that have a feature without a description: the namer sends a request for each of them. */
-export function groupsToName(root: TreeNode): FeatureGroup[] {
-  return featureGroups(root).filter((group) => askedOf(group).length > 0);
+export function findGroupsToName(root: TreeNode): FeatureGroup[] {
+  return findFeatureGroups(root).filter((group) => findUndescribedFeatures(group).length > 0);
 }
 
 /** The features of a group that get a new text: the ones without a description. A guessed feature has none. */
-function askedOf(group: FeatureGroup): TreeNode[] {
+function findUndescribedFeatures(group: FeatureGroup): TreeNode[] {
   return group.features.filter((node) => node.feature?.description === undefined);
 }
 
-const isGuessed = (node: TreeNode): boolean => node.feature?.source === 'guessed';
+const isGuessedFeature = (node: TreeNode): boolean => node.feature?.source === 'guessed';
 
-interface Product {
+interface ProductContext {
   /** The names of the features at the top of the product. */
-  tops: string[];
-  /** The feature of each node (see `featurePaths`). */
-  paths: ReadonlyMap<string, string>;
+  topLabels: string[];
+  /** The feature of each node (see `findFeaturePaths`). */
+  featurePaths: ReadonlyMap<string, string>;
 }
 
 /** The name of the feature at the top of a group for the model, with the mark of a guessed name. */
-function topLabelOf(group: FeatureGroup): string {
-  return group.top.feature ? labelOf(group.top.feature) : group.top.name;
+function formatTopLabel(group: FeatureGroup): string {
+  return group.top.feature ? formatModelLabel(group.top.feature) : group.top.name;
 }
 
-async function nameGroup(map: CodeMap, group: FeatureGroup, product: Product, deps: NamerDeps): Promise<GroupResult> {
-  const asked = askedOf(group);
-  const renamed = asked.filter(isGuessed);
-  const described = asked.filter((node) => !isGuessed(node));
-  const { code, omitted } = codeOf(group.files, deps.readFile);
+async function nameGroup(
+  map: CodeMap,
+  group: FeatureGroup,
+  product: ProductContext,
+  dependencies: NamerDependencies,
+): Promise<GroupResult> {
+  const undescribed = findUndescribedFeatures(group);
+  const toRename = undescribed.filter(isGuessedFeature);
+  const toDescribe = undescribed.filter((node) => !isGuessedFeature(node));
+  const { code, omitted } = collectGroupCode(group.files, dependencies.readFile);
   const schema = z.object(
     Object.fromEntries(
-      asked.map((node) => [node.id, isGuessed(node) ? NameAndDescriptionSchema : DescriptionOnlySchema]),
+      undescribed.map((node) => [node.id, isGuessedFeature(node) ? NameAndDescriptionSchema : DescriptionOnlySchema]),
     ),
   );
-  const ids = (nodes: readonly TreeNode[]): string => nodes.map((node) => node.id).join(', ');
+  const joinIds = (nodes: readonly TreeNode[]): string => nodes.map((node) => node.id).join(', ');
   const prompt = [
     `The product: the repository \`${map.repo}\` (${map.language}). The entry point is \`${map.entry}\`.`,
-    `The features at the top of the product: ${product.tops.join(', ')}.`,
-    `The group: ${topLabelOf(group)}.`,
+    `The features at the top of the product: ${product.topLabels.join(', ')}.`,
+    `The group: ${formatTopLabel(group)}.`,
     '',
     'The tree of the calls of the group. A feature line has the id of its node in brackets.',
-    outlineOf(group, product.paths),
+    formatGroupOutline(group, product.featurePaths),
     '',
-    renamed.length > 0 ? `Give a name and a description to each of these ids: ${ids(renamed)}.` : '',
-    described.length > 0
-      ? `Give only a description to each of these ids, and keep their names: a person gave them: ${ids(described)}.`
+    toRename.length > 0 ? `Give a name and a description to each of these ids: ${joinIds(toRename)}.` : '',
+    toDescribe.length > 0
+      ? `Give only a description to each of these ids, and keep their names: a person gave them: ${joinIds(toDescribe)}.`
       : '',
-    asked.length < group.features.length
+    undescribed.length < group.features.length
       ? 'The other features of the group have a name and a description from a person: keep them.'
       : '',
     omitted.length > 0 ? `These files of the group are too large to show: ${omitted.join(', ')}.` : '',
@@ -162,14 +173,14 @@ async function nameGroup(map: CodeMap, group: FeatureGroup, product: Product, de
     code,
   ].join('\n');
   try {
-    const answer = (await deps.llm.ask({ system: SYSTEM_PROMPT, prompt, schema })) as Record<
+    const answer = (await dependencies.llm.ask({ system: SYSTEM_PROMPT, prompt, schema })) as Record<
       string,
       { name?: string; description: string }
     >;
     // The model gives the answer through the schema: the texts have no spaces at the two ends.
-    const texts = asked.map((node): FeatureText => {
+    const texts = undescribed.map((node): FeatureText => {
       const { name, description } = answer[node.id] as { name?: string; description: string };
-      return isGuessed(node) && name !== undefined ? { node, name, description } : { node, description };
+      return isGuessedFeature(node) && name !== undefined ? { node, name, description } : { node, description };
     });
     return { group, texts, omitted };
   } catch (error) {
@@ -178,25 +189,28 @@ async function nameGroup(map: CodeMap, group: FeatureGroup, product: Product, de
 }
 
 /** The text of the files, in their order, until the limit. The files after the limit are omitted. */
-function codeOf(files: readonly string[], readFile: NamerDeps['readFile']): { code: string; omitted: string[] } {
+function collectGroupCode(
+  files: readonly string[],
+  readFile: NamerDependencies['readFile'],
+): { code: string; omitted: string[] } {
   const parts: string[] = [];
   const omitted: string[] = [];
-  let size = 0;
+  let codeLength = 0;
   for (const file of files) {
     const text = readFile(file);
     if (text === undefined) continue;
-    if (size + text.length > MAX_CODE_CHARS) {
+    if (codeLength + text.length > MAX_CODE_CHARACTERS) {
       omitted.push(file);
       continue;
     }
-    size += text.length;
+    codeLength += text.length;
     parts.push(`=== ${file} ===\n${text}`);
   }
   return { code: parts.join('\n\n'), omitted };
 }
 
 /**
- * The entries of the feature file with the new texts. `features` are the entries in the file at the
+ * The entries of the feature file with the new texts. `namedFeatures` are the entries in the file at the
  * time of the write: a person can change the file while the model works. The text of a person
  * stays:
  * - a feature with an entry keeps its name. It gets the description only when its entry has none.
@@ -205,48 +219,48 @@ function codeOf(files: readonly string[], readFile: NamerDeps['readFile']): { co
  * A new entry has `line` only when another node of the tree has the same file and the same name: a
  * line changes when the code above it changes.
  */
-export function withTexts(
+export function addTextsToNamedFeatures(
   root: TreeNode,
-  features: readonly NamedFeature[],
+  namedFeatures: readonly NamedFeature[],
   texts: readonly FeatureText[],
 ): NamedFeature[] {
-  const entries = [...features];
-  const owners = new Map<TreeNode, number>();
-  features.forEach((entry, index) => {
-    const node = nodeOfEntry(root, entry);
-    if (node) owners.set(node, index);
+  const updatedFeatures = [...namedFeatures];
+  const ownerIndexByNode = new Map<TreeNode, number>();
+  namedFeatures.forEach((namedFeature, index) => {
+    const node = findNamedFeatureNode(root, namedFeature);
+    if (node) ownerIndexByNode.set(node, index);
   });
-  const twins = twinsOf(root);
+  const sameNameNodes = findSameNameNodes(root);
   for (const { node, name, description } of texts) {
-    const owner = owners.get(node);
-    const entry = owner === undefined ? undefined : entries[owner];
-    if (owner !== undefined && entry) {
-      if (entry.description === undefined) {
-        const { name: kept, file, ...rest } = entry;
-        entries[owner] = { name: kept, description, file, ...rest };
+    const ownerIndex = ownerIndexByNode.get(node);
+    const owner = ownerIndex === undefined ? undefined : updatedFeatures[ownerIndex];
+    if (ownerIndex !== undefined && owner) {
+      if (owner.description === undefined) {
+        const { name: keptName, file, ...rest } = owner;
+        updatedFeatures[ownerIndex] = { name: keptName, description, file, ...rest };
       }
       continue;
     }
-    const text = { name: name ?? node.feature?.name ?? node.name, description, file: node.file };
-    if (node.kind === 'file') entries.push(text);
-    else if (twins.has(node)) entries.push({ ...text, function: node.name, line: node.line });
-    else entries.push({ ...text, function: node.name });
+    const newFeature = { name: name ?? node.feature?.name ?? node.name, description, file: node.file };
+    if (node.kind === 'file') updatedFeatures.push(newFeature);
+    else if (sameNameNodes.has(node)) updatedFeatures.push({ ...newFeature, function: node.name, line: node.line });
+    else updatedFeatures.push({ ...newFeature, function: node.name });
   }
-  return entries;
+  return updatedFeatures;
 }
 
 /** The nodes that have the same file and the same name as another node of the tree. */
-function twinsOf(root: TreeNode): Set<TreeNode> {
-  const byKey = new Map<string, TreeNode[]>();
+function findSameNameNodes(root: TreeNode): Set<TreeNode> {
+  const nodesByKey = new Map<string, TreeNode[]>();
   const visit = (node: TreeNode): void => {
     if (!node.mark && node.kind !== 'file') {
       const key = `${node.file}\n${node.name}`;
-      const nodes = byKey.get(key);
+      const nodes = nodesByKey.get(key);
       if (nodes) nodes.push(node);
-      else byKey.set(key, [node]);
+      else nodesByKey.set(key, [node]);
     }
     node.children.forEach(visit);
   };
   visit(root);
-  return new Set([...byKey.values()].filter((nodes) => nodes.length > 1).flat());
+  return new Set([...nodesByKey.values()].filter((nodes) => nodes.length > 1).flat());
 }

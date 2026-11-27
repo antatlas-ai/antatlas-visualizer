@@ -6,11 +6,11 @@
 export const MAX_SENTENCE_WORDS = 25;
 
 /** The sentences of the text that have more than `MAX_SENTENCE_WORDS` words. */
-export function longSentences(text: string): string[] {
+export function findLongSentences(text: string): string[] {
   return text
     .trim()
     .split(/(?<=[.!?])\s+/)
-    .filter((sentence) => wordsOf(sentence) > MAX_SENTENCE_WORDS);
+    .filter((sentence) => countWords(sentence) > MAX_SENTENCE_WORDS);
 }
 
-const wordsOf = (sentence: string): number => sentence.split(/\s+/).filter(Boolean).length;
+const countWords = (sentence: string): number => sentence.split(/\s+/).filter(Boolean).length;

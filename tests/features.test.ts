@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addFeatures, wordsOf } from '../src/engine/features.ts';
+import { addFeatures, splitNameIntoWords } from '../src/engine/add-features.ts';
 import type { TreeNode } from '../src/shared/map.ts';
 
 let count = 0;
@@ -17,7 +17,7 @@ const method = (name: string, path: string, children: TreeNode[] = []): TreeNode
   node(name, { kind: 'method', file: path, children });
 
 /** The feature names of the tree: `path › of › names ← node`. */
-function featuresOf(root: TreeNode): string[] {
+function listFeatureNames(root: TreeNode): string[] {
   const lines: string[] = [];
   const visit = (current: TreeNode, path: string[]): void => {
     const here = current.feature ? [...path, current.feature.name] : path;
@@ -55,7 +55,7 @@ describe('the words of a name', () => {
     ['_trim_context-v2', 'function', ['trim', 'context', 'v2']],
     ['routes/userRouter.js', 'file', ['routes', 'user', 'router']],
   ] as const)('%s', (name, kind, words) => {
-    expect(wordsOf({ name, kind }).map((word) => word.key)).toEqual(words);
+    expect(splitNameIntoWords({ name, kind }).map((word) => word.key)).toEqual(words);
   });
 });
 
@@ -63,7 +63,7 @@ describe('the features of a tree', () => {
   it('finds the features below a dispatch node and the actions of each feature', () => {
     const root = expressApp();
     addFeatures(root);
-    expect(featuresOf(root)).toEqual([
+    expect(listFeatureNames(root)).toEqual([
       'user ← routes/userRouter.js (guessed)',
       'user › login ← UserController.login (guessed)',
       'user › logout ← UserController.logout (guessed)',
@@ -76,7 +76,7 @@ describe('the features of a tree', () => {
   it('does not look for features below an action', () => {
     const root = expressApp();
     addFeatures(root);
-    expect(featuresOf(root).some((line) => line.includes('TokenService'))).toBe(false);
+    expect(listFeatureNames(root).some((line) => line.includes('TokenService'))).toBe(false);
   });
 
   it('needs 3 files for a group of features', () => {
@@ -86,7 +86,7 @@ describe('the features of a tree', () => {
       method('Store.clear', 'store.js'),
     ]);
     addFeatures(root);
-    expect(featuresOf(root)).toEqual([]);
+    expect(listFeatureNames(root)).toEqual([]);
   });
 
   it('keeps the end of the name of an action', () => {
@@ -99,7 +99,9 @@ describe('the features of a tree', () => {
       ]),
     ]);
     addFeatures(root);
-    expect(featuresOf(root)).toContain('password › checkOldPassword ← PasswordController.checkOldPassword (guessed)');
+    expect(listFeatureNames(root)).toContain(
+      'password › checkOldPassword ← PasswordController.checkOldPassword (guessed)',
+    );
   });
 
   it('finds each group of features below one dispatch node', () => {
@@ -112,7 +114,7 @@ describe('the features of a tree', () => {
       file('commands/test.js'),
     ]);
     addFeatures(root);
-    expect(featuresOf(root).map((line) => line.split(' ←')[0])).toEqual([
+    expect(listFeatureNames(root).map((line) => line.split(' ←')[0])).toEqual([
       'user',
       'build',
       'profile',
@@ -139,7 +141,7 @@ describe('the features of a tree', () => {
     ]);
     addFeatures(root);
     // The group `user*` keeps 3 children: still a group.
-    expect(featuresOf(root).map((line) => line.split(' ←')[0])).toEqual([
+    expect(listFeatureNames(root).map((line) => line.split(' ←')[0])).toEqual([
       'user',
       'Service',
       'Model',
@@ -154,7 +156,7 @@ describe('the features of a tree', () => {
   it('finds no feature in a tree without a dispatch node', () => {
     const root = file('index.ts', [node('main', { children: [node('createApp'), node('startServer')] })]);
     addFeatures(root);
-    expect(featuresOf(root)).toEqual([]);
+    expect(listFeatureNames(root)).toEqual([]);
   });
 
   it('gives the names from the feature file priority over the guessed names', () => {
@@ -165,7 +167,7 @@ describe('the features of a tree', () => {
       { name: 'server', file: 'index.js', function: 'startServer' },
       { name: 'nothing', file: 'missing.js' },
     ]);
-    const lines = featuresOf(root);
+    const lines = listFeatureNames(root);
     expect(lines).toContain('accounts ← routes/userRouter.js (file)');
     expect(lines).toContain('accounts › sign in ← UserController.login (file)');
     expect(lines).toContain('server ← startServer (file)');
@@ -176,7 +178,7 @@ describe('the features of a tree', () => {
   it('does not give the name of a function entry to a file node', () => {
     const root = expressApp();
     addFeatures(root, [{ name: 'wrong', file: 'routes/userRouter.js', function: 'routes/userRouter.js' }]);
-    expect(featuresOf(root).some((line) => line.includes('wrong'))).toBe(false);
+    expect(listFeatureNames(root).some((line) => line.includes('wrong'))).toBe(false);
   });
 
   it('copies the description from the feature file into the node', () => {
