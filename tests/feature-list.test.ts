@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { findFeatureBranch, indexNodes, listFeatureModules } from '../src/features/feature-branch.ts';
-import { filterFeatures, formatFeaturePath, listFeatures } from '../src/web/map-view/feature-list.ts';
+import { findFeatureBranch, indexNodes, listFeatureModules } from '../src/code-map-contract/find-feature-branch.ts';
+import {
+  filterFeatures,
+  formatFeaturePath,
+  listFeatures,
+} from '../src/show-code-map/web-page/map-view/feature-list.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 const node = (id: string, extra: Partial<FeatureTreeNode> = {}): FeatureTreeNode => ({

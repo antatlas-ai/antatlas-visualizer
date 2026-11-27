@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type CodeMap, CodeMapSchema } from '../src/map/code-map.ts';
-import { createApp } from '../src/server/app.ts';
-import { parseHostName } from '../src/server/host-guard.ts';
+import { type CodeMap, CodeMapSchema } from '../src/code-map-contract/code-map.ts';
+import { createApp } from '../src/show-code-map/http-server/app.ts';
+import { parseHostName } from '../src/show-code-map/http-server/host-guard.ts';
 
 const MAP: CodeMap = {
   repo: 'my-repo',

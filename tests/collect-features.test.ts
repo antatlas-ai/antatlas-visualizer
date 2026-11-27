@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildMap, findTarget } from '../src/engine/index.ts';
-import type { NodeFeature } from '../src/features/find-features.ts';
-import type { TreeNode } from '../src/map/code-map.ts';
+import type { NodeFeature } from '../src/build-code-map/find-features.ts';
+import { buildMap, findTarget } from '../src/build-code-map/index.ts';
+import type { TreeNode } from '../src/code-map-contract/code-map.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 let count = 0;

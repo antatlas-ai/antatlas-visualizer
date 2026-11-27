@@ -1,0 +1,149 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { TreeNode } from '../../code-map-contract/code-map.ts';
+import { findFeatureBranch, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
+import {
+  buildVisibleTree,
+  findBranchesBelowRoot,
+  findCollapsibleFeatures,
+  findPathsTo,
+  removeIds,
+  toggleId,
+} from './map-view/collapse.ts';
+import { FeaturePanel } from './map-view/FeaturePanel.tsx';
+import { FeatureSearch } from './map-view/FeatureSearch.tsx';
+import { type FeatureListItem, listFeatures } from './map-view/feature-list.ts';
+import { fetchMap } from './map-view/fetch-map.ts';
+import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout.ts';
+import { type FitRequest, MapView } from './map-view/MapView.tsx';
+
+type PageState =
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string }
+  | { kind: 'ready'; title: string; root: TreeNode; features: FeatureListItem[] };
+
+/**
+ * The collapsed nodes, and what the view does after the next layout: keep the anchor node at the
+ * same place on the screen, or move to the nodes of a fit request.
+ */
+interface CollapseState {
+  collapsed: ReadonlySet<string>;
+  anchor?: string | undefined;
+  fit?: FitRequest | undefined;
+}
+
+export function App() {
+  const mapArea = useRef<HTMLElement>(null);
+  const [state, setState] = useState<PageState>({ kind: 'loading' });
+  const [collapse, setCollapse] = useState<CollapseState>({ collapsed: new Set() });
+  const [layout, setLayout] = useState<(TreeLayout & Omit<CollapseState, 'collapsed'>) | undefined>();
+  const [selected, setSelected] = useState<FeatureListItem | undefined>();
+  const fitRequestCount = useRef(0);
+
+  // When the full tree is too large to read, the page opens with the features collapsed: the user
+  // sees the parts of the app first.
+  useEffect(() => {
+    fetchMap()
+      .then(async (map) => {
+        const fullLayout = await layoutTree(map.root, map.features);
+        const viewSize = {
+          width: mapArea.current?.clientWidth ?? 1200,
+          height: mapArea.current?.clientHeight ?? 800,
+        };
+        const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
+        setCollapse({ collapsed: isTooLarge ? findCollapsibleFeatures(map.root, map.features) : new Set() });
+        setState({
+          kind: 'ready',
+          title: `${map.repo} · ${map.entry}`,
+          root: map.root,
+          features: listFeatures(map.root, map.features),
+        });
+      })
+      .catch((error: unknown) => setState({ kind: 'error', message: String(error) }));
+  }, []);
+
+  const root = state.kind === 'ready' ? state.root : undefined;
+  const features = state.kind === 'ready' ? state.features : undefined;
+
+  // ELK computes the layout of the visible tree again after each change of the collapsed nodes.
+  useEffect(() => {
+    if (!root || !features) return;
+    let isCurrent = true;
+    const { root: visibleRoot, hiddenCounts } = buildVisibleTree(root, collapse.collapsed);
+    layoutTree(visibleRoot, features, hiddenCounts)
+      .then((nextLayout) => {
+        if (isCurrent) setLayout({ ...nextLayout, anchor: collapse.anchor, fit: collapse.fit });
+      })
+      // The error of an old request does not replace a newer map.
+      .catch((error: unknown) => {
+        if (isCurrent) setState({ kind: 'error', message: String(error) });
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [root, features, collapse]);
+
+  const nodeIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
+  const featureBranch = useMemo(
+    () => (nodeIndex && selected ? findFeatureBranch(nodeIndex, selected) : undefined),
+    [nodeIndex, selected],
+  );
+
+  // A selected feature expands: the path to it, all of the nodes below it, and the paths to the code
+  // that it shares with other branches. Then the view moves to the feature, also when the user selects
+  // the same feature again.
+  const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
+    setSelected(feature);
+    if (!root || !nodeIndex || !feature) return;
+    const { highlighted, featureNodes, sharedNodes } = findFeatureBranch(nodeIndex, feature);
+    const fit = { key: ++fitRequestCount.current, nodes: [...featureNodes] };
+    setCollapse((previous) => ({
+      collapsed: removeIds(previous.collapsed, [...highlighted, ...findPathsTo(root, sharedNodes)]),
+      fit,
+    }));
+  };
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <span>
+          antatlas-visualizer
+          {state.kind === 'ready' && <span className="repo">{state.title}</span>}
+        </span>
+        {state.kind === 'ready' && (
+          <div className="app-tools">
+            <button type="button" onClick={() => setCollapse({ collapsed: new Set(), anchor: state.root.id })}>
+              Expand all
+            </button>
+            <button
+              type="button"
+              // The root can be out of the view. Show all of the short tree that stays.
+              onClick={() =>
+                setCollapse({ collapsed: findBranchesBelowRoot(state.root), fit: { key: ++fitRequestCount.current } })
+              }
+            >
+              Collapse all
+            </button>
+            <FeatureSearch features={state.features} selected={selected} onSelect={onFeatureSelect} />
+          </div>
+        )}
+      </header>
+      <main className="app-body" ref={mapArea}>
+        {state.kind === 'loading' && <p className="status">Loading the map…</p>}
+        {state.kind === 'error' && <p className="status">Cannot load the map: {state.message}</p>}
+        {state.kind === 'ready' && layout && (
+          <MapView
+            nodes={layout.nodes}
+            edges={layout.edges}
+            anchor={layout.anchor}
+            fit={layout.fit}
+            featureBranch={featureBranch}
+            onNodeToggle={(id) =>
+              setCollapse((previous) => ({ collapsed: toggleId(previous.collapsed, id), anchor: id }))
+            }
+          />
+        )}
+        {state.kind === 'ready' && selected && <FeaturePanel feature={selected} />}
+      </main>
+    </div>
+  );
+}

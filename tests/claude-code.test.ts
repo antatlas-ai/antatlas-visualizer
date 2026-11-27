@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { ClaudeCodeLlm, type CommandResult, type RunCommand } from '../src/namer/claude-code.ts';
+import { ClaudeCodeLlm, type CommandResult, type RunCommand } from '../src/name-and-describe-features/claude-code.ts';
 
 const schema = z.object({ n1: z.string().min(1) });
 const request = { system: 'Give names.', prompt: 'The code.', schema };

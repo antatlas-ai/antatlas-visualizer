@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { findFeatures, splitNameIntoWords } from '../src/features/find-features.ts';
-import type { NamedFeature } from '../src/knowledge/feature-file-schema.ts';
+import type { NamedFeature } from '../src/analysed-repo/feature-file-schema.ts';
+import { findFeatures, splitNameIntoWords } from '../src/build-code-map/find-features.ts';
 import type { FeatureTreeNode } from './support/feature-tree.ts';
 
 let count = 0;

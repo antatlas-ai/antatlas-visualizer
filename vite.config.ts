@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  root: 'src/web',
+  root: 'src/show-code-map/web-page',
   plugins: [react()],
   server: {
     host: '127.0.0.1',
@@ -12,7 +12,7 @@ export default defineConfig({
     proxy: { '/api': 'http://127.0.0.1:4747' },
   },
   build: {
-    outDir: '../../dist/web',
+    outDir: '../../../dist/web',
     emptyOutDir: true,
   },
 });

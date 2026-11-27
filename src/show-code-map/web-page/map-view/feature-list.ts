@@ -1,0 +1,51 @@
+import type { Feature, TreeNode } from '../../../code-map-contract/code-map.ts';
+
+/** One line of the feature list: a feature of the map and the text that the page shows for it. */
+export interface FeatureListItem extends Feature {
+  /** The names of the features from the top, through `parent`: `['user', 'login']`. */
+  namePath: string[];
+  /** The name of the node at the top of the feature, for example `UserController.login`. */
+  nodeName: string;
+  /** The file and the line of the node at the top of the feature: `controllers/user.js:10`. */
+  location: string;
+}
+
+/** The features of the map, in the order of the tree, with the path of their names. */
+export function listFeatures(root: TreeNode, features: readonly Feature[]): FeatureListItem[] {
+  const nodeById = new Map<string, TreeNode>();
+  const indexNode = (node: TreeNode): void => {
+    nodeById.set(node.id, node);
+    node.children.forEach(indexNode);
+  };
+  indexNode(root);
+  const featureById = new Map(features.map((feature) => [feature.id, feature]));
+  const findNamePath = (feature: Feature): string[] => {
+    const parent = feature.parent === undefined ? undefined : featureById.get(feature.parent);
+    return parent ? [...findNamePath(parent), feature.name] : [feature.name];
+  };
+  return features.map((feature) => {
+    const node = nodeById.get(feature.id);
+    return {
+      ...feature,
+      namePath: findNamePath(feature),
+      nodeName: node?.name ?? feature.name,
+      location: !node ? '' : node.kind === 'file' ? node.file : `${node.file}:${node.line}`,
+    };
+  });
+}
+
+/** The text of a feature in the list and in the search field. */
+export function formatFeaturePath(item: FeatureListItem): string {
+  return item.namePath.join(' › ');
+}
+
+/** The features whose label or node name has the query in it. Case does not matter. */
+export function filterFeatures(items: readonly FeatureListItem[], query: string): FeatureListItem[] {
+  const normalizedQuery = query.trim().toLowerCase();
+  if (normalizedQuery === '') return [...items];
+  return items.filter(
+    (item) =>
+      formatFeaturePath(item).toLowerCase().includes(normalizedQuery) ||
+      item.nodeName.toLowerCase().includes(normalizedQuery),
+  );
+}

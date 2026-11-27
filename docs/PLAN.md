@@ -46,6 +46,13 @@ The owner's plan. The owner gives the details of each stage when it starts.
 
 > «давай, пиши и бери в прогресс»
 
+> «Смотри, ну мне вообще не нравится, как ты, блядь, разделил по директориям все файлы. Если ты
+> нажмешь типа на визуалайзер collapse all, ты увидишь дублирование naming, к примеру, одинаковые
+> фичи, которые файлы вообще не относятся к фичам. […] Ты должен нормально разделить это по
+> папкам. Сначала, прежде чем что-то делать, поговори со мной и чтобы я заапрувил новое
+> расположение папок директорий. По фичам. Смотри, к примеру, все, что относится к engine, должно
+> относиться, блядь, только к engine. […] ты должен типа, выделять большие абстракции»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -64,6 +71,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S14 | Folders: one folder for each large abstraction of the map | Claude proposes | done |
 | S15a | Features: a separate layer of the map — the engine writes `features` | Claude proposes | done |
 | S15b | Features: a separate layer of the map — the page and the namer read `features` | — | done |
+| S16 | Folders: one folder for each feature of the product | Claude proposes | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -510,6 +518,60 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   new. Commit `stage(S15b): Features: a separate layer of the map — the page and the namer read
   features`.
 
+### S16 — Folders: one folder for each feature of the product
+
+- Details — the proposal of Claude. The owner accepted it on 2026-11-27 («Мне нравится структура
+  папок, которую мы решили. Применяй.»). The owner rejected the first names of the folders
+  («Generation, naming, viewer, map, repo. Это что, self-descriptive название?»).
+  - The problem: S14 made one top folder for each step of the map (`call-graph`, `call-tree`,
+    `features`, `knowledge`, `engine`). The code of the map engine was in 7 top folders. After
+    «Collapse all», «Code map engine» stood on `src/call-graph/find-target.ts`, and the namer and
+    the server touched 7 folders each.
+  - The rule: a top folder of `src/` is one feature of the product, and it holds only the code of
+    that feature. The name of a feature folder is a verb: what the feature does. A shared folder
+    has a noun name: what it holds. Another feature imports only the `index.ts` of a feature.
+  - The folders:
+
+    | Folder | What it does | It holds |
+    |---|---|---|
+    | `src/build-code-map/` | builds the map of a repo | `index.ts`, `build-map.ts`, `walk-call-tree.ts`, `find-features.ts`, `collect-features.ts`, `read-call-graph/` (was `call-graph/`) |
+    | `src/name-and-describe-features/` | gives names and descriptions to the features with Claude | the files of `namer/`; `main.ts` is now `index.ts` |
+    | `src/show-code-map/` | shows the map in the browser | `index.ts` (was `server/main.ts`), `http-server/` (`app.ts`, `host-guard.ts`), `web-page/` (was `web/`) |
+    | `src/code-map-contract/` | shared: the shape of the map and the rules to read it | `code-map.ts`, `find-feature-branch.ts` (was `features/feature-branch.ts`) |
+    | `src/analysed-repo/` | shared: the files of the analysed repo and its feature file | `repo-path.ts`, `feature-file.ts`, `feature-file-schema.ts`, `named-feature-node.ts` (were in `repo/` and `knowledge/`) |
+
+  - The steps of the map are files of `build-code-map/`, not folders: a folder for one file gives
+    a path such as `walk-call-tree/walk-call-tree.ts`. `tests/architecture.test.ts` keeps their
+    rules for each file: the walk knows only the contract of a language, and the search for the
+    features imports no package.
+  - `find-feature-branch.ts` is in the shared folder: the engine counts the `modules` of a feature
+    with it, and the page highlights the branch with it. The page cannot import the engine, because
+    the engine uses `node:fs` and the TypeScript checker.
+  - The names of the other files and functions do not change. The behaviour does not change.
+  - The folders do not remove the two boxes of each feature below the entry (the load of the
+    module and the call into it, S15). That is a different stage.
+- Done when: `/api/map` of `cc_api` gives the same JSON as before S16 (an empty diff); on the map
+  of this repo, the 15 features keep their names and parents, and «Collapse all» shows only
+  `src/build-code-map/`, `src/name-and-describe-features/` and `src/show-code-map/` below the
+  entry; `scripts/gate.sh` passes.
+- Result: 36 files moved with `git mv`. The top folders of `src/` are `build-code-map/`,
+  `name-and-describe-features/` and `show-code-map/`, and the shared folders `code-map-contract/`
+  and `analysed-repo/`. `features/feature-branch.ts` is now `code-map-contract/find-feature-branch.ts`.
+  `namer/main.ts` and `server/main.ts` are now the `index.ts` of their features.
+  `tests/architecture.test.ts` has a rule for each folder and for each step of `build-code-map/`
+  (`read-call-graph`, `walk-call-tree`, `find-features`). In `analysed-repo/`, only `repo-path.ts`
+  can import a `node:` module. The page and the namer cannot import a file inside `build-code-map/`,
+  and the namer and the server cannot import each other: 34 cases, 5 more than before; 213 tests.
+  `/api/map` of `cc_api` gives the same JSON as before S16 (an empty diff). On the map of this repo,
+  the 15 features keep their names, parents, parts and descriptions. The 15 entries of
+  `.antatlas/features.json` got the new paths (on the disk: git ignores `.antatlas/`). After
+  «Collapse all», the entry shows only `src/build-code-map/`, `src/name-and-describe-features/`,
+  `src/show-code-map/` and its own `exitWithUsage`. Biome sorted the exports of
+  `build-code-map/index.ts`: «Build the call tree map» is now before «Find the language and entry
+  file». The page finds «Feature naming with Claude» and lists 21 modules. `antatlas-viz name
+  --repo .` has nothing to do. Each feature still has two boxes below the entry (`## Later`).
+  Commit `stage(S16): Folders: one folder for each feature of the product`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -676,8 +738,19 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S15b** — a test writes the feature next to a test node, and `tests/support/feature-tree.ts`
   makes the list from it — a small tree with its features then fits into a few lines. The code under
   test reads only the list.
+- **S16** — one top folder of `src/` for each feature of the product: `build-code-map`,
+  `name-and-describe-features`, `show-code-map`; two shared folders: `code-map-contract`,
+  `analysed-repo` — with the S14 folders, the code of the map engine was in 7 top folders, and the
+  map of this repo did not show the features. The name of a feature folder is a verb; the name of a
+  shared folder is a noun. Another feature imports only the `index.ts` of a feature. Accepted by
+  the owner. This replaces the S14 folders.
 
 ## Later
+
+- Each feature below the entry has two boxes with the same name: the load of its module and the
+  call into it (`src/name-and-describe-features/index.ts` and `runNamer`). The S15 parts make this,
+  and `src/show-code-map/web-page/map-view/layout.ts` writes the name on each box. Show one box
+  for each feature.
 
 - The entry calls the commands through names of different forms (`runNamer`, `startServer`), and
   it calls `findTarget` of the engine itself. Thus the top of the map mixes the engine and the

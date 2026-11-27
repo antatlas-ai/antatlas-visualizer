@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TreeNode } from '../src/map/code-map.ts';
+import type { TreeNode } from '../src/code-map-contract/code-map.ts';
 import {
   buildVisibleTree,
   findBranchesBelowRoot,
@@ -7,8 +7,8 @@ import {
   findPathsTo,
   removeIds,
   toggleId,
-} from '../src/web/map-view/collapse.ts';
-import { computeFitZoom, layoutTree } from '../src/web/map-view/layout.ts';
+} from '../src/show-code-map/web-page/map-view/collapse.ts';
+import { computeFitZoom, layoutTree } from '../src/show-code-map/web-page/map-view/layout.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 const node = (id: string, extra: Partial<FeatureTreeNode> = {}): FeatureTreeNode => ({

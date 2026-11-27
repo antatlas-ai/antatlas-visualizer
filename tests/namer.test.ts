@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { findFeatures, type NodeFeature } from '../src/features/find-features.ts';
-import type { NamedFeature } from '../src/knowledge/feature-file-schema.ts';
-import type { CodeMap, Feature, TreeNode } from '../src/map/code-map.ts';
-import { findLongSentences } from '../src/namer/description-check.ts';
-import { findFeatureGroups, findFeaturePaths, formatGroupOutline } from '../src/namer/feature-groups.ts';
-import type { Llm, LlmRequest } from '../src/namer/llm.ts';
+import type { NamedFeature } from '../src/analysed-repo/feature-file-schema.ts';
+import { findFeatures, type NodeFeature } from '../src/build-code-map/find-features.ts';
+import type { CodeMap, Feature, TreeNode } from '../src/code-map-contract/code-map.ts';
+import { findLongSentences } from '../src/name-and-describe-features/description-check.ts';
+import {
+  findFeatureGroups,
+  findFeaturePaths,
+  formatGroupOutline,
+} from '../src/name-and-describe-features/feature-groups.ts';
+import type { Llm, LlmRequest } from '../src/name-and-describe-features/llm.ts';
 import {
   addTextsToNamedFeatures,
   type FeatureText,
   MAX_CODE_CHARACTERS,
   nameFeatures,
-} from '../src/namer/name-features.ts';
+} from '../src/name-and-describe-features/name-features.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 let count = 0;

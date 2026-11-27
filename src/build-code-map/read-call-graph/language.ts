@@ -1,0 +1,46 @@
+// The contract between the engine and one programming language.
+// The walk of the tree, the map schema and the page know only this contract.
+// To add a language, write a new adapter in `languages/<language>/` and add it to `languages/index.ts`.
+
+import type { TreeNodeKind } from '../../code-map-contract/code-map.ts';
+
+/** A function of the repo, or the top-level code of a file. The shape does not depend on the language. */
+export interface CodeFunction {
+  /** Stable for one function in one run. Two calls of the same function give the same id. */
+  id: string;
+  /**
+   * The name that the map shows. The `function` field of an entry in `.antatlas/features.json`
+   * matches it, thus the format is a part of the contract for each language:
+   * - a file: the path from the repo root, the same as `file`;
+   * - a function: its name, for example `login`;
+   * - a method: the class and the method, for example `UserController.login`.
+   */
+  name: string;
+  kind: TreeNodeKind;
+  /** The path from the repo root, with `/` as the separator. */
+  file: string;
+  /** 1-based. */
+  line: number;
+}
+
+export interface CallGraph {
+  /** The top-level code of the entry file. */
+  readonly root: CodeFunction;
+  /**
+   * The functions of the repo that `caller` calls or gives to a call as an argument, in source order.
+   * Functions from dependencies and from the runtime are not included.
+   * Async, so that an adapter can ask an external process (for example, a language server).
+   */
+  findCallees(caller: CodeFunction): Promise<CodeFunction[]>;
+  close(): void;
+}
+
+export interface Language {
+  /** For example, `typescript`. The map shows it. */
+  id: string;
+  /** True when the file is a source file of the language, for example `app.ts`, but not `app.d.ts`. */
+  isSourceFile(file: string): boolean;
+  /** The entry file from the repo root, or `undefined` when the repo has no entry point for this language. */
+  findEntryFile(repoPath: string): string | undefined;
+  openCallGraph(repoPath: string, entryFile: string): Promise<CallGraph>;
+}

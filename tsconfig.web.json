@@ -14,11 +14,5 @@
     "noUncheckedIndexedAccess": true,
     "skipLibCheck": true
   },
-  "include": [
-    "src/web",
-    "src/map",
-    "src/features",
-    "src/knowledge/feature-file-schema.ts",
-    "src/knowledge/named-feature-node.ts"
-  ]
+  "include": ["src/show-code-map/web-page", "src/code-map-contract"]
 }

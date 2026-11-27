@@ -3,9 +3,9 @@ import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { EngineError, findTarget, type Target } from '../src/engine/index.ts';
-import { runNamer } from '../src/namer/main.ts';
-import { startServer } from '../src/server/main.ts';
+import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
+import { runNamer } from '../src/name-and-describe-features/index.ts';
+import { startServer } from '../src/show-code-map/index.ts';
 
 const USAGE = [
   'Usage: antatlas-viz [--repo <path>] [--entry <file>] [--port <number>]',

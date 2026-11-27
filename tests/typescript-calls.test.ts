@@ -1,8 +1,8 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildMap, findTarget } from '../src/engine/index.ts';
-import { readFeatureFile } from '../src/knowledge/feature-file.ts';
-import { CodeMapSchema } from '../src/map/code-map.ts';
+import { readFeatureFile } from '../src/analysed-repo/feature-file.ts';
+import { buildMap, findTarget } from '../src/build-code-map/index.ts';
+import { CodeMapSchema } from '../src/code-map-contract/code-map.ts';
 import { renderTree } from './support/render-tree.ts';
 
 const SAMPLE_APP = fileURLToPath(new URL('./fixtures/sample-app', import.meta.url));
