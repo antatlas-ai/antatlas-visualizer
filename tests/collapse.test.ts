@@ -41,6 +41,19 @@ function tree(): TreeNode {
   });
 }
 
+// n0 → n1 «namer» (the load of a module) → n3
+//    → n2 (a part of «namer») → n4
+//    → n5 → n6
+function treeWithParts(): TreeNode {
+  return node('n0', {
+    children: [
+      node('n1', { kind: 'file', feature: { ...guessed('namer'), parts: ['n2'] }, children: [node('n3')] }),
+      node('n2', { children: [node('n4')] }),
+      node('n5', { children: [node('n6')] }),
+    ],
+  });
+}
+
 const listIds = (root: TreeNode): string[] => {
   const result: string[] = [];
   const visit = (current: TreeNode): void => {
@@ -80,6 +93,10 @@ describe('the collapse of branches', () => {
     expect(toggleId(expanded, 'n1')).toEqual(collapsed);
   });
 
+  it('collapses the parts of a feature too', () => {
+    expect(findCollapsibleFeatures(treeWithParts())).toEqual(new Set(['n1', 'n2']));
+  });
+
   it('expands the nodes of a selected feature', () => {
     expect(removeIds(new Set(['n1', 'n2', 'n7']), ['n0', 'n1', 'n2', 'n3'])).toEqual(new Set(['n7']));
   });
@@ -103,6 +120,14 @@ describe('the layout of a collapsed tree', () => {
     const leaf = layout.nodes.find((current) => current.id === 'n6');
     expect(leaf?.data.isBranch).toBe(false);
     expect(leaf?.domAttributes).toBeUndefined();
+  });
+
+  it('shows the name of the feature on each part of the feature', async () => {
+    const layout = await layoutTree(treeWithParts());
+    const part = layout.nodes.find((current) => current.id === 'n2');
+    expect(part?.data.label.split('\n')[0]).toBe('◆ namer');
+    expect(part?.className).toContain('tree-node--feature');
+    expect(layout.nodes.find((current) => current.id === 'n5')?.data.label).not.toContain('◆');
   });
 
   it('keeps the id of a link when other branches change', async () => {

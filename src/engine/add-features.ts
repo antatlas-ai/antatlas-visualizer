@@ -15,6 +15,12 @@ import type { TreeNode } from '../shared/map.ts';
 //   (`UserController.login`, `UserController.logout` → `login`, `logout`). An action keeps the end
 //   of its name: the end of a method name is a part of the action (`checkOldPassword`).
 // Deeper, the same rule finds false features (calls of one helper class), so the search stops there.
+//
+// The parts of a feature. In an ES module, the load of a module and the calls of its functions are
+// different children: the entry loads `src/namer/main.ts`, then it calls `runNamer`. The load holds
+// only the top-level code of the module, and the work is in the call. Thus a feature on the load of
+// a module also holds the calls of the parent into that module (`findModuleCalls`). The actions of
+// the feature are the children of the load and of its parts.
 
 interface GroupRule {
   minMembers: number;
@@ -61,7 +67,8 @@ export function splitNameIntoWords(node: Pick<TreeNode, 'name' | 'kind'>): NameW
 
 /**
  * Adds `feature` to the nodes of a new tree (it changes the tree). The guessed features come first.
- * Then the named features replace them or add more.
+ * Then the named features replace them or add more. Then each feature on the load of a module gets
+ * its parts.
  */
 export function addFeatures(root: TreeNode, namedFeatures: readonly NamedFeature[] = []): void {
   markGuessedFeatures(root);
@@ -71,17 +78,61 @@ export function addFeatures(root: TreeNode, namedFeatures: readonly NamedFeature
     node.feature = { name: namedFeature.name, source: 'file' };
     if (namedFeature.description !== undefined) node.feature.description = namedFeature.description;
   }
+  addFeatureParts(root);
+}
+
+/**
+ * The calls of the parent into the module of each load of the parent. A call goes into a module when
+ * its function is in the file of the module, or in a file that the module loads: for example, an
+ * `index` file that exports the functions of other files. The file of the module comes first. A
+ * call of a function in the file of the parent goes into no module.
+ */
+function findModuleCalls(parent: TreeNode): Map<TreeNode, TreeNode[]> {
+  const loads = parent.children.filter((child) => child.kind === 'file' && !child.mark);
+  const callsByLoad = new Map(loads.map((load): [TreeNode, TreeNode[]] => [load, []]));
+  for (const child of parent.children) {
+    if (child.kind === 'file') continue;
+    const load =
+      loads.find((candidate) => candidate.file === child.file) ??
+      loads.find((candidate) => hasLoadedFile(candidate, child.file));
+    if (load) callsByLoad.get(load)?.push(child);
+  }
+  return callsByLoad;
+}
+
+/** True when the branch of the node loads the file. A marked node does not count: another branch expands it. */
+function hasLoadedFile(node: TreeNode, file: string): boolean {
+  return node.children.some(
+    (child) => !child.mark && ((child.kind === 'file' && child.file === file) || hasLoadedFile(child, file)),
+  );
 }
 
 function markGuessedFeatures(node: TreeNode): void {
   const features = findGuessedFeatures(node.children, FEATURE_GROUP_RULE);
   const featureNodes = new Set(features.map((feature) => feature.node));
+  const moduleCalls = features.length > 0 ? findModuleCalls(node) : new Map<TreeNode, TreeNode[]>();
+  /** The features and their parts: the search for more features does not go below them. */
+  const nodesInFeatures = new Set(featureNodes);
   for (const { node: featureNode, name } of features) {
     featureNode.feature = { name, source: 'guessed' };
-    for (const action of findGuessedFeatures(featureNode.children, ACTION_GROUP_RULE))
+    const parts = (moduleCalls.get(featureNode) ?? []).filter((call) => !featureNodes.has(call));
+    for (const part of parts) nodesInFeatures.add(part);
+    const actionCandidates = [featureNode, ...parts].flatMap((top) => top.children);
+    for (const action of findGuessedFeatures(actionCandidates, ACTION_GROUP_RULE))
       action.node.feature = { name: action.name, source: 'guessed' };
   }
-  for (const child of node.children) if (!featureNodes.has(child)) markGuessedFeatures(child);
+  for (const child of node.children) if (!nodesInFeatures.has(child)) markGuessedFeatures(child);
+}
+
+/** Gives each feature on the load of a module its parts. A call with a feature of its own is not a part. */
+function addFeatureParts(node: TreeNode): void {
+  if (node.children.some((child) => child.feature && child.kind === 'file')) {
+    for (const [load, calls] of findModuleCalls(node)) {
+      const parts = calls.filter((call) => !call.feature);
+      if (load.feature && parts.length > 0) load.feature.parts = parts.map((part) => part.id);
+    }
+  }
+  node.children.forEach(addFeatureParts);
 }
 
 /**

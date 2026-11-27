@@ -84,6 +84,38 @@ describe('the feature list of the page', () => {
     expect(highlighted.has('n10')).toBe(false);
   });
 
+  // p0 → p1 «namer» (the load of src/namer/main.ts) → p2
+  //    → p3 (a part of «namer») → p4 → p5 (repeat of p7)
+  //    → p6 → p7
+  it('highlights the parts of a feature with the nodes below them, and counts their modules', () => {
+    const root = node('p0', {
+      file: 'bin/cli.ts',
+      children: [
+        node('p1', {
+          kind: 'file',
+          file: 'src/namer/main.ts',
+          feature: { ...guessed('namer'), parts: ['p3'] },
+          children: [node('p2', { file: 'src/namer/main.ts' })],
+        }),
+        node('p3', {
+          file: 'src/namer/main.ts',
+          children: [
+            node('p4', {
+              file: 'src/namer/groups.ts',
+              children: [node('p5', { file: 'src/repo/file.ts', mark: 'repeat', ref: 'p7' })],
+            }),
+          ],
+        }),
+        node('p6', { file: 'src/other.ts', children: [node('p7', { file: 'src/repo/file.ts' })] }),
+      ],
+    });
+    const branch = findFeatureBranch(root, 'p1');
+    expect([...branch.featureNodes].sort()).toEqual(['p1', 'p2', 'p3', 'p4', 'p5']);
+    expect([...branch.highlighted].sort()).toEqual(['p0', 'p1', 'p2', 'p3', 'p4', 'p5']);
+    expect([...branch.sharedNodes]).toEqual(['p7']);
+    expect(listFeatureModules(root, branch)).toEqual(['src/namer/groups.ts', 'src/namer/main.ts', 'src/repo/file.ts']);
+  });
+
   it('highlights nothing for an id that is not in the tree', () => {
     const { highlighted, featureNodes, sharedNodes } = findFeatureBranch(tree(), 'n99');
     expect(highlighted.size + featureNodes.size + sharedNodes.size).toBe(0);

@@ -37,6 +37,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > «теперь давай посмотрим на naming во всем проекте antatlas-visualizer. все имена функции и тд
 > должны быть self descriptive, проверь и исправь»
 
+> «нет, давай подумаем какое лучшее решение должно быть и имплементируем его»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -51,6 +53,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S10 | Use ASD-STE100 for the descriptions of the features | — | done |
 | S11 | Architecture: module boundaries and their check | Claude proposes | done |
 | S12 | Names: each name of the code tells what the code does | — | done |
+| S13 | Features: the branch of a feature holds the code of the feature | Claude proposes | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -336,6 +339,39 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   new names. The page finds `Log in with email and password`, highlights it and shows `5 modules`.
   157 tests. Commit `stage(S12): Names: each name of the code tells what the code does`.
 
+### S13 — Features: the branch of a feature holds the code of the feature
+
+- Details — the proposal of Claude. The owner accepted it on 2026-11-27 («go»).
+  - The problem: on the map of this repo, the branches of the features hold 9 of about 128
+    functions. In an ES module, the load of a module (`import`) and the call of its function
+    (`runNamer()`) are different children of the entry. The engine puts the feature on the load,
+    and the call stays outside the branch.
+  - A feature on the load of a module M also has parts: the calls of the same parent into M. A
+    call goes into M when its function is in the file of M, or in a file that M loads (a
+    re-export).
+  - The engine writes the parts into the map: `feature.parts`, the ids of the sibling nodes. The
+    feature file does not change.
+  - The engine finds the actions of a feature in the children of the load and of its parts. It
+    does not look for features below a part.
+  - The page and the namer use the parts: the highlight, the modules, the collapse, the label,
+    the group of the namer.
+- Done when: on the map of this repo, the selection of «Feature naming with Claude» highlights
+  `runNamer` and its branch, and the panel lists the files of `src/namer/` and
+  `src/repo/feature-file.ts`; «Local map web server» lists `src/server/app.ts` and
+  `src/server/host-guard.ts`; `/api/map` of `cc_api` gives the same JSON as before S13 (an empty
+  diff); `scripts/gate.sh` passes.
+- Result: a feature on the load of a module has `feature.parts` in `/api/map`: the calls of the
+  parent into that module. `src/engine/add-features.ts` finds them by the files of the nodes, thus
+  the rule works for each language. The engine finds the actions in the children of the parts, and
+  it does not look for features below a part. The highlight, the modules, the collapse, the label
+  `◆` and the groups of the namer use the parts. On this repo, «Feature naming with Claude» holds
+  `runNamer`: 19 modules (9 before S13), all of the files of `src/namer/` and
+  `src/repo/feature-file.ts`. «Local map web server» holds `startServer`: 16 modules with
+  `src/server/app.ts` and `src/server/host-guard.ts`. The map has 15 features (5 before S13); the
+  namer gave names and descriptions to the 10 new actions in 12 s. `/api/map` of `cc_api` gives
+  the same 39 838 bytes as before S13. 18 new tests; 175 tests. Commit
+  `stage(S13): Features: the branch of a feature holds the code of the feature`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -474,6 +510,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   names: they are the data of the users and the contract of the AI agent.
 - **S12** — `Llm` keeps its name: `LanguageModel` is easy to confuse with `Language`, the
   programming language of the engine.
+- **S13** — a feature on the load of a module also holds the calls of the parent into that module
+  (`feature.parts` in `/api/map`) — in an ES module, the import and the call are different nodes,
+  and the work is in the call. The parts are data of the map: the AI agent does not need the rule.
+  Revisit if an adapter can tell the module of each call: then use it, not the files of the nodes.
 
 ## Later
 
@@ -509,3 +549,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `src/web/features/map/`. S12 did not move folders.
 - The test fixtures build nodes with nouns (`node('n1')`, `tree()`, `file('a.js')`). S12 kept
   them: they read as test data, not as logic.
+- The load of a module is at the start of the children, and its parts are at the end (the order of
+  the code). Thus the view of a selected feature fits a wide part of the tree. Put the parts next to
+  the feature node in the layout.
+- A feature is not found when the load of its module is not in the tree: a module without
+  top-level code that runs. Find the features in the calls into the modules too.
+- The code of a library module (for example, `buildMap` of the engine) is in the branch of the first
+  feature that calls it (the namer). Another feature gets a `repeat` node.

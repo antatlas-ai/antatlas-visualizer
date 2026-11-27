@@ -201,3 +201,114 @@ describe('the features of a tree', () => {
     expect(root.children.map((child) => child.feature?.name)).toEqual([undefined, 'upload']);
   });
 });
+
+// The shape of a CLI in ES modules: the entry loads 3 modules, then it calls one function of each.
+// The load of a module holds only its top-level code. The work is in the call.
+function moduleCli() {
+  const engine = file('src/engine/index.ts', [
+    file('src/engine/target.ts', [node('createEntryFinder', { file: 'src/engine/target.ts' })]),
+  ]);
+  const loadEngineAgain = (): TreeNode =>
+    node('src/engine/index.ts', { kind: 'file', file: 'src/engine/index.ts', mark: 'repeat', ref: engine.id });
+  const namer = file('src/namer/main.ts', [loadEngineAgain()]);
+  const server = file('src/server/main.ts', [loadEngineAgain()]);
+  const exitWithUsage = node('exitWithUsage', { file: 'bin/cli.ts' });
+  // `findTarget` is in a file that `src/engine/index.ts` loads: the index exports it.
+  const findTarget = node('findTarget', { file: 'src/engine/target.ts' });
+  const runNamer = node('runNamer', {
+    file: 'src/namer/main.ts',
+    children: [
+      node('readFeatureFile', { file: 'src/repo/feature-file.ts' }),
+      node('updateFeatureFile', { file: 'src/repo/feature-file.ts' }),
+    ],
+  });
+  // Below `createApp`, 3 calls share a word in 3 files: the shape of a dispatch node.
+  const routes = [
+    node('routeMap', { file: 'src/server/map.ts' }),
+    node('routeHealth', { file: 'src/server/health.ts' }),
+    node('routeStatic', { file: 'src/server/static.ts' }),
+  ];
+  const startServer = node('startServer', {
+    file: 'src/server/main.ts',
+    children: [node('createApp', { file: 'src/server/app.ts', children: routes })],
+  });
+  const root = file('bin/cli.ts', [engine, namer, server, exitWithUsage, findTarget, runNamer, startServer]);
+  return { root, engine, namer, server, exitWithUsage, findTarget, runNamer, startServer, routes };
+}
+
+/** The parts of each feature of the tree: `feature name → the names of the parts`. */
+function listFeatureParts(root: TreeNode): string[] {
+  const nameById = new Map<string, string>();
+  const index = (current: TreeNode): void => {
+    nameById.set(current.id, current.name);
+    current.children.forEach(index);
+  };
+  index(root);
+  const lines: string[] = [];
+  const visit = (current: TreeNode): void => {
+    const parts = current.feature?.parts;
+    if (current.feature && parts)
+      lines.push(`${current.feature.name} → ${parts.map((id) => nameById.get(id)).join(', ')}`);
+    current.children.forEach(visit);
+  };
+  visit(root);
+  return lines;
+}
+
+describe('the parts of a feature', () => {
+  it('gives a feature on the load of a module the calls of the parent into that module', () => {
+    const cli = moduleCli();
+    addFeatures(cli.root);
+    expect(listFeatureParts(cli.root)).toEqual([
+      'engine/index → findTarget',
+      'namer/main → runNamer',
+      'server/main → startServer',
+    ]);
+  });
+
+  it('does not make a part of a call of a function in the file of the parent', () => {
+    const cli = moduleCli();
+    addFeatures(cli.root);
+    expect(cli.exitWithUsage.feature).toBeUndefined();
+    expect(listFeatureParts(cli.root).some((line) => line.includes('exitWithUsage'))).toBe(false);
+  });
+
+  it('finds the actions of a feature in the children of its parts', () => {
+    const cli = moduleCli();
+    addFeatures(cli.root);
+    expect(cli.runNamer.children.map((child) => child.feature)).toEqual([
+      { name: 'readFeatureFile', source: 'guessed' },
+      { name: 'updateFeatureFile', source: 'guessed' },
+    ]);
+  });
+
+  it('does not look for features below a part', () => {
+    const cli = moduleCli();
+    addFeatures(cli.root);
+    expect(cli.routes.map((route) => route.feature)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('gives no parts when the parent does not call into the module of the feature', () => {
+    const root = expressApp();
+    addFeatures(root);
+    expect(listFeatureParts(root)).toEqual([]);
+  });
+
+  it('gives the parts to a named feature on the load of a module', () => {
+    const runNamer = node('runNamer', { file: 'src/namer/main.ts' });
+    const root = file('bin/cli.ts', [
+      file('src/namer/main.ts', [node('setup', { file: 'src/namer/setup.ts' })]),
+      file('src/server/main.ts', [node('setup', { file: 'src/server/setup.ts' })]),
+      runNamer,
+    ]);
+    addFeatures(root, [{ name: 'Feature naming', file: 'src/namer/main.ts' }]);
+    expect(root.children[0]?.feature).toEqual({ name: 'Feature naming', source: 'file', parts: [runNamer.id] });
+  });
+
+  it('does not make a part of a call with a feature of its own', () => {
+    const cli = moduleCli();
+    addFeatures(cli.root, [{ name: 'Name the features', file: 'src/namer/main.ts', function: 'runNamer' }]);
+    expect(cli.runNamer.feature).toEqual({ name: 'Name the features', source: 'file' });
+    expect(cli.namer.feature?.parts).toBeUndefined();
+  });
+});

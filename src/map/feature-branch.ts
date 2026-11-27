@@ -1,15 +1,15 @@
 import type { TreeNode } from '../shared/map.ts';
 
-// The branch of a feature: the path from the entry point, the nodes below the feature, the code
-// that the feature also runs through a `repeat` node, and the modules that it touches. The page
-// highlights the branch. These rules do not depend on the page, so the namer and the AI agent can
-// use them too.
+// The branch of a feature: the path from the entry point, the feature node and its parts with the
+// nodes below them, the code that the feature also runs through a `repeat` node, and the modules
+// that it touches. The page highlights the branch. These rules do not depend on the page, so the
+// namer and the AI agent can use them too.
 
 /** The nodes to highlight for a feature. */
 export interface FeatureBranch {
-  /** The path from the entry point to the feature, and all of the nodes below the feature. */
+  /** The path from the entry point to the feature, and all of the nodes of the feature. */
   highlighted: Set<string>;
-  /** The feature node and all of the nodes below it: a part of `highlighted`. */
+  /** The feature node, its parts (`feature.parts`) and all of the nodes below them: a part of `highlighted`. */
   featureNodes: Set<string>;
   /**
    * Code that the feature also runs, which another branch expands: the target of each `repeat` node
@@ -36,7 +36,12 @@ export function findFeatureBranch(root: TreeNode, nodeId: string): FeatureBranch
     if (node.mark === 'repeat' && node.ref) repeatTargetIds.push(node.ref);
     for (const child of node.children) collectNodes(child, into);
   };
-  collectNodes(path[path.length - 1] as TreeNode, featureNodes);
+  const featureNode = path[path.length - 1] as TreeNode;
+  collectNodes(featureNode, featureNodes);
+  for (const partId of featureNode.feature?.parts ?? []) {
+    const part = nodeById.get(partId);
+    if (part) collectNodes(part, featureNodes);
+  }
   for (const node of path) highlighted.add(node.id);
   for (const id of featureNodes) highlighted.add(id);
   // A target can have more `repeat` nodes below it: follow them too, one time each.
@@ -49,8 +54,8 @@ export function findFeatureBranch(root: TreeNode, nodeId: string): FeatureBranch
 }
 
 /**
- * The modules that a feature touches: the files of the nodes below the feature and of the shared
- * code that it runs, each file one time, in alphabetical order. The path from the entry point to the
+ * The modules that a feature touches: the files of the nodes of the feature (with its parts) and of
+ * the shared code that it runs, each file one time, in alphabetical order. The path from the entry point to the
  * feature is not in the list: it is the code that calls the feature.
  */
 export function listFeatureModules(root: TreeNode, { featureNodes, sharedNodes }: FeatureBranch): string[] {

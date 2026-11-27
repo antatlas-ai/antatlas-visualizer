@@ -29,7 +29,7 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   language and the entry), `build-map.ts` (the steps: the call graph → the walk → the features →
   `CodeMapSchema.parse`; the caller gives the named features), `language.ts` (the contract of a
   language), `call-tree.ts` (the walk), `add-features.ts` (finds the features in the tree, for each
-  language), `languages/index.ts` (the list of languages), `languages/typescript/` (the adapter on
+  language; a feature on the load of a module gets its parts), `languages/index.ts` (the list of languages), `languages/typescript/` (the adapter on
   the checker of `typescript/unstable/sync`; it reads TypeScript and JavaScript: `call-graph.ts`,
   `entry-file.ts`). The languages now: `typescript`, `javascript`.
 - `src/map/` — pure rules on the map that two or more modules use; no `node:` modules, so the page
@@ -48,7 +48,8 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   words: the descriptions are in ASD-STE100), `main.ts` (the `name` command). A name or a
   description that is in the feature file stays.
 - `src/shared/map.ts` — the `zod` map contract (a nested tree; a node can be the top of a
-  `feature`), shared by the server, the page and the AI agent. `src/shared/feature-file.ts` — the
+  `feature`; `feature.parts` are the sibling nodes of the feature: the calls of the parent into the
+  module that the feature node loads), shared by the server, the page and the AI agent. `src/shared/feature-file.ts` — the
   `zod` contract of `.antatlas/features.json`: a person or an AI agent gives names to features.
 - `src/web/` — the page: React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes
   the layout (`lib/layout.ts`). `lib/fetch-map.ts` (`GET /api/map`), `lib/feature-list.ts` (the

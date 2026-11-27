@@ -14,11 +14,15 @@ export const TreeNodeMarkSchema = z.enum(['repeat', 'recursion']);
 // `guessed` — the engine found the name in the names of the code.
 // `file` — the name comes from `.antatlas/features.json` in the repo.
 // `description` tells what the feature does. Only the feature file gives it.
+// `parts` — the other nodes at the top of the feature, with the nodes below them: the calls of the
+// parent into the module that the feature node loads. For example, the entry loads
+// `src/namer/main.ts` and then calls `runNamer`. Each part is a sibling of the feature node.
 export const FeatureSourceSchema = z.enum(['guessed', 'file']);
 export const TreeNodeFeatureSchema = z.object({
   name: z.string().min(1),
   source: FeatureSourceSchema,
   description: z.string().min(1).optional(),
+  parts: z.array(z.string().min(1)).min(1).optional(),
 });
 
 export const TreeNodeSchema = z.object({
@@ -76,8 +80,17 @@ export const CodeMapSchema = z
         context.addIssue({ code: 'custom', message: `node ${node.id}: a marked node has no children` });
       }
       if (node.ref !== undefined) refs.push(node.ref);
+      const siblingIds = new Set(node.children.map((child) => child.id));
+      for (const child of node.children) {
+        for (const part of child.feature?.parts ?? []) {
+          if (part === child.id || !siblingIds.has(part)) {
+            context.addIssue({ code: 'custom', message: `node ${child.id}: the part ${part} is not a sibling` });
+          }
+        }
+      }
       node.children.forEach(visit);
     };
+    if (map.root.feature?.parts) context.addIssue({ code: 'custom', message: 'the root has no siblings for parts' });
     visit(map.root);
     for (const ref of refs) {
       if (!ids.has(ref)) context.addIssue({ code: 'custom', message: `unknown node id in "ref": ${ref}` });

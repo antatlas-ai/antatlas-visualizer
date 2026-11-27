@@ -171,6 +171,55 @@ describe('the groups of features', () => {
   });
 });
 
+/** A CLI in ES modules: the entry loads the module of the namer, then it calls its function (a part). */
+function moduleMap() {
+  const read = node('readFeatureFile', 'src/repo/feature-file.ts', 13, [], guessed('readFeatureFile'));
+  const update = node('updateFeatureFile', 'src/repo/feature-file.ts', 33, [], guessed('updateFeatureFile'));
+  const run = node('runNamer', 'src/namer/main.ts', 22, [read, update]);
+  const load = node('src/namer/main.ts', 'src/namer/main.ts', 1, [node('setup', 'src/namer/setup.ts', 2)], {
+    feature: { name: 'namer/main', source: 'guessed', parts: [run.id] },
+  });
+  const root = node('bin/cli.ts', 'bin/cli.ts', 1, [load, run]);
+  return { root, load, run, read, update };
+}
+
+describe('the groups of a feature with parts', () => {
+  it('puts the parts into the group of the feature: their files and the features below them', () => {
+    const { root, load, run, read, update } = moduleMap();
+    const groups = findFeatureGroups(root);
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.parts).toEqual([run]);
+    expect(groups[0]?.features).toEqual([load, read, update]);
+    expect(groups[0]?.files).toEqual([
+      'bin/cli.ts',
+      'src/namer/main.ts',
+      'src/namer/setup.ts',
+      'src/repo/feature-file.ts',
+    ]);
+  });
+
+  it('shows each part in the outline of the group, below the node above the feature', () => {
+    const { root, load, read, update } = moduleMap();
+    const outline = formatGroupOutline(findFeatureGroups(root)[0] as ReturnType<typeof findFeatureGroups>[number]);
+    expect(outline.split('\n')).toEqual([
+      '- bin/cli.ts (file bin/cli.ts) — the node above the feature',
+      `  - [${load.id}] src/namer/main.ts (file src/namer/main.ts) — guessed name: namer/main`,
+      '    - setup (function, src/namer/setup.ts:2)',
+      `  - runNamer (function, src/namer/main.ts:22) — a part of the feature [${load.id}]: the node above calls this code of its module`,
+      `    - [${read.id}] readFeatureFile (function, src/repo/feature-file.ts:13) — guessed name: readFeatureFile`,
+      `    - [${update.id}] updateFeatureFile (function, src/repo/feature-file.ts:33) — guessed name: updateFeatureFile`,
+    ]);
+  });
+
+  it('gives a part and the nodes below it the path of the feature', () => {
+    const { root, run, read } = moduleMap();
+    const paths = findFeaturePaths(root);
+    expect(paths.get(run.id)).toBe('namer/main (guessed name)');
+    expect(paths.get(read.id)).toBe('namer/main (guessed name) › readFeatureFile (guessed name)');
+    expect(paths.has(root.id)).toBe(false);
+  });
+});
+
 describe('the namer', () => {
   it('asks one request for each group with a feature without a description', async () => {
     const { map, nodes } = sampleMap();
