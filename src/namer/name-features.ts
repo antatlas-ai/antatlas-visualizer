@@ -90,9 +90,7 @@ Rules for all of the text:
  * that has such a feature. The requests run 4 at a time.
  */
 export async function nameFeatures(map: CodeMap, deps: NamerDeps): Promise<GroupResult[]> {
-  const tops = featureGroups(map.root).map((group) =>
-    group.top.feature ? labelOf(group.top.feature) : group.top.name,
-  );
+  const tops = featureGroups(map.root).map(topLabelOf);
   const paths = featurePaths(map.root);
   const groups = groupsToName(map.root);
   const results: GroupResult[] = new Array(groups.length);
@@ -127,6 +125,11 @@ interface Product {
   paths: ReadonlyMap<string, string>;
 }
 
+/** The name of the feature at the top of a group for the model, with the mark of a guessed name. */
+function topLabelOf(group: FeatureGroup): string {
+  return group.top.feature ? labelOf(group.top.feature) : group.top.name;
+}
+
 async function nameGroup(map: CodeMap, group: FeatureGroup, product: Product, deps: NamerDeps): Promise<GroupResult> {
   const asked = askedOf(group);
   const renamed = asked.filter(isGuessed);
@@ -141,7 +144,7 @@ async function nameGroup(map: CodeMap, group: FeatureGroup, product: Product, de
   const prompt = [
     `The product: the repository \`${map.repo}\` (${map.language}). The entry point is \`${map.entry}\`.`,
     `The features at the top of the product: ${product.tops.join(', ')}.`,
-    `The group: ${group.top.feature?.name}.`,
+    `The group: ${topLabelOf(group)}.`,
     '',
     'The tree of the calls of the group. A feature line has the id of its node in brackets.',
     outlineOf(group, product.paths),

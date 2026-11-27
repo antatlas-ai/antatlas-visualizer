@@ -235,6 +235,7 @@ describe('the namer', () => {
       'The features at the top of the product: user (guessed name), Chats, like (guessed name).',
     );
     expect(user?.prompt).toContain('in the feature "user (guessed name) › login (guessed name)"');
+    expect(user?.prompt).toContain('The group: user (guessed name).');
     expect(user?.system).toContain('Do not write a guessed name in a description');
   });
 
@@ -280,7 +281,7 @@ describe('the namer', () => {
   it('keeps the texts of the other groups when one request fails', async () => {
     const { map } = sampleMap();
     const llm = new FakeLlm();
-    llm.fail = (prompt) => prompt.includes('The group: user.');
+    llm.fail = (prompt) => prompt.includes('The group: user (guessed name).');
     const results = await nameFeatures(map, { llm, readFile: readCode });
     expect(results.map((result) => [result.group.top.name, result.error, result.texts.length])).toEqual([
       ['routes/userRouter.js', 'the model is busy', 0],

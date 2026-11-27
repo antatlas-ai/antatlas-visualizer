@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import { join, posix, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -25,7 +26,8 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
   adapter: { imports: ['src/engine/language.ts', 'repo'] },
   namer: { imports: ['src/engine/index.ts', 'map', 'repo', 'shared'] },
   server: { imports: ['src/engine/index.ts', 'map', 'repo', 'shared'] },
-  web: { imports: ['shared', 'map'], isPackageAllowed: (name) => !name.startsWith('node:') },
+  // A module of Node (`node:fs` or `fs`) does not work in the browser.
+  web: { imports: ['shared', 'map'], isPackageAllowed: (name) => !isBuiltin(name) },
 };
 
 /** The list of the languages: the only file of the engine that imports an adapter. */
@@ -109,6 +111,7 @@ describe('the module boundaries of src/', () => {
     ['src/server/main.ts', '../engine/build-map.ts'],
     ['src/web/App.tsx', '../repo/repo-path.ts'],
     ['src/web/App.tsx', 'node:path'],
+    ['src/web/App.tsx', 'fs'],
     ['src/engine/build-map.ts', './languages/typescript/calls.ts'],
     ['src/engine/languages/typescript/calls.ts', '../../call-tree.ts'],
     ['src/map/feature-branch.ts', 'node:fs'],

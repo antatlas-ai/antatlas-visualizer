@@ -1,4 +1,4 @@
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { readFileSync, realpathSync, type Stats, statSync } from 'node:fs';
 import { isAbsolute, join, normalize, relative, sep } from 'node:path';
 
 /** A path from the repo root, with `/` as the separator and no leading `./`. */
@@ -11,7 +11,7 @@ export function toRepoPath(path: string): string {
  * The check uses the real paths, so a symbolic link to a file outside the repo does not count.
  */
 export function isFileInRepo(repoPath: string, file: string): boolean {
-  return isInRepo(repoPath, file) && statSync(join(repoPath, file)).isFile();
+  return statInRepo(repoPath, file)?.isFile() === true;
 }
 
 /**
@@ -30,14 +30,21 @@ export function readRepoFile(repoPath: string, file: string): string | undefined
 
 /** True when `folder` (from the repo root) is a folder that is really inside the repo. */
 export function isFolderInRepo(repoPath: string, folder: string): boolean {
-  return isInRepo(repoPath, folder) && statSync(join(repoPath, folder)).isDirectory();
+  return statInRepo(repoPath, folder)?.isDirectory() === true;
 }
 
-function isInRepo(repoPath: string, path: string): boolean {
+/**
+ * The stats of `path` (from the repo root) when it is really inside the repo, else `undefined`.
+ * The stats come from the real path that the check accepted. A file that another process removes
+ * during the check gives `undefined`, not an error.
+ */
+function statInRepo(repoPath: string, path: string): Stats | undefined {
   try {
-    const inside = relative(realpathSync(repoPath), realpathSync(join(repoPath, path)));
-    return inside !== '' && !isAbsolute(inside) && inside.split(sep)[0] !== '..';
+    const real = realpathSync(join(repoPath, path));
+    const inside = relative(realpathSync(repoPath), real);
+    if (inside === '' || isAbsolute(inside) || inside.split(sep)[0] === '..') return undefined;
+    return statSync(real);
   } catch {
-    return false;
+    return undefined;
   }
 }
