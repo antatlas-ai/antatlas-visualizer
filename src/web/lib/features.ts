@@ -93,6 +93,21 @@ export function highlightOf(root: TreeNode, nodeId: string): FeatureHighlight {
   return { lit, below, shared };
 }
 
+/**
+ * The modules that a feature touches: the files of the nodes below the feature and of the shared
+ * code that it runs, each file one time, in alphabetical order. The path from the entry point to the
+ * feature is not in the list: it is the code that calls the feature.
+ */
+export function modulesOf(root: TreeNode, { below, shared }: FeatureHighlight): string[] {
+  const files = new Set<string>();
+  const visit = (node: TreeNode): void => {
+    if (below.has(node.id) || shared.has(node.id)) files.add(node.file);
+    node.children.forEach(visit);
+  };
+  visit(root);
+  return [...files].sort();
+}
+
 /** The nodes from the root to the node with the id, or `undefined` when no node has the id. */
 function pathTo(node: TreeNode, id: string): TreeNode[] | undefined {
   if (node.id === id) return [node];

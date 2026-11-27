@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeNode } from '../src/shared/map.ts';
-import { featureLabel, filterFeatures, highlightOf, listFeatures } from '../src/web/lib/features.ts';
+import { featureLabel, filterFeatures, highlightOf, listFeatures, modulesOf } from '../src/web/lib/features.ts';
 
 const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
   id,
@@ -84,5 +84,64 @@ describe('the feature list of the page', () => {
   it('highlights nothing for an id that is not in the tree', () => {
     const { lit, below, shared } = highlightOf(tree(), 'n99');
     expect(lit.size + below.size + shared.size).toBe(0);
+  });
+});
+
+// index.js → routes/index.js → «user» routes/user.js → controllers/user.js → services/user.js,
+//                                                                          → controllers/user.js,
+//                                                                          → repeat of the token service
+//                            → «profile» routes/profile.js → services/token.js → lib/jwt.js
+function modulesTree(): TreeNode {
+  return node('m0', {
+    file: 'index.js',
+    children: [
+      node('m1', {
+        file: 'routes/index.js',
+        children: [
+          node('m2', {
+            file: 'routes/user.js',
+            feature: guessed('user'),
+            children: [
+              node('m3', {
+                file: 'controllers/user.js',
+                children: [
+                  node('m4', { file: 'services/user.js' }),
+                  node('m5', { file: 'controllers/user.js' }),
+                  node('m6', { file: 'services/token.js', mark: 'repeat', ref: 'm8' }),
+                ],
+              }),
+            ],
+          }),
+          node('m7', {
+            file: 'routes/profile.js',
+            feature: guessed('profile'),
+            children: [node('m8', { file: 'services/token.js', children: [node('m9', { file: 'lib/jwt.js' })] })],
+          }),
+        ],
+      }),
+    ],
+  });
+}
+
+describe('the modules of a feature', () => {
+  it('lists each file of the feature and of its shared code one time, in alphabetical order', () => {
+    const root = modulesTree();
+    expect(modulesOf(root, highlightOf(root, 'm2'))).toEqual([
+      'controllers/user.js',
+      'lib/jwt.js',
+      'routes/user.js',
+      'services/token.js',
+      'services/user.js',
+    ]);
+  });
+
+  it('does not count the path from the entry point or the other branches', () => {
+    const root = modulesTree();
+    expect(modulesOf(root, highlightOf(root, 'm7'))).toEqual(['lib/jwt.js', 'routes/profile.js', 'services/token.js']);
+  });
+
+  it('gives no modules for an id that is not in the tree', () => {
+    const root = modulesTree();
+    expect(modulesOf(root, highlightOf(root, 'm99'))).toEqual([]);
   });
 });

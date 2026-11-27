@@ -230,6 +230,23 @@ body {
   overflow-wrap: anywhere;
 }
 
+.feature-panel__modules {
+  margin: 0 0 6px;
+}
+
+.feature-panel__modules summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.feature-panel__modules ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .feature-search__node,
 .feature-search__empty {
   color: var(--muted);

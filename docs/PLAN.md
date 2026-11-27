@@ -26,6 +26,9 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > user, get user. Типа, они должны иметь правильное название. Второе. Каждая фича должна иметь
 > описание, что она делает, исходя из ее workflow. Из ее связей.»
 
+> «Теперь хорошо. Каждый раз, когда я селектую фичу, я хочу видеть, сколько модулей включено. в эту
+> фичу. Сколько модулей затрагивается.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -36,6 +39,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S06 | Collapse the branches of the tree | — | done |
 | S07 | A new module: a correct name for each feature and each action | — | done |
 | S08 | A description of each feature from its workflow and its relations | — | done |
+| S09 | Show the number of modules in a selected feature | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -70,6 +74,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   A feature that the engine did not find gets no name.
 - S08 uses the same request and the same code as S07. S08 adds the description to the answer and
   shows it on the page.
+- S09: in TypeScript and JavaScript, a module is a file. The map has the `file` of each node, so
+  the page counts the files of a feature. This does not depend on the language.
+- S09: a feature also runs the code that another branch expands (the dashed border of S05). On
+  `cc_api`, `Log in with email and password` has 3 files below it and touches 5 files.
 
 ## Stages
 
@@ -194,6 +202,21 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   the full description of the selected feature. 123 tests. Commit
   `stage(S08): Give a description to each feature from its workflow and its relations`.
 
+### S09 — Show the number of modules in a selected feature
+
+- Details:
+  - When the user selects a feature, the page shows the number of modules in the feature: the
+    modules that the feature touches.
+- Done when: on `cc_api` the selection of `Account and sign-in › Log in with email and password`
+  shows `5 modules` in the panel, and a click on it shows the list of the 5 files;
+  `AI historical figure replies` shows `10 modules`; `scripts/gate.sh` passes.
+- Result: the panel of the selected feature shows the number of the modules that the feature
+  touches. A click on the number shows the list of the files. `modulesOf` in
+  `src/web/lib/features.ts` counts the files of the nodes below the feature and of its shared code.
+  `/api/map` does not change. `cc_api`: `Log in with email and password` touches 5 modules,
+  `AI historical figure replies` touches 10. 3 new tests in `feature-list`; 131 tests. Commit
+  `stage(S09): Show the number of modules in a selected feature`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -306,6 +329,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   that expands it — the code of the group does not show the other features.
 - **S08** — the prompt asks for 300 characters or fewer; the schema refuses more than 600 — a
   description that is a little too long does not lose the answer of all of the group.
+- **S09** — a module is a file of the repo: the page counts the different `file` values of the
+  nodes below the feature and of the shared code that it runs — the map has no other unit, and this
+  does not depend on the language. The path from the entry point does not count: it calls the
+  feature. Revisit for a language whose module is a folder (a Go package).
 
 ## Later
 

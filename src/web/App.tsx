@@ -5,7 +5,7 @@ import { FeatureSearch } from './features/map/FeatureSearch.tsx';
 import { type FitRequest, MapView } from './features/map/MapView.tsx';
 import { fetchMap } from './lib/api.ts';
 import { allBranches, featureBranches, pathsTo, toggle, visibleTree, without } from './lib/collapse.ts';
-import { type FeatureItem, highlightOf, listFeatures } from './lib/features.ts';
+import { type FeatureItem, highlightOf, listFeatures, modulesOf } from './lib/features.ts';
 import { fitZoom, layoutTree, READABLE_ZOOM, type TreeLayout } from './lib/layout.ts';
 
 type State =
@@ -74,6 +74,7 @@ export function App() {
     () => (root && selected ? highlightOf(root, selected.nodeId) : undefined),
     [root, selected],
   );
+  const modules = useMemo(() => (root && highlight ? modulesOf(root, highlight) : []), [root, highlight]);
 
   // A selected feature expands: the path to it, all of the nodes below it, and the paths to the code
   // that it shares with other branches. Then the view moves to the feature, also when the user selects
@@ -122,7 +123,7 @@ export function App() {
             onToggle={(id) => setCollapse((now) => ({ collapsed: toggle(now.collapsed, id), anchor: id }))}
           />
         )}
-        {state.kind === 'ready' && selected && <FeaturePanel item={selected} />}
+        {state.kind === 'ready' && selected && <FeaturePanel item={selected} modules={modules} />}
       </main>
     </div>
   );

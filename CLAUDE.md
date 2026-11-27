@@ -40,10 +40,12 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   `feature`), shared by the server, the page and the AI agent. `src/shared/feature-file.ts` — the
   `zod` contract of `.antatlas/features.json`: a person or an AI agent gives names to features.
 - `src/web/` — the page: React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes
-  the layout (`lib/layout.ts`). `lib/features.ts` (the feature list and the highlight of a
-  feature), `lib/collapse.ts` (the visible tree when the user collapses branches),
+  the layout (`lib/layout.ts`). `lib/features.ts` (the feature list, the highlight of a feature
+  and the modules that it touches), `lib/collapse.ts` (the visible tree when the user collapses
+  branches),
   `features/map/FeatureSearch.tsx` (the search field with the dropdown list),
-  `features/map/FeaturePanel.tsx` (the name and the description of the selected feature).
+  `features/map/FeaturePanel.tsx` (the name, the description and the modules of the selected
+  feature).
 - `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` (TypeScript),
   `tests/fixtures/sample-js/` (CommonJS, an Express shape) and `tests/fixtures/ts-cases/` (edge cases:
   classes, string keys, imports of types only) are small repos for the engine tests; the root
