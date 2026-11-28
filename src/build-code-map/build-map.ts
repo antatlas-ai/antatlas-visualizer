@@ -11,7 +11,7 @@ import { walkCallTree } from './walk-call-tree.ts';
 // Only the call graph reads the repo. The caller reads the feature file and gives its entries in
 // `namedFeatures`. The map goes out only when it agrees with `CodeMapSchema`: the engine guarantees
 // the invariants of the map (unique node ids, `mark` with `ref`, each `ref` points to a node, each
-// feature of the list points to its sibling nodes).
+// feature of the list points to its sibling nodes, a part has one feature only).
 export async function buildMap(target: Target, namedFeatures: readonly NamedFeature[]): Promise<CodeMap> {
   const graph = await target.language.openCallGraph(target.repoPath, target.entryFile);
   try {

@@ -108,6 +108,8 @@ export const CodeMapSchema = z
       if (!ids.has(ref)) context.addIssue({ code: 'custom', message: `unknown node id in "ref": ${ref}` });
     }
     const featureIds = new Set<string>();
+    /** The feature of each part. A part has one feature only: the page moves a part below its feature. */
+    const featureIdByPartId = new Map<string, string>();
     for (const feature of map.features) {
       if (featureIds.has(feature.id)) report(`duplicate feature id: ${feature.id}`);
       featureIds.add(feature.id);
@@ -118,6 +120,13 @@ export const CodeMapSchema = z
         else if (nodeId !== feature.id && parentIdOf.get(nodeId) !== parentIdOf.get(feature.id)) {
           report(`feature ${feature.id}: the node ${nodeId} is not a sibling of the feature node`);
         }
+      }
+      for (const partId of feature.nodes.slice(1)) {
+        const otherFeatureId = featureIdByPartId.get(partId);
+        if (otherFeatureId !== undefined && otherFeatureId !== feature.id) {
+          report(`feature ${feature.id}: the node ${partId} is also a part of the feature ${otherFeatureId}`);
+        }
+        featureIdByPartId.set(partId, feature.id);
       }
     }
     const featureById = new Map(map.features.map((feature) => [feature.id, feature]));

@@ -42,9 +42,12 @@ describe('the map schema', () => {
 });
 
 describe('the list of the features in the map schema', () => {
-  // n1 is a feature with the part n2; n3 is below n1.
+  // n1 is a feature with the part n2; n3 is below n1. n4 is the load of another module.
   const tree = () =>
-    node('n0', { kind: 'file', children: [node('n1', { kind: 'file', children: [node('n3')] }), node('n2')] });
+    node('n0', {
+      kind: 'file',
+      children: [node('n1', { kind: 'file', children: [node('n3')] }), node('n2'), node('n4', { kind: 'file' })],
+    });
   const feature = (id: string, extra: Partial<Feature> = {}): Feature => ({
     id,
     name: id,
@@ -71,6 +74,10 @@ describe('the list of the features in the map schema', () => {
     ['a node that does not exist', [feature('n1', { nodes: ['n1', 'n9'] })]],
     ['a node that is not a sibling of the feature node', [feature('n1', { nodes: ['n1', 'n3'] })]],
     ['a node that comes two times', [feature('n1', { nodes: ['n1', 'n2', 'n2'] })]],
+    [
+      'a node that is a part of two features',
+      [feature('n1', { nodes: ['n1', 'n2'] }), feature('n4', { nodes: ['n4', 'n2'] })],
+    ],
     ['a part of the root', [feature('n0', { nodes: ['n0', 'n1'] })]],
     ['a parent that is not a feature', [feature('n3', { parent: 'n1' })]],
     ['a feature that is its own parent', [feature('n1', { parent: 'n1' })]],

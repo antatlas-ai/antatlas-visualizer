@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TreeNode } from '../../code-map-contract/code-map-schema.ts';
-import { findFeatureBranch, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
+import { indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import {
   buildVisibleTree,
   findBranchesBelowRoot,
@@ -15,12 +15,13 @@ import { fetchMap } from './map-view/fetch-map.ts';
 import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout-tree.ts';
 import { type FeatureListItem, listFeatures } from './map-view/list-features.ts';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
-import { nestFeatureParts } from './map-view/nest-feature-parts.ts';
+import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
 
+/** `root` is the tree that the page shows: the parts of a feature are below its box. `mapRoot` is the tree of the map. */
 type PageState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; title: string; root: TreeNode; features: FeatureListItem[] };
+  | { kind: 'ready'; title: string; root: TreeNode; mapRoot: TreeNode; features: FeatureListItem[] };
 
 /**
  * The collapsed nodes, and what the view does after the next layout: keep the anchor node at the
@@ -58,6 +59,7 @@ export function App() {
           kind: 'ready',
           title: `${map.repo} · ${map.entry}`,
           root,
+          mapRoot: map.root,
           features: listFeatures(root, map.features),
         });
       })
@@ -65,6 +67,7 @@ export function App() {
   }, []);
 
   const root = state.kind === 'ready' ? state.root : undefined;
+  const mapRoot = state.kind === 'ready' ? state.mapRoot : undefined;
   const features = state.kind === 'ready' ? state.features : undefined;
 
   // ELK computes the layout of the visible tree again after each change of the collapsed nodes.
@@ -85,19 +88,23 @@ export function App() {
     };
   }, [root, features, collapse]);
 
-  const nodeIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
-  const featureBranch = useMemo(
-    () => (nodeIndex && selected ? findFeatureBranch(nodeIndex, selected) : undefined),
-    [nodeIndex, selected],
+  const mapIndex = useMemo(() => (mapRoot ? indexNodes(mapRoot) : undefined), [mapRoot]);
+  const nestedIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
+  const findBranch = useCallback(
+    (feature: FeatureListItem) =>
+      mapIndex && nestedIndex ? findNestedFeatureBranch(mapIndex, nestedIndex, feature) : undefined,
+    [mapIndex, nestedIndex],
   );
+  const featureBranch = useMemo(() => (selected ? findBranch(selected) : undefined), [findBranch, selected]);
 
   // A selected feature expands: the path to it, all of the nodes below it, and the paths to the code
   // that it shares with other branches. Then the view moves to the feature, also when the user selects
   // the same feature again.
   const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
     setSelected(feature);
-    if (!root || !nodeIndex || !feature) return;
-    const { highlighted, featureNodes, sharedNodes } = findFeatureBranch(nodeIndex, feature);
+    const branch = feature ? findBranch(feature) : undefined;
+    if (!root || !branch) return;
+    const { highlighted, featureNodes, sharedNodes } = branch;
     const fit = { key: ++fitRequestCount.current, nodes: [...featureNodes] };
     setCollapse((previous) => ({
       collapsed: removeIds(previous.collapsed, [...highlighted, ...findPathsTo(root, sharedNodes)]),
