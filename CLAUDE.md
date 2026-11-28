@@ -63,7 +63,8 @@ feature imports only the `index.ts` of a feature.
   page and the AI agent read it. `code-map-schema.ts`: the `zod` schema: a nested tree, and next to it the
   list `features` (S15). A feature has `nodes` (the feature node, then its parts: the calls of the
   parent into the module that the feature node loads), `parent` (the nearest feature above, also
-  through the parts) and `modules`. A node of the tree has no feature. `find-feature-branch.ts`
+  through the parts) and `modules`. A node of the tree has no feature. A node of a function without
+  code (an interface member, an abstract method) has `isAbstract`: it is never a feature. `find-feature-branch.ts`
   (`indexNodes`, `findFeatureBranch`, `listFeatureModules`: the index of the nodes of a tree, made
   one time for all of the features; the branch of a feature and the modules that it touches). The
   page highlights the branch with it, and the build of the map counts the `modules`. No `node:`

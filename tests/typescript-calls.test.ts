@@ -11,7 +11,7 @@ const THIS_REPO = fileURLToPath(new URL('..', import.meta.url));
 
 // These tests start the TypeScript 7 checker, a separate process.
 describe('the TypeScript engine on tests/fixtures/sample-app', () => {
-  it('builds the call tree from the entry file down to the deepest function', async () => {
+  it('builds the call tree from the entry file down to the deepest function, and marks a call through an interface', async () => {
     const map = await buildMap(findTarget(SAMPLE_APP), readFeatureFile(SAMPLE_APP));
     expect(map).toMatchObject({ repo: 'sample-app', language: 'typescript', entry: 'src/index.ts' });
     expect(renderTree(map.root)).toEqual([
@@ -23,7 +23,8 @@ describe('the TypeScript engine on tests/fixtures/sample-app', () => {
       '      createSink function src/store.ts:28',
       '        log function src/log.ts:3',
       '    Store.save method src/store.ts:17',
-      '      Sink.write method src/store.ts:4',
+      // `Sink` is an interface: the call has no code in the repo.
+      '      Sink.write method src/store.ts:4 (abstract)',
       '      log function src/log.ts:3 (repeat → log)',
       '    double function src/math.ts:5',
       '    countdown function src/math.ts:1',

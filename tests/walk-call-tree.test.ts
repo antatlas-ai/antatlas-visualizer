@@ -79,6 +79,27 @@ describe('walkCallTree', () => {
     ]);
   });
 
+  it('writes `isAbstract` into the node of a function without code', async () => {
+    const graph: CallGraph = {
+      root: { id: 'root', name: 'a.ts', kind: 'file', file: 'a.ts', line: 1 },
+      findCallees: async (caller) =>
+        caller.id === 'root'
+          ? [
+              { id: 'write', name: 'Sink.write', kind: 'method', file: 'a.ts', line: 2, isAbstract: true },
+              codeFunction('save'),
+            ]
+          : [],
+      close: () => {},
+    };
+    const tree = await walkCallTree(graph);
+    expect(renderTree(tree)).toEqual([
+      'a.ts file a.ts:1',
+      '  Sink.write method a.ts:2 (abstract)',
+      '  save function a.ts:1',
+    ]);
+    expect(tree.children[1]).not.toHaveProperty('isAbstract');
+  });
+
   it('keeps a function without branches: it is a leaf', async () => {
     const tree = await walkCallTree(fakeGraph({ root: ['leaf'] }));
     expect(renderTree(tree)).toEqual(['a.ts file a.ts:1', '  leaf function a.ts:1']);

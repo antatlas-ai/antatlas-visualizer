@@ -21,6 +21,11 @@ export interface CodeFunction {
   file: string;
   /** 1-based. */
   line: number;
+  /**
+   * True when the function has no code: a member of an interface or an abstract method. The code
+   * that runs is a function that the caller gives. `findCallees` gives no callees for it.
+   */
+  isAbstract?: boolean;
 }
 
 export interface CallGraph {

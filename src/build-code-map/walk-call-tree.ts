@@ -23,6 +23,7 @@ export async function walkCallTree(graph: CallGraph): Promise<TreeNode> {
     kind: codeFunction.kind,
     file: codeFunction.file,
     line: codeFunction.line,
+    ...(codeFunction.isAbstract ? { isAbstract: true } : {}),
     children: [],
   });
 

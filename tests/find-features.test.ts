@@ -15,8 +15,9 @@ const node = (name: string, extra: Partial<FeatureTreeNode> = {}): FeatureTreeNo
 });
 const file = (path: string, children: FeatureTreeNode[] = []): FeatureTreeNode =>
   node(path, { kind: 'file', file: path, children });
-const method = (name: string, path: string, children: FeatureTreeNode[] = []): FeatureTreeNode =>
-  node(name, { kind: 'method', file: path, children });
+/** `isAbstract`: a call through an interface, without code. */
+const method = (name: string, path: string, children: FeatureTreeNode[] = [], isAbstract = false): FeatureTreeNode =>
+  node(name, { kind: 'method', file: path, children, ...(isAbstract ? { isAbstract } : {}) });
 
 /**
  * Puts the features that `findFeatures` gives into the test nodes (the field `feature` of a test
@@ -175,6 +176,35 @@ describe('the features of a tree', () => {
     const before = JSON.stringify(root);
     expect(findFeatures(root).size).toBeGreaterThan(0);
     expect(JSON.stringify(root)).toBe(before);
+  });
+
+  it('does not make an action of a call through an interface', () => {
+    const root = file('routes/index.js', [
+      file('routes/userRouter.js'),
+      file('routes/reportRouter.js'),
+      file('routes/namerRouter.js', [
+        method('CommandOutput.info', 'commands/output.js', [], true),
+        method('CommandOutput.error', 'commands/output.js', [], true),
+        method('NamerController.readFile', 'controllers/namerController.js'),
+        method('NamerController.writeFile', 'controllers/namerController.js'),
+      ]),
+    ]);
+    markFeatures(root);
+    expect(listFeatureNames(root).filter((line) => line.startsWith('namer'))).toEqual([
+      'namer ← routes/namerRouter.js (guessed)',
+      'namer › readFile ← NamerController.readFile (guessed)',
+      'namer › writeFile ← NamerController.writeFile (guessed)',
+    ]);
+  });
+
+  it('does not make a feature of a call through an interface', () => {
+    const root = file('index.js', [
+      method('Language.isSourceFile', 'languages/typescript.js', [], true),
+      method('Language.findEntryFile', 'languages/javascript.js', [], true),
+      method('Language.openCallGraph', 'languages/python.js', [], true),
+    ]);
+    markFeatures(root);
+    expect(listFeatureNames(root)).toEqual([]);
   });
 
   it('finds no feature in a tree without a dispatch node', () => {

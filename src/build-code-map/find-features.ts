@@ -211,12 +211,13 @@ function addFeatureParts(node: TreeNode, tree: TreeIndex, featureByNodeId: Map<s
  * The groups of children that share the first word or the last word of the name, with their names.
  * A child can be in two groups (by its first word and by its last word): it goes to the larger
  * group. A group that has too few children after that is not a group. A marked node is not in a
- * group: another node expands it.
+ * group: another node expands it. A node without code (`isAbstract`: a call through an interface)
+ * is not in a group: the calls `output.info()` and `output.error()` are not two actions.
  */
 function findGuessedFeatures(children: readonly TreeNode[], rule: GroupRule): GuessedFeature[] {
   const groups = new Map<string, GroupMember[]>();
   for (const node of children) {
-    if (node.mark) continue;
+    if (node.mark || node.isAbstract) continue;
     const words = splitNameIntoWords(node);
     const first = words[0];
     const last = words.at(-1);

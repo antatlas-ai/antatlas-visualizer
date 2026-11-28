@@ -193,14 +193,18 @@ class TypeScriptCallGraph implements CallGraph {
     if (!file) return undefined;
     const start = (declaration.name ?? declaration).getStart(source);
     const id = `${file}#${start}`;
-    if (!this.bodyByFunctionId.has(id)) this.bodyByFunctionId.set(id, findFunctionBody(declaration));
-    return {
+    const body = findFunctionBody(declaration);
+    if (!this.bodyByFunctionId.has(id)) this.bodyByFunctionId.set(id, body);
+    const codeFunction: CodeFunction = {
       id,
       name: shape.name,
       kind: shape.kind,
       file,
       line: source.getLineAndCharacterOfPosition(start).line + 1,
     };
+    // An interface member, an abstract method or a `declare function`: the caller gives the code.
+    if (!body) codeFunction.isAbstract = true;
+    return codeFunction;
   }
 }
 

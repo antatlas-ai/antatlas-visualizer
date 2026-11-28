@@ -55,6 +55,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 
 > «давай S17, один блок на фичу»
 
+> «давай S18, убери ложные подфичи CommandOutput»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -75,6 +77,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S15b | Features: a separate layer of the map — the page and the namer read `features` | — | done |
 | S16 | Folders: one folder for each feature of the product | Claude proposes | done |
 | S17 | One box for each feature on the page | — | done |
+| S18 | No false features on the calls through an interface | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -603,6 +606,36 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   before S17. `cc_api` has no parts, so its page does not change. 5 new tests; 1 test now checks
   the reverse: a part has no name. Commit `stage(S17): One box for each feature on the page`.
 
+### S18 — No false features on the calls through an interface
+
+- Details — the owner said «go» for the card of Claude.
+  - The problem: a call through an interface has no code: it is a leaf. Below `runNamer`, the
+    calls `output.info()` and `output.error()` share the word `Command` (`CommandOutput.info`,
+    `CommandOutput.error`). The rule of the actions thus makes 2 false actions. Below
+    `findTarget`, `Language.isSourceFile` and `Language.findEntryFile` are 2 more.
+  - The adapter tells the engine that a function has no code: `CodeFunction.isAbstract` (a member
+    of an interface or an abstract method). The walk writes it into the node, and the map has the
+    optional field `isAbstract`. The nodes stay in the tree.
+  - A node with `isAbstract` is not in a group of features or of actions, as a marked node.
+  - `.antatlas/features.json` of this repo loses the 4 entries of these nodes: an entry of the
+    feature file always makes a feature.
+- Done when: the map of this repo has 11 features, and no feature on `CommandOutput.info`,
+  `CommandOutput.error`, `Language.isSourceFile` or `Language.findEntryFile`; these nodes stay in
+  the tree with `isAbstract: true`; `/api/map` of `cc_api` gives the same JSON as before S18;
+  `scripts/gate.sh` passes.
+- Result: the TypeScript adapter gives `isAbstract: true` to a function without a body, and the
+  walk writes it into the node. A node with `isAbstract` is not in a group of features or of
+  actions (`src/build-code-map/find-features.ts`). On this repo, 10 nodes have `isAbstract`, also
+  the members with a function type (`RouteDependencies.loadMap`). The map has 11 features, not 15:
+  `CommandOutput.info`, `CommandOutput.error`, `Language.isSourceFile` and
+  `Language.findEntryFile` stay in the tree without a feature. The 4 entries of these nodes are
+  gone from `.antatlas/features.json` (on the disk: git ignores `.antatlas/`). Before S18, the
+  owner asked to make the feature file again: the namer gave 15 new names and descriptions in
+  19 s. `antatlas-viz name --repo .` now has nothing to do. `/api/map` of `cc_api` gives the same
+  46 201 bytes as before S18. `renderTree` of the tests shows `(abstract)`. 3 new tests; 1 test
+  checks `Sink.write` of `sample-app`. Commit `stage(S18): No false features on the calls through
+  an interface`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -778,6 +811,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S17** — the page moves the parts of a feature below the box of the feature; `/api/map` keeps
   the parts as siblings — the parent calls a part, thus the tree of the map stays true to the code,
   and only the view shows one box for each feature.
+- **S18** — a node of a function without code has `isAbstract: true` in the map, and it is not a
+  feature or an action — the calls through an interface share the name of the interface
+  (`CommandOutput.info`, `CommandOutput.error`), thus the rule of the names made false features.
+  The adapter gives the flag, thus the search for the features still does not depend on the
+  language. The node stays in the tree: the caller calls it.
 
 ## Later
 

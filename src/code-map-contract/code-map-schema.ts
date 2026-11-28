@@ -25,6 +25,11 @@ export const TreeNodeSchema = z.object({
   file: z.string().min(1),
   /** 1-based. */
   line: z.number().int().min(1),
+  /**
+   * `true` — the function has no code: a member of an interface or an abstract method. The caller
+   * gives the code that runs. The node has no children, and it is not a feature.
+   */
+  isAbstract: z.boolean().optional(),
   mark: TreeNodeMarkSchema.optional(),
   ref: z.string().min(1).optional(),
   get children() {
@@ -41,6 +46,7 @@ export interface TreeNode {
   kind: TreeNodeKind;
   file: string;
   line: number;
+  isAbstract?: boolean | undefined;
   mark?: TreeNodeMark | undefined;
   ref?: string | undefined;
   children: TreeNode[];
