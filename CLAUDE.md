@@ -110,6 +110,12 @@ feature imports only the `index.ts` of a feature.
   `namedFeature`. The text (comments, test titles, messages) can say "an entry of the feature
   file". The fields of `/api/map` and `.antatlas/features.json` do not change with a rename: they
   are the data of the users.
+- File names tell what the module does. A file with logic has the verb name of its main function
+  (`find-long-sentences.ts` → `findLongSentences`). A contract or a schema has a noun name with
+  its role (`code-map-schema.ts`, `language-model.ts`). An adapter has the name of the technology
+  and of its contract (`claude-code-language-model.ts`). A React component has its own name
+  (`MapView.tsx`). The usual entrances keep their names: `index.ts`, `main.tsx`, `App.tsx`. A test
+  file has the name of the module that it tests (`tests/layout-tree.test.ts`).
 - Design: SOLID at solo scale — one responsibility for each module; external services, the clock
   and random values behind small interfaces; no abstraction without a second case or a test need.
 
