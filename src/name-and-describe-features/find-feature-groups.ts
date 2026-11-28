@@ -1,4 +1,4 @@
-import type { CodeMap, Feature, TreeNode } from '../code-map-contract/code-map.ts';
+import type { CodeMap, Feature, TreeNode } from '../code-map-contract/code-map-schema.ts';
 
 // A group is a feature at the top (no feature above it) with all of the features in its branch,
 // for example `user` with `login` and `logout`. The model names one group in one request, so the

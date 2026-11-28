@@ -1,9 +1,9 @@
 import { basename, extname, isAbsolute, join, relative } from 'node:path';
 import { InternalSymbolName, type Node, type SourceFile, SyntaxKind } from 'typescript/unstable/ast';
 import { API, type Project, SymbolFlags, type Symbol as TsSymbol } from 'typescript/unstable/sync';
-import { toRepoPath } from '../../../../analysed-repo/repo-path.ts';
+import { toRepoPath } from '../../../../analysed-repo/repo-files.ts';
 import type { CallGraph, CodeFunction } from '../../language.ts';
-import { isCodeFile } from './entry-file.ts';
+import { isCodeFile } from './find-entry-file.ts';
 
 // The call graph of a TypeScript or JavaScript repo, from the checker of TypeScript 7
 // (`typescript/unstable/sync`). The checker finds the true declaration behind each call, also across

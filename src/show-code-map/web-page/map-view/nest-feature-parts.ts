@@ -1,4 +1,4 @@
-import type { Feature, TreeNode } from '../../../code-map-contract/code-map.ts';
+import type { Feature, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
 
 // The page draws one box for each feature. In the map, a feature on the load of a module has parts:
 // the calls of the parent into that module, for example `runNamer` next to the load of

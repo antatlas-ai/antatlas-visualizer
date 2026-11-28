@@ -2,7 +2,7 @@
 // The walk of the tree, the map schema and the page know only this contract.
 // To add a language, write a new adapter in `languages/<language>/` and add it to `languages/index.ts`.
 
-import type { TreeNodeKind } from '../../code-map-contract/code-map.ts';
+import type { TreeNodeKind } from '../../code-map-contract/code-map-schema.ts';
 
 /** A function of the repo, or the top-level code of a file. The shape does not depend on the language. */
 export interface CodeFunction {

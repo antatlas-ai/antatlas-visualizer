@@ -1,4 +1,4 @@
-import type { Feature, TreeNode } from '../code-map-contract/code-map.ts';
+import type { Feature, TreeNode } from '../code-map-contract/code-map-schema.ts';
 import { findFeatureBranch, indexNodes, listFeatureModules } from '../code-map-contract/find-feature-branch.ts';
 import type { NodeFeature } from './find-features.ts';
 

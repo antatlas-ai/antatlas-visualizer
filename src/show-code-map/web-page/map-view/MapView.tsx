@@ -11,7 +11,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import type { FeatureBranch } from '../../../code-map-contract/find-feature-branch.ts';
-import { type MapNodeData, MIN_READABLE_ZOOM } from './layout.ts';
+import { type MapNodeData, MIN_READABLE_ZOOM } from './layout-tree.ts';
 
 /** A request to move the view to nodes after the next layout. Each request has a new `key`. */
 export interface FitRequest {

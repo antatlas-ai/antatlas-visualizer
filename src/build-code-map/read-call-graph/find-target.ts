@@ -1,5 +1,5 @@
 import { isAbsolute, relative, resolve } from 'node:path';
-import { isFileInRepo, toRepoPath } from '../../analysed-repo/repo-path.ts';
+import { isFileInRepo, toRepoPath } from '../../analysed-repo/repo-files.ts';
 import type { Language } from './language.ts';
 import { LANGUAGES } from './languages/index.ts';
 

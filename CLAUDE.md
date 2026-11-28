@@ -32,7 +32,7 @@ feature imports only the `index.ts` of a feature.
     `language.ts` (the contract of a language: `Language`, `CallGraph`, `CodeFunction`),
     `find-target.ts` (selects the language and the entry file), `languages/index.ts` (the list of
     languages), `languages/typescript/` (the adapter on the checker of `typescript/unstable/sync`;
-    it reads TypeScript and JavaScript: `call-graph.ts`, `entry-file.ts`). The languages now:
+    it reads TypeScript and JavaScript: `open-call-graph.ts`, `find-entry-file.ts`). The languages now:
     `typescript`, `javascript`.
   - `walk-call-tree.ts` — the tree of the calls from the entry point down to the deepest function.
     It does not depend on the language.
@@ -42,24 +42,25 @@ feature imports only the `index.ts` of a feature.
     through the parts.
 - `src/name-and-describe-features/` — ◆ gives correct names to the guessed features, and a
   description to each feature without one, with a language model. `index.ts` (the `name` command:
-  `runNamer`), `llm.ts` (the small `Llm` interface; tests use a fake), `claude-code.ts` (the adapter
-  on `claude -p`: the login of Claude Code, no API key), `feature-groups.ts` (a feature at the top
-  with the features of its branch, the outline of its calls and relations, its files),
+  `runNamer`), `language-model.ts` (the small `LanguageModel` interface; tests use a fake),
+  `claude-code-language-model.ts` (the adapter on `claude -p`: the login of Claude Code, no API
+  key), `find-feature-groups.ts` (a feature at the top with the features of its branch, the
+  outline of its calls and relations, its files),
   `name-features.ts` (one request for each group, 4 at a time; the entries of the feature file),
-  `description-check.ts` (finds a sentence of more than 25 words: the descriptions are in
+  `find-long-sentences.ts` (finds a sentence of more than 25 words: the descriptions are in
   ASD-STE100). A name or a description that is in the feature file stays.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, reads the feature file and builds the map for each request).
-  - `http-server/` — Hono: `app.ts` (routes: `GET /api/map`, the static page), `host-guard.ts`
+  - `http-server/` — Hono: `create-routes.ts` (routes: `GET /api/map`, the static page), `host-guard.ts`
     (refuses a Host that is not local).
   - `web-page/` — React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes the
-    layout. `map-view/`: `layout.ts`, `fetch-map.ts` (`GET /api/map`), `feature-list.ts` (the
+    layout. `map-view/`: `layout-tree.ts`, `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
     feature list and its search), `nest-feature-parts.ts` (one box for each feature: the page
-    moves the parts of a feature below its box; the map does not change), `collapse.ts` (the
+    moves the parts of a feature below its box; the map does not change), `collapse-branches.ts` (the
     visible tree when the user collapses branches), `MapView.tsx`, `FeatureSearch.tsx` (the search field with the dropdown list),
     `FeaturePanel.tsx` (the name, the description and the modules of the selected feature).
 - `src/code-map-contract/` — shared: the shape of the map and the rules to read it. The server, the
-  page and the AI agent read it. `code-map.ts`: the `zod` schema: a nested tree, and next to it the
+  page and the AI agent read it. `code-map-schema.ts`: the `zod` schema: a nested tree, and next to it the
   list `features` (S15). A feature has `nodes` (the feature node, then its parts: the calls of the
   parent into the module that the feature node loads), `parent` (the nearest feature above, also
   through the parts) and `modules`. A node of the tree has no feature. `find-feature-branch.ts`
@@ -68,13 +69,13 @@ feature imports only the `index.ts` of a feature.
   page highlights the branch with it, and the build of the map counts the `modules`. No `node:`
   modules: the page uses this folder.
 - `src/analysed-repo/` — shared: the files of the analysed repo and its feature file.
-  `repo-path.ts` is the only code that reads and writes the files of the repo (`isFileInRepo`,
+  `repo-files.ts` is the only code that reads and writes the files of the repo (`isFileInRepo`,
   `readRepoFile`, `writeRepoFile`: only a regular file that is really inside the repo; a write
   replaces the file in one step). The feature file `.antatlas/features.json` (what a person, an AI
   agent or the namer tells about the code, and its anchor): `feature-file-schema.ts` (the `zod`
-  contract), `named-feature-node.ts` (`findNamedFeatureNode`: the node of an entry of the feature
+  contract), `find-named-feature-node.ts` (`findNamedFeatureNode`: the node of an entry of the feature
   file, by `file`, `function` and `line`), `feature-file.ts` (reads and writes it through
-  `repo-path.ts`).
+  `repo-files.ts`).
 - `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` (TypeScript),
   `tests/fixtures/sample-js/` (CommonJS, an Express shape) and `tests/fixtures/ts-cases/` (edge cases:
   classes, string keys, imports of types only) are small repos for the engine tests; the root
@@ -90,11 +91,11 @@ feature imports only the `index.ts` of a feature.
   only erasable TypeScript syntax (no `enum`, no parameter properties) and import relative files
   with the `.ts` extension.
 - The server binds 127.0.0.1 only, and every route goes through the Host guard.
-- Validate every boundary with a `zod` schema: the map in `src/code-map-contract/code-map.ts`, the feature file
+- Validate every boundary with a `zod` schema: the map in `src/code-map-contract/code-map-schema.ts`, the feature file
   in `src/analysed-repo/feature-file-schema.ts`.
 - To add a language: write an adapter in `src/build-code-map/read-call-graph/languages/<language>/`
   that implements `Language`, and add it to `src/build-code-map/read-call-graph/languages/index.ts`.
-  The adapter imports only `read-call-graph/language.ts` and `src/analysed-repo/repo-path.ts`. Do
+  The adapter imports only `read-call-graph/language.ts` and `src/analysed-repo/repo-files.ts`. Do
   not change the walk, the schema or the page for it.
 - Module boundaries: `tests/architecture.test.ts` holds the import rules of each folder of `src/`
   and of the steps inside `build-code-map/` (`docs/PLAN.md` → S11, S14, S16). A new folder of

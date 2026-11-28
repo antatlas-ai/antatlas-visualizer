@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { type CodeMap, CodeMapSchema } from '../src/code-map-contract/code-map.ts';
-import { createApp } from '../src/show-code-map/http-server/app.ts';
+import { type CodeMap, CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
+import { createRoutes } from '../src/show-code-map/http-server/create-routes.ts';
 import { parseHostName } from '../src/show-code-map/http-server/host-guard.ts';
 
 const MAP: CodeMap = {
@@ -14,14 +14,14 @@ const LOCAL = { headers: { host: '127.0.0.1:4747' } };
 
 describe('GET /api/map', () => {
   it('gives the map of the engine', async () => {
-    const response = await createApp({ loadMap: () => MAP }).request('/api/map', LOCAL);
+    const response = await createRoutes({ loadMap: () => MAP }).request('/api/map', LOCAL);
     expect(response.status).toBe(200);
     expect(CodeMapSchema.parse(await response.json())).toEqual(MAP);
   });
 
   it('gives the message of an engine error as JSON', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const app = createApp({
+    const app = createRoutes({
       loadMap: () => {
         throw new Error('TypeScript cannot open the entry file: index.ts');
       },
@@ -32,7 +32,7 @@ describe('GET /api/map', () => {
   });
 
   it('refuses a host that is not local', async () => {
-    const response = await createApp({ loadMap: () => MAP }).request('/api/map', {
+    const response = await createRoutes({ loadMap: () => MAP }).request('/api/map', {
       headers: { host: 'evil.example:4747' },
     });
     expect(response.status).toBe(403);

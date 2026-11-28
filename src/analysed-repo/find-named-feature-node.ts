@@ -1,4 +1,4 @@
-import type { TreeNode } from '../code-map-contract/code-map.ts';
+import type { TreeNode } from '../code-map-contract/code-map-schema.ts';
 import type { NamedFeature } from './feature-file-schema.ts';
 
 /**

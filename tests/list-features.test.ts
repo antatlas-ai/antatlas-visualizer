@@ -4,7 +4,7 @@ import {
   filterFeatures,
   formatFeaturePath,
   listFeatures,
-} from '../src/show-code-map/web-page/map-view/feature-list.ts';
+} from '../src/show-code-map/web-page/map-view/list-features.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 const node = (id: string, extra: Partial<FeatureTreeNode> = {}): FeatureTreeNode => ({

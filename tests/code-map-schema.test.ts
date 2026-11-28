@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CodeMapSchema, type Feature, type TreeNode } from '../src/code-map-contract/code-map.ts';
+import { CodeMapSchema, type Feature, type TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 
 const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
   id,

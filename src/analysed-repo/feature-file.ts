@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { FEATURE_FILE_PATH, FeatureFileSchema, type NamedFeature } from './feature-file-schema.ts';
-import { isFileInRepo, readRepoFile, writeRepoFile } from './repo-path.ts';
+import { isFileInRepo, readRepoFile, writeRepoFile } from './repo-files.ts';
 
 /**
  * The named features of a repo. A repo without the feature file has none.

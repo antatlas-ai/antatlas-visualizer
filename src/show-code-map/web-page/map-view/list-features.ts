@@ -1,4 +1,4 @@
-import type { Feature, TreeNode } from '../../../code-map-contract/code-map.ts';
+import type { Feature, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
 
 /** One line of the feature list: a feature of the map and the text that the page shows for it. */
 export interface FeatureListItem extends Feature {

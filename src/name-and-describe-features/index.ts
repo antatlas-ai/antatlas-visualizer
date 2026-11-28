@@ -1,11 +1,11 @@
 import { join } from 'node:path';
 import { readFeatureFile, updateFeatureFile } from '../analysed-repo/feature-file.ts';
 import { FEATURE_FILE_PATH } from '../analysed-repo/feature-file-schema.ts';
-import { readRepoFile } from '../analysed-repo/repo-path.ts';
+import { readRepoFile } from '../analysed-repo/repo-files.ts';
 import { buildMap, type Target } from '../build-code-map/index.ts';
-import { ClaudeCodeLlm } from './claude-code.ts';
-import { findLongSentences, MAX_SENTENCE_WORDS } from './description-check.ts';
-import type { Llm } from './llm.ts';
+import { ClaudeCodeLanguageModel } from './claude-code-language-model.ts';
+import { findLongSentences, MAX_SENTENCE_WORDS } from './find-long-sentences.ts';
+import type { LanguageModel } from './language-model.ts';
 import { addTextsToNamedFeatures, findGroupsToName, type GroupResult, nameFeatures } from './name-features.ts';
 
 /** The output of the command: the progress and the result go to stderr and stdout. */
@@ -19,7 +19,11 @@ export interface CommandOutput {
  * feature that has none. Writes them into the feature file of the repo. Returns the exit code: 1
  * when a request failed.
  */
-export async function runNamer(target: Target, output: CommandOutput, llm: Llm = new ClaudeCodeLlm()): Promise<number> {
+export async function runNamer(
+  target: Target,
+  output: CommandOutput,
+  languageModel: LanguageModel = new ClaudeCodeLanguageModel(),
+): Promise<number> {
   const map = await buildMap(target, readFeatureFile(target.repoPath));
   // A file that cannot be read (for example, no permission) gives `undefined`: the request goes without it.
   const readFile = (file: string): string | undefined => readRepoFile(target.repoPath, file);
@@ -29,10 +33,10 @@ export async function runNamer(target: Target, output: CommandOutput, llm: Llm =
     return 0;
   }
   output.error(
-    `antatlas-viz: describes ${groupCount} groups of features of ${map.repo} with ${llm.modelName} — about a minute`,
+    `antatlas-viz: describes ${groupCount} groups of features of ${map.repo} with ${languageModel.modelName} — about a minute`,
   );
   const results = await nameFeatures(map, {
-    llm,
+    languageModel,
     readFile,
     onGroupDone: (result) => output.error(formatGroupProgress(result)),
   });

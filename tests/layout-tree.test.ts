@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutTree } from '../src/show-code-map/web-page/map-view/layout.ts';
+import { layoutTree } from '../src/show-code-map/web-page/map-view/layout-tree.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 const node = (id: string, extra: Partial<FeatureTreeNode> = {}): FeatureTreeNode => ({

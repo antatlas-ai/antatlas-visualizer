@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import type { NamedFeature } from '../src/analysed-repo/feature-file-schema.ts';
 import { findFeatures, type NodeFeature } from '../src/build-code-map/find-features.ts';
-import type { CodeMap, Feature, TreeNode } from '../src/code-map-contract/code-map.ts';
-import { findLongSentences } from '../src/name-and-describe-features/description-check.ts';
+import type { CodeMap, Feature, TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 import {
   findFeatureGroups,
   findFeaturePaths,
   formatGroupOutline,
-} from '../src/name-and-describe-features/feature-groups.ts';
-import type { Llm, LlmRequest } from '../src/name-and-describe-features/llm.ts';
+} from '../src/name-and-describe-features/find-feature-groups.ts';
+import { findLongSentences } from '../src/name-and-describe-features/find-long-sentences.ts';
+import type { LanguageModel, LanguageModelRequest } from '../src/name-and-describe-features/language-model.ts';
 import {
   addTextsToNamedFeatures,
   type FeatureText,
@@ -82,7 +82,7 @@ function sampleMap(): { map: CodeMap & { root: FeatureTreeNode }; nodes: Record<
 }
 
 /** The fields that the schema of a request needs for each id. */
-function listRequestedFields(request: LlmRequest<unknown> | undefined): Record<string, string[]> {
+function listRequestedFields(request: LanguageModelRequest<unknown> | undefined): Record<string, string[]> {
   const shape = request ? (request.schema as unknown as z.ZodObject).shape : {};
   return Object.fromEntries(
     Object.entries(shape).map(([id, schema]) => [id, Object.keys((schema as z.ZodObject).shape)]),
@@ -93,15 +93,15 @@ function listRequestedFields(request: LlmRequest<unknown> | undefined): Record<s
  * A fake model: it records the requests. It names each id `Name of <id>` and describes it
  * `Description of <id>`. As the real adapter, it gives the answer through the schema of the request.
  */
-class FakeLlm implements Llm {
+class FakeLanguageModel implements LanguageModel {
   readonly modelName = 'fake';
-  readonly requests: LlmRequest<unknown>[] = [];
+  readonly requests: LanguageModelRequest<unknown>[] = [];
   fail: (prompt: string) => boolean = () => false;
 
-  async ask<T>(request: LlmRequest<T>): Promise<T> {
-    this.requests.push(request as LlmRequest<unknown>);
+  async ask<T>(request: LanguageModelRequest<T>): Promise<T> {
+    this.requests.push(request as LanguageModelRequest<unknown>);
     if (this.fail(request.prompt)) throw new Error('the model is busy');
-    const answer = Object.entries(listRequestedFields(request as LlmRequest<unknown>)).map(([id, fields]) => [
+    const answer = Object.entries(listRequestedFields(request as LanguageModelRequest<unknown>)).map(([id, fields]) => [
       id,
       Object.fromEntries(fields.map((field) => [field, ` ${field === 'name' ? 'Name' : 'Description'} of ${id} `])),
     ]);
@@ -264,9 +264,9 @@ describe('the groups of a feature with parts', () => {
 describe('the namer', () => {
   it('asks one request for each group with a feature without a description', async () => {
     const { map, nodes } = sampleMap();
-    const llm = new FakeLlm();
-    const results = await nameFeatures(map, { llm, readFile: readCode });
-    expect(llm.requests.map(listRequestedFields)).toEqual([
+    const languageModel = new FakeLanguageModel();
+    const results = await nameFeatures(map, { languageModel, readFile: readCode });
+    expect(languageModel.requests.map(listRequestedFields)).toEqual([
       {
         [nodes.user?.id ?? '']: ['name', 'description'],
         [nodes.login?.id ?? '']: ['name', 'description'],
@@ -291,9 +291,9 @@ describe('the namer', () => {
 
   it('tells the model which ids get a name and which ids keep the name of a person', async () => {
     const { map, nodes } = sampleMap();
-    const llm = new FakeLlm();
-    await nameFeatures(map, { llm, readFile: readCode });
-    const [user, chat, like] = llm.requests.map((request) => request.prompt);
+    const languageModel = new FakeLanguageModel();
+    await nameFeatures(map, { languageModel, readFile: readCode });
+    const [user, chat, like] = languageModel.requests.map((request) => request.prompt);
     expect(user).toContain(
       `Give a name and a description to each of these ids: ${nodes.user?.id}, ${nodes.login?.id}, ${nodes.logout?.id}.`,
     );
@@ -309,9 +309,9 @@ describe('the namer', () => {
 
   it('gives the model the product, the group, the relations and the code of the files of the group', async () => {
     const { map } = sampleMap();
-    const llm = new FakeLlm();
-    await nameFeatures(map, { llm, readFile: readCode });
-    const prompt = llm.requests[0]?.prompt ?? '';
+    const languageModel = new FakeLanguageModel();
+    await nameFeatures(map, { languageModel, readFile: readCode });
+    const prompt = languageModel.requests[0]?.prompt ?? '';
     expect(prompt).toContain('The product: the repository `app` (javascript). The entry point is `index.js`.');
     expect(prompt).toContain(
       'The features at the top of the product: user (guessed name), Chats, like (guessed name).',
@@ -325,9 +325,9 @@ describe('the namer', () => {
     // A bug: the requests run at the same time, thus the model sees only the guessed names of the
     // other features. A description of `antatlas-visualizer` told «It uses Engine/build-map».
     const { map } = sampleMap();
-    const llm = new FakeLlm();
-    await nameFeatures(map, { llm, readFile: readCode });
-    const [user] = llm.requests;
+    const languageModel = new FakeLanguageModel();
+    await nameFeatures(map, { languageModel, readFile: readCode });
+    const [user] = languageModel.requests;
     expect(user?.prompt).toContain(
       'The features at the top of the product: user (guessed name), Chats, like (guessed name).',
     );
@@ -338,9 +338,9 @@ describe('the namer', () => {
 
   it('tells the model to write each description in ASD-STE100 and does not change the rules for a name', async () => {
     const { map } = sampleMap();
-    const llm = new FakeLlm();
-    await nameFeatures(map, { llm, readFile: readCode });
-    for (const { system } of llm.requests) {
+    const languageModel = new FakeLanguageModel();
+    await nameFeatures(map, { languageModel, readFile: readCode });
+    for (const { system } of languageModel.requests) {
       expect(system).toContain('Write each description in ASD-STE100 Simplified Technical English');
       expect(system).toContain('A sentence has 25 words or fewer.');
       expect(system).toContain('Each sentence has a subject');
@@ -351,9 +351,9 @@ describe('the namer', () => {
 
   it('needs each field for each asked id: the schema refuses an answer without one', async () => {
     const { map, nodes } = sampleMap();
-    const llm = new FakeLlm();
-    await nameFeatures(map, { llm, readFile: readCode });
-    const schema = llm.requests[0]?.schema;
+    const languageModel = new FakeLanguageModel();
+    await nameFeatures(map, { languageModel, readFile: readCode });
+    const schema = languageModel.requests[0]?.schema;
     const text = (name: string) => ({ name, description: `${name}.` });
     const answer = { [nodes.user?.id ?? '']: text('User accounts'), [nodes.login?.id ?? '']: text('Log in') };
     expect(schema?.safeParse(answer).success).toBe(false);
@@ -363,9 +363,9 @@ describe('the namer', () => {
 
   it('refuses a name or a description of spaces only', async () => {
     const { map, nodes } = sampleMap();
-    const llm = new FakeLlm();
-    await nameFeatures(map, { llm, readFile: readCode });
-    const schema = llm.requests[0]?.schema;
+    const languageModel = new FakeLanguageModel();
+    await nameFeatures(map, { languageModel, readFile: readCode });
+    const schema = languageModel.requests[0]?.schema;
     const answer = (logout: object) => ({
       [nodes.user?.id ?? '']: { name: 'User accounts', description: 'Keeps the accounts.' },
       [nodes.login?.id ?? '']: { name: 'Log in', description: 'Checks the password.' },
@@ -377,9 +377,9 @@ describe('the namer', () => {
 
   it('keeps the texts of the other groups when one request fails', async () => {
     const { map } = sampleMap();
-    const llm = new FakeLlm();
-    llm.fail = (prompt) => prompt.includes('The group: user (guessed name).');
-    const results = await nameFeatures(map, { llm, readFile: readCode });
+    const languageModel = new FakeLanguageModel();
+    languageModel.fail = (prompt) => prompt.includes('The group: user (guessed name).');
+    const results = await nameFeatures(map, { languageModel, readFile: readCode });
     expect(results.map((result) => [result.group.top.name, result.error, result.texts.length])).toEqual([
       ['routes/userRouter.js', 'the model is busy', 0],
       ['routes/chatRouter.js', undefined, 1],
@@ -389,12 +389,14 @@ describe('the namer', () => {
 
   it('omits the files after the limit of the code and tells which ones', async () => {
     const { map } = sampleMap();
-    const llm = new FakeLlm();
+    const languageModel = new FakeLanguageModel();
     const readFile = (file: string) => (file === 'services/user.js' ? 'x'.repeat(MAX_CODE_CHARACTERS) : readCode(file));
-    const [user] = await nameFeatures(map, { llm, readFile });
+    const [user] = await nameFeatures(map, { languageModel, readFile });
     expect(user?.omitted).toEqual(['services/user.js']);
-    expect(llm.requests[0]?.prompt).toContain('These files of the group are too large to show: services/user.js.');
-    expect(llm.requests[0]?.prompt).toContain('=== utils.js ===');
+    expect(languageModel.requests[0]?.prompt).toContain(
+      'These files of the group are too large to show: services/user.js.',
+    );
+    expect(languageModel.requests[0]?.prompt).toContain('=== utils.js ===');
   });
 
   it('asks nothing when each feature has a name and a description from the feature file', async () => {
@@ -403,9 +405,9 @@ describe('the namer', () => {
       if (feature?.feature) feature.feature = { name: feature.feature.name, source: 'file', description: 'Done.' };
     }
     map.features = collectTestFeatures(map.root);
-    const llm = new FakeLlm();
-    expect(await nameFeatures(map, { llm, readFile: readCode })).toEqual([]);
-    expect(llm.requests).toEqual([]);
+    const languageModel = new FakeLanguageModel();
+    expect(await nameFeatures(map, { languageModel, readFile: readCode })).toEqual([]);
+    expect(languageModel.requests).toEqual([]);
   });
 });
 
@@ -510,7 +512,7 @@ describe('the entries of the feature file', () => {
 
   it('gives entries that give the new names and the descriptions to a new tree', async () => {
     const { map, nodes } = sampleMap();
-    const results = await nameFeatures(map, { llm: new FakeLlm(), readFile: readCode });
+    const results = await nameFeatures(map, { languageModel: new FakeLanguageModel(), readFile: readCode });
     const entries = addTextsToNamedFeatures(
       map.root,
       FILE_ENTRIES,

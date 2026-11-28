@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readFeatureFile } from '../src/analysed-repo/feature-file.ts';
 import { buildMap, findTarget } from '../src/build-code-map/index.ts';
-import { CodeMapSchema, type TreeNode } from '../src/code-map-contract/code-map.ts';
+import { CodeMapSchema, type TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 
 // `cc_api` is a separate private repo (JavaScript, CommonJS, Express). It is not in this repo.
 // Set `CC_API_REPO` to its path. Without it, the test uses `~/dev/antatlas/cc_api`.

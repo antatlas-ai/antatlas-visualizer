@@ -1,4 +1,4 @@
-import type { TreeNode } from '../code-map-contract/code-map.ts';
+import type { TreeNode } from '../code-map-contract/code-map-schema.ts';
 import type { CallGraph, CodeFunction } from './read-call-graph/language.ts';
 
 // Builds the tree of the code workflow: from the root of the graph down to the deepest function.

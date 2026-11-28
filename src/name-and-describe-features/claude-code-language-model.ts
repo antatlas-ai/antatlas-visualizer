@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { z } from 'zod';
-import type { Llm, LlmRequest } from './llm.ts';
+import type { LanguageModel, LanguageModelRequest } from './language-model.ts';
 
 /** The result of a command: the exit code (`null` when a signal stopped it) and its output. */
 export interface CommandResult {
@@ -52,7 +52,7 @@ const ClaudeOutputSchema = z.object({
  * computer, thus it needs no API key. The request has no tools, no session on the disk and no
  * settings: the hooks and the plugins of the user do not change the prompt.
  */
-export class ClaudeCodeLlm implements Llm {
+export class ClaudeCodeLanguageModel implements LanguageModel {
   readonly modelName: string;
   readonly #runCommand: RunCommand;
 
@@ -61,7 +61,7 @@ export class ClaudeCodeLlm implements Llm {
     this.#runCommand = options.run ?? runCommand;
   }
 
-  async ask<T>({ system, prompt, schema }: LlmRequest<T>): Promise<T> {
+  async ask<T>({ system, prompt, schema }: LanguageModelRequest<T>): Promise<T> {
     const args = [
       '-p',
       '--model',

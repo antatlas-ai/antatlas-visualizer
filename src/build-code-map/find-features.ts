@@ -1,6 +1,6 @@
 import type { NamedFeature } from '../analysed-repo/feature-file-schema.ts';
-import { findNamedFeatureNode } from '../analysed-repo/named-feature-node.ts';
-import type { FeatureSource, TreeNode } from '../code-map-contract/code-map.ts';
+import { findNamedFeatureNode } from '../analysed-repo/find-named-feature-node.ts';
+import type { FeatureSource, TreeNode } from '../code-map-contract/code-map-schema.ts';
 
 // Finds the features in the tree. It uses only the `name` and the `file` of the nodes, thus it
 // works for each language.

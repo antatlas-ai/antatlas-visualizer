@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { serve } from '@hono/node-server';
 import { readFeatureFile } from '../analysed-repo/feature-file.ts';
 import { buildMap, type Target } from '../build-code-map/index.ts';
-import { createApp } from './http-server/app.ts';
+import { createRoutes } from './http-server/create-routes.ts';
 
 export interface ServerOptions {
   target: Target;
@@ -11,7 +11,7 @@ export interface ServerOptions {
 }
 
 export function startServer(options: ServerOptions): { url: string; close: () => void } {
-  const app = createApp({
+  const app = createRoutes({
     // Build the map again for each request: the page then shows the current code and names.
     loadMap: () => buildMap(options.target, readFeatureFile(options.target.repoPath)),
     webFolder: existsSync(options.webFolder) ? options.webFolder : undefined,

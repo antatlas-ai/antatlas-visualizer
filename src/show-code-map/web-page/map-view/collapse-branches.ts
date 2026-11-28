@@ -1,4 +1,4 @@
-import type { Feature, TreeNode } from '../../../code-map-contract/code-map.ts';
+import type { Feature, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
 
 /** The tree that the page shows, and the number of nodes below each collapsed node. */
 export interface VisibleTree {

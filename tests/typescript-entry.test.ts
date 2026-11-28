@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   findJavaScriptEntryFile,
   findTypeScriptEntryFile,
-} from '../src/build-code-map/read-call-graph/languages/typescript/entry-file.ts';
+} from '../src/build-code-map/read-call-graph/languages/typescript/find-entry-file.ts';
 
 const repos: string[] = [];
 

@@ -1,4 +1,4 @@
-import { isFileInRepo, readRepoFile, toRepoPath } from '../../../../analysed-repo/repo-path.ts';
+import { isFileInRepo, readRepoFile, toRepoPath } from '../../../../analysed-repo/repo-files.ts';
 
 // The TypeScript checker reads TypeScript and JavaScript. Each one is a separate language in the
 // list, so that a repo shows its true language.

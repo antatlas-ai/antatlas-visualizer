@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { readFeatureFile } from '../src/analysed-repo/feature-file.ts';
 import { buildMap, findTarget } from '../src/build-code-map/index.ts';
-import { CodeMapSchema } from '../src/code-map-contract/code-map.ts';
+import { CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
 import { renderTree } from './support/render-tree.ts';
 
 const SAMPLE_APP = fileURLToPath(new URL('./fixtures/sample-app', import.meta.url));
@@ -64,6 +64,6 @@ describe('the TypeScript engine on this repo', () => {
     const map = await buildMap(findTarget(THIS_REPO), readFeatureFile(THIS_REPO));
     expect(map.entry).toBe('bin/antatlas-viz.ts');
     const names = renderTree(map.root).map((line) => line.trim().split(' ')[0]);
-    expect(names).toEqual(expect.arrayContaining(['startServer', 'createApp', 'hostGuard', 'buildMap']));
+    expect(names).toEqual(expect.arrayContaining(['startServer', 'createRoutes', 'hostGuard', 'buildMap']));
   });
 });

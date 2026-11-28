@@ -1,6 +1,6 @@
 import { collectFeatures } from '../../src/build-code-map/collect-features.ts';
 import type { NodeFeature } from '../../src/build-code-map/find-features.ts';
-import type { Feature, TreeNode } from '../../src/code-map-contract/code-map.ts';
+import type { Feature, TreeNode } from '../../src/code-map-contract/code-map-schema.ts';
 
 // A test writes the feature of a node next to the node: then a small tree with its features fits
 // into a few lines. The map keeps the features in a list next to the tree (S15): the code under test

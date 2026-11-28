@@ -1,11 +1,11 @@
 import type { Language } from '../language.ts';
-import { openTypeScriptCallGraph } from './typescript/call-graph.ts';
 import {
   findJavaScriptEntryFile,
   findTypeScriptEntryFile,
   isJavaScriptFile,
   isTypeScriptFile,
-} from './typescript/entry-file.ts';
+} from './typescript/find-entry-file.ts';
+import { openTypeScriptCallGraph } from './typescript/open-call-graph.ts';
 
 // The languages that the engine can read. To add a language, add its adapter here.
 // The order counts: without `--entry`, the first language that finds an entry point wins.

@@ -1,4 +1,4 @@
-import { type FeatureListItem, formatFeaturePath } from './feature-list.ts';
+import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 
 interface Props {
   /** The selected feature. `feature.modules` are the modules that it touches (from the map). */

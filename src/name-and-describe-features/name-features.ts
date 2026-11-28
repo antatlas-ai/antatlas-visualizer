@@ -1,8 +1,7 @@
 import { z } from 'zod';
 import type { NamedFeature } from '../analysed-repo/feature-file-schema.ts';
-import { findNamedFeatureNode } from '../analysed-repo/named-feature-node.ts';
-import type { CodeMap, Feature, TreeNode } from '../code-map-contract/code-map.ts';
-import { MAX_SENTENCE_WORDS } from './description-check.ts';
+import { findNamedFeatureNode } from '../analysed-repo/find-named-feature-node.ts';
+import type { CodeMap, Feature, TreeNode } from '../code-map-contract/code-map-schema.ts';
 import {
   type FeatureGroup,
   type FeatureMap,
@@ -10,8 +9,9 @@ import {
   findFeaturePaths,
   formatGroupOutline,
   formatModelLabel,
-} from './feature-groups.ts';
-import type { Llm } from './llm.ts';
+} from './find-feature-groups.ts';
+import { MAX_SENTENCE_WORDS } from './find-long-sentences.ts';
+import type { LanguageModel } from './language-model.ts';
 
 // The namer gives a correct name and a description to each feature that the engine guessed. A
 // feature with a name from the feature file keeps its name: a person or an AI agent gave it. When
@@ -20,7 +20,7 @@ import type { Llm } from './llm.ts';
 // what a feature does.
 
 export interface NamerDependencies {
-  llm: Llm;
+  languageModel: LanguageModel;
   /** The text of a file of the repo (from the repo root); `undefined` when it cannot be read. */
   readFile: (file: string) => string | undefined;
   /** Called when the request of a group is complete: for the progress of a long run. */
@@ -179,7 +179,7 @@ async function nameGroup(
     code,
   ].join('\n');
   try {
-    const answer = (await dependencies.llm.ask({ system: SYSTEM_PROMPT, prompt, schema })) as Record<
+    const answer = (await dependencies.languageModel.ask({ system: SYSTEM_PROMPT, prompt, schema })) as Record<
       string,
       { name?: string; description: string }
     >;

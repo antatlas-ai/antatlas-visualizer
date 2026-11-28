@@ -1,4 +1,4 @@
-import type { TreeNode } from '../../src/code-map-contract/code-map.ts';
+import type { TreeNode } from '../../src/code-map-contract/code-map-schema.ts';
 
 /** The tree as indented lines: `name kind file:line`, and the mark with the name of its target. */
 export function renderTree(root: TreeNode): string[] {

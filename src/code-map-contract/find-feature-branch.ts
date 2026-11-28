@@ -1,4 +1,4 @@
-import type { Feature, TreeNode } from './code-map.ts';
+import type { Feature, TreeNode } from './code-map-schema.ts';
 
 // The branch of a feature: the path from the entry point, the feature node and its parts with the
 // nodes below them, the code that the feature also runs through a `repeat` node, and the modules

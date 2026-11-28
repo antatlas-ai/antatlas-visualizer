@@ -1,6 +1,6 @@
 import { basename } from 'node:path';
 import type { NamedFeature } from '../analysed-repo/feature-file-schema.ts';
-import { type CodeMap, CodeMapSchema } from '../code-map-contract/code-map.ts';
+import { type CodeMap, CodeMapSchema } from '../code-map-contract/code-map-schema.ts';
 import { collectFeatures } from './collect-features.ts';
 import { findFeatures } from './find-features.ts';
 import type { Target } from './read-call-graph/find-target.ts';

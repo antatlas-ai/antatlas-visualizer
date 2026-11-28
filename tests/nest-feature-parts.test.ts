@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { TreeNode } from '../src/code-map-contract/code-map.ts';
-import { buildVisibleTree, findBranchesBelowRoot } from '../src/show-code-map/web-page/map-view/collapse.ts';
-import { layoutTree } from '../src/show-code-map/web-page/map-view/layout.ts';
+import type { TreeNode } from '../src/code-map-contract/code-map-schema.ts';
+import { buildVisibleTree, findBranchesBelowRoot } from '../src/show-code-map/web-page/map-view/collapse-branches.ts';
+import { layoutTree } from '../src/show-code-map/web-page/map-view/layout-tree.ts';
 import { nestFeatureParts } from '../src/show-code-map/web-page/map-view/nest-feature-parts.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 

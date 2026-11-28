@@ -1,16 +1,16 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
-import type { CodeMap } from '../../code-map-contract/code-map.ts';
+import type { CodeMap } from '../../code-map-contract/code-map-schema.ts';
 import { hostGuard } from './host-guard.ts';
 
-export interface AppDependencies {
+export interface RouteDependencies {
   /** Gives the map of the repo: the core engine. */
   loadMap: () => CodeMap | Promise<CodeMap>;
   /** The built page (dist/web). Absent in dev, where Vite serves the page. */
   webFolder?: string;
 }
 
-export function createApp(dependencies: AppDependencies): Hono {
+export function createRoutes(dependencies: RouteDependencies): Hono {
   const app = new Hono();
   app.use('*', hostGuard);
   app.get('/api/map', async (context) => {

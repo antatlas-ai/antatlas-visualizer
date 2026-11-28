@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { TreeNode } from '../../code-map-contract/code-map.ts';
+import type { TreeNode } from '../../code-map-contract/code-map-schema.ts';
 import { findFeatureBranch, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import {
   buildVisibleTree,
@@ -8,12 +8,12 @@ import {
   findPathsTo,
   removeIds,
   toggleId,
-} from './map-view/collapse.ts';
+} from './map-view/collapse-branches.ts';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch } from './map-view/FeatureSearch.tsx';
-import { type FeatureListItem, listFeatures } from './map-view/feature-list.ts';
 import { fetchMap } from './map-view/fetch-map.ts';
-import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout.ts';
+import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout-tree.ts';
+import { type FeatureListItem, listFeatures } from './map-view/list-features.ts';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { nestFeatureParts } from './map-view/nest-feature-parts.ts';
 

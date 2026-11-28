@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { readFeatureFile } from '../src/analysed-repo/feature-file.ts';
 import { buildMap, findTarget } from '../src/build-code-map/index.ts';
-import { CodeMapSchema } from '../src/code-map-contract/code-map.ts';
+import { CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
 import { renderTree } from './support/render-tree.ts';
 
 const SAMPLE_JS = fileURLToPath(new URL('./fixtures/sample-js', import.meta.url));

@@ -21,7 +21,7 @@ const BUILD_CODE_MAP_ENTRANCE = 'src/build-code-map/index.ts';
 /** The contract of a language: the walk and the adapters know only this file of the call graph. */
 const LANGUAGE_CONTRACT = 'src/build-code-map/read-call-graph/language.ts';
 const FEATURE_FILE_SCHEMA = 'src/analysed-repo/feature-file-schema.ts';
-const NAMED_FEATURE_NODE = 'src/analysed-repo/named-feature-node.ts';
+const NAMED_FEATURE_NODE = 'src/analysed-repo/find-named-feature-node.ts';
 
 // One folder for each feature of the product, and two shared folders (S16). The steps of a feature
 // are modules of their own: their rules keep the map independent of the language.
@@ -62,7 +62,7 @@ const ADAPTER_FOLDER = 'src/build-code-map/read-call-graph/languages/';
 
 /** The modules inside a folder of `src/`, by the start of the path of their files. The first match wins. */
 const INNER_MODULES: readonly (readonly [path: string, rule: string])[] = [
-  ['src/analysed-repo/repo-path.ts', 'repo-files'],
+  ['src/analysed-repo/repo-files.ts', 'repo-files'],
   ['src/build-code-map/read-call-graph/', 'read-call-graph'],
   ['src/build-code-map/walk-call-tree.ts', 'walk-call-tree'],
   ['src/build-code-map/find-features.ts', 'find-features'],
@@ -148,25 +148,25 @@ describe('the module boundaries of src/', () => {
     ['src/name-and-describe-features/index.ts', '../show-code-map/index.ts'],
     ['src/show-code-map/index.ts', '../build-code-map/walk-call-tree.ts'],
     ['src/show-code-map/index.ts', '../name-and-describe-features/index.ts'],
-    ['src/show-code-map/web-page/App.tsx', '../../analysed-repo/repo-path.ts'],
+    ['src/show-code-map/web-page/App.tsx', '../../analysed-repo/repo-files.ts'],
     ['src/show-code-map/web-page/App.tsx', '../../analysed-repo/feature-file.ts'],
     ['src/show-code-map/web-page/App.tsx', '../../build-code-map/index.ts'],
     ['src/show-code-map/web-page/App.tsx', 'node:path'],
     ['src/show-code-map/web-page/App.tsx', 'fs'],
-    ['src/build-code-map/build-map.ts', './read-call-graph/languages/typescript/call-graph.ts'],
+    ['src/build-code-map/build-map.ts', './read-call-graph/languages/typescript/open-call-graph.ts'],
     ['src/build-code-map/build-map.ts', '../analysed-repo/feature-file.ts'],
-    ['src/build-code-map/read-call-graph/languages/typescript/call-graph.ts', '../../../walk-call-tree.ts'],
-    ['src/build-code-map/read-call-graph/languages/typescript/call-graph.ts', '../../find-target.ts'],
+    ['src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts', '../../../walk-call-tree.ts'],
+    ['src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts', '../../find-target.ts'],
     ['src/build-code-map/walk-call-tree.ts', './read-call-graph/find-target.ts'],
     ['src/build-code-map/walk-call-tree.ts', 'typescript'],
     ['src/build-code-map/find-features.ts', '../analysed-repo/feature-file.ts'],
     ['src/code-map-contract/find-feature-branch.ts', 'node:fs'],
     ['src/code-map-contract/find-feature-branch.ts', '../build-code-map/index.ts'],
-    ['src/code-map-contract/code-map.ts', 'react'],
-    ['src/code-map-contract/code-map.ts', '../analysed-repo/feature-file-schema.ts'],
+    ['src/code-map-contract/code-map-schema.ts', 'react'],
+    ['src/code-map-contract/code-map-schema.ts', '../analysed-repo/feature-file-schema.ts'],
     ['src/analysed-repo/feature-file.ts', 'node:fs'],
-    ['src/analysed-repo/repo-path.ts', '../build-code-map/index.ts'],
-    ['src/tools/report.ts', '../code-map-contract/code-map.ts'],
+    ['src/analysed-repo/repo-files.ts', '../build-code-map/index.ts'],
+    ['src/tools/report.ts', '../code-map-contract/code-map-schema.ts'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -174,15 +174,15 @@ describe('the module boundaries of src/', () => {
   it.each([
     ['src/name-and-describe-features/index.ts', '../build-code-map/index.ts'],
     ['src/show-code-map/index.ts', '../build-code-map/index.ts'],
-    ['src/build-code-map/read-call-graph/languages/index.ts', './typescript/call-graph.ts'],
-    ['src/build-code-map/read-call-graph/languages/typescript/call-graph.ts', '../../language.ts'],
-    ['src/build-code-map/read-call-graph/languages/typescript/call-graph.ts', './entry-file.ts'],
+    ['src/build-code-map/read-call-graph/languages/index.ts', './typescript/open-call-graph.ts'],
+    ['src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts', '../../language.ts'],
+    ['src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts', './find-entry-file.ts'],
     ['src/build-code-map/walk-call-tree.ts', './read-call-graph/language.ts'],
-    ['src/build-code-map/find-features.ts', '../analysed-repo/named-feature-node.ts'],
+    ['src/build-code-map/find-features.ts', '../analysed-repo/find-named-feature-node.ts'],
     ['src/build-code-map/collect-features.ts', './find-features.ts'],
-    ['src/analysed-repo/feature-file.ts', './repo-path.ts'],
+    ['src/analysed-repo/feature-file.ts', './repo-files.ts'],
     ['src/show-code-map/web-page/App.tsx', '../../code-map-contract/find-feature-branch.ts'],
-    ['src/code-map-contract/code-map.ts', 'zod'],
+    ['src/code-map-contract/code-map-schema.ts', 'zod'],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });
