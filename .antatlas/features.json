@@ -68,17 +68,17 @@
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map file of the repo at the last commit of the target branch. The build command makes a new map, marks the new and changed features and the old descriptions, and stores the map. It can ask Feature naming with AI for new texts. The user gets the feature counts, or the reasons and the problems that stop the update.",
+      "description": "This feature keeps the stored map of the repo at the last commit of the target branch. The build command makes a new map, marks new, changed and old-description features, and shows a summary or the reasons that stop the update. It uses Code map engine and Stored map file. It can run Feature naming with AI after the map is stored.",
       "file": "src/update-code-map/index.ts"
     },
     {
       "name": "Check if the map is current",
-      "description": "This feature compares the stored map with the target branch and the working tree, and uses git to read their state. It gives the reasons for an update, for example new commits, another entry file or a newer feature file. It also gives the problems that stop an update, for example HEAD on another commit or uncommitted changes in project files.",
+      "description": "This feature compares the stored map with the target branch and the working tree, and gives the reasons for an update and the blockers. It uses git to read the branch commit, the HEAD commit and the uncommitted changes. It also checks the entry file and the age of the feature file. Without an entry file, it uses the files of the stored map.",
       "file": "src/update-code-map/check-map-update.ts"
     },
     {
       "name": "Build and keep a new map",
-      "description": "This feature builds a new map with the Code map engine and the feature file, and writes it with the last commit of the branch. It checks the code before and after the build, and stops when the code changed. It compares the map with the earlier map to mark old descriptions and new or changed features. Then the AI namer writes the missing texts, and the map is stored again.",
+      "description": "This feature builds the map from the working tree and writes it with the last commit of the target branch. It stops when a blocker exists or when the code changes during the build. It marks the new, changed and old-description features from the git changes since the earlier map. Then the AI namer can give texts, and the feature stores the map again.",
       "file": "src/update-code-map/update-map.ts"
     },
     {
@@ -88,19 +88,19 @@
     },
     {
       "name": "Live code changes",
-      "description": "This feature watches the repo folder and the git branch data while the map viewer runs. It keeps only the changes that can make the stored map old, for example project files, the feature file and the stored map. It waits 300 ms without a change, then sends one signal to the Code map web viewer. The signal tells if the stored map changed too.",
+      "description": "This feature watches the repo folder and the git data, and tells the web viewer when the stored map can be old. It keeps only changes of project files, the stored map file, .gitignore files, the current branch, staged files and commits. It waits 300 milliseconds without a change, then it gives one signal. The signal tells if the stored map file changed too.",
       "file": "src/watch-code-changes/watch-code-changes.ts",
       "function": "watchCodeChanges"
     },
     {
       "name": "Watch a folder for file changes",
-      "description": "This feature asks the operating system to tell each change of a file in one folder, with or without its subfolders. If the system cannot watch the folder, the feature gives no watcher. If an error occurs later, it shows a message and stops only this watcher. The watcher does not keep the program open.",
+      "description": "This feature asks the system to tell each change of a file in a folder. The watch can include the subfolders, or not. When the system cannot watch the folder, the feature shows an error message and gives no watch. When an error occurs later, it shows the error and stops only this watch.",
       "file": "src/watch-code-changes/watch-code-changes.ts",
       "function": "watchFolder"
     },
     {
       "name": "Watch commits and branch switches",
-      "description": "This feature asks git for the git folders of the repo, also for a subfolder or a linked worktree. It watches the HEAD file, the packed branch file and the branch folder, so a commit or a branch switch gives a change signal. It ignores the git lock files. If the repo is not in git or git is not installed, it watches nothing.",
+      "description": "This feature asks git for the git folders of the repo, also for a subfolder of a repo or a linked worktree. It watches the current branch file, the staged files and the stored branch list. It also watches the branch files and ignores the git lock files. A change gives a signal that a commit, a branch change or a staged change occurred.",
       "file": "src/watch-code-changes/watch-code-changes.ts",
       "function": "watchGitRefs"
     }

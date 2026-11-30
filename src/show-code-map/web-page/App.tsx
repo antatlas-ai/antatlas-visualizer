@@ -14,6 +14,7 @@ import { decideMapUpdate } from './map-view/decide-map-update.ts';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch } from './map-view/FeatureSearch.tsx';
 import { fetchMap } from './map-view/fetch-map.ts';
+import { findChangedBranches } from './map-view/find-changed-branches.ts';
 import { type FeatureEdits, findEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
 import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout-tree.ts';
@@ -83,8 +84,9 @@ export function App() {
   const [reviewError, setReviewError] = useState<string | undefined>();
 
   // When the full tree is too large to read, the page opens with the features collapsed: the user
-  // sees the parts of the app first. A new map clears the selected feature: the ids of the nodes
-  // change from one build to the next.
+  // sees the parts of the app first. The branches of the new and the changed features stay open
+  // (S24). A new map clears the selected feature: the ids of the nodes change from one build to the
+  // next.
   const showMap = useCallback(async (map: CodeMap) => {
     const call = ++showMapCount.current;
     // One box for each feature: the parts of a feature are below its box.
@@ -99,7 +101,10 @@ export function App() {
     const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
     setSelected(undefined);
     setReviewError(undefined);
-    setCollapse({ collapsed: isTooLarge ? findCollapsibleFeatures(root, map.features) : new Set() });
+    const collapsed = isTooLarge
+      ? removeIds(findCollapsibleFeatures(root, map.features), findOpenedNodes(map, root))
+      : new Set<string>();
+    setCollapse({ collapsed });
     shownMap.current = map;
     setState({
       kind: 'ready',
@@ -123,9 +128,17 @@ export function App() {
       if (difference === 'tree') return showMap(map);
       // A map that is in the layout now must not replace this newer map.
       ++showMapCount.current;
+      const previousMap = shownMap.current;
       shownMap.current = map;
       // The same tree and the same nodes of the features: the boxes of the page do not change.
-      const features = listFeatures(nestFeatureParts(map.root, map.features), map.features);
+      const root = nestFeatureParts(map.root, map.features);
+      const features = listFeatures(root, map.features);
+      // The branches of the new marks open. The user collapsed the other branches: they stay.
+      const openedBefore = previousMap ? findOpenedNodes(previousMap, root) : new Set<string>();
+      const newlyOpened = [...findOpenedNodes(map, root)].filter((id) => !openedBefore.has(id));
+      if (newlyOpened.length > 0) {
+        setCollapse((previous) => ({ collapsed: removeIds(previous.collapsed, newlyOpened) }));
+      }
       setState((previous) =>
         previous.kind === 'ready' ? { ...previous, title: formatMapTitle(map), features } : previous,
       );
@@ -327,6 +340,11 @@ export function App() {
     [mapIndex, nestedIndex],
   );
   const featureBranch = useMemo(() => (selected ? findBranch(selected) : undefined), [findBranch, selected]);
+  // The green nodes of the new and the changed code that the user did not review (S24).
+  const changedNodes = useMemo(() => {
+    if (!mapIndex || !nestedIndex || !mapFeatures) return undefined;
+    return findChangedBranches(mapIndex, nestedIndex, mapFeatures).changedNodes;
+  }, [mapIndex, nestedIndex, mapFeatures]);
 
   // A selected feature expands: the path to it, all of the nodes below it, and the paths to the code
   // that it shares with other branches. Then the view moves to the feature, also when the user selects
@@ -412,6 +430,7 @@ export function App() {
             anchor={layout.anchor}
             fit={layout.fit}
             featureBranch={featureBranch}
+            changedNodes={changedNodes}
             onNodeToggle={(id) =>
               setCollapse((previous) => ({ collapsed: toggleId(previous.collapsed, id), anchor: id }))
             }
@@ -467,9 +486,14 @@ function formatChangeNote(features: readonly (Feature & FeatureEdits)[]): string
   return `${note === '' ? '' : ` · ● ${note}`}${editedNote}`;
 }
 
-/** The item without its mark `change` when it is the reviewed feature. */
+/** The nodes that the page opens for the marks of the map: `root` is the tree of the page (S24). */
+function findOpenedNodes(map: CodeMap, root: TreeNode): Set<string> {
+  return findChangedBranches(indexNodes(map.root), indexNodes(root), map.features).openedNodes;
+}
+
+/** The item without its mark `change` and its `changedModules` when it is the reviewed feature. */
 function removeChangeMark(item: FeatureListItem, reviewedId: string): FeatureListItem {
   if (item.id !== reviewedId) return item;
-  const { change: _reviewedChange, ...reviewedItem } = item;
+  const { change: _reviewedChange, changedModules: _reviewedModules, ...reviewedItem } = item;
   return reviewedItem;
 }

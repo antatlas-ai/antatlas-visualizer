@@ -29,12 +29,14 @@ interface Props {
   fit?: FitRequest | undefined;
   /** The branch of the selected feature (see `findFeatureBranch`): the page highlights it. */
   featureBranch?: FeatureBranch | undefined;
+  /** The nodes of new or changed code that the user did not review (`findChangedBranches`): they are green. */
+  changedNodes?: ReadonlySet<string> | undefined;
   /** A click on a node with children, or Enter or Space on it: collapse it or expand it. */
   onNodeToggle: (nodeId: string) => void;
 }
 
 // The first node is the root of the tree (see `flattenTree`).
-export function MapView({ nodes, edges, anchor, fit, featureBranch, onNodeToggle }: Props) {
+export function MapView({ nodes, edges, anchor, fit, featureBranch, changedNodes, onNodeToggle }: Props) {
   // React Flow lets the user move to a node with Tab. Enter or Space on a branch collapses or expands it.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -59,7 +61,14 @@ export function MapView({ nodes, edges, anchor, fit, featureBranch, onNodeToggle
       <Background />
       <Controls showInteractive={false} />
       <InitialView rootId={nodes[0]?.id} />
-      <TreeViewSync nodes={nodes} edges={edges} anchor={anchor} fit={fit} featureBranch={featureBranch} />
+      <TreeViewSync
+        nodes={nodes}
+        edges={edges}
+        anchor={anchor}
+        fit={fit}
+        featureBranch={featureBranch}
+        changedNodes={changedNodes}
+      />
     </ReactFlow>
   );
 }
@@ -96,10 +105,11 @@ function InitialView({ rootId }: { rootId: string | undefined }) {
 // Gives a new layout to React Flow:
 // - the anchor node stays at the same place on the screen;
 // - the nodes and the links of the selected feature are highlighted, the others are dimmed;
+// - the nodes of new or changed code are green;
 // - a new fit request moves the view to its nodes: for example, to a selected feature and the nodes
 //   below it. The tree is too wide to show the entry point and a deep feature together at a
 //   readable zoom.
-function TreeViewSync({ nodes, edges, anchor, fit, featureBranch }: Omit<Props, 'onNodeToggle'>) {
+function TreeViewSync({ nodes, edges, anchor, fit, featureBranch, changedNodes }: Omit<Props, 'onNodeToggle'>) {
   const flow = useReactFlow<Node<MapNodeData>>();
   const lastFitKey = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -125,7 +135,7 @@ function TreeViewSync({ nodes, edges, anchor, fit, featureBranch }: Omit<Props, 
       nodes.map((node) => ({
         ...node,
         measured: measuredSizeById.get(node.id),
-        className: `${node.data.baseClassName}${formatHighlightClass(node.id)}`,
+        className: `${node.data.baseClassName}${changedNodes?.has(node.id) ? ' tree-node--changed-code' : ''}${formatHighlightClass(node.id)}`,
       })),
     );
     flow.setEdges(
@@ -140,6 +150,6 @@ function TreeViewSync({ nodes, edges, anchor, fit, featureBranch }: Omit<Props, 
       lastFitKey.current = fit.key;
       void flow.fitView({ nodes: fit.nodes?.map((id) => ({ id })), duration: 400, maxZoom: 1 });
     }
-  }, [nodes, edges, anchor, fit, featureBranch, flow]);
+  }, [nodes, edges, anchor, fit, featureBranch, changedNodes, flow]);
   return null;
 }

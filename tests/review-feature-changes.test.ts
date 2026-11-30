@@ -34,7 +34,15 @@ const MAP: StoredCodeMap = {
   },
   features: [
     { id: 'n1', name: 'Login', source: 'file', nodes: ['n1'], modules: ['user.ts'], change: 'new' },
-    { id: 'n2', name: 'Report', source: 'file', nodes: ['n2'], modules: ['report.ts'], change: 'changed' },
+    {
+      id: 'n2',
+      name: 'Report',
+      source: 'file',
+      nodes: ['n2'],
+      modules: ['report.ts'],
+      change: 'changed',
+      changedModules: ['report.ts'],
+    },
   ],
 };
 
@@ -58,6 +66,15 @@ describe('the review of a new or changed feature', () => {
       ['Report', 'changed'],
     ]);
     expect(readMapFile(repo)?.commit).toBe(COMMIT);
+  });
+
+  it('removes the changed modules of the reviewed feature with its mark (S24)', () => {
+    const repo = makeRepoWithMap();
+    expect(readMapFile(repo)?.features[1]?.changedModules).toEqual(['report.ts']);
+    markFeatureReviewed(repo, { commit: COMMIT, entry: 'index.ts', featureId: 'n2' });
+    const report = readMapFile(repo)?.features[1];
+    expect(report).not.toHaveProperty('change');
+    expect(report).not.toHaveProperty('changedModules');
   });
 
   it('accepts a feature without a mark and does not write the map', () => {

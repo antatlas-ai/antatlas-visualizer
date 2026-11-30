@@ -7,7 +7,12 @@ import { markChangedFeatures } from '../src/update-code-map/mark-changed-feature
 // and, when `hasAudit`, `audit` (src/audit.ts). A build gives new ids to the nodes: `idPrefix`
 // makes the ids of another build.
 function buildTestMap(
-  options: { idPrefix?: string; hasAudit?: boolean; changes?: Record<string, FeatureChange> } = {},
+  options: {
+    idPrefix?: string;
+    hasAudit?: boolean;
+    changes?: Record<string, FeatureChange>;
+    changedModules?: Record<string, string[]>;
+  } = {},
 ): CodeMap {
   const id = (name: string) => `${options.idPrefix ?? 'a'}-${name}`;
   const leaf = (name: string, file: string, children: TreeNode[] = []): TreeNode => ({
@@ -32,7 +37,16 @@ function buildTestMap(
   };
   const feature = (node: TreeNode, modules: string[]): Feature => {
     const change = options.changes?.[node.name];
-    return { id: node.id, name: node.name, source: 'file', nodes: [node.id], modules, ...(change && { change }) };
+    const changedModules = options.changedModules?.[node.name];
+    return {
+      id: node.id,
+      name: node.name,
+      source: 'file',
+      nodes: [node.id],
+      modules,
+      ...(change && { change }),
+      ...(changedModules && { changedModules }),
+    };
   };
   const features = [feature(login, ['src/db.ts', 'src/user.ts']), feature(report, ['src/report.ts'])];
   if (options.hasAudit) features.push(feature(audit, ['src/audit.ts']));
@@ -123,8 +137,81 @@ describe('the marks of the new and the changed features', () => {
     });
   });
 
-  it('gives a map that agrees with the schema', () => {
-    const map = markChangedFeatures(buildTestMap({ idPrefix: 'b', hasAudit: true }), buildTestMap(), new Set());
+  it('gives a map that agrees with the schema, and the schema keeps the changed modules', () => {
+    const map = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b', hasAudit: true }),
+      buildTestMap(),
+      new Set(['src/db.ts']),
+    );
+    expect(map.features[0]?.changedModules).toEqual(['src/db.ts']);
     expect(CodeMapSchema.parse(map)).toEqual(map);
+  });
+});
+
+/** The changed modules of the marked features by the name of the feature. `undefined`: no list. */
+const readChangedModules = (map: CodeMap): Record<string, string[] | undefined> =>
+  Object.fromEntries(
+    map.features.flatMap((feature) => (feature.change ? [[feature.name, feature.changedModules]] : [])),
+  );
+
+describe('the changed modules of a changed feature (S24)', () => {
+  it('gives only the changed files of the feature', () => {
+    const map = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b' }),
+      buildTestMap(),
+      new Set(['src/db.ts', 'README.md']),
+    );
+    expect(readChangedModules(map)).toEqual({ login: ['src/db.ts'] });
+  });
+
+  it('keeps the file of a module that the feature lost: the modules of the earlier map count too', () => {
+    const map = buildTestMap({ idPrefix: 'b' });
+    const loginWithoutDb = {
+      ...map,
+      features: map.features.map((feature) => ({ ...feature, modules: [feature.modules.at(-1) ?? ''] })),
+    };
+    const marked = markChangedFeatures(loginWithoutDb, buildTestMap(), new Set(['src/db.ts']));
+    expect(readChangedModules(marked)).toEqual({ login: ['src/db.ts'] });
+  });
+
+  it('adds the files of the earlier mark that the user did not review, and keeps an empty list', () => {
+    const earlierMap = buildTestMap({
+      hasAudit: true,
+      changes: { login: 'changed', report: 'changed' },
+      changedModules: { login: ['src/user.ts'], report: [] },
+    });
+    const map = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b', hasAudit: true }),
+      earlierMap,
+      new Set(['src/db.ts']),
+    );
+    expect(readChangedModules(map)).toEqual({ login: ['src/db.ts', 'src/user.ts'], report: [] });
+  });
+
+  it('keeps no list when the earlier mark has no list, also after a diff that git knows', () => {
+    const earlierMap = buildTestMap({ changes: { login: 'changed' } });
+    const map = markChangedFeatures(buildTestMap({ idPrefix: 'b' }), earlierMap, new Set(['src/db.ts']));
+    expect(readChangedModules(map)).toEqual({ login: undefined });
+    expect(map.features[0]).not.toHaveProperty('changedModules');
+  });
+
+  it('gives no list when git does not know the earlier commit: each module counts', () => {
+    const map = markChangedFeatures(buildTestMap({ idPrefix: 'b' }), buildTestMap(), undefined);
+    expect(readChangedModules(map)).toEqual({ login: undefined, report: undefined });
+  });
+
+  it('gives no list to a new feature: its full branch is new', () => {
+    const map = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b', hasAudit: true }),
+      buildTestMap(),
+      new Set(['src/audit.ts']),
+    );
+    expect(readChangedModules(map)).toEqual({ audit: undefined });
+  });
+
+  it('removes the list of a feature without a mark: a new build has no earlier list', () => {
+    const map = buildTestMap({ idPrefix: 'b', changedModules: { report: ['src/report.ts'] } });
+    const marked = markChangedFeatures(map, buildTestMap(), new Set());
+    expect(marked.features.some((feature) => 'changedModules' in feature)).toBe(false);
   });
 });

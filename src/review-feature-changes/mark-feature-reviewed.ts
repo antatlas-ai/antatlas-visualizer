@@ -13,9 +13,9 @@ export interface FeatureReview {
 }
 
 /**
- * Removes the mark `change` of one feature from the stored map: the user reviewed the feature. The
- * map stays at the same commit and the tool does not build it again. The file keeps the time of the
- * build: a review is not a build. The ids of the nodes come from the code and the entry file: a map
+ * Removes the mark `change` and its `changedModules` of one feature from the stored map: the user
+ * reviewed the feature. The map stays at the same commit and the tool does not build it again. The
+ * file keeps the time of the build: a review is not a build. The ids of the nodes come from the code and the entry file: a map
  * at another commit or for another entry file can have another feature with this id.
  */
 export function markFeatureReviewed(
@@ -29,7 +29,7 @@ export function markFeatureReviewed(
   if (feature.change === undefined) return { isReviewed: true };
   const features = map.features.map((candidate) => {
     if (candidate.id !== featureId) return candidate;
-    const { change: _reviewedChange, ...reviewedFeature } = candidate;
+    const { change: _reviewedChange, changedModules: _reviewedModules, ...reviewedFeature } = candidate;
     return reviewedFeature;
   });
   writeMapFile(repoPath, { ...map, features }, { shouldKeepModifiedTime: true });

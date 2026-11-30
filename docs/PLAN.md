@@ -74,6 +74,10 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > «Супер. Теперь мы построим обсервер. который будет live трекать все изменения в коде real time.
 > обязательно, создай правильную сущность»
 
+> «Окей, теперь я хочу, чтобы измененные, если типа в какой-то фиче меняется, если появляется новая
+> фича, я хочу, чтобы эта ветка была открыта и горела зеленым. Все модули, которые новые. А не только
+> первый.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -102,6 +106,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S22 | The page updates the map automatically and shows the progress | — | done |
 | S23a | An observer that tracks all of the changes in the code, live: the observer and a live signal to the page | — | done |
 | S23b | A live mark «✎ edited now» on each feature with uncommitted files, without a build | — | done |
+| S24 | The branch of a new or changed feature is open and green: each new module, not only the first | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -214,6 +219,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `.git/objects/`. The observer must keep only the project files and the refs of git.
 - S23: a commit, a `git checkout` and a save of a file are the changes. Git tells a commit in the
   refs of `.git/`, not in the files of the code.
+- S24: the stored map tells only the mark of a feature (`new` or `changed`), not its changed
+  files. To make only the changed modules of a changed feature green, the map must keep them.
+- S24: the page shows `changed` in blue now (S21). The owner asks for green.
 
 ## Stages
 
@@ -1019,6 +1027,54 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     end of the update.
   - 8 new tests.
 
+### S24 — The branch of a new or changed feature is open and green: each new module, not only the first
+
+- Details: the owner's words are in the quote at the top. A Codex review of the card gave 8
+  findings. The owner took all of them and said «go»: «Take all of them, and go».
+- The card, with the 8 findings:
+  1. The map contract (`code-map-schema.ts`): a feature gets the optional field `changedModules`:
+     the modules of a `changed` feature that changed after the last review. An empty list is `[]`.
+     Without the field, each module of a `changed` feature counts (a map before S24, or git does
+     not know the earlier commit). A `new` feature has no field: its full branch is new.
+  2. `mark-changed-features.ts`: `changedModules` is the files of the modules of the new map and of
+     the earlier map that are in the `git diff` between the two commits. An earlier mark that the
+     user did not review adds its files. An earlier `changed` mark without the field keeps no field.
+  3. «Viewed» removes `change` and `changedModules`: in the stored map and in the state of the page.
+  4. `map-view/find-changed-branches.ts` (`findChangedBranches`), on the tree of the page
+     (`findNestedFeatureBranch`, `findPathsTo`): for each marked feature, the nodes to open (the
+     path from the root, the branch, and the paths to the green shared nodes) and the green nodes.
+     `new`, or `changed` without the field: each node of the branch. `changed` with the field: each
+     node of the branch and of the shared code (`sharedNodes`) whose file is in the field.
+  5. The page opens these branches when it shows a map, also a large tree that it collapses. A map
+     with the same tree and new marks opens the branches of the new marks only.
+  6. The green background on each node of new or changed code. The marks «● new» and «● changed»
+     are both green: the text tells the difference. «✎ edited» stays over the green.
+- Done when:
+  - A git copy of `sample-app` with the entries «Count down», «Store» and «Report», and a stored map
+    on `main`. A commit changes `src/log.ts`: the branches of «Store» and «Report» are open. In the
+    branch of «Store», the nodes of `src/log.ts` are green, and the nodes of `src/store.ts` are not.
+  - A commit adds «Audit»: `src/index.ts` calls `audit` in `src/audit.ts`, and `audit` calls a
+    function of `src/audit-format.ts`. Its branch is open, and the nodes of both modules are green.
+    In a small window, where the page collapses the features, these branches are open too.
+  - «Viewed» on «Audit» removes its green without a reload, and the collapsed nodes stay.
+    `scripts/gate.sh` passes.
+- Result: the stored map gives `changedModules` to each `changed` feature (`markChangedFeatures`).
+  `findChangedBranches` gives the green nodes and the open branches on the tree of the page. The
+  marks «● new» and «● changed» are green. A Codex review of the card gave 8 findings; the owner
+  took all of them. A real run on a git copy of `sample-app` with «Count down», «Store» and
+  «Report». The server ran without `claude` in `PATH`: the namer stopped at once, and the map was
+  stored. Without a click or a return to the page:
+  - A commit of `src/log.ts`: «Store» and «Report» got «● changed». In the branch of «Store», the
+    `log` node (`repeat`) and its shared code below `createSink` were green; `Store.save` and
+    `Sink.write` (`src/store.ts`) were not.
+  - A commit of «Audit»: `audit` (`src/audit.ts`) and `formatAudit` (`src/audit-format.ts`) were
+    both green. The marks of «Store» and «Report» stayed with `src/log.ts`.
+  - In a window of 520 × 420, the page collapsed «Count down» only: the branches of «Store»,
+    «Report» and «Audit» stayed open.
+  - «Viewed» on «Audit» removed its green at once. «Count down» stayed collapsed. The stored map
+    had no `change` and no `changedModules` on «Audit».
+  - 14 new tests and 1 changed test.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -1294,6 +1350,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   A new clone gets the names, the descriptions and the entries of the features that the engine
   does not find (for example, «Live code changes»). After a run of the namer, commit the feature
   file. This replaces the note of S19 that git ignores `.antatlas/`.
+- **S24** — the stored map keeps the changed files of a `changed` feature (`changedModules`), not
+  a mark on each node: the ids of the nodes change from one build to the next. The page finds the
+  green nodes by their file. Without the list, each module counts.
+- **S24** — green is the code that the user did not review: each node of the branch of a `new`
+  feature, and the nodes of the changed files of a `changed` feature, also in its shared code.
+  «● changed» is green too (S21 had blue); the text tells it from «● new».
+- **S24** — the page opens the branches of the marked features when it shows a map. The user can
+  still collapse them.
 
 ## Later
 
@@ -1356,3 +1420,5 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   of the earlier map.
 - The marks `change` of S21: a button that marks all of the features as reviewed, and a box of a
   collapsed branch that tells the number of the marks below it.
+- S24: the panel of a `changed` feature can list its `changedModules`, as it lists the edited
+  files of S23b.
