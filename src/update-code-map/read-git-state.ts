@@ -80,22 +80,30 @@ function readCommit(repoPath: string, revision: string): string | undefined {
 
 /**
  * The staged changes (the index against HEAD), the unstaged changes (the working tree against the
- * index), and the new files that git does not ignore. A staged change counts also when the working
- * copy is the same as HEAD: the next commit has it. `--no-renames`: a renamed file gives its old
- * path and its new path, so that a code file that becomes `.md` still counts. `undefined` when git
- * cannot give one of the lists.
+ * index), and the new files that git does not ignore. One `git status` reads the index one time: a
+ * `git add` or a `git reset` during the read cannot hide a change. A staged change counts also when
+ * the working copy is the same as HEAD: the next commit has it. `--no-renames`: a renamed file gives
+ * its old path and its new path, so that a code file that becomes `.md` still counts. `undefined`
+ * when git cannot give the list.
  */
 function readChangedFiles(repoPath: string): string[] | undefined {
-  const diffOptions = ['--name-only', '--no-renames', '-z', '--relative'];
-  const staged = runGit(repoPath, ['diff', '--cached', ...diffOptions, 'HEAD', '--', '.']);
-  const unstaged = runGit(repoPath, ['diff', ...diffOptions, '--', '.']);
-  const untracked = runGit(repoPath, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.']);
-  const lists = [staged.output, unstaged.output, untracked.output];
-  if (lists.some((list) => list === undefined)) return undefined;
-  const files = lists
-    .join('')
+  // The paths of `--porcelain` are from the root of the git repo, not from the repo folder in it.
+  const prefix = runGit(repoPath, ['rev-parse', '--show-prefix']).output?.replace(/\n$/, '');
+  const status = runGit(repoPath, [
+    'status',
+    '--porcelain=v1',
+    '-z',
+    '--no-renames',
+    '--untracked-files=all',
+    '--',
+    '.',
+  ]);
+  if (prefix === undefined || status.output === undefined) return undefined;
+  // Each entry is `XY <path>`: the two letters of the state, a space and the path.
+  const files = status.output
     .split('\0')
-    .filter((file) => file !== '');
+    .filter((entry) => entry.length > 3 && entry.startsWith(prefix, 3))
+    .map((entry) => entry.slice(3 + prefix.length));
   return [...new Set(files)].sort();
 }
 

@@ -1,0 +1,114 @@
+import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { cpSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import { findTarget } from '../src/build-code-map/index.ts';
+import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
+import { updateMap } from '../src/update-code-map/index.ts';
+
+// The tests start the server of the CLI on a temporary repo and read its routes.
+
+const CLI = fileURLToPath(new URL('../bin/antatlas-viz.ts', import.meta.url));
+const SAMPLE_APP = fileURLToPath(new URL('./fixtures/sample-app', import.meta.url));
+const START_TIMEOUT = 20_000;
+
+/**
+ * The environment without the variables of git: the gate runs the tests in the pre-commit hook,
+ * where `GIT_INDEX_FILE` is the index of this repo.
+ */
+const ENVIRONMENT_WITHOUT_GIT = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+);
+
+const folders: string[] = [];
+const servers: ChildProcess[] = [];
+
+afterEach(() => {
+  for (const server of servers.splice(0)) server.kill();
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+/** Runs git without the hooks and the identity of the user. */
+function git(repo: string, ...args: string[]): string {
+  return execFileSync(
+    'git',
+    ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'core.hooksPath=/dev/null', ...args],
+    { cwd: repo, encoding: 'utf8', env: ENVIRONMENT_WITHOUT_GIT },
+  ).trim();
+}
+
+/** A copy of `sample-app` in a git repo with one commit on `main`. The entry file is `src/index.ts`. */
+function makeGitRepo(): string {
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-cli-')));
+  folders.push(repo);
+  cpSync(SAMPLE_APP, repo, { recursive: true });
+  git(repo, 'init', '--quiet', '--initial-branch=main');
+  writeFileSync(join(repo, '.gitignore'), '.antatlas/\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '--quiet', '-m', 'first');
+  return repo;
+}
+
+/** A free local port: the system gives it, and the test closes it before the server starts. */
+async function findFreePort(): Promise<number> {
+  const probe = createServer();
+  await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
+  const address = probe.address();
+  await new Promise<void>((resolve) => probe.close(() => resolve()));
+  if (address === null || typeof address === 'string') throw new Error('no port');
+  return address.port;
+}
+
+/** Starts `antatlas-viz --repo <repo>` and gives the url that the CLI tells. */
+async function startCli(repo: string): Promise<string> {
+  const port = await findFreePort();
+  const server = spawn(process.execPath, [CLI, '--repo', repo, '--port', String(port)], {
+    env: ENVIRONMENT_WITHOUT_GIT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  servers.push(server);
+  return new Promise((resolve, reject) => {
+    let output = '';
+    const onOutput = (chunk: Buffer): void => {
+      output += chunk.toString();
+      const url = /antatlas-viz: (http:\/\/\S+)/.exec(output)?.[1];
+      if (url) resolve(url);
+    };
+    server.stdout?.on('data', onOutput);
+    server.stderr?.on('data', onOutput);
+    server.on('exit', (code) => reject(new Error(`the CLI stopped with ${code}: ${output}`)));
+  });
+}
+
+async function readStatus(url: string): Promise<MapUpdateStatus> {
+  const response = await fetch(new URL('/api/map/status', url));
+  expect(response.status).toBe(200);
+  return (await response.json()) as MapUpdateStatus;
+}
+
+describe('antatlas-viz: the server', () => {
+  it(
+    'finds the entry file again when a commit renames or removes the entry file of the start',
+    async () => {
+      const repo = makeGitRepo();
+      await updateMap(findTarget(repo), 'main');
+      const url = await startCli(repo);
+      expect((await readStatus(url)).reasons).toEqual([]);
+
+      git(repo, 'mv', 'src/index.ts', 'src/main.ts');
+      git(repo, 'commit', '--quiet', '-m', 'rename the entry file');
+      const renamed = await readStatus(url);
+      expect(renamed.reasons).toContain('The map is for the entry file src/index.ts, not for src/main.ts.');
+      expect(renamed.blockers).toEqual([]);
+
+      git(repo, 'rm', '--quiet', 'src/main.ts');
+      git(repo, 'commit', '--quiet', '-m', 'remove the entry file');
+      const removed = await readStatus(url);
+      expect(removed.blockers).toEqual([expect.stringMatching(/^The working tree has no entry file: /)]);
+    },
+    START_TIMEOUT,
+  );
+});

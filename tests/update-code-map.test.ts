@@ -142,6 +142,27 @@ describe('the status of the stored map', () => {
     expect(status.blockers).toEqual([COMMIT_FIRST]);
   });
 
+  it('gives the changed files from the repo folder when the repo is a folder inside a git repo', () => {
+    const gitRoot = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-update-')));
+    folders.push(gitRoot);
+    const repo = join(gitRoot, 'packages/app');
+    cpSync(SAMPLE_APP, repo, { recursive: true });
+    writeFileSync(join(gitRoot, 'other.ts'), 'export const other = 1;\n');
+    git(gitRoot, 'init', '--quiet', '--initial-branch=main');
+    git(gitRoot, 'add', '.');
+    git(gitRoot, 'commit', '--quiet', '-m', 'first');
+    writeFileSync(join(repo, 'src/math.ts'), 'export const value = 2;\n');
+    git(repo, 'add', 'src/math.ts');
+    writeFileSync(join(repo, 'src/store.ts'), 'export const store = 2;\n');
+    writeFileSync(join(repo, 'src/new file.ts'), 'export const value = 3;\n');
+    writeFileSync(join(gitRoot, 'other.ts'), 'export const other = 2;\n');
+    expect(checkMapUpdate(findTarget(repo), 'main').changedFiles).toEqual([
+      'src/math.ts',
+      'src/new file.ts',
+      'src/store.ts',
+    ]);
+  });
+
   it('without the entry file, gives the changed files of the modules of the stored map and blocks the update', async () => {
     const repo = makeGitRepo();
     mkdirSync(join(repo, '.antatlas'), { recursive: true });

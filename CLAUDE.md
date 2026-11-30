@@ -31,7 +31,9 @@ feature imports only the `index.ts` of a feature.
   branch, default `main`), `--port`; selects the language and the entry file, then starts the server.
   It gives the functions of `update-code-map` and the observer of `watch-code-changes` to the
   server: the server does not import these features. Without the entry file in the working tree,
-  the server still starts when the repo has a stored map. The command `name` runs the namer instead; the command `build` stores the map.
+  the server still starts when the repo has a stored map. The server finds the entry file again for
+  each status and each update: a commit can rename or remove it (`tests/antatlas-viz.test.ts`
+  starts the CLI). The command `name` runs the namer instead; the command `build` stores the map.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`). `build-map.ts`: the call graph → the walk → the features → the list
   of the features → `CodeMapSchema.parse`; the caller gives the named features. The steps:
@@ -63,7 +65,7 @@ feature imports only the `index.ts` of a feature.
 - `src/update-code-map/` — ◆ stores the map in `.antatlas/map.json` at the last commit of the
   target branch (S19). `index.ts` (`checkMapUpdate`, `updateMap`, the `build` command:
   `runMapUpdate`), `read-git-state.ts` (git with a list of arguments, no shell: the last commit of
-  the branch, HEAD, the uncommitted changes: staged, unstaged and new), `check-map-update.ts` (why
+  the branch, HEAD, the uncommitted changes from one `git status`: staged, unstaged and new), `check-map-update.ts` (why
   the map needs an update, what stops the update now, and the changed project files `changedFiles`;
   `checkStoredMapWithoutEntry`: the status of the stored map when the working tree has no entry
   file: the update waits, and the changed files are the ones of the modules of the map), `update-map.ts` (builds the map, checks again, marks the old

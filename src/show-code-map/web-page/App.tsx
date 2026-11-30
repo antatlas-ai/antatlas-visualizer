@@ -148,7 +148,10 @@ export function App() {
     const status = await fetchMapStatus();
     if (request === statusRequestCount.current) {
       const files = status.changedFiles ?? [];
-      setChangedFiles((previous) => (previous.join('\n') === files.join('\n') ? previous : files));
+      // The same files keep the same list: the features and the layout do not change.
+      const isSameList = (previous: readonly string[]): boolean =>
+        previous.length === files.length && previous.every((file, index) => file === files[index]);
+      setChangedFiles((previous) => (isSameList(previous) ? previous : files));
     }
     return status;
   }, []);
@@ -250,10 +253,11 @@ export function App() {
     let hasConnected = false;
     const stopListening = listenToCodeChanges({
       // After a break of the connection, the page reads the map again: a review on another page or
-      // the namer can change the map at the same commit, and the page did not get that event.
+      // the namer can change the map at the same commit, and the page did not get that event. The
+      // first connection can come after the first check: a save between them gives the marks now.
       onConnect: () => {
         if (hasConnected) onMapChange();
-        else void updateOldMap();
+        else onCodeChange();
         hasConnected = true;
       },
       onCodeChange,

@@ -118,8 +118,11 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) exitWithUsage(`not a po
 
 const webFolder = fileURLToPath(new URL('../dist/web', import.meta.url));
 const { branch, entry } = values;
-/** The target at the start, or a new search: the working tree can change while the server runs. */
-const findServerTarget = (): Target => target ?? findTarget(repoPath, entry);
+/**
+ * A new search each time: the working tree can change while the server runs. A commit can rename
+ * or remove the entry file of the start. The search reads only a few files.
+ */
+const findServerTarget = (): Target => findTarget(repoPath, entry);
 /** The language of the target at the start: it tells the files that can change the map. */
 const startLanguage = target?.language;
 const { url } = startServer({
