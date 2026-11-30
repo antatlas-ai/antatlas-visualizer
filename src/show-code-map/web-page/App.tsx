@@ -13,8 +13,10 @@ import { decideMapUpdate } from './map-view/decide-map-update.ts';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch } from './map-view/FeatureSearch.tsx';
 import { fetchMap } from './map-view/fetch-map.ts';
+import { findMapDifference } from './map-view/find-map-difference.ts';
 import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout-tree.ts';
 import { type FeatureListItem, listFeatures } from './map-view/list-features.ts';
+import { listenToCodeChanges } from './map-view/listen-to-code-changes.ts';
 import { MapUpdateBar, type MapUpdateProgress } from './map-view/MapUpdateBar.tsx';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
@@ -67,8 +69,8 @@ export function App() {
   // Counts the calls of `showMap`: only the last call shows its map, and the first load does not
   // replace a newer map.
   const showMapCount = useRef(0);
-  // The commit and the entry file of the map on the page. Absent until the page shows a map.
-  const shownMap = useRef<{ commit: string | undefined; entry: string } | undefined>(undefined);
+  // The map on the page, as the server gave it. Absent until the page shows a map.
+  const shownMap = useRef<CodeMap | undefined>(undefined);
   const [isReviewing, setIsReviewing] = useState(false);
   const [reviewError, setReviewError] = useState<string | undefined>();
 
@@ -90,7 +92,7 @@ export function App() {
     setSelected(undefined);
     setReviewError(undefined);
     setCollapse({ collapsed: isTooLarge ? findCollapsibleFeatures(root, map.features) : new Set() });
-    shownMap.current = { commit: map.commit, entry: map.entry };
+    shownMap.current = map;
     setState({
       kind: 'ready',
       title: formatMapTitle(map),
@@ -101,6 +103,28 @@ export function App() {
       features: listFeatures(root, map.features),
     });
   }, []);
+
+  // A map from the server: after an update, or after a change of the stored map. The page draws it
+  // again only when it is different. When only the texts and the marks of the features changed (a
+  // review on another page, the names of the namer), the view, the selected feature and the
+  // collapsed nodes stay.
+  const showChangedMap = useCallback(
+    async (map: CodeMap) => {
+      const difference = shownMap.current ? findMapDifference(shownMap.current, map) : 'tree';
+      if (difference === 'none') return;
+      if (difference === 'tree') return showMap(map);
+      // A map that is in the layout now must not replace this newer map.
+      ++showMapCount.current;
+      shownMap.current = map;
+      // The same tree and the same nodes of the features: the boxes of the page do not change.
+      const features = listFeatures(nestFeatureParts(map.root, map.features), map.features);
+      setState((previous) =>
+        previous.kind === 'ready' ? { ...previous, title: formatMapTitle(map), features } : previous,
+      );
+      setSelected((previous) => previous && features.find((feature) => feature.id === previous.id));
+    },
+    [showMap],
+  );
 
   // The page updates an old map itself, at once: the server builds and stores the map and names
   // the new features, then the page shows the new map. A blocker (uncommitted changes, HEAD on
@@ -114,7 +138,7 @@ export function App() {
       const decision = decideMapUpdate(status);
       // Another page or `antatlas-viz build` stored a newer map: the page shows it.
       if (decision !== 'start' && shownMap.current && status.mapCommit !== shownMap.current.commit) {
-        await showMap(await fetchMap());
+        await showChangedMap(await fetchMap());
       }
       if (decision === 'none') {
         // A problem of the namer stays until the next update: the user must see it.
@@ -133,7 +157,7 @@ export function App() {
         setUpdateProgress({ kind: 'waiting', blockers: result.status.blockers });
         return true;
       }
-      await showMap(result.map);
+      await showChangedMap(result.map);
       setUpdateProgress({
         kind: 'updated',
         branch: result.map.branch ?? status.branch,
@@ -144,7 +168,7 @@ export function App() {
       setUpdateProgress({ kind: 'failed', message: formatError(error) });
     }
     return false;
-  }, [showMap]);
+  }, [showChangedMap]);
 
   // One check at a time. A return to the page during a check (the namer can take a minute) is not
   // lost: a new commit can come with it, so one more check runs after the current one. When the
@@ -180,18 +204,32 @@ export function App() {
         setState((previous) => (previous.kind === 'ready' ? previous : { kind: 'error', message: String(error) })),
       );
     void updateOldMap();
-    // The user commits in the terminal and returns to the page: the page checks the map again. The
-    // server does no periodic work (S19).
+    // The observer of the server tells each change of the code: a save, a commit, a checkout. The
+    // page checks the map at once, also when it is not visible. After a change of the stored map
+    // (an update or a review on another page, `antatlas-viz build`), it reads the map again.
+    const stopListening = listenToCodeChanges({
+      onConnect: () => void updateOldMap(),
+      onCodeChange: () => void updateOldMap(),
+      onMapChange: () => {
+        // A map that cannot be read now: the check of the status tells the problem.
+        fetchMap()
+          .then(showChangedMap)
+          .catch(() => undefined);
+        void updateOldMap();
+      },
+    });
+    // A second path: the user returns to the page. The server does no periodic work (S19).
     const onPageReturn = (): void => {
       if (document.visibilityState === 'visible') void updateOldMap();
     };
     document.addEventListener('visibilitychange', onPageReturn);
     window.addEventListener('focus', onPageReturn);
     return () => {
+      stopListening();
       document.removeEventListener('visibilitychange', onPageReturn);
       window.removeEventListener('focus', onPageReturn);
     };
-  }, [showMap, updateOldMap]);
+  }, [showMap, showChangedMap, updateOldMap]);
 
   // The message of a good update goes away after a short time. A problem of the namer stays.
   useEffect(() => {

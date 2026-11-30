@@ -3,7 +3,9 @@ import { serve } from '@hono/node-server';
 import { readFeatureFile } from '../analysed-repo/feature-file.ts';
 import { readMapFile } from '../analysed-repo/map-file.ts';
 import { buildMap, type Target } from '../build-code-map/index.ts';
+import { CODE_CHANGE_EVENTS } from '../code-map-contract/code-change-events.ts';
 import { createRoutes, type RouteDependencies } from './http-server/create-routes.ts';
+import { shareCodeChanges } from './http-server/share-code-changes.ts';
 
 export interface ServerOptions {
   repoPath: string;
@@ -20,18 +22,37 @@ export interface ServerOptions {
   updateMap: RouteDependencies['updateMap'];
   /** Removes the mark of a reviewed feature from the stored map: the «Viewed» button of the page. */
   reviewFeature: RouteDependencies['reviewFeature'];
+  /**
+   * Starts the observer of the code. The entry point gives it from the feature that watches the
+   * code. `isMapChanged`: the stored map changed too.
+   */
+  watchCodeChanges: (onCodeChange: (change: { isMapChanged: boolean }) => void) => { close: () => void };
 }
 
 export function startServer(options: ServerOptions): { url: string; close: () => void } {
+  // One observer serves all of the open pages.
+  const codeChanges = shareCodeChanges();
+  const codeWatch = options.watchCodeChanges(({ isMapChanged }) =>
+    codeChanges.publish(isMapChanged ? CODE_CHANGE_EVENTS.mapChange : CODE_CHANGE_EVENTS.codeChange),
+  );
   const app = createRoutes({
     loadMap: () => loadStoredMap(options.repoPath, options.findTarget),
     loadMapStatus: options.loadMapStatus,
     updateMap: options.updateMap,
     reviewFeature: options.reviewFeature,
+    codeChanges,
     webFolder: existsSync(options.webFolder) ? options.webFolder : undefined,
   });
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: options.port });
-  return { url: `http://127.0.0.1:${options.port}/`, close: () => server.close() };
+  return {
+    url: `http://127.0.0.1:${options.port}/`,
+    // The connections of the pages stay open: the server stops only after their end.
+    close: () => {
+      codeWatch.close();
+      codeChanges.end();
+      server.close();
+    },
+  };
 }
 
 /**

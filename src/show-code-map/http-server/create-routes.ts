@@ -1,10 +1,12 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
+import { streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import type { CodeMap } from '../../code-map-contract/code-map-schema.ts';
 import type { MapUpdateStatus } from '../../code-map-contract/map-update-status-schema.ts';
 import { hostGuard } from './host-guard.ts';
 import { originGuard } from './origin-guard.ts';
+import type { CodeChangeFeed } from './share-code-changes.ts';
 
 export interface RouteDependencies {
   /** Gives the map of the repo: the stored map, or a map that the engine builds in memory. */
@@ -23,6 +25,8 @@ export interface RouteDependencies {
    * `entry` tell the map that the page shows. `problem` tells why the mark stays.
    */
   reviewFeature: (request: FeatureReviewRequest) => ReviewResult | Promise<ReviewResult>;
+  /** The changes of the code that the observer tells: `GET /api/map/events` gives them to each open page. */
+  codeChanges: CodeChangeFeed;
   /** The built page (dist/web). Absent in dev, where Vite serves the page. */
   webFolder?: string;
 }
@@ -64,6 +68,24 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
       const result = await mapUpdate.run();
       if (result.isUpdated) return { map: result.map, namingProblem: result.namingProblem };
       return context.json({ error: 'The map cannot be stored now.', status: result.status }, 409);
+    }),
+  );
+  // The page gets each change of the code at once (server-sent events), and checks the stored map.
+  // The server does not start the update itself: the page decides (S22).
+  app.get('/api/map/events', (context) =>
+    streamSSE(context, async (stream) => {
+      let unsubscribe = (): void => {};
+      await new Promise<void>((resolve) => {
+        unsubscribe = dependencies.codeChanges.subscribe({
+          onCodeChange: (event) => void stream.writeSSE({ event, data: '' }),
+          onEnd: resolve,
+        });
+        // The page disconnects: the page closes, reloads, or loses the network.
+        stream.onAbort(resolve);
+        // A comment line: the page gets the headers at once, and its `open` event tells that it listens.
+        void stream.write(': connected\n\n');
+      });
+      unsubscribe();
     }),
   );
   // The «Viewed» button of the page: the review writes `.antatlas/map.json` into the repo.

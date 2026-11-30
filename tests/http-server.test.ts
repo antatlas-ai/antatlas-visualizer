@@ -3,6 +3,7 @@ import { type CodeMap, CodeMapSchema } from '../src/code-map-contract/code-map-s
 import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
 import { createRoutes, type RouteDependencies } from '../src/show-code-map/http-server/create-routes.ts';
 import { parseHostName } from '../src/show-code-map/http-server/host-guard.ts';
+import { type CodeChangeSubscriber, shareCodeChanges } from '../src/show-code-map/http-server/share-code-changes.ts';
 
 const MAP: CodeMap = {
   repo: 'my-repo',
@@ -32,6 +33,7 @@ function createTestRoutes(dependencies: Partial<RouteDependencies> = {}) {
     loadMapStatus: () => CURRENT_STATUS,
     updateMap: async () => ({ isUpdated: true, map: { ...MAP, branch: 'main', commit: 'b2' } }),
     reviewFeature: () => ({ isReviewed: true }),
+    codeChanges: { subscribe: () => () => {} },
     ...dependencies,
   });
 }
@@ -254,6 +256,85 @@ describe('POST /api/features/review', () => {
     );
     expect(response.status).toBe(403);
     expect(reviewFeature).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/map/events', () => {
+  /** The real feed of the server, and the number of the open pages that it serves. */
+  function createCountedFeed() {
+    const feed = shareCodeChanges();
+    let pageCount = 0;
+    const subscribe = (subscriber: CodeChangeSubscriber) => {
+      pageCount += 1;
+      const unsubscribe = feed.subscribe(subscriber);
+      return () => {
+        pageCount -= 1;
+        unsubscribe();
+      };
+    };
+    return { ...feed, subscribe, countPages: () => pageCount };
+  }
+
+  /** Reads the stream until the text has all of the parts. */
+  async function readUntil(reader: ReadableStreamDefaultReader<Uint8Array>, parts: string[]): Promise<string> {
+    const decoder = new TextDecoder();
+    let text = '';
+    while (!parts.every((part) => text.includes(part))) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+    return text;
+  }
+
+  it('gives each change of the code to each open page, as server-sent events', async () => {
+    const feed = createCountedFeed();
+    const app = createTestRoutes({ codeChanges: feed });
+    const responses = await Promise.all([app.request('/api/map/events', LOCAL), app.request('/api/map/events', LOCAL)]);
+    for (const response of responses) {
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toBe('text/event-stream');
+    }
+    const readers = responses.map((response) => response.body?.getReader());
+    await vi.waitFor(() => expect(feed.countPages()).toBe(2));
+    feed.publish('code-change');
+    feed.publish('map-change');
+    for (const reader of readers) {
+      if (!reader) throw new Error('no body');
+      const text = await readUntil(reader, ['event: code-change', 'event: map-change']);
+      expect(text).toMatch(/^: connected\n\nevent: code-change\ndata: \n\nevent: map-change\ndata: \n\n$/);
+      await reader.cancel();
+    }
+  });
+
+  it('removes the page when it disconnects', async () => {
+    const feed = createCountedFeed();
+    const response = await createTestRoutes({ codeChanges: feed }).request('/api/map/events', LOCAL);
+    await vi.waitFor(() => expect(feed.countPages()).toBe(1));
+    await response.body?.cancel();
+    await vi.waitFor(() => expect(feed.countPages()).toBe(0));
+    feed.publish('code-change');
+  });
+
+  it('ends the stream of each page when the server stops', async () => {
+    const feed = createCountedFeed();
+    const response = await createTestRoutes({ codeChanges: feed }).request('/api/map/events', LOCAL);
+    const reader = response.body?.getReader();
+    await vi.waitFor(() => expect(feed.countPages()).toBe(1));
+    feed.end();
+    if (!reader) throw new Error('no body');
+    await readUntil(reader, ['never in the stream']);
+    expect(await reader.read()).toEqual({ done: true, value: undefined });
+    expect(feed.countPages()).toBe(0);
+  });
+
+  it('refuses a host that is not local', async () => {
+    const feed = createCountedFeed();
+    const response = await createTestRoutes({ codeChanges: feed }).request('/api/map/events', {
+      headers: { host: 'evil.example:4747' },
+    });
+    expect(response.status).toBe(403);
+    expect(feed.countPages()).toBe(0);
   });
 });
 

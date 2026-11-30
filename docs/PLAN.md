@@ -71,6 +71,9 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > нужно карту обновить. Проект должен обновить сам себя. Ты можешь сразу, типа, есть обновление, и
 > сразу начинаю стартовать, показать, что ты начинаешь обновлять.»
 
+> «Супер. Теперь мы построим обсервер. который будет live трекать все изменения в коде real time.
+> обязательно, создай правильную сущность»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -97,6 +100,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S20 | The namer runs automatically after an update of the map | — | done |
 | S21 | Mark the new and changed features until the user reviews them | — | done |
 | S22 | The page updates the map automatically and shows the progress | — | done |
+| S23a | An observer that tracks all of the changes in the code, live: the observer and a live signal to the page | — | done |
+| S23b | A live mark «✎ edited now» on each feature with uncommitted files, without a build | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -199,6 +204,16 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   quietly, not as an error.
 - S22: two open pages, or a return to the page during an update, can start two updates at the same
   time. The server must run one update at a time.
+- S23: the map is at a commit of the target branch (S19). The observer cannot put a change that is
+  not in a commit into the map. It can only tell the change at once.
+- S23: an observer of the files is not a timer. It does work only when a file changes. Thus it
+  keeps the rule of S19 and S22: the server does no periodic work.
+- S23: the update writes `.antatlas/map.json`, and the namer writes `.antatlas/features.json`. The
+  observer sees these writes too. They must not start a loop of updates.
+- S23: `fs.watch` of Node with `recursive` sees each file of the repo, also `node_modules/` and
+  `.git/objects/`. The observer must keep only the project files and the refs of git.
+- S23: a commit, a `git checkout` and a save of a file are the changes. Git tells a commit in the
+  refs of `.git/`, not in the files of the code.
 
 ## Stages
 
@@ -872,6 +887,96 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     both pages showed `main 8ea5e4a` without old descriptions. The log showed one run of the namer.
   - 8 new tests.
 
+### S23a — An observer that tracks all of the changes in the code, live: the observer and a live signal to the page
+
+- Details — the owner's words: «Теперь мы построим обсервер. который будет live трекать все
+  изменения в коде real time. обязательно, создай правильную сущность».
+  - The correct entity is a feature folder of S16: a verb name, its own import rule and its own box
+    on the map.
+  - The card of Claude has a split. S23a: the observer and a live signal to the page. S23b: a live
+    mark «✎ edited now» on each feature whose `modules` have uncommitted files, without a build.
+    The owner said «go» for S23a. S23b stays in the plan as `todo` until the owner accepts or
+    removes it.
+  - A Codex review of the card (`/solo review`) gave 9 findings. One was false: the card already
+    watches the ref of the target branch. The owner took the other 8.
+- The card of S23a, with the 8 findings (the owner said «go»):
+  1. The new feature `src/watch-code-changes/`: `index.ts` gives
+     `watchCodeChanges(repoPath, { isProjectFile, onCodeChange }) → { close }`.
+     `watch-code-changes.ts` uses `fs.watch(repo, { recursive: true })` of Node. No new dependency.
+  2. It watches the project files (`language.canChangeMap`), `.antatlas/features.json` and
+     `.antatlas/map.json`. It also watches `HEAD`, `refs/heads/<branch>` and `packed-refs` in the
+     git folder and in the common git folder (`git rev-parse --absolute-git-dir` and
+     `--git-common-dir`). Thus a repo in a subfolder and a linked worktree work.
+  3. It ignores `node_modules/`, `.git/objects/` and all other files.
+  4. Without the entry file at the start (the server shows the stored map), no `canChangeMap`
+     exists. Then each file outside `node_modules/` and `.git/` is a change.
+  5. 300 ms without a change give one signal: a save and a commit give one event, not ten.
+  6. The server: `GET /api/map/events` (SSE, `streamSSE` of Hono). One observer serves all of the
+     pages. The event `map-change` tells a change of `.antatlas/map.json`. The event `code-change`
+     tells all other changes. `bin/antatlas-viz.ts` gives the observer to the server: the server
+     does not import the feature (S19a).
+  7. The page: `map-view/listen-to-code-changes.ts` (EventSource). On each event, and when the
+     connection opens, it calls `updateOldMap` directly, with no check of the visibility of the tab.
+     On `map-change`, it reads the map again, also at the same commit. It draws the map again only
+     when the map is different. `focus` and `visibilitychange` stay as a second path.
+  8. The server does not start the update itself: the page decides (S22).
+  9. Clean up: a page that disconnects removes its subscription. The `close` of `startServer`
+     closes the SSE streams and the observer.
+  10. Tests: `tests/watch-code-changes.test.ts` on a temporary git repo:
+      - a save of a project file gives 1 signal;
+      - `README.md` and `node_modules/` give no signal;
+      - a commit gives a signal, also in a linked worktree;
+      - the mode without the entry file;
+      - after `close`, no signal.
+  11. More tests:
+      - the SSE route and the removal of a subscription in `tests/http-server.test.ts`;
+      - a full update with a fake namer does not start a second build;
+      - the rule `watch-code-changes` in `tests/architecture.test.ts`: only `node:` modules,
+        nothing from `src/`.
+  12. Docs: `CLAUDE.md` → `Structure`, `## Decisions` of this file.
+- Done when:
+  - On a git copy of `sample-app`, the page is open, and nobody touches it. A save of
+    `src/math.ts` shows the grey line «⏸ The map updates later…» in about 1 s. After `git commit`
+    in the terminal, the page shows «Updating the map to main <commit>…», then the new map. No
+    click, no reload and no return to the tab is necessary.
+  - `git checkout HEAD~1` shows the line about HEAD at once. `git checkout main` removes it.
+  - Two pages are open. They get the event, and one update runs. «Viewed» on one page removes the
+    mark on the second page too, without a reload.
+  - After the commit of the stage, the page updates the map itself (S22). Then «Collapse all» on
+    the map of this repo shows `watch-code-changes` as a box. `scripts/gate.sh` passes.
+- Result: the new feature `src/watch-code-changes/` (`watchCodeChanges`, `findGitFolders`) on
+  `fs.watch` of Node, with no new dependency. The server gives the changes to the pages on
+  `GET /api/map/events` (`share-code-changes.ts`, `streamSSE` of Hono). The page listens with
+  `listen-to-code-changes.ts`. `findMapDifference` keeps the view when only the texts and the
+  marks of the features change. A real run on a git copy of `sample-app`, with two open pages.
+  Nobody clicked or returned to a page: the pages counted 0 events `focus` and `visibilitychange`.
+  - A save of `src/math.ts` showed «⏸ The map updates later. Commit the changes in the project
+    files first.» after 0.73 s.
+  - `git commit` showed «Updating the map to main 5927c58…» after 0.58 s. The map before the
+    namer came 0.7 s later (the event `map-change`). «✓ The map is updated to main 5927c58.» came
+    after 4.8 s. The log showed one run of the namer for the two pages.
+  - `git checkout HEAD~1` and `git checkout main` on a current map gave two checks of the status
+    and no line: S22 shows a blocker only when the map needs an update. Thus the check of the line
+    about HEAD used a branch: `main` moved while HEAD was on `feat`. The page showed «⏸ … HEAD is
+    not at the last commit of "main". Switch to "main" first.» after 0.56 s. After
+    `git checkout main`, the update started after 0.62 s.
+  - «Viewed» on the second page changed «● 2 new» to «● 1 new» on the first page after 0.36 s,
+    without a reload. The second page kept its selected feature.
+  - The engine does not find `watch-code-changes` as a feature: the module imports only `node:`
+    modules, thus its load has no branches (`## Later`). An entry of the feature file of this repo
+    (`watchCodeChanges`, «Live code changes») gives it a box.
+  - After the commit of the stage, a page of the dev server of the owner updated the map of this
+    repo itself, and the namer described «Live code changes». «Collapse all» showed the box
+    «◆ Live code changes ● new».
+  - Two changes to the card: the observer watches all of `refs/heads/`, not only the target
+    branch. It ignores the lock files of git: each commit writes `packed-refs.lock`.
+  - 17 new tests and 7 new cases of the import rules.
+
+### S23b — A live mark «✎ edited now» on each feature with uncommitted files, without a build
+
+- Details: the second part of the card of S23 (see S23a). The owner did not accept or remove it
+  yet. The owner gives the details when this stage starts.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -1124,6 +1229,17 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S22 qa** — `POST /api/map/build` means «update the map when it is old»: when no update runs
   and the map is current, it gives the stored map without a build. After a refusal (409), the page
   checks the status one more time: the page has no button to start the update again.
+- **S23a** — the observer uses `fs.watch` of Node with `recursive`: no new dependency
+  (`chokidar`). On macOS, one stream of FSEvents watches all of the repo. Revisit if the tool runs
+  on Linux: there Node adds a watch for each folder, also in `node_modules/`.
+- **S23a** — the observer watches all of the branches in `refs/heads/`, not only the target
+  branch: a commit on another branch removes the uncommitted changes, and the page must tell it.
+- **S23a** — the server gives the changes to the pages as server-sent events
+  (`GET /api/map/events`), from one observer for all of the pages. The server starts no update:
+  the page decides (S22).
+- **S23a** — a map from the server with the same tree and other texts or marks of the features
+  keeps the view and the selected feature (`findMapDifference`). Without it, each «Viewed» and
+  each run of the namer reset the view of each open page.
 
 ## Later
 
@@ -1162,7 +1278,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   the code). Thus the view of a selected feature fits a wide part of the tree. Put the parts next to
   the feature node in the layout.
 - A feature is not found when the load of its module is not in the tree: a module without
-  top-level code that runs. Find the features in the calls into the modules too.
+  top-level code that runs. Find the features in the calls into the modules too. S23a:
+  `watch-code-changes` imports only `node:` modules, thus only an entry of the feature file gives
+  it a box.
+- The observer of S23a does not watch the refs of git in the `reftable` format
+  (`.git/reftable/`).
 - The code of a library module (for example, `buildMap` of the engine) is in the branch of the first
   feature that calls it (the namer). Another feature gets a `repeat` node.
 - The guessed name `update-code-map` of the new feature: `antatlas-viz name` gives it a name and a

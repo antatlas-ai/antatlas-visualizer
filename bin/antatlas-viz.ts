@@ -3,6 +3,8 @@ import { statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
+import { MAP_FILE_PATH } from '../src/analysed-repo/map-file.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
 import { runNamer } from '../src/name-and-describe-features/index.ts';
 import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
@@ -14,6 +16,7 @@ import {
   runMapUpdate,
   updateMap,
 } from '../src/update-code-map/index.ts';
+import { watchCodeChanges } from '../src/watch-code-changes/index.ts';
 
 const USAGE = [
   'Usage: antatlas-viz [--repo <path>] [--entry <file>] [--branch <name>] [--port <number>]',
@@ -116,6 +119,8 @@ const webFolder = fileURLToPath(new URL('../dist/web', import.meta.url));
 const { branch, entry } = values;
 /** The target at the start, or a new search: the working tree can change while the server runs. */
 const findServerTarget = (): Target => target ?? findTarget(repoPath, entry);
+/** The language of the target at the start: it tells the files that can change the map. */
+const startLanguage = target?.language;
 const { url } = startServer({
   repoPath,
   findTarget: findServerTarget,
@@ -124,6 +129,13 @@ const { url } = startServer({
   loadMapStatus: () => checkMapUpdate(findServerTarget(), branch),
   updateMap: () => updateMap(findServerTarget(), branch, { featureNamer: nameFeatures }),
   reviewFeature: (review) => markFeatureReviewed(repoPath, review),
+  // Without the entry file at the start, the language is not known: each file can be a change.
+  watchCodeChanges: (onCodeChange) =>
+    watchCodeChanges(repoPath, {
+      isProjectFile: startLanguage && ((file) => file === FEATURE_FILE_PATH || startLanguage.canChangeMap(file)),
+      mapFile: MAP_FILE_PATH,
+      onCodeChange,
+    }),
 });
 const targetText = target ? `${target.language.id}, entry ${target.entryFile}` : 'no entry file';
 console.log(`antatlas-viz: ${url} — repo ${repoPath}, ${targetText}, branch ${branch}`);

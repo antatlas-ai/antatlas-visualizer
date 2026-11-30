@@ -29,8 +29,8 @@ feature imports only the `index.ts` of a feature.
 
 - `bin/antatlas-viz.ts` — the CLI: `--repo`, `--entry` (from the repo root), `--branch` (the target
   branch, default `main`), `--port`; selects the language and the entry file, then starts the server.
-  It gives the functions of `update-code-map` to the server: the server does not import that
-  feature. Without the entry file in the working tree, the server still starts when the repo has a
+  It gives the functions of `update-code-map` and the observer of `watch-code-changes` to the
+  server: the server does not import these features. Without the entry file in the working tree, the server still starts when the repo has a
   stored map. The command `name` runs the namer instead; the command `build` stores the map.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`). `build-map.ts`: the call graph → the walk → the features → the list
@@ -74,10 +74,22 @@ feature imports only the `index.ts` of a feature.
 - `src/review-feature-changes/` — ◆ removes the mark `change` of a reviewed feature from
   `.antatlas/map.json`, at the same commit, without a build (`markFeatureReviewed`, S21). The entry
   point gives it to the server: the button «Viewed» of the page.
+- `src/watch-code-changes/` — ◆ watches the changes of the code, live (S23a). `index.ts`
+  (`watchCodeChanges(repoPath, { isProjectFile, mapFile, onCodeChange }) → { close }`),
+  `watch-code-changes.ts` (`fs.watch` of Node with `recursive`: the project files and the stored
+  map in the repo folder, `HEAD`, `refs/heads/` and `packed-refs` of git; it ignores
+  `node_modules/`, `.git/` and the lock files of git; one signal after 300 ms without a change),
+  `find-git-folders.ts` (the git folder and the common git folder: a repo in a folder of a git
+  repo and a linked worktree work too). Only the modules of Node: the entry point gives the project
+  files (`canChangeMap` and the feature file; without the entry file, each file) and the stored map.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
-  127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory).
+  127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
+  it starts the observer that the entry point gives, and its `close` stops the observer and the
+  streams of the pages).
   - `http-server/` — Hono: `create-routes.ts` (routes: `GET /api/map`, `GET /api/map/status`,
-    `POST /api/map/build`, `POST /api/features/review`, the static page), `host-guard.ts` (refuses a Host that is not local),
+    `POST /api/map/build`, `POST /api/features/review`, `GET /api/map/events` (server-sent events:
+    the changes of the code), the static page), `share-code-changes.ts` (one observer for all of
+    the open pages), `host-guard.ts` (refuses a Host that is not local),
     `origin-guard.ts` (accepts a POST only from the page of its own Host; the proxy of Vite keeps
     the Host: `changeOrigin: false`).
   - `web-page/` — React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes the
@@ -93,7 +105,11 @@ feature imports only the `index.ts` of a feature.
     `MapUpdateBar.tsx` (the progress of the update, its result, or why it waits; no button),
     `request-map-update.ts` (`GET /api/map/status`, `POST /api/map/build`; the server runs one
     update at a time, and a page that opens during it gets its result),
-    `request-feature-review.ts` (`POST /api/features/review`: the button «Viewed» of `FeaturePanel`).
+    `request-feature-review.ts` (`POST /api/features/review`: the button «Viewed» of `FeaturePanel`),
+    `listen-to-code-changes.ts` (`EventSource` on `GET /api/map/events`: on each change, and when
+    the connection opens, the page checks the map at once; on `map-change`, it reads the map
+    again), `find-map-difference.ts` (`findMapDifference`: a map with the same tree and other texts
+    or marks of the features keeps the view and the selected feature).
 - `src/code-map-contract/` — shared: the shape of the map and the rules to read it. The server, the
   page and the AI agent read it. `code-map-schema.ts`: the `zod` schema: a nested tree, and next to it the
   list `features` (S15). A feature has `nodes` (the feature node, then its parts: the calls of the
@@ -105,7 +121,9 @@ feature imports only the `index.ts` of a feature.
   one time for all of the features; the branch of a feature and the modules that it touches). The
   page highlights the branch with it, and the build of the map counts the `modules`. No `node:`
   modules: the page uses this folder. `map-update-status-schema.ts`: the status of the stored map
-  (the reasons for an update, what stops it now, and `isUpdating`: the server runs an update). `mark-stale-features.ts` (`markStaleFeatures`:
+  (the reasons for an update, what stops it now, and `isUpdating`: the server runs an update).
+  `code-change-events.ts`: the names of the events of `GET /api/map/events` (`map-change`,
+  `code-change`). `mark-stale-features.ts` (`markStaleFeatures`:
   `isStale` on a feature whose description is older than its code; `build` and the namer use it.
   `findFeatureAnchors`: the anchor of a feature from one build to the next: the file and the name
   of its node, and the line when another node has the same file and name. `matchEarlierFeatures`:

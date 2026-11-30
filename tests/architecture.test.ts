@@ -58,6 +58,9 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
   // ◆ Review the changes of the features: remove the mark of a reviewed feature from the stored map
   // (S21). It does not build the map. The entry point gives its function to the server.
   'review-feature-changes': { imports: ['code-map-contract', 'analysed-repo'] },
+  // ◆ Watch the changes of the code, live (S23). Only the modules of Node: the entry point gives it
+  // the project files and the stored map, and gives the observer to the server.
+  'watch-code-changes': { imports: [], isPackageAllowed: (name) => isBuiltin(name) },
   // The page of `show-code-map`. A module of Node (`node:fs` or `fs`) does not work in the browser.
   'web-page': { imports: ['code-map-contract'], isPackageAllowed: (name) => !isBuiltin(name) },
 };
@@ -181,6 +184,10 @@ describe('the module boundaries of src/', () => {
     ['src/show-code-map/index.ts', '../review-feature-changes/index.ts'],
     ['src/review-feature-changes/mark-feature-reviewed.ts', '../build-code-map/index.ts'],
     ['src/review-feature-changes/mark-feature-reviewed.ts', '../update-code-map/index.ts'],
+    ['src/show-code-map/index.ts', '../watch-code-changes/index.ts'],
+    ['src/watch-code-changes/watch-code-changes.ts', '../analysed-repo/map-file.ts'],
+    ['src/watch-code-changes/watch-code-changes.ts', '../code-map-contract/code-change-events.ts'],
+    ['src/watch-code-changes/watch-code-changes.ts', 'chokidar'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -201,6 +208,12 @@ describe('the module boundaries of src/', () => {
     ['src/update-code-map/check-map-update.ts', '../analysed-repo/map-file.ts'],
     ['src/update-code-map/read-git-state.ts', 'node:child_process'],
     ['src/review-feature-changes/mark-feature-reviewed.ts', '../analysed-repo/map-file.ts'],
+    ['src/watch-code-changes/watch-code-changes.ts', 'node:fs'],
+    ['src/watch-code-changes/watch-code-changes.ts', './find-git-folders.ts'],
+    [
+      'src/show-code-map/web-page/map-view/listen-to-code-changes.ts',
+      '../../../code-map-contract/code-change-events.ts',
+    ],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });
