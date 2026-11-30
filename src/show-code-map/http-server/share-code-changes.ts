@@ -1,4 +1,4 @@
-import type { CodeChangeEvent } from '../../code-map-contract/code-change-events.ts';
+import { CODE_CHANGE_EVENTS, type CodeChangeEvent } from '../../code-map-contract/code-change-events.ts';
 
 /** An open page that gets the changes of the code. */
 export interface CodeChangeSubscriber {
@@ -35,5 +35,31 @@ export function shareCodeChanges(): CodeChangeFeed & {
       subscribers.clear();
       for (const subscriber of endedSubscribers) subscriber.onEnd();
     },
+  };
+}
+
+/**
+ * Sends the events to one page, one write at a time. The changes during a write give one event
+ * after it: a page that does not read keeps at most one event in the queue. `map-change` tells more
+ * than `code-change`: the page reads the map again and checks the status.
+ */
+export function queueCodeChanges(send: (event: CodeChangeEvent) => Promise<unknown>): (event: CodeChangeEvent) => void {
+  let nextEvent: CodeChangeEvent | undefined;
+  let isSending = false;
+  const sendNextEvents = async (): Promise<void> => {
+    isSending = true;
+    try {
+      while (nextEvent !== undefined) {
+        const event = nextEvent;
+        nextEvent = undefined;
+        await send(event);
+      }
+    } finally {
+      isSending = false;
+    }
+  };
+  return (event) => {
+    nextEvent = nextEvent === CODE_CHANGE_EVENTS.mapChange ? nextEvent : event;
+    if (!isSending) void sendNextEvents().catch(() => undefined);
   };
 }

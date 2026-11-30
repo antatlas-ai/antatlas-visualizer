@@ -64,7 +64,8 @@ export function watchCodeChanges(repoPath: string, options: CodeWatchOptions): C
   const repoFolder = realpathSync(repoPath);
   const onRepoFileChange = (file: string | null): void => {
     const path = file === null ? undefined : file.split(sep).join('/');
-    if (isWatchedRepoFile(path, options)) onRelevantChange(path === options.mapFile);
+    // A change without the name of the file can be a change of the stored map too.
+    if (isWatchedRepoFile(path, options)) onRelevantChange(path === undefined || path === options.mapFile);
   };
   const watchers = [
     watchFolder(repoFolder, { isRecursive: true }, onRepoFileChange),
@@ -81,13 +82,15 @@ export function watchCodeChanges(repoPath: string, options: CodeWatchOptions): C
 }
 
 /**
- * True when a change of the file can make the stored map old. `undefined`: the system did not tell
- * the file, and it can be a project file.
+ * True when a change of the file can change the status of the stored map. `undefined`: the system
+ * did not tell the file, and it can be a project file. A `.gitignore` tells which new files git
+ * counts as uncommitted changes.
  */
 function isWatchedRepoFile(path: string | undefined, { isProjectFile, mapFile }: CodeWatchOptions): boolean {
   if (path === undefined) return true;
-  if (path.split('/').some((part) => IGNORED_FOLDERS.has(part))) return false;
-  return path === mapFile || !isProjectFile || isProjectFile(path);
+  const parts = path.split('/');
+  if (parts.some((part) => IGNORED_FOLDERS.has(part))) return false;
+  return path === mapFile || parts.at(-1) === '.gitignore' || !isProjectFile || isProjectFile(path);
 }
 
 /**

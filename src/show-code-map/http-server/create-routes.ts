@@ -6,7 +6,7 @@ import type { CodeMap } from '../../code-map-contract/code-map-schema.ts';
 import type { MapUpdateStatus } from '../../code-map-contract/map-update-status-schema.ts';
 import { hostGuard } from './host-guard.ts';
 import { originGuard } from './origin-guard.ts';
-import type { CodeChangeFeed } from './share-code-changes.ts';
+import { type CodeChangeFeed, queueCodeChanges } from './share-code-changes.ts';
 
 export interface RouteDependencies {
   /** Gives the map of the repo: the stored map, or a map that the engine builds in memory. */
@@ -76,14 +76,15 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
     streamSSE(context, async (stream) => {
       let unsubscribe = (): void => {};
       await new Promise<void>((resolve) => {
-        unsubscribe = dependencies.codeChanges.subscribe({
-          onCodeChange: (event) => void stream.writeSSE({ event, data: '' }),
-          onEnd: resolve,
-        });
         // The page disconnects: the page closes, reloads, or loses the network.
         stream.onAbort(resolve);
         // A comment line: the page gets the headers at once, and its `open` event tells that it listens.
         void stream.write(': connected\n\n');
+        unsubscribe = dependencies.codeChanges.subscribe({
+          onCodeChange: queueCodeChanges((event) => stream.writeSSE({ event, data: '' })),
+          // The server stops: the stream ends at once, also when the page does not read.
+          onEnd: () => stream.abort(),
+        });
       });
       unsubscribe();
     }),

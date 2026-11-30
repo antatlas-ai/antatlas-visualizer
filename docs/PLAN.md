@@ -1240,6 +1240,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S23a** — a map from the server with the same tree and other texts or marks of the features
   keeps the view and the selected feature (`findMapDifference`). Without it, each «Viewed» and
   each run of the namer reset the view of each open page.
+- **qa (S23a)** — the page shows the line about HEAD also on a current map: «⏸ The map is current
+  for main. HEAD is not at the last commit of "main"…». This changes the rule of S22, which showed
+  a blocker only when the map needed an update. The owner chose it («fix all»).
+- **qa (S23a)** — git keeps `.antatlas/features.json` of this repo, but not `.antatlas/map.json`.
+  A new clone gets the names, the descriptions and the entries of the features that the engine
+  does not find (for example, «Live code changes»). After a run of the namer, commit the feature
+  file. This replaces the note of S19 that git ignores `.antatlas/`.
 
 ## Later
 

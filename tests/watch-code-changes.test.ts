@@ -119,6 +119,14 @@ describe('watchCodeChanges', { timeout: 10_000 }, () => {
     expect(onCodeChange).not.toHaveBeenCalled();
   });
 
+  it('gives a signal for a .gitignore: it tells which new files are uncommitted changes', async () => {
+    const repo = makeGitRepo();
+    const onCodeChange = await startWatch(repo);
+    writeRepoFile(repo, 'src/.gitignore', 'draft.ts\n');
+    await waitForSignals(onCodeChange);
+    expect(onCodeChange.mock.calls).toEqual([[{ isMapChanged: false }]]);
+  });
+
   it('tells a change of the stored map; the feature file is a change of the code', async () => {
     const repo = makeGitRepo();
     const onCodeChange = await startWatch(repo);

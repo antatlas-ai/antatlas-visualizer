@@ -34,12 +34,15 @@ describe('decideMapUpdate', () => {
     expect(decideMapUpdate({ ...CURRENT_STATUS, isUpdating: true })).toBe('start');
   });
 
-  it('does nothing when the map is current, also when HEAD is on another branch', () => {
+  it('does nothing when the map is current and nothing blocks it', () => {
     expect(decideMapUpdate(CURRENT_STATUS)).toBe('none');
+  });
+
+  it('waits on a current map when HEAD is on another commit: the page tells it', () => {
     const status = {
       ...CURRENT_STATUS,
       blockers: ['HEAD is not at the last commit of "main". Switch to "main" first.'],
     };
-    expect(decideMapUpdate(status)).toBe('none');
+    expect(decideMapUpdate(status)).toBe('wait');
   });
 });

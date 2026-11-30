@@ -4,13 +4,14 @@ const SHORT_COMMIT_LENGTH = 7;
 /**
  * The state of the update that the page starts itself. `updating`: the update runs, to the last
  * commit of the branch. `updated`: the new map is on the page. `waiting`: a blocker stops the
- * update now, and the page tries again later. `failed`: the update or the check did not work.
+ * update now, and the page tries again later; with `isMapCurrent`, the map needs no update, but
+ * HEAD is not at its commit. `failed`: the update or the check did not work.
  */
 export type MapUpdateProgress =
   | { kind: 'idle' }
   | { kind: 'updating'; branch: string; commit?: string | undefined }
   | { kind: 'updated'; branch: string; commit?: string | undefined; namingProblem?: string | undefined }
-  | { kind: 'waiting'; blockers: string[] }
+  | { kind: 'waiting'; branch: string; blockers: string[]; isMapCurrent: boolean }
   | { kind: 'failed'; message: string };
 
 interface Props {
@@ -36,7 +37,12 @@ export function MapUpdateBar({ progress }: Props) {
           {progress.namingProblem && <span className="map-update__problem">{progress.namingProblem}</span>}
         </>
       )}
-      {progress.kind === 'waiting' && <span>⏸ The map updates later. {progress.blockers.join(' ')}</span>}
+      {progress.kind === 'waiting' && (
+        <span>
+          ⏸ {progress.isMapCurrent ? `The map is current for ${progress.branch}.` : 'The map updates later.'}{' '}
+          {progress.blockers.join(' ')}
+        </span>
+      )}
       {progress.kind === 'failed' && (
         <>
           <span className="map-update__problem">{progress.message}</span>

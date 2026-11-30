@@ -2,7 +2,8 @@ import type { MapUpdateStatus } from '../../../code-map-contract/map-update-stat
 
 /**
  * What the page does with the status of the stored map: `start` the update at once, `wait` for the
- * user (a blocker stops the update now), or do nothing (`none`: the map is current).
+ * user (a blocker stops the update now, or HEAD is not at the commit of a current map), or do
+ * nothing (`none`: the map is current, and nothing blocks it).
  */
 export type MapUpdateDecision = 'start' | 'wait' | 'none';
 
@@ -12,6 +13,7 @@ export type MapUpdateDecision = 'start' | 'wait' | 'none';
  */
 export function decideMapUpdate(status: MapUpdateStatus): MapUpdateDecision {
   if (status.isUpdating) return 'start';
-  if (status.reasons.length === 0) return 'none';
-  return status.blockers.length === 0 ? 'start' : 'wait';
+  // On a current map, a blocker tells that the working tree is not at the commit of the map.
+  if (status.blockers.length > 0) return 'wait';
+  return status.reasons.length === 0 ? 'none' : 'start';
 }

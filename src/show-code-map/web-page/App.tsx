@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CodeMap, Feature, TreeNode } from '../../code-map-contract/code-map-schema.ts';
 import { indexNodes } from '../../code-map-contract/find-feature-branch.ts';
+import type { MapUpdateStatus } from '../../code-map-contract/map-update-status-schema.ts';
 import {
   buildVisibleTree,
   findBranchesBelowRoot,
@@ -71,6 +72,8 @@ export function App() {
   const showMapCount = useRef(0);
   // The map on the page, as the server gave it. Absent until the page shows a map.
   const shownMap = useRef<CodeMap | undefined>(undefined);
+  // Counts the requests of the map: the answer of an older request does not replace a newer map.
+  const mapRequestCount = useRef(0);
   const [isReviewing, setIsReviewing] = useState(false);
   const [reviewError, setReviewError] = useState<string | undefined>();
 
@@ -126,6 +129,14 @@ export function App() {
     [showMap],
   );
 
+  // Reads the stored map again and shows it when it is different. Only the answer of the last
+  // request counts: a slow answer can hold an older map.
+  const reloadMap = useCallback(async () => {
+    const request = ++mapRequestCount.current;
+    const map = await fetchMap();
+    if (request === mapRequestCount.current) await showChangedMap(map);
+  }, [showChangedMap]);
+
   // The page updates an old map itself, at once: the server builds and stores the map and names
   // the new features, then the page shows the new map. A blocker (uncommitted changes, HEAD on
   // another commit) is not an error: the bar tells it quietly, and the next check tries again.
@@ -138,7 +149,7 @@ export function App() {
       const decision = decideMapUpdate(status);
       // Another page or `antatlas-viz build` stored a newer map: the page shows it.
       if (decision !== 'start' && shownMap.current && status.mapCommit !== shownMap.current.commit) {
-        await showChangedMap(await fetchMap());
+        await reloadMap();
       }
       if (decision === 'none') {
         // A problem of the namer stays until the next update: the user must see it.
@@ -146,7 +157,7 @@ export function App() {
         return false;
       }
       if (decision === 'wait') {
-        setUpdateProgress({ kind: 'waiting', blockers: status.blockers });
+        setUpdateProgress(formatWaiting(status));
         return false;
       }
       setUpdateProgress({ kind: 'updating', branch: status.branch, commit: status.branchCommit });
@@ -154,9 +165,11 @@ export function App() {
         throw new Error(`Cannot update the map: ${formatError(error)}`);
       });
       if ('status' in result) {
-        setUpdateProgress({ kind: 'waiting', blockers: result.status.blockers });
+        setUpdateProgress(formatWaiting(result.status));
         return true;
       }
+      // The map of the update is newer than the answer of a request that started before it.
+      ++mapRequestCount.current;
       await showChangedMap(result.map);
       setUpdateProgress({
         kind: 'updated',
@@ -168,7 +181,7 @@ export function App() {
       setUpdateProgress({ kind: 'failed', message: formatError(error) });
     }
     return false;
-  }, [showChangedMap]);
+  }, [showChangedMap, reloadMap]);
 
   // One check at a time. A return to the page during a check (the namer can take a minute) is not
   // lost: a new commit can come with it, so one more check runs after the current one. When the
@@ -207,16 +220,22 @@ export function App() {
     // The observer of the server tells each change of the code: a save, a commit, a checkout. The
     // page checks the map at once, also when it is not visible. After a change of the stored map
     // (an update or a review on another page, `antatlas-viz build`), it reads the map again.
+    // A map that cannot be read now: the check of the status tells the problem.
+    const onMapChange = (): void => {
+      reloadMap().catch(() => undefined);
+      void updateOldMap();
+    };
+    let hasConnected = false;
     const stopListening = listenToCodeChanges({
-      onConnect: () => void updateOldMap(),
-      onCodeChange: () => void updateOldMap(),
-      onMapChange: () => {
-        // A map that cannot be read now: the check of the status tells the problem.
-        fetchMap()
-          .then(showChangedMap)
-          .catch(() => undefined);
-        void updateOldMap();
+      // After a break of the connection, the page reads the map again: a review on another page or
+      // the namer can change the map at the same commit, and the page did not get that event.
+      onConnect: () => {
+        if (hasConnected) onMapChange();
+        else void updateOldMap();
+        hasConnected = true;
       },
+      onCodeChange: () => void updateOldMap(),
+      onMapChange,
     });
     // A second path: the user returns to the page. The server does no periodic work (S19).
     const onPageReturn = (): void => {
@@ -229,7 +248,7 @@ export function App() {
       document.removeEventListener('visibilitychange', onPageReturn);
       window.removeEventListener('focus', onPageReturn);
     };
-  }, [showMap, showChangedMap, updateOldMap]);
+  }, [showMap, reloadMap, updateOldMap]);
 
   // The message of a good update goes away after a short time. A problem of the namer stays.
   useEffect(() => {
@@ -372,6 +391,16 @@ export function App() {
       </main>
     </div>
   );
+}
+
+/** The bar of a blocker. On a current map, the blocker tells that HEAD is not at the commit of the map. */
+function formatWaiting(status: MapUpdateStatus): MapUpdateProgress {
+  return {
+    kind: 'waiting',
+    branch: status.branch,
+    blockers: status.blockers,
+    isMapCurrent: status.reasons.length === 0,
+  };
 }
 
 /** The error as a line of the page, without the `Error:` prefix. */

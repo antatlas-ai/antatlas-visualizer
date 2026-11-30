@@ -307,6 +307,20 @@ describe('GET /api/map/events', () => {
     }
   });
 
+  it('keeps at most one event for a page that does not read: map-change tells more than code-change', async () => {
+    const feed = createCountedFeed();
+    const response = await createTestRoutes({ codeChanges: feed }).request('/api/map/events', LOCAL);
+    await vi.waitFor(() => expect(feed.countPages()).toBe(1));
+    for (const event of ['code-change', 'code-change', 'map-change', 'code-change', 'code-change'] as const) {
+      feed.publish(event);
+    }
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('no body');
+    const text = await readUntil(reader, ['event: map-change']);
+    expect(text).toBe(': connected\n\nevent: code-change\ndata: \n\nevent: map-change\ndata: \n\n');
+    await reader.cancel();
+  });
+
   it('removes the page when it disconnects', async () => {
     const feed = createCountedFeed();
     const response = await createTestRoutes({ codeChanges: feed }).request('/api/map/events', LOCAL);
@@ -316,11 +330,13 @@ describe('GET /api/map/events', () => {
     feed.publish('code-change');
   });
 
-  it('ends the stream of each page when the server stops', async () => {
+  it('ends the stream of each page when the server stops, also with events that the page did not read', async () => {
     const feed = createCountedFeed();
     const response = await createTestRoutes({ codeChanges: feed }).request('/api/map/events', LOCAL);
     const reader = response.body?.getReader();
     await vi.waitFor(() => expect(feed.countPages()).toBe(1));
+    feed.publish('code-change');
+    feed.publish('map-change');
     feed.end();
     if (!reader) throw new Error('no body');
     await readUntil(reader, ['never in the stream']);
