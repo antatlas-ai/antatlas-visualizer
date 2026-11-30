@@ -102,13 +102,25 @@ describe('POST /api/map/build', () => {
     expect(updateMap).not.toHaveBeenCalled();
   });
 
-  it.each(['http://localhost:5173', 'http://127.0.0.1:4747', 'http://[::1]:4747'])(
-    'accepts the local page %s',
-    async (origin) => {
-      const response = await createTestRoutes().request('/api/map/build', post({ origin }));
-      expect(response.status).toBe(200);
-    },
-  );
+  it.each([
+    ['127.0.0.1:4747', 'http://127.0.0.1:4747'],
+    ['[::1]:4747', 'http://[::1]:4747'],
+    // `npm run dev`: the proxy of Vite keeps the Host of the page.
+    ['localhost:5173', 'http://localhost:5173'],
+  ])('accepts the page of its own Host %s', async (host, origin) => {
+    const response = await createTestRoutes().request('/api/map/build', post({ host, origin }));
+    expect(response.status).toBe(200);
+  });
+
+  it('refuses a page of another local service: the Origin is not the page of this server', async () => {
+    const updateMap = vi.fn();
+    const response = await createTestRoutes({ updateMap }).request(
+      '/api/map/build',
+      post({ origin: 'http://localhost:3000' }),
+    );
+    expect(response.status).toBe(403);
+    expect(updateMap).not.toHaveBeenCalled();
+  });
 
   it('refuses the origin "null" of a sandboxed page or a local file', async () => {
     const response = await createTestRoutes().request('/api/map/build', post({ origin: 'null' }));

@@ -12,6 +12,14 @@ export function isCodeFile(path: string): boolean {
   return isTypeScriptFile(path) || isJavaScriptFile(path);
 }
 
+/** The configuration that the checker reads, and `package.json`: the entry file and the imports of the packages come from it. */
+const PROJECT_CONFIGURATION_FILE = /(?:^|\/)(?:(?:tsconfig|jsconfig)[^/]*\.json|package\.json)$/;
+
+/** A file that can change the map: TypeScript or JavaScript (also a declaration file), or the configuration of the project. */
+export function isProjectFile(path: string): boolean {
+  return isCodeFile(path) || DECLARATION_FILE.test(path) || PROJECT_CONFIGURATION_FILE.test(path);
+}
+
 export function isTypeScriptFile(path: string): boolean {
   return !DECLARATION_FILE.test(path) && TYPESCRIPT_EXTENSIONS.some((extension) => path.endsWith(extension));
 }

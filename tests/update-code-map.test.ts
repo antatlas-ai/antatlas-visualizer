@@ -12,7 +12,7 @@ import { checkMapUpdate, runMapUpdate, updateMap } from '../src/update-code-map/
 
 const SAMPLE_APP = fileURLToPath(new URL('./fixtures/sample-app', import.meta.url));
 const NOT_STORED = `The map is not stored in ${MAP_FILE_PATH}.`;
-const COMMIT_FIRST = 'Commit the changes in the code files first.';
+const COMMIT_FIRST = 'Commit the changes in the project files first.';
 const folders: string[] = [];
 
 afterEach(() => {
@@ -101,7 +101,7 @@ describe('the status of the stored map', () => {
     expect(result).toEqual({
       isUpdated: false,
       status: expect.objectContaining({
-        reasons: [NOT_STORED, '1 code file with uncommitted changes: src/extra.ts.'],
+        reasons: [NOT_STORED, '1 project file with uncommitted changes: src/extra.ts.'],
         blockers: [COMMIT_FIRST],
       }),
     });
@@ -114,7 +114,7 @@ describe('the status of the stored map', () => {
     expect(checkMapUpdate(findTarget(repo), 'main').blockers).toEqual([]);
     git(repo, 'rm', '--quiet', 'src/index.ts');
     expect(checkMapUpdate(findTarget(repo, 'src/store.ts'), 'main').reasons).toContain(
-      '1 code file with uncommitted changes: src/index.ts.',
+      '1 project file with uncommitted changes: src/index.ts.',
     );
   });
 
@@ -182,6 +182,70 @@ describe('the status of the stored map', () => {
     expect(existsSync('/tmp/antatlas-test')).toBe(false);
   });
 
+  it('blocks the update when git cannot list the changes: a working tree with changes must not look clean', async () => {
+    const repo = makeGitRepo();
+    writeFileSync(join(repo, '.git/index'), 'not an index');
+    const result = await updateMap(findTarget(repo), 'main');
+    expect(!result.isUpdated && result.status.blockers).toEqual(['Git cannot list the uncommitted changes.']);
+    expect(existsSync(join(repo, MAP_FILE_PATH))).toBe(false);
+  });
+
+  it.each([
+    ['a JavaScript file of a TypeScript repo', 'src/legacy.js', 'module.exports = {};\n'],
+    ['the configuration of the checker', 'tsconfig.json', '{ "compilerOptions": { "strict": false } }\n'],
+    ['package.json: the entry file comes from it', 'package.json', '{ "main": "src/store.ts" }\n'],
+  ])('counts a change of %s: it can change the map', (_, file, text) => {
+    const repo = makeGitRepo();
+    writeFileSync(join(repo, file), text);
+    const status = checkMapUpdate(findTarget(repo, 'src/index.ts'), 'main');
+    expect(status.reasons).toContain(`1 project file with uncommitted changes: ${file}.`);
+    expect(status.blockers).toEqual([COMMIT_FIRST]);
+  });
+
+  it('counts a code file that a rename makes a file of another type: git gives the old path too', () => {
+    const repo = makeGitRepo();
+    git(repo, 'mv', 'src/math.ts', 'src/math.md');
+    expect(checkMapUpdate(findTarget(repo), 'main').reasons).toContain(
+      '1 project file with uncommitted changes: src/math.ts.',
+    );
+  });
+
+  it('tells that the stored map is for another entry file', async () => {
+    const repo = makeGitRepo();
+    await updateMap(findTarget(repo), 'main');
+    expect(checkMapUpdate(findTarget(repo, 'src/store.ts'), 'main').reasons).toEqual([
+      'The map is for the entry file src/index.ts, not for src/store.ts.',
+    ]);
+  });
+
+  it('tells that the feature file is gone when the stored map has names from it', async () => {
+    const repo = makeGitRepo();
+    mkdirSync(join(repo, '.antatlas'));
+    const featureFile = join(repo, '.antatlas/features.json');
+    writeFileSync(
+      featureFile,
+      JSON.stringify({ features: [{ name: 'Start', file: 'src/index.ts', function: 'main' }] }),
+    );
+    const target = findTarget(repo);
+    await updateMap(target, 'main');
+    expect(checkMapUpdate(target, 'main').reasons).toEqual([]);
+    rmSync(featureFile);
+    expect(checkMapUpdate(target, 'main').reasons).toEqual([
+      '.antatlas/features.json is gone, but the map has names from it.',
+    ]);
+  });
+
+  it('tells that the map cannot be compared when the branch is gone', async () => {
+    const repo = makeGitRepo();
+    const target = findTarget(repo);
+    await updateMap(target, 'main');
+    git(repo, 'switch', '--quiet', '-c', 'other');
+    git(repo, 'branch', '--quiet', '-D', 'main');
+    const status = checkMapUpdate(target, 'main');
+    expect(status.reasons).toEqual(['The map cannot be compared with "main".']);
+    expect(status.blockers).toEqual(['The repo has no branch "main" with a commit.']);
+  });
+
   it('tells that a stored map that cannot be read needs an update', () => {
     const repo = makeGitRepo();
     mkdirSync(join(repo, '.antatlas'));
@@ -205,7 +269,7 @@ describe('antatlas-viz build', () => {
     expect(await runMapUpdate(findTarget(repo), 'main', output)).toBe(1);
     expect(lines).toEqual([
       'antatlas-viz: the map needs an update:',
-      '  - 1 code file with uncommitted changes: src/extra.ts.',
+      '  - 1 project file with uncommitted changes: src/extra.ts.',
       'antatlas-viz: the map cannot be stored now:',
       `  ✗ ${COMMIT_FIRST}`,
     ]);

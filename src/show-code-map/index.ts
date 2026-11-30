@@ -6,7 +6,12 @@ import { buildMap, type Target } from '../build-code-map/index.ts';
 import { createRoutes, type RouteDependencies } from './http-server/create-routes.ts';
 
 export interface ServerOptions {
-  target: Target;
+  repoPath: string;
+  /**
+   * Selects the language and the entry file of the working tree, for each request: the user can
+   * switch the branch while the server runs. It throws when the working tree has no entry file.
+   */
+  findTarget: () => Target;
   port: number;
   webFolder: string;
   /** The status of the stored map. The entry point gives it from the feature that updates the map. */
@@ -17,7 +22,7 @@ export interface ServerOptions {
 
 export function startServer(options: ServerOptions): { url: string; close: () => void } {
   const app = createRoutes({
-    loadMap: () => loadStoredMap(options.target),
+    loadMap: () => loadStoredMap(options.repoPath, options.findTarget),
     loadMapStatus: options.loadMapStatus,
     updateMap: options.updateMap,
     webFolder: existsSync(options.webFolder) ? options.webFolder : undefined,
@@ -27,15 +32,16 @@ export function startServer(options: ServerOptions): { url: string; close: () =>
 }
 
 /**
- * The stored map (`.antatlas/map.json`). Without a stored map that the server can read, the server
- * builds the map of the working tree in memory, as before S19: the status of the map tells why.
+ * The stored map (`.antatlas/map.json`). It does not need the entry file of the working tree.
+ * Without a stored map that the server can read, the server builds the map of the working tree in
+ * memory, as before S19: the status of the map tells why.
  */
-async function loadStoredMap(target: Target) {
+async function loadStoredMap(repoPath: string, findTarget: () => Target) {
   try {
-    const storedMap = readMapFile(target.repoPath);
+    const storedMap = readMapFile(repoPath);
     if (storedMap) return storedMap;
   } catch {
     // The status of the map gives the error to the page.
   }
-  return buildMap(target, readFeatureFile(target.repoPath));
+  return buildMap(findTarget(), readFeatureFile(repoPath));
 }

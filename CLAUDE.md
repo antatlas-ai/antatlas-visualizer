@@ -29,12 +29,14 @@ feature imports only the `index.ts` of a feature.
 - `bin/antatlas-viz.ts` — the CLI: `--repo`, `--entry` (from the repo root), `--branch` (the target
   branch, default `main`), `--port`; selects the language and the entry file, then starts the server.
   It gives the functions of `update-code-map` to the server: the server does not import that
-  feature. The command `name` runs the namer instead; the command `build` stores the map.
+  feature. Without the entry file in the working tree, the server still starts when the repo has a
+  stored map. The command `name` runs the namer instead; the command `build` stores the map.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`). `build-map.ts`: the call graph → the walk → the features → the list
   of the features → `CodeMapSchema.parse`; the caller gives the named features. The steps:
   - `read-call-graph/` — the repo and its language give the functions and their calls.
-    `language.ts` (the contract of a language: `Language`, `CallGraph`, `CodeFunction`),
+    `language.ts` (the contract of a language: `Language`, `CallGraph`, `CodeFunction`;
+    `canChangeMap` tells the files that `build` checks for uncommitted changes),
     `find-target.ts` (selects the language and the entry file), `languages/index.ts` (the list of
     languages), `languages/typescript/` (the adapter on the checker of `typescript/unstable/sync`;
     it reads TypeScript and JavaScript: `open-call-graph.ts`, `find-entry-file.ts`). The languages now:
@@ -63,7 +65,8 @@ feature imports only the `index.ts` of a feature.
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory).
   - `http-server/` — Hono: `create-routes.ts` (routes: `GET /api/map`, `GET /api/map/status`,
     `POST /api/map/build`, the static page), `host-guard.ts` (refuses a Host that is not local),
-    `origin-guard.ts` (refuses a POST from a page of another site).
+    `origin-guard.ts` (accepts a POST only from the page of its own Host; the proxy of Vite keeps
+    the Host: `changeOrigin: false`).
   - `web-page/` — React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes the
     layout. `map-view/`: `layout-tree.ts`, `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
     feature list and its search), `nest-feature-parts.ts` (one box for each feature: the page

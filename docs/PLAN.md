@@ -930,6 +930,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S19a** — the map needs an update also when `.antatlas/features.json` is newer than
   `.antatlas/map.json` (the times of the files) — the namer and a person change the names without
   a commit. Revisit in S19b, when `name` writes `map.json` again.
+- **QA after S19a** — the contract `Language` gets `canChangeMap(file)`: the adapter tells the
+  files that can change the map (TypeScript and JavaScript, the declaration files, `tsconfig*.json`,
+  `jsconfig*.json`, `package.json`). `build` checks only these files for uncommitted changes — the
+  extension of `isSourceFile` missed the JavaScript of a TypeScript repo and the configuration.
+- **QA after S19a** — `POST /api/map/build` accepts only an `Origin` that is `http://` and the Host
+  of the request, and the proxy of Vite keeps the Host (`changeOrigin: false`) — a page of another
+  local service (another port) has a local Origin too.
+- **QA after S19a** — without the entry file in the working tree, the server starts when the repo
+  has a stored map. It selects the target again for each request: the user can switch the branch.
 
 ## Later
 

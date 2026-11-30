@@ -61,6 +61,7 @@ describe('findTarget', () => {
     const go: Language = {
       id: 'go',
       isSourceFile: (file) => file.endsWith('.go'),
+      canChangeMap: (file) => file.endsWith('.go') || file === 'go.mod',
       findEntryFile: () => 'main.go',
       openCallGraph: () => Promise.reject(new Error('not used')),
     };

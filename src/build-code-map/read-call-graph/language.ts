@@ -45,6 +45,12 @@ export interface Language {
   id: string;
   /** True when the file is a source file of the language, for example `app.ts`, but not `app.d.ts`. */
   isSourceFile(file: string): boolean;
+  /**
+   * True when a change of the file can change the map: a file that the call graph reads (also the
+   * code of another language that the adapter reads) or a file of the configuration of the project.
+   * The tool stores the map at a commit only when these files have no uncommitted changes.
+   */
+  canChangeMap(file: string): boolean;
   /** The entry file from the repo root, or `undefined` when the repo has no entry point for this language. */
   findEntryFile(repoPath: string): string | undefined;
   openCallGraph(repoPath: string, entryFile: string): Promise<CallGraph>;

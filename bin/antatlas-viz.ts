@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
 import { runNamer } from '../src/name-and-describe-features/index.ts';
 import { startServer } from '../src/show-code-map/index.ts';
-import { checkMapUpdate, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
+import { checkMapUpdate, hasStoredMap, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
 
 const USAGE = [
   'Usage: antatlas-viz [--repo <path>] [--entry <file>] [--branch <name>] [--port <number>]',
@@ -49,17 +49,26 @@ if ((command !== undefined && command !== 'name' && command !== 'build') || extr
 const repoPath = resolve(values.repo);
 if (!statSync(repoPath, { throwIfNoEntry: false })?.isDirectory()) exitWithUsage(`not a directory: ${repoPath}`);
 
-let target: Target;
+let target: Target | undefined;
 try {
   target = findTarget(repoPath, values.entry);
 } catch (error) {
-  if (error instanceof EngineError) exitWithUsage(error.message);
-  throw error;
+  if (!(error instanceof EngineError)) throw error;
+  // The server can show the stored map without the entry file of the working tree: for example,
+  // HEAD is on a branch without it. The page then tells why the map cannot be updated.
+  if (command !== undefined || !hasStoredMap(repoPath)) exitWithUsage(error.message);
+  console.error(`antatlas-viz: ${error.message}. The server shows the stored map.`);
+}
+
+/** A command needs the target: without it, the start of the CLI already stopped with the usage. */
+function findTargetOfCommand(): Target {
+  if (!target) throw new Error('no target');
+  return target;
 }
 
 if (command === 'name') {
   try {
-    process.exit(await runNamer(target, { info: console.log, error: console.error }));
+    process.exit(await runNamer(findTargetOfCommand(), { info: console.log, error: console.error }));
   } catch (error) {
     console.error(`antatlas-viz: ${(error as Error).message}`);
     process.exit(1);
@@ -68,7 +77,7 @@ if (command === 'name') {
 
 if (command === 'build') {
   try {
-    process.exit(await runMapUpdate(target, values.branch, { info: console.log, error: console.error }));
+    process.exit(await runMapUpdate(findTargetOfCommand(), values.branch, { info: console.log, error: console.error }));
   } catch (error) {
     console.error(`antatlas-viz: ${(error as Error).message}`);
     process.exit(1);
@@ -79,14 +88,16 @@ const port = Number(values.port);
 if (!Number.isInteger(port) || port < 1 || port > 65535) exitWithUsage(`not a port number: ${values.port}`);
 
 const webFolder = fileURLToPath(new URL('../dist/web', import.meta.url));
-const { branch } = values;
+const { branch, entry } = values;
+/** The target at the start, or a new search: the working tree can change while the server runs. */
+const findServerTarget = (): Target => target ?? findTarget(repoPath, entry);
 const { url } = startServer({
-  target,
+  repoPath,
+  findTarget: findServerTarget,
   port,
   webFolder,
-  loadMapStatus: () => checkMapUpdate(target, branch),
-  updateMap: () => updateMap(target, branch),
+  loadMapStatus: () => checkMapUpdate(findServerTarget(), branch),
+  updateMap: () => updateMap(findServerTarget(), branch),
 });
-console.log(
-  `antatlas-viz: ${url} — repo ${repoPath}, ${target.language.id}, entry ${target.entryFile}, branch ${branch}`,
-);
+const targetText = target ? `${target.language.id}, entry ${target.entryFile}` : 'no entry file';
+console.log(`antatlas-viz: ${url} — repo ${repoPath}, ${targetText}, branch ${branch}`);

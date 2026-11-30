@@ -4,12 +4,18 @@
 
 import { join } from 'node:path';
 import { MAP_FILE_PATH } from '../analysed-repo/map-file.ts';
+import { isFileInRepo } from '../analysed-repo/repo-files.ts';
 import type { Target } from '../build-code-map/index.ts';
 import { shortenCommit } from './check-map-update.ts';
 import { updateMap } from './update-map.ts';
 
 export { checkMapUpdate } from './check-map-update.ts';
 export { type MapUpdateResult, updateMap } from './update-map.ts';
+
+/** True when the repo has a stored map: the server can show it without the entry file of the working tree. */
+export function hasStoredMap(repoPath: string): boolean {
+  return isFileInRepo(repoPath, MAP_FILE_PATH);
+}
 
 /** The output of the command: the result goes to stdout, the problems go to stderr. */
 export interface CommandOutput {

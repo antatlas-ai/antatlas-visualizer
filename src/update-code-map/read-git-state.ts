@@ -40,11 +40,15 @@ export function readGitState(repoPath: string, branch: string, mapCommit?: strin
     isKnownMapCommit && branchCommit
       ? Number(runGit(repoPath, ['rev-list', '--count', `${mapCommit}..${branchCommit}`]).output ?? Number.NaN)
       : undefined;
+  const changedFiles = headCommit ? readChangedFiles(repoPath) : [];
   return {
     ...(branchCommit && { branchCommit }),
     ...(headCommit && { headCommit }),
     ...(newCommitCount !== undefined && Number.isInteger(newCommitCount) && { newCommitCount }),
-    changedFiles: headCommit ? readChangedFiles(repoPath) : [],
+    changedFiles: changedFiles ?? [],
+    // Without the list of the changes, a working tree with changes looks clean: the map then gets a
+    // commit that is not true.
+    ...(changedFiles === undefined && { problem: 'Git cannot list the uncommitted changes.' }),
   };
 }
 
@@ -52,11 +56,16 @@ function readCommit(repoPath: string, revision: string): string | undefined {
   return runGit(repoPath, ['rev-parse', '--verify', '--quiet', `${revision}^{commit}`]).output?.trim() || undefined;
 }
 
-/** The changes of the tracked files against HEAD (staged or not), and the new files that git does not ignore. */
-function readChangedFiles(repoPath: string): string[] {
-  const tracked = runGit(repoPath, ['diff', '--name-only', '-z', '--relative', 'HEAD', '--', '.']).output ?? '';
-  const untracked = runGit(repoPath, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.']).output ?? '';
-  const files = `${tracked}${untracked}`.split('\0').filter((file) => file !== '');
+/**
+ * The changes of the tracked files against HEAD (staged or not), and the new files that git does not
+ * ignore. `--no-renames`: a renamed file gives its old path and its new path, so that a code file
+ * that becomes `.md` still counts. `undefined` when git cannot give one of the lists.
+ */
+function readChangedFiles(repoPath: string): string[] | undefined {
+  const tracked = runGit(repoPath, ['diff', '--name-only', '--no-renames', '-z', '--relative', 'HEAD', '--', '.']);
+  const untracked = runGit(repoPath, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.']);
+  if (tracked.output === undefined || untracked.output === undefined) return undefined;
+  const files = `${tracked.output}${untracked.output}`.split('\0').filter((file) => file !== '');
   return [...new Set(files)].sort();
 }
 
