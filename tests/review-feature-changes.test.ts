@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MAP_FILE_PATH, readMapFile, type StoredCodeMap, writeMapFile } from '../src/analysed-repo/map-file.ts';
+import type { Feature, TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
 
 const folders: string[] = [];
@@ -67,6 +68,36 @@ describe('the review of a new or changed feature', () => {
       ['Report', 'changed'],
     ]);
     expect(readMapFile(repo)?.commit).toBe(COMMIT);
+  });
+
+  it('removes the marks of the features below the reviewed feature too: the user saw its full branch (qa of S25)', () => {
+    const repo = mkdtempSync(join(tmpdir(), 'antatlas-review-'));
+    folders.push(repo);
+    // `login` (n1) calls `save` (n3): the feature «Save» is below «Login».
+    const save: TreeNode = { id: 'n3', name: 'save', kind: 'function', file: 'db.ts', line: 1, children: [] };
+    const root: TreeNode = {
+      ...MAP.root,
+      children: MAP.root.children.map((node) => (node.id === 'n1' ? { ...node, children: [save] } : node)),
+    };
+    const saveFeature: Feature = {
+      id: 'n3',
+      name: 'Save',
+      source: 'file',
+      nodes: ['n3'],
+      parent: 'n1',
+      modules: ['db.ts'],
+      change: 'changed',
+    };
+    const features = MAP.features.map((feature) =>
+      feature.id === 'n1' ? { ...feature, modules: ['db.ts', 'user.ts'] } : feature,
+    );
+    writeMapFile(repo, { ...MAP, root, features: [...features, saveFeature] });
+    markFeatureReviewed(repo, { commit: COMMIT, entry: 'index.ts', featureId: 'n1' });
+    expect(readChanges(repo)).toEqual([
+      ['Login', undefined],
+      ['Report', 'changed'],
+      ['Save', undefined],
+    ]);
   });
 
   it('removes the changed and the new modules of the reviewed feature with its mark (S24, S25)', () => {

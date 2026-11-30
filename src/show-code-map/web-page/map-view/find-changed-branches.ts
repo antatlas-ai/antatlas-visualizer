@@ -1,5 +1,9 @@
 import type { Feature } from '../../../code-map-contract/code-map-schema.ts';
-import type { NodeIndex } from '../../../code-map-contract/find-feature-branch.ts';
+import {
+  findFeatureBranch,
+  findFeaturesBelow,
+  type NodeIndex,
+} from '../../../code-map-contract/find-feature-branch.ts';
 import { findNestedFeatureBranch } from './nest-feature-parts.ts';
 
 /** The code that the user did not review (S24, S25), on the tree of the page. */
@@ -16,27 +20,38 @@ export interface ChangedBranches {
 }
 
 /**
- * The colored nodes and the open branches of the features with the mark `change`:
+ * The colored nodes and the open branches of the features with the mark `change`. The mark of a
+ * feature colors its own branch: the branches of the features below it have their own marks, so a
+ * review of one of them removes the color of its branch (qa of S25). In its own branch:
  * - with `changedModules`: each node of the branch and of the shared code that the feature runs
  *   (`sharedNodes`) whose file is in the list. A file of `newModules` is green, another file is
  *   blue. A file that did not change has no color, also in the branch of a `new` feature;
  * - without the list: each node of the branch of the feature, green for `new` and blue for
  *   `changed`.
- * A node with the two colors is blue: the changes stay blue. The page moves the parts of a feature
- * below its box: the paths come from the tree of the page.
+ * A node with the two colors is blue: the changes stay blue. The page opens the full branch of each
+ * marked feature. The page moves the parts of a feature below its box: the paths come from the tree
+ * of the page.
  */
 export function findChangedBranches(
   mapIndex: NodeIndex,
   nestedIndex: NodeIndex,
-  features: readonly Pick<Feature, 'nodes' | 'change' | 'changedModules' | 'newModules'>[],
+  features: readonly Pick<Feature, 'id' | 'parent' | 'nodes' | 'change' | 'changedModules' | 'newModules'>[],
 ): ChangedBranches {
   const newNodes = new Set<string>();
   const changedNodes = new Set<string>();
   const openedNodes = new Set<string>();
+  const nodesByFeatureId = new Map(features.map((feature) => [feature.id, feature.nodes]));
   for (const feature of features) {
     if (!feature.change) continue;
-    const { highlighted, featureNodes, sharedNodes } = findNestedFeatureBranch(mapIndex, nestedIndex, feature);
+    const { highlighted } = findNestedFeatureBranch(mapIndex, nestedIndex, feature);
     for (const id of highlighted) openedNodes.add(id);
+    const nodesOfFeaturesBelow = new Set(
+      [...findFeaturesBelow(features, feature.id)].flatMap((id) => nodesByFeatureId.get(id) ?? []),
+    );
+    const ownBranch = findFeatureBranch(mapIndex, feature, nodesOfFeaturesBelow);
+    const featureNodes = ownBranch.featureNodes;
+    // The shared code is outside of the full branch: also outside of the branches of the features below.
+    const sharedNodes = [...ownBranch.sharedNodes].filter((id) => !highlighted.has(id));
     if (feature.changedModules === undefined) {
       const coloredNodes = feature.change === 'new' ? newNodes : changedNodes;
       for (const id of featureNodes) coloredNodes.add(id);

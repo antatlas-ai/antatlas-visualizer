@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CodeMap, Feature, TreeNode } from '../../code-map-contract/code-map-schema.ts';
-import { indexNodes } from '../../code-map-contract/find-feature-branch.ts';
+import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import type { MapUpdateStatus } from '../../code-map-contract/map-update-status-schema.ts';
 import {
   buildVisibleTree,
@@ -379,12 +379,14 @@ export function App() {
         const isSameMap =
           shownMap.current?.commit === reviewedMap.commit && shownMap.current?.entry === reviewedMap.entry;
         if (!isSameMap) return;
+        // The server removes the marks of the features below the reviewed feature too (qa of S25).
+        const reviewedIds = new Set([feature.id, ...findFeaturesBelow(state.features, feature.id)]);
         setState((previous) =>
           previous.kind === 'ready'
-            ? { ...previous, features: previous.features.map((item) => removeChangeMark(item, feature.id)) }
+            ? { ...previous, features: previous.features.map((item) => removeChangeMark(item, reviewedIds)) }
             : previous,
         );
-        setSelected((previous) => previous && removeChangeMark(previous, feature.id));
+        setSelected((previous) => previous && removeChangeMark(previous, reviewedIds));
         setCollapse((previous) => ({ collapsed: previous.collapsed, anchor: feature.id }));
       })
       .catch((error: unknown) =>
@@ -495,9 +497,9 @@ function findOpenedNodes(map: CodeMap, root: TreeNode): Set<string> {
   return findChangedBranches(indexNodes(map.root), indexNodes(root), map.features).openedNodes;
 }
 
-/** The item without its mark `change` and its lists of files when it is the reviewed feature. */
-function removeChangeMark(item: FeatureListItem, reviewedId: string): FeatureListItem {
-  if (item.id !== reviewedId) return item;
+/** The item without its mark `change` and its lists of files when it is a reviewed feature. */
+function removeChangeMark(item: FeatureListItem, reviewedIds: ReadonlySet<string>): FeatureListItem {
+  if (!reviewedIds.has(item.id)) return item;
   const {
     change: _reviewedChange,
     changedModules: _reviewedModules,

@@ -1427,6 +1427,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   change, also in the branch of a `new` feature. A node with the two colors is blue. The outline
   and the mark are green for `new` and blue for `changed`. The map keeps the new files in
   `newModules`, a part of `changedModules`: git tells a new file, the page cannot.
+- **qa (S25)** — the mark of a feature colors only its own branch: the branches of the features
+  below it have their own marks. «Viewed» removes the marks of the feature and of each feature below
+  it: the user saw its full branch. The owner saw that «Viewed» removed only the color of the box of
+  the feature: the marks of the features above and below it kept the other nodes blue.
 - **qa (S24)** — a map at another commit with the same tree keeps the view, the selected feature
   and the collapsed nodes: for example, after a commit of the docs. This changes the rule of S23a,
   which showed such a map from the start. The page finds the new marks by feature and opens their
@@ -1495,3 +1499,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   collapsed branch that tells the number of the marks below it.
 - S24: the panel of a `changed` feature can list its `changedModules`, as it lists the edited
   files of S23b.
+- qa of S25: a feature that starts to run a file that a commit after its last review added, but
+  that the commit of the update did not change, shows that file without color. Green needs the
+  commit of the last review of each feature: then the tool can ask git whether the file existed
+  at that commit.

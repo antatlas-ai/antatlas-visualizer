@@ -77,7 +77,8 @@ feature imports only the `index.ts` of a feature.
   has no current description, and writes the file again at the same commit; the namer writes no
   text when the code changed (`isCodeUnchanged`); a failure of the namer or of the second write is
   only `namingProblem`). `build` and the automatic update of the page run the namer.
-- `src/review-feature-changes/` — ◆ removes the mark `change` (with `changedModules` and `newModules`) of a reviewed feature from
+- `src/review-feature-changes/` — ◆ removes the mark `change` (with `changedModules` and `newModules`) of a reviewed feature
+  and of each feature below it (`findFeaturesBelow`) from
   `.antatlas/map.json`, at the same commit, without a build (`markFeatureReviewed`, S21). The entry
   point gives it to the server: the button «Viewed» of the page.
 - `src/watch-code-changes/` — ◆ watches the changes of the code, live (S23a). `index.ts`
@@ -125,7 +126,8 @@ feature imports only the `index.ts` of a feature.
     header show «✎ edited»; the map does not change, S23b), `find-changed-branches.ts`
     (`findChangedBranches`: the green nodes of new code, the blue nodes of changed code that
     existed, and the branches that the page opens, S24, S25: the nodes of the `changedModules` of a
-    marked feature, also in its shared code; a file of `newModules` is green, another changed file
+    marked feature, in its own branch (without the branches of the features below it, which have
+    their own marks) and in its shared code; a file of `newModules` is green, another changed file
     is blue, a file that did not change has no color; without the list, the full branch is green for
     `new` and blue for `changed`; a node with the two colors is blue; `findNewlyMarkedFeatures`: on
     a map with the same tree, the features with a new mark open their full branches again).
@@ -138,8 +140,9 @@ feature imports only the `index.ts` of a feature.
   each module counts) and `newModules` (the files of `changedModules` that did not exist at the last
   review, S25). A node of the tree has no feature. A node of a function without
   code (an interface member, an abstract method) has `isAbstract`: it is never a feature. `find-feature-branch.ts`
-  (`indexNodes`, `findFeatureBranch`, `listFeatureModules`: the index of the nodes of a tree, made
-  one time for all of the features; the branch of a feature and the modules that it touches). The
+  (`indexNodes`, `findFeatureBranch`, `listFeatureModules`, `findFeaturesBelow`: the index of the
+  nodes of a tree, made one time for all of the features; the branch of a feature, also without the
+  nodes of the features below it; the modules that it touches; the features below a feature). The
   page highlights the branch with it, and the build of the map counts the `modules`. No `node:`
   modules: the page uses this folder. `map-update-status-schema.ts`: the status of the stored map
   (the reasons for an update, what stops it now, `isUpdating`: the server runs an update, and

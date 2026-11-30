@@ -42,10 +42,15 @@ export function indexNodes(root: TreeNode): NodeIndex {
   return { nodeById, parentById };
 }
 
-/** The branch of a feature: `nodes` are the feature node first, then its parts (see `Feature.nodes`). */
+/**
+ * The branch of a feature: `nodes` are the feature node first, then its parts (see `Feature.nodes`).
+ * `excludedNodes`: the branch does not hold these nodes and the nodes below them, for example the
+ * nodes of the features below the feature. The shared code that the feature runs stays complete.
+ */
 export function findFeatureBranch(
   { nodeById, parentById }: NodeIndex,
   { nodes }: Pick<Feature, 'nodes'>,
+  excludedNodes: ReadonlySet<string> = new Set(),
 ): FeatureBranch {
   const highlighted = new Set<string>();
   const featureNodes = new Set<string>();
@@ -54,25 +59,49 @@ export function findFeatureBranch(
   const featureNode = featureNodeId === undefined ? undefined : nodeById.get(featureNodeId);
   if (!featureNode) return { highlighted, featureNodes, sharedNodes };
   const repeatTargetIds: string[] = [];
-  const collectNodes = (node: TreeNode, into: Set<string>): void => {
+  const collectNodes = (node: TreeNode, into: Set<string>, skippedNodes: ReadonlySet<string>): void => {
+    if (skippedNodes.has(node.id)) return;
     into.add(node.id);
     if (node.mark === 'repeat' && node.ref) repeatTargetIds.push(node.ref);
-    for (const child of node.children) collectNodes(child, into);
+    for (const child of node.children) collectNodes(child, into, skippedNodes);
   };
-  collectNodes(featureNode, featureNodes);
+  collectNodes(featureNode, featureNodes, excludedNodes);
   for (const partId of partIds) {
     const part = nodeById.get(partId);
-    if (part) collectNodes(part, featureNodes);
+    if (part) collectNodes(part, featureNodes, excludedNodes);
   }
   for (let node: TreeNode | undefined = featureNode; node; node = parentById.get(node.id)) highlighted.add(node.id);
   for (const id of featureNodes) highlighted.add(id);
   // A target can have more `repeat` nodes below it: follow them too, one time each.
   for (let targetId = repeatTargetIds.pop(); targetId !== undefined; targetId = repeatTargetIds.pop()) {
     const target = nodeById.get(targetId);
-    if (target && !highlighted.has(targetId) && !sharedNodes.has(targetId)) collectNodes(target, sharedNodes);
+    if (target && !highlighted.has(targetId) && !sharedNodes.has(targetId))
+      collectNodes(target, sharedNodes, new Set());
   }
   for (const id of highlighted) sharedNodes.delete(id);
   return { highlighted, featureNodes, sharedNodes };
+}
+
+/**
+ * The ids of the features below a feature, at each depth, through `parent`. The feature itself is not
+ * in the set.
+ */
+export function findFeaturesBelow(features: readonly Pick<Feature, 'id' | 'parent'>[], featureId: string): Set<string> {
+  const childIdsByParent = new Map<string, string[]>();
+  for (const feature of features) {
+    if (feature.parent === undefined) continue;
+    childIdsByParent.set(feature.parent, [...(childIdsByParent.get(feature.parent) ?? []), feature.id]);
+  }
+  const featuresBelow = new Set<string>();
+  const parentIds = [featureId];
+  for (let parentId = parentIds.pop(); parentId !== undefined; parentId = parentIds.pop()) {
+    for (const childId of childIdsByParent.get(parentId) ?? []) {
+      if (featuresBelow.has(childId)) continue;
+      featuresBelow.add(childId);
+      parentIds.push(childId);
+    }
+  }
+  return featuresBelow;
 }
 
 /**

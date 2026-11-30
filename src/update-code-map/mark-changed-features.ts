@@ -62,8 +62,11 @@ function findChangedModules(
   const newFiles = new Set(earlierMark?.newModules);
   for (const file of [...feature.modules, ...(earlierFeature?.modules ?? [])]) {
     if (!changedFiles.has(file)) continue;
+    // A file of the earlier list that is not new existed at the last review: a commit removed it,
+    // and this commit adds it again. It stays blue (qa of S25).
+    const isOldFile = files.has(file) && !newFiles.has(file);
     files.add(file);
-    if (addedFiles.has(file)) newFiles.add(file);
+    if (addedFiles.has(file) && !isOldFile) newFiles.add(file);
   }
   return { changedModules: [...files].sort(), ...(newFiles.size > 0 && { newModules: [...newFiles].sort() }) };
 }

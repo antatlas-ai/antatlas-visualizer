@@ -259,6 +259,19 @@ describe('the new modules of a new or changed feature (S25)', () => {
     expect(readNewModules(map)).toEqual({ login: ['src/db.ts'] });
   });
 
+  it('keeps a file blue when a commit removed it and the next commit adds it again (qa of S25)', () => {
+    // The earlier mark: a commit removed src/db.ts, which existed at the last review.
+    const earlierMap = buildTestMap({ changes: { login: 'changed' }, changedModules: { login: ['src/db.ts'] } });
+    const map = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b' }),
+      earlierMap,
+      new Set(['src/db.ts']),
+      new Set(['src/db.ts']),
+    );
+    expect(readChangedModules(map)).toEqual({ login: ['src/db.ts'] });
+    expect(readNewModules(map)).toEqual({ login: undefined });
+  });
+
   it('gives no new modules without a list: the full branch has one color', () => {
     const map = markChangedFeatures(buildTestMap({ idPrefix: 'b' }), buildTestMap(), undefined, new Set(['src/db.ts']));
     expect(readNewModules(map)).toEqual({ login: undefined, report: undefined });
