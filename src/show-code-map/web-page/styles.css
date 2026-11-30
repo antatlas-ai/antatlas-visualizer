@@ -9,6 +9,8 @@
   --lit-bg: #fde8d8;
   --new: #15803d;
   --new-bg: #dcfce7;
+  --changed: #1d4ed8;
+  --changed-bg: #dbeafe;
   --progress: #1d4ed8;
   --edited: #a16207;
   --edited-bg: #fef9c3;
@@ -27,6 +29,8 @@
     --lit-bg: #3b2416;
     --new: #4ade80;
     --new-bg: #163a22;
+    --changed: #60a5fa;
+    --changed-bg: #172a4f;
     --progress: #60a5fa;
     --edited: #facc15;
     --edited-bg: #3a3212;
@@ -298,22 +302,33 @@ body {
   border-left-style: dashed;
 }
 
-/* A new or changed feature that the user did not review (S21). Both are green (S24): the text of
-   the mark tells the difference. */
-.react-flow__node.tree-node--new,
-.react-flow__node.tree-node--changed {
+/* A new feature (green) or a changed feature (blue) that the user did not review (S21, S25). */
+.react-flow__node.tree-node--new {
   outline: 2px solid var(--new);
   outline-offset: 2px;
 }
 
-.change-mark--new,
-.change-mark--changed {
+.react-flow__node.tree-node--changed {
+  outline: 2px solid var(--changed);
+  outline-offset: 2px;
+}
+
+.change-mark--new {
   color: var(--new);
 }
 
-/* A node of new or changed code that the user did not review (S24). «✎ edited» below is stronger. */
-.react-flow__node.tree-node--changed-code {
+.change-mark--changed {
+  color: var(--changed);
+}
+
+/* A node of new code (green) or of changed code that existed (blue) that the user did not review
+   (S24, S25). «✎ edited» below is stronger. */
+.react-flow__node.tree-node--new-code {
   background: var(--new-bg);
+}
+
+.react-flow__node.tree-node--changed-code {
+  background: var(--changed-bg);
 }
 
 /* A feature whose modules have uncommitted changes (S23b): the map shows them after the commit. */

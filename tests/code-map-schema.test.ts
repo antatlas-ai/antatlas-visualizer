@@ -73,6 +73,14 @@ describe('the list of the features in the map schema', () => {
     expect(CodeMapSchema.parse(map(tree(), features)).features).toEqual(features);
   });
 
+  it('accepts the changed and the new modules of a new or changed feature (S25)', () => {
+    const features = [
+      feature('n1', { change: 'new', changedModules: ['a.ts', 'b.ts'], newModules: ['b.ts'] }),
+      feature('n3', { parent: 'n1', change: 'changed', changedModules: ['a.ts'] }),
+    ];
+    expect(CodeMapSchema.parse(map(tree(), features)).features).toEqual(features);
+  });
+
   it.each([
     ['a feature without a name', [feature('n1', { name: '' })]],
     ['an empty description', [feature('n1', { description: '' })]],
@@ -81,8 +89,12 @@ describe('the list of the features in the map schema', () => {
     ['a feature node that is not the first node', [feature('n1', { nodes: ['n2', 'n1'] })]],
     ['a node that does not exist', [feature('n1', { nodes: ['n1', 'n9'] })]],
     ['a node that is not a sibling of the feature node', [feature('n1', { nodes: ['n1', 'n3'] })]],
-    ['changed modules on a new feature', [feature('n1', { change: 'new', changedModules: ['a.ts'] })]],
     ['changed modules on a feature without a mark', [feature('n1', { changedModules: ['a.ts'] })]],
+    ['new modules without changed modules', [feature('n1', { change: 'changed', newModules: ['a.ts'] })]],
+    [
+      'a new module that is not a changed module',
+      [feature('n1', { change: 'new', changedModules: ['a.ts'], newModules: ['b.ts'] })],
+    ],
     ['a node that comes two times', [feature('n1', { nodes: ['n1', 'n2', 'n2'] })]],
     [
       'a node that is a part of two features',

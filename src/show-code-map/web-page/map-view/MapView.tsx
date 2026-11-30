@@ -11,6 +11,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import type { FeatureBranch } from '../../../code-map-contract/find-feature-branch.ts';
+import type { ChangedBranches } from './find-changed-branches.ts';
 import { type MapNodeData, MIN_READABLE_ZOOM } from './layout-tree.ts';
 
 /** A request to move the view to nodes after the next layout. Each request has a new `key`. */
@@ -29,14 +30,14 @@ interface Props {
   fit?: FitRequest | undefined;
   /** The branch of the selected feature (see `findFeatureBranch`): the page highlights it. */
   featureBranch?: FeatureBranch | undefined;
-  /** The nodes of new or changed code that the user did not review (`findChangedBranches`): they are green. */
-  changedNodes?: ReadonlySet<string> | undefined;
+  /** The code that the user did not review (`findChangedBranches`): new code is green, changed code is blue. */
+  changedCode?: Pick<ChangedBranches, 'newNodes' | 'changedNodes'> | undefined;
   /** A click on a node with children, or Enter or Space on it: collapse it or expand it. */
   onNodeToggle: (nodeId: string) => void;
 }
 
 // The first node is the root of the tree (see `flattenTree`).
-export function MapView({ nodes, edges, anchor, fit, featureBranch, changedNodes, onNodeToggle }: Props) {
+export function MapView({ nodes, edges, anchor, fit, featureBranch, changedCode, onNodeToggle }: Props) {
   // React Flow lets the user move to a node with Tab. Enter or Space on a branch collapses or expands it.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -67,7 +68,7 @@ export function MapView({ nodes, edges, anchor, fit, featureBranch, changedNodes
         anchor={anchor}
         fit={fit}
         featureBranch={featureBranch}
-        changedNodes={changedNodes}
+        changedCode={changedCode}
       />
     </ReactFlow>
   );
@@ -105,11 +106,11 @@ function InitialView({ rootId }: { rootId: string | undefined }) {
 // Gives a new layout to React Flow:
 // - the anchor node stays at the same place on the screen;
 // - the nodes and the links of the selected feature are highlighted, the others are dimmed;
-// - the nodes of new or changed code are green;
+// - the nodes of new code are green, and the nodes of changed code are blue;
 // - a new fit request moves the view to its nodes: for example, to a selected feature and the nodes
 //   below it. The tree is too wide to show the entry point and a deep feature together at a
 //   readable zoom.
-function TreeViewSync({ nodes, edges, anchor, fit, featureBranch, changedNodes }: Omit<Props, 'onNodeToggle'>) {
+function TreeViewSync({ nodes, edges, anchor, fit, featureBranch, changedCode }: Omit<Props, 'onNodeToggle'>) {
   const flow = useReactFlow<Node<MapNodeData>>();
   const lastFitKey = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -129,13 +130,17 @@ function TreeViewSync({ nodes, edges, anchor, fit, featureBranch, changedNodes }
       if (featureBranch.highlighted.has(id)) return ' tree-node--lit';
       return featureBranch.sharedNodes.has(id) ? ' tree-node--shared' : ' tree-node--dim';
     };
+    const formatChangeClass = (id: string): string => {
+      if (changedCode?.changedNodes.has(id)) return ' tree-node--changed-code';
+      return changedCode?.newNodes.has(id) ? ' tree-node--new-code' : '';
+    };
     // Keep the measured size of a node: React Flow does not show a node until it knows its size.
     const measuredSizeById = new Map(flow.getNodes().map((node) => [node.id, node.measured]));
     flow.setNodes(
       nodes.map((node) => ({
         ...node,
         measured: measuredSizeById.get(node.id),
-        className: `${node.data.baseClassName}${changedNodes?.has(node.id) ? ' tree-node--changed-code' : ''}${formatHighlightClass(node.id)}`,
+        className: `${node.data.baseClassName}${formatChangeClass(node.id)}${formatHighlightClass(node.id)}`,
       })),
     );
     flow.setEdges(
@@ -150,6 +155,6 @@ function TreeViewSync({ nodes, edges, anchor, fit, featureBranch, changedNodes }
       lastFitKey.current = fit.key;
       void flow.fitView({ nodes: fit.nodes?.map((id) => ({ id })), duration: 400, maxZoom: 1 });
     }
-  }, [nodes, edges, anchor, fit, featureBranch, changedNodes, flow]);
+  }, [nodes, edges, anchor, fit, featureBranch, changedCode, flow]);
   return null;
 }

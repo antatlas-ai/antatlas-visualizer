@@ -78,6 +78,9 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > фича, я хочу, чтобы эта ветка была открыта и горела зеленым. Все модули, которые новые. А не только
 > первый.»
 
+> «Просто для изменений Если модуль существовал, изменения должны подсвечиваться синим, как это было
+> раньше. Новые вещи должны светиться зеленым.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -107,6 +110,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S23a | An observer that tracks all of the changes in the code, live: the observer and a live signal to the page | — | done |
 | S23b | A live mark «✎ edited now» on each feature with uncommitted files, without a build | — | done |
 | S24 | The branch of a new or changed feature is open and green: each new module, not only the first | — | done |
+| S25 | Changed code of a module that existed is blue, new code is green | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -222,6 +226,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S24: the stored map tells only the mark of a feature (`new` or `changed`), not its changed
   files. To make only the changed modules of a changed feature green, the map must keep them.
 - S24: the page shows `changed` in blue now (S21). The owner asks for green.
+- S25: the map tells the changed files of a `changed` feature (`changedModules`), but not which of
+  them are new. To make a new file green and a changed old file blue, the map must tell the new files.
 
 ## Stages
 
@@ -1075,6 +1081,64 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     had no `change` and no `changedModules` on «Audit».
   - 14 new tests and 1 changed test.
 
+### S25 — Changed code of a module that existed is blue, new code is green
+
+- Details: the owner's words are in the quote at the top. After a Codex review of the card, the
+  owner said: «Изменения должны оставаться синими. Зелеными только новые модули, которых не
+  существовало, или какие-то фичи.» Then «go».
+- The card, with the findings 1–6 and 8 of the Codex review (the finding 7 is not necessary: an old
+  mark without a list stays blue):
+  1. The color of a node of a `new` or `changed` feature comes from the file of the node:
+     - a new file (it did not exist at the last review) is green;
+     - a file that existed and changed is blue, also in the branch of a `new` feature;
+     - a file that existed and did not change has no color, also in the branch of a `new` feature.
+       This changes S24, where each node of the branch of a `new` feature was green;
+     - a node with the two colors is blue: the changes stay blue.
+     The outline and the mark «● new» of a new feature are green. The outline and the mark
+     «● changed» of a changed feature are blue, as in S21.
+  2. `read-git-state.ts`: the diff between two commits gives the added files too
+     (`git diff --name-status --no-renames -z --relative <from> <to> -- .`, the status `A`). A
+     renamed file is new. A test uses a repo in a folder of a git repo.
+  3. `update-map.ts` gives the added files to `markChangedFeatures`. Each changed file goes to the
+     marks and to `markStaleFeatures`, as before.
+  4. The map contract: a `new` feature can have `changedModules` too. The new optional field
+     `newModules` is a part of `changedModules`; the schema checks it. A `new` feature without the
+     list (an old map, or git does not know the earlier commit): its full branch is green, as in
+     S24. A `changed` feature without the list: its full branch is blue.
+  5. `mark-changed-features.ts`: on a `new` or `changed` feature, `changedModules` is the files of
+     the feature in the diff, and the files of the earlier mark that the user did not review.
+     `newModules` is the files of them that the diff added, and the earlier `newModules`.
+  6. `find-changed-branches.ts` gives `newNodes` and `changedNodes`. `App.tsx` gives the two sets
+     to `MapView.tsx`. `MapView.tsx` gives a node one class: `tree-node--new-code` or
+     `tree-node--changed-code`.
+  7. «Viewed» removes `newModules` too. `findNewlyMarkedFeatures` sees a change of `newModules`.
+  8. In `## Decisions`, the color rule of S25 replaces the line of S24 about green.
+- Done when:
+  - A commit: `log` in `src/log.ts` calls `formatLine` of the new file `src/log-format.ts`. In the
+    branch of «Store», the nodes of `src/log.ts` are blue, the nodes of `src/log-format.ts` are
+    green, and the nodes of `src/store.ts` have no color. The mark «● changed» is blue.
+  - A commit adds «Audit»: `src/index.ts` calls `audit` of the new file `src/audit.ts`. `audit`
+    calls `formatAudit` of the new file `src/audit-format.ts` and `double` of `src/math.ts`. The
+    nodes of `audit.ts` and `audit-format.ts` are green. The node `double` below «Audit» has no
+    color. The outline and the mark «● new» are green.
+  - «Viewed» on «Audit» removes its green without a reload. After «Viewed» on «Store», the nodes
+    of `src/log.ts` that «Report» runs stay blue. `scripts/gate.sh` passes.
+- Result: the stored map gives `newModules` to each `new` or `changed` feature with new files
+  (`markChangedFeatures`, from `git diff --name-status`). `findChangedBranches` gives the green
+  nodes of new code and the blue nodes of changed code. A Codex review of the card gave 8
+  findings; the owner took the color rule, and the card took 7 findings. A real run on a git copy
+  of `sample-app` with «Count down», «Store» and «Report», on port 4760, without `claude` in `PATH`.
+  The page updated the map itself after each commit:
+  - A commit of `src/log.ts` and the new `src/log-format.ts`: «Store» and «Report» got a blue
+    outline and a blue «● changed». The `log` nodes (`src/log.ts`) were blue, `formatLine`
+    (`src/log-format.ts`) was green, and `Store.save` and `Sink.write` had no color.
+  - A commit of «Audit»: `audit` and `formatAudit` were green, the outline and «● new» were green,
+    and the `double` node below «Audit» had no color.
+  - «Viewed» on «Audit» removed its green without a reload. «Viewed» on «Store» removed the blue
+    of its own `log` node. The `log` node that «Report» runs stayed blue, and `formatLine` stayed
+    green. The stored map had no `change`, `changedModules` or `newModules` on «Audit» and «Store».
+  - 12 new tests and 8 changed tests.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -1355,9 +1419,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   green nodes by their file. Without the list, each module counts.
 - **S24** — green is the code that the user did not review: each node of the branch of a `new`
   feature, and the nodes of the changed files of a `changed` feature, also in its shared code.
-  «● changed» is green too (S21 had blue); the text tells it from «● new».
+  «● changed» is green too (S21 had blue); the text tells it from «● new». S25 replaces this rule.
 - **S24** — the page opens the branches of the marked features when it shows a map. The user can
   still collapse them.
+- **S25** — the color of a node comes from its file: green for a file that did not exist at the
+  last review, blue for a file that existed and changed, and no color for a file that did not
+  change, also in the branch of a `new` feature. A node with the two colors is blue. The outline
+  and the mark are green for `new` and blue for `changed`. The map keeps the new files in
+  `newModules`, a part of `changedModules`: git tells a new file, the page cannot.
 - **qa (S24)** — a map at another commit with the same tree keeps the view, the selected feature
   and the collapsed nodes: for example, after a commit of the docs. This changes the rule of S23a,
   which showed such a map from the start. The page finds the new marks by feature and opens their

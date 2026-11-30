@@ -65,17 +65,19 @@ feature imports only the `index.ts` of a feature.
 - `src/update-code-map/` — ◆ stores the map in `.antatlas/map.json` at the last commit of the
   target branch (S19). `index.ts` (`checkMapUpdate`, `updateMap`, the `build` command:
   `runMapUpdate`), `read-git-state.ts` (git with a list of arguments, no shell: the last commit of
-  the branch, HEAD, the uncommitted changes from one `git status`: staged, unstaged and new), `check-map-update.ts` (why
+  the branch, HEAD, the uncommitted changes from one `git status`: staged, unstaged and new; the
+  changed and the added files between two commits), `check-map-update.ts` (why
   the map needs an update, what stops the update now, and the changed project files `changedFiles`;
   `checkStoredMapWithoutEntry`: the status of the stored map when the working tree has no entry
   file: the update waits, and the changed files are the ones of the modules of the map), `update-map.ts` (builds the map, checks again, marks the old
   descriptions from `git diff` between the commit of the earlier map and the new commit, writes
   the file (`mark-changed-features.ts`: `change` `new` or `changed` on a feature until the user
-  reviews it, S21; a `changed` feature gets `changedModules`, its changed files, S24); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
+  reviews it, S21; a marked feature gets `changedModules`, its changed files, S24, and
+  `newModules`, the part of them that git added, S25); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
   has no current description, and writes the file again at the same commit; the namer writes no
   text when the code changed (`isCodeUnchanged`); a failure of the namer or of the second write is
   only `namingProblem`). `build` and the automatic update of the page run the namer.
-- `src/review-feature-changes/` — ◆ removes the mark `change` (with `changedModules`) of a reviewed feature from
+- `src/review-feature-changes/` — ◆ removes the mark `change` (with `changedModules` and `newModules`) of a reviewed feature from
   `.antatlas/map.json`, at the same commit, without a build (`markFeatureReviewed`, S21). The entry
   point gives it to the server: the button «Viewed» of the page.
 - `src/watch-code-changes/` — ◆ watches the changes of the code, live (S23a). `index.ts`
@@ -121,17 +123,20 @@ feature imports only the `index.ts` of a feature.
     the view and the selected feature), `find-edited-features.ts` (`findEditedFeatures`: the features whose
     `modules` have a file of `changedFiles` of the status; the box, the search, the panel and the
     header show «✎ edited»; the map does not change, S23b), `find-changed-branches.ts`
-    (`findChangedBranches`: the green nodes of new or changed code and the branches that the page
-    opens: each node of the branch of a `new` feature, and the nodes of the `changedModules` of a
-    `changed` feature, also in its shared code, S24; `findNewlyMarkedFeatures`: on a map with the
-    same tree, the features with a new mark open their full branches again).
+    (`findChangedBranches`: the green nodes of new code, the blue nodes of changed code that
+    existed, and the branches that the page opens, S24, S25: the nodes of the `changedModules` of a
+    marked feature, also in its shared code; a file of `newModules` is green, another changed file
+    is blue, a file that did not change has no color; without the list, the full branch is green for
+    `new` and blue for `changed`; a node with the two colors is blue; `findNewlyMarkedFeatures`: on
+    a map with the same tree, the features with a new mark open their full branches again).
 - `src/code-map-contract/` — shared: the shape of the map and the rules to read it. The server, the
   page and the AI agent read it. `code-map-schema.ts`: the `zod` schema: a nested tree, and next to it the
   list `features` (S15). A feature has `nodes` (the feature node, then its parts: the calls of the
   parent into the module that the feature node loads), `parent` (the nearest feature above, also
   through the parts), `modules`, and in a stored map `isStale` and `change` (`new` or `changed`:
-  the user did not review it) with `changedModules` (the changed files of a `changed` feature, only
-  on it; absent: each module counts). A node of the tree has no feature. A node of a function without
+  the user did not review it) with `changedModules` (the changed files of a marked feature; absent:
+  each module counts) and `newModules` (the files of `changedModules` that did not exist at the last
+  review, S25). A node of the tree has no feature. A node of a function without
   code (an interface member, an abstract method) has `isAbstract`: it is never a feature. `find-feature-branch.ts`
   (`indexNodes`, `findFeatureBranch`, `listFeatureModules`: the index of the nodes of a tree, made
   one time for all of the features; the branch of a feature and the modules that it touches). The

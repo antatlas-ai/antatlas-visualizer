@@ -344,10 +344,10 @@ export function App() {
     [mapIndex, nestedIndex],
   );
   const featureBranch = useMemo(() => (selected ? findBranch(selected) : undefined), [findBranch, selected]);
-  // The green nodes of the new and the changed code that the user did not review (S24).
-  const changedNodes = useMemo(() => {
+  // The code that the user did not review: the new code is green, the changed code is blue (S24, S25).
+  const changedCode = useMemo(() => {
     if (!mapIndex || !nestedIndex || !mapFeatures) return undefined;
-    return findChangedBranches(mapIndex, nestedIndex, mapFeatures).changedNodes;
+    return findChangedBranches(mapIndex, nestedIndex, mapFeatures);
   }, [mapIndex, nestedIndex, mapFeatures]);
 
   // A selected feature expands: the path to it, all of the nodes below it, and the paths to the code
@@ -434,7 +434,7 @@ export function App() {
             anchor={layout.anchor}
             fit={layout.fit}
             featureBranch={featureBranch}
-            changedNodes={changedNodes}
+            changedCode={changedCode}
             onNodeToggle={(id) =>
               setCollapse((previous) => ({ collapsed: toggleId(previous.collapsed, id), anchor: id }))
             }
@@ -495,9 +495,14 @@ function findOpenedNodes(map: CodeMap, root: TreeNode): Set<string> {
   return findChangedBranches(indexNodes(map.root), indexNodes(root), map.features).openedNodes;
 }
 
-/** The item without its mark `change` and its `changedModules` when it is the reviewed feature. */
+/** The item without its mark `change` and its lists of files when it is the reviewed feature. */
 function removeChangeMark(item: FeatureListItem, reviewedId: string): FeatureListItem {
   if (item.id !== reviewedId) return item;
-  const { change: _reviewedChange, changedModules: _reviewedModules, ...reviewedItem } = item;
+  const {
+    change: _reviewedChange,
+    changedModules: _reviewedModules,
+    newModules: _reviewedNewModules,
+    ...reviewedItem
+  } = item;
   return reviewedItem;
 }

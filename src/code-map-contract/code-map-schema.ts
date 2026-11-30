@@ -71,10 +71,11 @@ export interface TreeNode {
 // `isStale` — the description is older than the code: a file of `modules` changed in a commit after
 // the description. Only a stored map has it (S19b).
 // `change` — the change of the code that the user did not review: `new` or `changed` (S21).
-// `changedModules` — the files of a `changed` feature that changed after the last review (S24): the
-// page makes their nodes green. An empty list: no file of the feature now changed (for example, a
-// change removed a module from it). Absent on a `changed` feature: each module counts. A `new`
-// feature has no list: its full branch is new.
+// `changedModules` — the files of a `new` or `changed` feature that changed after the last review
+// (S24, S25). An empty list: no file of the feature now changed (for example, a change removed a
+// module from it). Absent: the page colors the full branch, green for `new` and blue for `changed`.
+// `newModules` — the files of `changedModules` that did not exist at the last review (S25): the page
+// makes their nodes green, and the nodes of the other changed files blue.
 export const FeatureSchema = z
   .object({
     id: z.string().min(1),
@@ -87,11 +88,18 @@ export const FeatureSchema = z
     isStale: z.boolean().optional(),
     change: FeatureChangeSchema.optional(),
     changedModules: z.array(z.string().min(1)).optional(),
+    newModules: z.array(z.string().min(1)).optional(),
   })
-  .refine((feature) => feature.changedModules === undefined || feature.change === 'changed', {
-    message: 'Only a changed feature has changedModules.',
+  .refine((feature) => feature.changedModules === undefined || feature.change !== undefined, {
+    message: 'Only a new or changed feature has changedModules.',
     path: ['changedModules'],
-  });
+  })
+  .refine(
+    ({ changedModules, newModules }) =>
+      newModules === undefined ||
+      (changedModules !== undefined && newModules.every((file) => changedModules.includes(file))),
+    { message: 'Each file of newModules is in changedModules.', path: ['newModules'] },
+  );
 
 export type Feature = z.infer<typeof FeatureSchema>;
 

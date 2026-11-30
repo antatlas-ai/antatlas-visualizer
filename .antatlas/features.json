@@ -2,12 +2,12 @@
   "features": [
     {
       "name": "Code map engine",
-      "description": "This feature makes a map of the calls in a repo, from its entry file. It finds the language and the entry file, and it reads the calls with the TypeScript checker. It makes a tree of the calls and finds the features in the tree. The map agrees with the rules of Stored map file.",
+      "description": "This feature reads the code of a repository and makes a map of the calls between its functions, with the functions put into features. It selects the language, TypeScript or JavaScript, and the entry file of the repository. It uses the TypeScript checker to find each call. The other features of the product use it to make or update the map.",
       "file": "src/build-code-map/index.ts"
     },
     {
       "name": "Build the map of calls",
-      "description": "This feature makes the map of a repo from its language and its entry file. It reads the calls with the TypeScript checker and makes a tree of the calls. It uses the names from the feature file to find the features and make a list of them. It checks the map with the rules of Stored map file, and it gives the map.",
+      "description": "This feature makes the map of calls from the language and the entry file of a repository. It reads the calls from the entry file, makes the tree of calls and finds the features in it. It applies the names and descriptions that the caller gives from the feature file. It checks the map against the format of Stored map file and gives the map.",
       "file": "src/build-code-map/build-map.ts"
     },
     {
@@ -17,7 +17,7 @@
     },
     {
       "name": "Feature naming with AI",
-      "description": "This feature uses a Claude model through Claude Code to name guessed features and to describe features without a current description. It uses Code map engine to make the map, and it sends each group of features with its code. It writes the new texts into the feature file of the repo. It writes no text when the code changes during the work.",
+      "description": "This feature gives names to guessed features and new descriptions to features without a current description. It makes the map with the Code map engine and finds old descriptions in the Stored map file. It sends each group and its code to Claude Code. It writes the texts into the feature file and keeps the texts of a person.",
       "file": "src/name-and-describe-features/index.ts"
     },
     {
@@ -58,32 +58,32 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature starts a local web server that shows the code map of a repository in a browser page. It gives the stored map, or a map from the Code map engine when no stored map is available. It uses Stored map updates and Feature change review when the user asks. It sends Live code changes to open pages and refuses requests from other sites.",
+      "description": "This feature starts a local web server that shows the code map of a repository in a browser page. It gives the stored map, or a map from Code map engine, and the status of the map. The page can start Stored map updates, mark a feature as reviewed with Feature change review, and get Live code changes at once. It refuses requests from other hosts and sites.",
       "file": "src/show-code-map/index.ts"
     },
     {
       "name": "Stored map file",
-      "description": "This feature reads and writes the stored code map in the .antatlas/map.json file of the repository. It checks the map against the map rules, for example unique ids, known references and no cycles of parent features. A stored map must give its branch and its commit. A write replaces the old file in one step, and it can keep the old file time after a review.",
+      "description": "This feature reads and writes the stored code map in the .antatlas/map.json file of the repo. It checks that the file is valid JSON and agrees with the map rules: unique node ids, correct references, sibling parts, and parent features without a cycle. A stored map must tell its branch and its commit. A write replaces the old file in one step and can keep the time of the last build.",
       "file": "src/analysed-repo/map-file.ts"
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map file at the last commit of the target branch. The user starts a build, and it gives the commit, the number of features, the new and changed features and the old descriptions. When the map cannot be stored, it shows the reasons and the blockers. It uses the Code map engine, the Stored map file and Feature naming with AI.",
+      "description": "This feature keeps the stored map file at the last commit of the target branch. The user starts the build command. It builds and stores the map, and then shows the number of features, new and changed features, and old descriptions. When the update cannot start, it shows the reasons and the problems that stop it. It uses Code map engine, Stored map file and Feature naming with AI.",
       "file": "src/update-code-map/index.ts"
     },
     {
       "name": "Check if the map is current",
-      "description": "This feature compares the stored map with the target branch and the working tree, and it uses git. It gives the reasons for an update: no map, another commit, branch or entry file, a later feature file, or uncommitted changes. It also gives the blockers that stop an update, for example HEAD at another commit. Without an entry file, it checks only the files of the stored map.",
+      "description": "This feature compares the stored map with the target branch and the working tree, and it uses git. It finds why the map needs an update: other commit, other branch, other entry file, a changed feature file, or uncommitted changes in project files. It also finds what stops the update, for example HEAD at a different commit. Without an entry file, it uses the files of the stored map.",
       "file": "src/update-code-map/check-map-update.ts"
     },
     {
       "name": "Build and keep a new map",
-      "description": "This feature builds the map from the working tree and writes it with the last commit of the target branch. It checks the status before and after the build. It marks new and changed features and old descriptions, and it compares the files with the earlier map. Then the AI namer gives the missing texts, and the map is stored again. A namer problem is only a warning.",
+      "description": "This feature builds the map from the working tree and writes it with the last commit of the target branch. It checks the status before and after the build. It compares the map with the earlier map and the git changes, and marks old descriptions and new or changed features. Then the AI namer of Feature naming with AI gives texts, and the map is stored again at the same commit.",
       "file": "src/update-code-map/update-map.ts"
     },
     {
       "name": "Feature change review",
-      "description": "The user marks one changed feature as reviewed on the map page. The page sends the commit, the entry file and the feature id. This feature checks that the stored map has the same commit and entry file, and it finds the feature. Then it removes the change mark and the list of changed modules, and it keeps the map file with the old build time.",
+      "description": "This feature removes the change mark of one feature from the stored map after the user reviews the feature on the page. The user sends the commit, the entry file and the feature id. It checks that the stored map has the same commit and entry file, and that the feature exists. It then writes the map again and keeps the build time, with the map file of Stored map file.",
       "file": "src/review-feature-changes/index.ts"
     },
     {

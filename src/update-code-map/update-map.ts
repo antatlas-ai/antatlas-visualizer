@@ -130,12 +130,13 @@ async function storeMap(
   // The earlier map is read after the build: a review during the build stays. From here to the
   // write, the code is synchronous: no request of the server can change the map file between them.
   const earlierMap = readEarlierMap(target.repoPath);
-  const changedFiles = earlierMap && readChangedFilesBetween(target.repoPath, earlierMap.commit, before.branchCommit);
-  const changedFileSet = changedFiles ? new Set(changedFiles) : undefined;
+  const diff = earlierMap && readChangedFilesBetween(target.repoPath, earlierMap.commit, before.branchCommit);
+  const changedFileSet = diff ? new Set(diff.changedFiles) : undefined;
   const markedMap = markChangedFeatures(
     markStaleFeatures(map, earlierMap, changedFileSet, options.describedFeatures),
     earlierMap,
     changedFileSet,
+    new Set(diff?.addedFiles),
   );
   const storedMap: StoredCodeMap = { ...markedMap, branch, commit: before.branchCommit };
   writeMapFile(target.repoPath, storedMap);
