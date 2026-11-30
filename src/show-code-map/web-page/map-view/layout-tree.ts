@@ -2,6 +2,7 @@ import type { Edge, Node } from '@xyflow/react';
 import ElkModule from 'elkjs/lib/elk.bundled.js';
 import type { ELK } from 'elkjs/lib/elk-api.js';
 import type { Feature, FeatureChange, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
+import type { FeatureEdits } from './find-edited-features.ts';
 
 /** Below this zoom, the text on a node is too small to read. */
 export const MIN_READABLE_ZOOM = 0.5;
@@ -54,7 +55,7 @@ export function flattenTree(root: TreeNode): { nodes: TreeNode[]; links: { sourc
  */
 export async function layoutTree(
   root: TreeNode,
-  features: readonly Feature[],
+  features: readonly (Feature & FeatureEdits)[],
   hiddenCounts: ReadonlyMap<string, number> = new Map(),
 ): Promise<TreeLayout> {
   const { nodes, links } = flattenTree(root);
@@ -90,6 +91,7 @@ export async function layoutTree(
         isFeatureTop,
         isStale: feature?.isStale === true,
         change: feature?.change,
+        isEdited: feature?.editedFiles !== undefined,
         isBranch,
         isCollapsed,
       };
@@ -145,18 +147,21 @@ interface NodeState {
   isStale: boolean;
   /** The node of a feature that is new or changed, and that the user did not review. */
   change: FeatureChange | undefined;
+  /** The node of a feature whose modules have uncommitted changes. */
+  isEdited: boolean;
   isBranch: boolean;
   isCollapsed: boolean;
 }
 
 function buildNodeClassName(
   node: TreeNode,
-  { isFeatureTop, isStale, change, isBranch, isCollapsed }: NodeState,
+  { isFeatureTop, isStale, change, isEdited, isBranch, isCollapsed }: NodeState,
 ): string {
   const classes = ['tree-node', node.mark ? `tree-node--${node.mark}` : `tree-node--${node.kind}`];
   if (isFeatureTop) classes.push('tree-node--feature');
   if (isStale) classes.push('tree-node--stale');
   if (change) classes.push(`tree-node--${change}`);
+  if (isEdited) classes.push('tree-node--edited');
   if (isBranch) classes.push('tree-node--branch');
   if (isCollapsed) classes.push('tree-node--collapsed');
   return classes.join(' ');
@@ -165,12 +170,16 @@ function buildNodeClassName(
 // A marked node is not expanded here: `repeat` — another branch expands it; `recursion` — a node above it does.
 // A file node shows its path one time: the name of a file node is its path.
 // The node of a feature shows the name of the feature on the first line, with `⚠` when its
-// description is older than its code, and with `● new` or `● changed` until the user reviews it.
+// description is older than its code, with `● new` or `● changed` until the user reviews it, and
+// with `✎ edited` while its modules have uncommitted changes.
 // A collapsed node shows the number of the nodes below it on the last line.
-function formatNodeLabel(node: TreeNode, feature: Feature | undefined, hiddenCount: number | undefined): string {
-  const featureLine = feature
-    ? `◆ ${feature.name}${feature.isStale ? ' ⚠' : ''}${feature.change ? ` ● ${feature.change}` : ''}\n`
-    : '';
+function formatNodeLabel(
+  node: TreeNode,
+  feature: (Feature & FeatureEdits) | undefined,
+  hiddenCount: number | undefined,
+): string {
+  const marks = `${feature?.isStale ? ' ⚠' : ''}${feature?.change ? ` ● ${feature.change}` : ''}${feature?.editedFiles ? ' ✎ edited' : ''}`;
+  const featureLine = feature ? `◆ ${feature.name}${marks}\n` : '';
   const locationLine = node.kind === 'file' ? '' : `\n${node.file}:${node.line}`;
   const markNote = node.mark ? ` · ${node.mark}` : '';
   const hiddenLine = hiddenCount === undefined ? '' : `\n▸ +${hiddenCount}`;

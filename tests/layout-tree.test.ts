@@ -61,6 +61,24 @@ describe('the layout of the page', () => {
     expect(findNode('n3')?.className).not.toMatch(/tree-node--(new|changed)/);
   });
 
+  it('marks the node of a feature whose modules have uncommitted changes', async () => {
+    const root = node('n0', {
+      children: [
+        node('n1', { feature: { name: 'Log in', source: 'file' } }),
+        node('n2', { feature: { name: 'Report', source: 'file' } }),
+      ],
+    });
+    const features = collectTestFeatures(root).map((feature) =>
+      feature.id === 'n1' ? { ...feature, change: 'changed' as const, editedFiles: ['a.js'] } : feature,
+    );
+    const { nodes } = await layoutTree(root, features);
+    const findNode = (id: string) => nodes.find((item) => item.id === id);
+    expect(findNode('n1')?.data.label).toBe('◆ Log in ● changed ✎ edited\nn1\na.js:1');
+    expect(findNode('n1')?.className).toContain('tree-node--edited');
+    expect(findNode('n2')?.data.label).toBe('◆ Report\nn2\na.js:1');
+    expect(findNode('n2')?.className).not.toContain('tree-node--edited');
+  });
+
   it('keeps more space below a node whose long name takes two lines', async () => {
     // `◆ Suggest characters from saved interests` has 41 characters: it does not fit on one line.
     expect(await measureSpaceBelow('Suggest characters from saved interests')).toBeGreaterThan(

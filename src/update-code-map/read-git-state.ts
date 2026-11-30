@@ -79,15 +79,23 @@ function readCommit(repoPath: string, revision: string): string | undefined {
 }
 
 /**
- * The changes of the tracked files against HEAD (staged or not), and the new files that git does not
- * ignore. `--no-renames`: a renamed file gives its old path and its new path, so that a code file
- * that becomes `.md` still counts. `undefined` when git cannot give one of the lists.
+ * The staged changes (the index against HEAD), the unstaged changes (the working tree against the
+ * index), and the new files that git does not ignore. A staged change counts also when the working
+ * copy is the same as HEAD: the next commit has it. `--no-renames`: a renamed file gives its old
+ * path and its new path, so that a code file that becomes `.md` still counts. `undefined` when git
+ * cannot give one of the lists.
  */
 function readChangedFiles(repoPath: string): string[] | undefined {
-  const tracked = runGit(repoPath, ['diff', '--name-only', '--no-renames', '-z', '--relative', 'HEAD', '--', '.']);
+  const diffOptions = ['--name-only', '--no-renames', '-z', '--relative'];
+  const staged = runGit(repoPath, ['diff', '--cached', ...diffOptions, 'HEAD', '--', '.']);
+  const unstaged = runGit(repoPath, ['diff', ...diffOptions, '--', '.']);
   const untracked = runGit(repoPath, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.']);
-  if (tracked.output === undefined || untracked.output === undefined) return undefined;
-  const files = `${tracked.output}${untracked.output}`.split('\0').filter((file) => file !== '');
+  const lists = [staged.output, unstaged.output, untracked.output];
+  if (lists.some((list) => list === undefined)) return undefined;
+  const files = lists
+    .join('')
+    .split('\0')
+    .filter((file) => file !== '');
   return [...new Set(files)].sort();
 }
 

@@ -1,7 +1,8 @@
 import type { Feature, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
+import type { FeatureEdits } from './find-edited-features.ts';
 
 /** One line of the feature list: a feature of the map and the text that the page shows for it. */
-export interface FeatureListItem extends Feature {
+export interface FeatureListItem extends Feature, FeatureEdits {
   /** The names of the features from the top, through `parent`: `['user', 'login']`. */
   namePath: string[];
   /** The name of the node at the top of the feature, for example `UserController.login`. */

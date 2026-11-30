@@ -10,7 +10,7 @@ import type { Feature } from '../code-map-contract/code-map-schema.ts';
 import { shortenCommit } from './check-map-update.ts';
 import { type MapUpdateNaming, updateMap } from './update-map.ts';
 
-export { checkMapUpdate } from './check-map-update.ts';
+export { checkMapUpdate, checkStoredMapWithoutEntry } from './check-map-update.ts';
 export {
   type FeatureNamer,
   type MapUpdateNaming,

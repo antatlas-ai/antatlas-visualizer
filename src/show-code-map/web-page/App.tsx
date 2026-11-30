@@ -14,6 +14,7 @@ import { decideMapUpdate } from './map-view/decide-map-update.ts';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch } from './map-view/FeatureSearch.tsx';
 import { fetchMap } from './map-view/fetch-map.ts';
+import { type FeatureEdits, findEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
 import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout-tree.ts';
 import { type FeatureListItem, listFeatures } from './map-view/list-features.ts';
@@ -74,6 +75,10 @@ export function App() {
   const shownMap = useRef<CodeMap | undefined>(undefined);
   // Counts the requests of the map: the answer of an older request does not replace a newer map.
   const mapRequestCount = useRef(0);
+  // The project files with uncommitted changes, from the last status: the marks «✎ edited now».
+  const [changedFiles, setChangedFiles] = useState<readonly string[]>([]);
+  // Counts the requests of the status: the answer of an older request does not replace the files.
+  const statusRequestCount = useRef(0);
   const [isReviewing, setIsReviewing] = useState(false);
   const [reviewError, setReviewError] = useState<string | undefined>();
 
@@ -137,13 +142,24 @@ export function App() {
     if (request === mapRequestCount.current) await showChangedMap(map);
   }, [showChangedMap]);
 
+  // Reads the status of the stored map, and keeps its changed files when no newer request started.
+  const readMapStatus = useCallback(async (): Promise<MapUpdateStatus> => {
+    const request = ++statusRequestCount.current;
+    const status = await fetchMapStatus();
+    if (request === statusRequestCount.current) {
+      const files = status.changedFiles ?? [];
+      setChangedFiles((previous) => (previous.join('\n') === files.join('\n') ? previous : files));
+    }
+    return status;
+  }, []);
+
   // The page updates an old map itself, at once: the server builds and stores the map and names
   // the new features, then the page shows the new map. A blocker (uncommitted changes, HEAD on
   // another commit) is not an error: the bar tells it quietly, and the next check tries again.
   // Gives true when the server refused the update: a blocker came after the check of the status.
   const checkAndUpdateMap = useCallback(async (): Promise<boolean> => {
     try {
-      const status = await fetchMapStatus().catch((error: unknown) => {
+      const status = await readMapStatus().catch((error: unknown) => {
         throw new Error(`Cannot read the status of the map: ${formatError(error)}`);
       });
       const decision = decideMapUpdate(status);
@@ -181,7 +197,7 @@ export function App() {
       setUpdateProgress({ kind: 'failed', message: formatError(error) });
     }
     return false;
-  }, [showChangedMap, reloadMap]);
+  }, [showChangedMap, reloadMap, readMapStatus]);
 
   // One check at a time. A return to the page during a check (the namer can take a minute) is not
   // lost: a new commit can come with it, so one more check runs after the current one. When the
@@ -221,9 +237,15 @@ export function App() {
     // page checks the map at once, also when it is not visible. After a change of the stored map
     // (an update or a review on another page, `antatlas-viz build`), it reads the map again.
     // A map that cannot be read now: the check of the status tells the problem.
+    // A change of the code. During an update (the namer can take a minute), the next check of the
+    // map waits for its end: the marks «✎ edited now» come from a read of the status of their own.
+    const onCodeChange = (): void => {
+      if (isCheckingUpdate.current) readMapStatus().catch(() => undefined);
+      void updateOldMap();
+    };
     const onMapChange = (): void => {
       reloadMap().catch(() => undefined);
-      void updateOldMap();
+      onCodeChange();
     };
     let hasConnected = false;
     const stopListening = listenToCodeChanges({
@@ -234,7 +256,7 @@ export function App() {
         else void updateOldMap();
         hasConnected = true;
       },
-      onCodeChange: () => void updateOldMap(),
+      onCodeChange,
       onMapChange,
     });
     // A second path: the user returns to the page. The server does no periodic work (S19).
@@ -248,7 +270,7 @@ export function App() {
       document.removeEventListener('visibilitychange', onPageReturn);
       window.removeEventListener('focus', onPageReturn);
     };
-  }, [showMap, reloadMap, updateOldMap]);
+  }, [showMap, reloadMap, readMapStatus, updateOldMap]);
 
   // The message of a good update goes away after a short time. A problem of the namer stays.
   useEffect(() => {
@@ -262,7 +284,18 @@ export function App() {
 
   const root = state.kind === 'ready' ? state.root : undefined;
   const mapRoot = state.kind === 'ready' ? state.mapRoot : undefined;
-  const features = state.kind === 'ready' ? state.features : undefined;
+  const mapFeatures = state.kind === 'ready' ? state.features : undefined;
+  // The features with the marks «✎ edited now»: the same items when no module of a feature changed.
+  const features = useMemo(() => {
+    if (!mapFeatures) return undefined;
+    const editedFilesById = findEditedFeatures(mapFeatures, changedFiles);
+    if (editedFilesById.size === 0) return mapFeatures;
+    return mapFeatures.map((feature) => {
+      const editedFiles = editedFilesById.get(feature.id);
+      return editedFiles ? { ...feature, editedFiles } : feature;
+    });
+  }, [mapFeatures, changedFiles]);
+  const shownSelected = selected && (features?.find((feature) => feature.id === selected.id) ?? selected);
 
   // ELK computes the layout of the visible tree again after each change of the collapsed nodes.
   useEffect(() => {
@@ -342,7 +375,7 @@ export function App() {
           {state.kind === 'ready' && (
             <span className="repo">
               {state.title}
-              {formatChangeNote(state.features)}
+              {formatChangeNote(features ?? state.features)}
             </span>
           )}
         </span>
@@ -360,7 +393,7 @@ export function App() {
             >
               Collapse all
             </button>
-            <FeatureSearch features={state.features} selected={selected} onSelect={onFeatureSelect} />
+            <FeatureSearch features={features ?? state.features} selected={shownSelected} onSelect={onFeatureSelect} />
           </div>
         )}
       </header>
@@ -382,7 +415,7 @@ export function App() {
         )}
         {state.kind === 'ready' && selected && (
           <FeaturePanel
-            feature={selected}
+            feature={shownSelected ?? selected}
             onReview={() => onFeatureReview(selected)}
             isReviewing={isReviewing}
             reviewError={reviewError}
@@ -416,13 +449,18 @@ function formatMapTitle(map: CodeMap): string {
   return `${map.repo} · ${map.entry} · ${source}${staleNote}`;
 }
 
-/** The number of the new and the changed features that the user did not review: ` · ● 1 new · 2 changed`. */
-function formatChangeNote(features: readonly Feature[]): string {
+/**
+ * The number of the new and the changed features that the user did not review, and of the features
+ * with uncommitted changes: ` · ● 1 new · 2 changed · ✎ 2 edited`.
+ */
+function formatChangeNote(features: readonly (Feature & FeatureEdits)[]): string {
   const newCount = features.filter((feature) => feature.change === 'new').length;
   const changedCount = features.filter((feature) => feature.change === 'changed').length;
+  const editedCount = features.filter((feature) => feature.editedFiles !== undefined).length;
   const counts = [newCount > 0 ? `${newCount} new` : '', changedCount > 0 ? `${changedCount} changed` : ''];
   const note = counts.filter((count) => count !== '').join(' · ');
-  return note === '' ? '' : ` · ● ${note}`;
+  const editedNote = editedCount > 0 ? ` · ✎ ${editedCount} edited` : '';
+  return `${note === '' ? '' : ` · ● ${note}`}${editedNote}`;
 }
 
 /** The item without its mark `change` when it is the reviewed feature. */

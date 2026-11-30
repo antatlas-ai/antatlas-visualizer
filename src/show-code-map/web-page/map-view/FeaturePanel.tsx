@@ -18,7 +18,9 @@ const CHANGE_TEXTS = {
 // The panel of the selected feature, in the corner of the map: its name, what it does, the number of
 // the modules that it touches, and the node at its top. A feature without a description tells the
 // command that writes one, and an old description tells it too. A click on the number shows the
-// list of the modules. A new or changed feature has the «Viewed» button: the user reviewed it.
+// list of the modules. A new or changed feature has the «Viewed» button: the user reviewed it. A
+// feature whose modules have uncommitted changes lists the edited files: the map does not show
+// these changes before the commit.
 export function FeaturePanel({ feature, onReview, isReviewing, reviewError }: Props) {
   const { modules } = feature;
   return (
@@ -33,6 +35,16 @@ export function FeaturePanel({ feature, onReview, isReviewing, reviewError }: Pr
         </div>
       )}
       {reviewError !== undefined && <p className="feature-panel__review-error">{reviewError}</p>}
+      {feature.editedFiles && (
+        <div className="feature-panel__edited change-mark--edited">
+          <span>✎ Edited now, not in a commit:</span>
+          <ul>
+            {feature.editedFiles.map((file) => (
+              <li key={file}>{file}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {feature.isStale && (
         <p className="feature-panel__stale">
           ⚠ The description is older than the code: a module of this feature changed after it. Run{' '}

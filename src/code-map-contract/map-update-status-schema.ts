@@ -15,6 +15,11 @@ export const MapUpdateStatusSchema = z.object({
   /** Why the update cannot start now. Empty: it can start. */
   blockers: z.array(z.string().min(1)),
   /**
+   * The project files with uncommitted changes, from the repo root: the page marks the features
+   * whose modules have them («✎ edited now»). Absent: no project file changed.
+   */
+  changedFiles: z.array(z.string().min(1)).optional(),
+  /**
    * The server runs an update now. The stored map can be between its two writes (before the
    * namer): the page waits for the result of the update.
    */

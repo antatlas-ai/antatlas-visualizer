@@ -8,7 +8,8 @@ import { MAP_FILE_PATH, readMapFile, writeMapFile } from '../src/analysed-repo/m
 import { findTarget } from '../src/build-code-map/index.ts';
 import { findFeatureAnchors } from '../src/code-map-contract/mark-stale-features.ts';
 import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
-import { checkMapUpdate, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
+import { decideMapUpdate } from '../src/show-code-map/web-page/map-view/decide-map-update.ts';
+import { checkMapUpdate, checkStoredMapWithoutEntry, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
 
 // The tests use real git in temporary repos: the feature reads the state of a repo with git.
 
@@ -118,6 +119,41 @@ describe('the status of the stored map', () => {
     expect(checkMapUpdate(findTarget(repo, 'src/store.ts'), 'main').reasons).toContain(
       '1 project file with uncommitted changes: src/index.ts.',
     );
+  });
+
+  it('gives the project files with uncommitted changes; the field is absent without them', () => {
+    const repo = makeGitRepo();
+    const target = findTarget(repo);
+    expect(checkMapUpdate(target, 'main')).not.toHaveProperty('changedFiles');
+    changeCodeFile(repo);
+    writeFileSync(join(repo, 'src/math.ts'), 'export const value = 2;\n');
+    writeFileSync(join(repo, 'README.md'), 'A note.\n');
+    expect(checkMapUpdate(target, 'main').changedFiles).toEqual(['src/extra.ts', 'src/math.ts']);
+  });
+
+  it('counts a staged change when the working copy is the same as HEAD: the next commit has it', () => {
+    const repo = makeGitRepo();
+    const original = git(repo, 'show', 'HEAD:src/math.ts');
+    writeFileSync(join(repo, 'src/math.ts'), 'export const value = 2;\n');
+    git(repo, 'add', 'src/math.ts');
+    writeFileSync(join(repo, 'src/math.ts'), `${original}\n`);
+    const status = checkMapUpdate(findTarget(repo), 'main');
+    expect(status.changedFiles).toEqual(['src/math.ts']);
+    expect(status.blockers).toEqual([COMMIT_FIRST]);
+  });
+
+  it('without the entry file, gives the changed files of the modules of the stored map and blocks the update', async () => {
+    const repo = makeGitRepo();
+    mkdirSync(join(repo, '.antatlas'), { recursive: true });
+    const namedFeature = { name: 'Count down', file: 'src/math.ts', function: 'countdown' };
+    writeFileSync(join(repo, '.antatlas/features.json'), JSON.stringify({ features: [namedFeature] }));
+    await updateMap(findTarget(repo), 'main');
+    writeFileSync(join(repo, 'src/math.ts'), 'export const value = 2;\n');
+    writeFileSync(join(repo, 'src/config.ts'), 'export const name = "other";\n');
+    const status = checkStoredMapWithoutEntry(repo, 'main', 'no supported language in the repo');
+    expect(status.changedFiles).toEqual(['src/math.ts']);
+    expect(status.blockers).toContain('The working tree has no entry file: no supported language in the repo.');
+    expect(decideMapUpdate(status)).toBe('wait');
   });
 
   it('does not store the map when HEAD is not at the last commit of the branch', async () => {

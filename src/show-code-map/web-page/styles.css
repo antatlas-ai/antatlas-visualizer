@@ -9,6 +9,8 @@
   --lit-bg: #fde8d8;
   --new: #15803d;
   --changed: #1d4ed8;
+  --edited: #a16207;
+  --edited-bg: #fef9c3;
   color-scheme: light;
 }
 
@@ -24,6 +26,8 @@
     --lit-bg: #3b2416;
     --new: #4ade80;
     --changed: #60a5fa;
+    --edited: #facc15;
+    --edited-bg: #3a3212;
     color-scheme: dark;
   }
 }
@@ -309,6 +313,24 @@ body {
 
 .change-mark--changed {
   color: var(--changed);
+}
+
+/* A feature whose modules have uncommitted changes (S23b): the map shows them after the commit. */
+.react-flow__node.tree-node--edited {
+  background: var(--edited-bg);
+}
+
+.change-mark--edited {
+  color: var(--edited);
+}
+
+.feature-panel__edited {
+  margin: 0 0 6px;
+}
+
+.feature-panel__edited ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
 }
 
 /* A selected feature: the path from the entry point and the nodes below the feature. */

@@ -18,17 +18,38 @@ const NAMED_FILE_COUNT = 5;
  * and these files have no uncommitted changes: then the commit in the map tells the truth.
  */
 export function checkMapUpdate(target: Target, branch: string): MapUpdateStatus {
+  return checkStoredMap(target.repoPath, branch, {
+    entryFile: target.entryFile,
+    canChangeMap: target.language.canChangeMap,
+  });
+}
+
+/**
+ * The status of the stored map when the working tree has no entry file: the server shows the stored
+ * map (S19). `problem` tells why the tool finds no entry file. The update cannot start until the
+ * entry file is there. The changed files are the changed files of the modules of the stored map:
+ * without the language, the tool knows no other project files.
+ */
+export function checkStoredMapWithoutEntry(repoPath: string, branch: string, problem: string): MapUpdateStatus {
+  return checkStoredMap(repoPath, branch, { problem });
+}
+
+/** The working tree of the check: its entry file and its project files, or why it has no entry file. */
+type CheckedWorkingTree = { entryFile: string; canChangeMap: (file: string) => boolean } | { problem: string };
+
+function checkStoredMap(repoPath: string, branch: string, workingTree: CheckedWorkingTree): MapUpdateStatus {
   const reasons: string[] = [];
   const blockers: string[] = [];
   let storedMap: ReturnType<typeof readMapFile>;
   try {
-    storedMap = readMapFile(target.repoPath);
+    storedMap = readMapFile(repoPath);
     if (!storedMap) reasons.push(`The map is not stored in ${MAP_FILE_PATH}.`);
   } catch (error) {
     reasons.push(`The stored map cannot be read: ${(error as Error).message}`);
   }
 
-  const git = readGitState(target.repoPath, branch, storedMap?.commit);
+  const git = readGitState(repoPath, branch, storedMap?.commit);
+  if ('problem' in workingTree) blockers.push(`The working tree has no entry file: ${workingTree.problem}.`);
   if (git.problem) blockers.push(git.problem);
   else if (!git.branchCommit) blockers.push(`The repo has no branch "${branch}" with a commit.`);
   else if (git.headCommit !== git.branchCommit) {
@@ -45,21 +66,21 @@ export function checkMapUpdate(target: Target, branch: string): MapUpdateStatus 
       `The map is at ${shortenCommit(storedMap.commit)}, and "${branch}" is at ${shortenCommit(git.branchCommit)}${newCommits}.`,
     );
   }
-  if (storedMap && storedMap.entry !== target.entryFile) {
-    reasons.push(`The map is for the entry file ${storedMap.entry}, not for ${target.entryFile}.`);
+  if (storedMap && 'entryFile' in workingTree && storedMap.entry !== workingTree.entryFile) {
+    reasons.push(`The map is for the entry file ${storedMap.entry}, not for ${workingTree.entryFile}.`);
   }
   if (storedMap) {
-    const featureFileChange = findFeatureFileChange(target.repoPath, storedMap);
+    const featureFileChange = findFeatureFileChange(repoPath, storedMap);
     if (featureFileChange) reasons.push(featureFileChange);
   }
 
-  const changedProjectFiles = git.changedFiles.filter((file) => target.language.canChangeMap(file));
-  if (changedProjectFiles.length > 0) {
-    const namedFiles = changedProjectFiles.slice(0, NAMED_FILE_COUNT).join(', ');
-    const otherFileCount = changedProjectFiles.length - NAMED_FILE_COUNT;
+  const changedFiles = findChangedProjectFiles(git.changedFiles, workingTree, storedMap);
+  if (changedFiles.length > 0) {
+    const namedFiles = changedFiles.slice(0, NAMED_FILE_COUNT).join(', ');
+    const otherFileCount = changedFiles.length - NAMED_FILE_COUNT;
     const otherFiles = otherFileCount > 0 ? ` and ${otherFileCount} more` : '';
     reasons.push(
-      `${formatCount(changedProjectFiles.length, 'project file')} with uncommitted changes: ${namedFiles}${otherFiles}.`,
+      `${formatCount(changedFiles.length, 'project file')} with uncommitted changes: ${namedFiles}${otherFiles}.`,
     );
     blockers.push('Commit the changes in the project files first.');
   }
@@ -70,7 +91,22 @@ export function checkMapUpdate(target: Target, branch: string): MapUpdateStatus 
     ...(git.branchCommit && { branchCommit: git.branchCommit }),
     reasons,
     blockers,
+    ...(changedFiles.length > 0 && { changedFiles }),
   };
+}
+
+/**
+ * The changed files that can change the map. Without the entry file, the language is not known:
+ * then they are the changed files of the modules of the stored map.
+ */
+function findChangedProjectFiles(
+  changedFiles: readonly string[],
+  workingTree: CheckedWorkingTree,
+  storedMap: StoredCodeMap | undefined,
+): string[] {
+  if ('canChangeMap' in workingTree) return changedFiles.filter((file) => workingTree.canChangeMap(file));
+  const mapModules = new Set(storedMap?.features.flatMap((feature) => feature.modules));
+  return changedFiles.filter((file) => mapModules.has(file));
 }
 
 /**

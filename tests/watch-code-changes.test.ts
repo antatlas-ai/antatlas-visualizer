@@ -151,6 +151,19 @@ describe('watchCodeChanges', { timeout: 10_000 }, () => {
     expect(onCodeChange).toHaveBeenCalledOnce();
   });
 
+  it('gives a signal for a change of the index alone: git add and git reset', async () => {
+    const repo = makeGitRepo();
+    writeRepoFile(repo, 'src/math.ts', 'export const value = 2;\n');
+    const onCodeChange = await startWatch(repo);
+    git(repo, 'add', 'src/math.ts');
+    await waitForSignals(onCodeChange);
+    expect(onCodeChange).toHaveBeenCalledOnce();
+    onCodeChange.mockClear();
+    git(repo, 'reset', '--quiet', 'src/math.ts');
+    await waitForSignals(onCodeChange);
+    expect(onCodeChange).toHaveBeenCalledOnce();
+  });
+
   it('gives a signal for a commit and a checkout in a linked worktree', async () => {
     const repo = makeGitRepo();
     const worktree = join(makeFolder(), 'worktree');

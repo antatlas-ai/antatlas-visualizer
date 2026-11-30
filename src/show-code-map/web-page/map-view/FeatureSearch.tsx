@@ -100,6 +100,7 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
                   {feature.change && (
                     <span className={`change-mark change-mark--${feature.change}`}> ● {feature.change}</span>
                   )}
+                  {feature.editedFiles && <span className="change-mark change-mark--edited"> ✎ edited</span>}
                 </span>
                 {feature.description && <span className="feature-search__description">{feature.description}</span>}
               </span>

@@ -101,7 +101,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S21 | Mark the new and changed features until the user reviews them | — | done |
 | S22 | The page updates the map automatically and shows the progress | — | done |
 | S23a | An observer that tracks all of the changes in the code, live: the observer and a live signal to the page | — | done |
-| S23b | A live mark «✎ edited now» on each feature with uncommitted files, without a build | — | todo |
+| S23b | A live mark «✎ edited now» on each feature with uncommitted files, without a build | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -974,8 +974,50 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S23b — A live mark «✎ edited now» on each feature with uncommitted files, without a build
 
-- Details: the second part of the card of S23 (see S23a). The owner did not accept or remove it
-  yet. The owner gives the details when this stage starts.
+- Details: the second part of the card of S23 (see S23a). A Codex review of the card gave 8
+  findings. The owner took all of them and said «go»: «Возьми все замечания и go».
+- The card, with the 8 findings:
+  1. The status of the map (`src/code-map-contract/map-update-status-schema.ts`,
+     `check-map-update.ts`) gets `changedFiles`: the project files with uncommitted changes. The
+     field is absent when no file changed.
+  2. `read-git-state.ts` combines the staged changes, the unstaged changes and the new files. A
+     staged change counts also when the working copy is the same as HEAD.
+  3. The observer watches `index` in the git folder of the working tree: a change of the index
+     alone gives a signal.
+  4. Without the entry file, the status of the stored map still comes: the changed files of the
+     modules of the map, and a blocker that stops the update until the entry file is there.
+  5. The page reads `changedFiles` on each event in a request of its own, also during an update.
+     The page runs one update at a time, as before.
+  6. `map-view/find-edited-features.ts`: the features whose `modules` have a changed file. A shared
+     file marks each feature that uses it.
+  7. The mark «✎ edited now» on the box, in the search list, and in `FeaturePanel` with the list of
+     the edited files. The header shows the number: «✎ 2 edited».
+  8. The live mark goes away with the commit. After the update of the map of the target branch,
+     the features with changed code get the mark of S21: `changed`, or `new` for a feature that the
+     user did not review.
+- Done when:
+  - A git copy of `sample-app` with the entries «Count down», «Store» and «Report», and a stored map
+    on `main`. «Store» and «Report» both use `src/log.ts`. A save of `src/log.ts` marks both boxes
+    and both lines of the search, and the header shows «✎ 2 edited». The panel of the selected
+    feature lists the edited file. The stored map does not change.
+  - `git checkout -- src/log.ts` removes the marks. A new save of `src/math.ts` and a commit on
+    `main`: the live mark goes away, and «Count down» gets «● changed».
+  - A save during an update of the map shows the mark before the end of the update.
+  - `scripts/gate.sh` passes.
+- Result: the status gives `changedFiles` (`check-map-update.ts`), also without the entry file
+  (`checkStoredMapWithoutEntry`). `read-git-state.ts` counts the staged and the unstaged changes.
+  The observer watches the index. `findEditedFeatures` gives the marks «✎ edited» on the box, in
+  the search, in `FeaturePanel` and in the header. A real run on a git copy of `sample-app` with
+  «Count down», «Store» and «Report», without a click or a return to the page:
+  - A save of `src/log.ts` showed «✎ 2 edited» and `src/log.ts` in the panel of «Store» after
+    0.47 s. The boxes «◆ Store ✎ edited» and «◆ Report ● new ✎ edited» came at the same time. The
+    search showed «Store ✎ edited» and «Report ● new ✎ edited». The stored map did not change.
+  - `git checkout -- src/log.ts` removed the marks after 0.46 s. A save of `src/math.ts` marked
+    «Count down» after 0.42 s. After the commit, the update started after 0.49 s, the live mark
+    went away, and «Count down» got «● changed».
+  - A save of `src/log.ts` during the update showed «✎ 2 edited» after 0.57 s, 2.4 s before the
+    end of the update.
+  - 8 new tests.
 
 ## Decisions
 
@@ -1243,6 +1285,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **qa (S23a)** — the page shows the line about HEAD also on a current map: «⏸ The map is current
   for main. HEAD is not at the last commit of "main"…». This changes the rule of S22, which showed
   a blocker only when the map needed an update. The owner chose it («fix all»).
+- **S23b** — the marks «✎ edited» come from `changedFiles` of the status, not from the map: the
+  map stays at a commit (S19). A shared file marks each feature that uses it.
+- **S23b** — the observer watches the index of git: `git add` and `git reset` change the staged
+  changes. The checks of the map do not write the index (`GIT_OPTIONAL_LOCKS=0`), thus they give no
+  signal. A test checks it.
 - **qa (S23a)** — git keeps `.antatlas/features.json` of this repo, but not `.antatlas/map.json`.
   A new clone gets the names, the descriptions and the entries of the features that the engine
   does not find (for example, «Live code changes»). After a run of the namer, commit the feature
@@ -1290,6 +1337,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   it a box.
 - The observer of S23a does not watch the refs of git in the `reftable` format
   (`.git/reftable/`).
+- S23b: a save of any project file during the namer stops the write of all of its texts
+  (`isCodeAtCommit` in `update-map.ts`). The run of S23b saw it: a save of `src/log.ts` stopped
+  the new description of «Count down». Check only the modules of the described features.
 - The code of a library module (for example, `buildMap` of the engine) is in the branch of the first
   feature that calls it (the namer). Another feature gets a `repeat` node.
 - The guessed name `update-code-map` of the new feature: `antatlas-viz name` gives it a name and a

@@ -11,6 +11,7 @@ import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
 import { startServer } from '../src/show-code-map/index.ts';
 import {
   checkMapUpdate,
+  checkStoredMapWithoutEntry,
   type FeatureNamer,
   hasStoredMap,
   runMapUpdate,
@@ -126,7 +127,16 @@ const { url } = startServer({
   findTarget: findServerTarget,
   port,
   webFolder,
-  loadMapStatus: () => checkMapUpdate(findServerTarget(), branch),
+  loadMapStatus: () => {
+    try {
+      return checkMapUpdate(findServerTarget(), branch);
+    } catch (error) {
+      // Without the entry file, the page shows the stored map: the status tells why the update
+      // waits, and the edited files of the features of the map.
+      if (!(error instanceof EngineError)) throw error;
+      return checkStoredMapWithoutEntry(repoPath, branch, error.message);
+    }
+  },
   updateMap: () => updateMap(findServerTarget(), branch, { featureNamer: nameFeatures }),
   reviewFeature: (review) => markFeatureReviewed(repoPath, review),
   // Without the entry file at the start, the language is not known: each file can be a change.

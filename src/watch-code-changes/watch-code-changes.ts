@@ -40,7 +40,7 @@ export interface CodeWatch {
 /**
  * Watches the repo folder and the refs of git. A signal comes 300 ms after the last change of:
  * - a project file (`isProjectFile`), or the stored map (`mapFile`);
- * - `HEAD` of the working tree (a `git checkout`);
+ * - `HEAD` of the working tree (a `git checkout`), and its index (`git add`, `git reset`);
  * - a branch in `refs/heads/` or in `packed-refs` (a commit).
  * The repo can be a folder inside a git repo, or a linked worktree: git tells where its folders are.
  */
@@ -94,16 +94,17 @@ function isWatchedRepoFile(path: string | undefined, { isProjectFile, mapFile }:
 }
 
 /**
- * Watches `HEAD` of the working tree, `packed-refs` and `refs/heads/`. The refs of the remotes, the
- * objects and the index of git do not count: a commit changes a ref of a branch.
+ * Watches `HEAD` and the index of the working tree, `packed-refs` and `refs/heads/`. The refs of the
+ * remotes and the objects of git do not count: a commit changes a ref of a branch.
  */
 function watchGitRefs(repoFolder: string, onRefChange: () => void): (FSWatcher | undefined)[] {
   const gitFolders = findGitFolders(repoFolder);
   if (!gitFolders) return [];
   const { gitFolder, commonGitFolder } = gitFolders;
   const isLinkedWorktree = gitFolder !== commonGitFolder;
-  // `HEAD` of the common folder is the HEAD of another working tree.
-  const refFiles = isLinkedWorktree ? ['HEAD'] : ['HEAD', 'packed-refs'];
+  // `HEAD` and `index` of the common folder are the files of another working tree. The index of
+  // this working tree tells the staged changes: `git add` and `git reset` change only it.
+  const refFiles = isLinkedWorktree ? ['HEAD', 'index'] : ['HEAD', 'index', 'packed-refs'];
   const onFileOf =
     (names: readonly string[]) =>
     (file: string | null): void => {

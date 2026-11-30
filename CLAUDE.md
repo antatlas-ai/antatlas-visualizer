@@ -63,8 +63,10 @@ feature imports only the `index.ts` of a feature.
 - `src/update-code-map/` — ◆ stores the map in `.antatlas/map.json` at the last commit of the
   target branch (S19). `index.ts` (`checkMapUpdate`, `updateMap`, the `build` command:
   `runMapUpdate`), `read-git-state.ts` (git with a list of arguments, no shell: the last commit of
-  the branch, HEAD, the uncommitted changes), `check-map-update.ts` (why the map needs an update,
-  and what stops the update now), `update-map.ts` (builds the map, checks again, marks the old
+  the branch, HEAD, the uncommitted changes: staged, unstaged and new), `check-map-update.ts` (why
+  the map needs an update, what stops the update now, and the changed project files `changedFiles`;
+  `checkStoredMapWithoutEntry`: the status of the stored map when the working tree has no entry
+  file: the update waits, and the changed files are the ones of the modules of the map), `update-map.ts` (builds the map, checks again, marks the old
   descriptions from `git diff` between the commit of the earlier map and the new commit, writes
   the file (`mark-changed-features.ts`: `change` `new` or `changed` on a feature until the user
   reviews it, S21); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
@@ -77,7 +79,8 @@ feature imports only the `index.ts` of a feature.
 - `src/watch-code-changes/` — ◆ watches the changes of the code, live (S23a). `index.ts`
   (`watchCodeChanges(repoPath, { isProjectFile, mapFile, onCodeChange }) → { close }`),
   `watch-code-changes.ts` (`fs.watch` of Node with `recursive`: the project files and the stored
-  map in the repo folder, each `.gitignore`, `HEAD`, `refs/heads/` and `packed-refs` of git; it ignores
+  map in the repo folder, each `.gitignore`, `HEAD` and `index` of the working tree, `refs/heads/`
+  and `packed-refs` of git; it ignores
   `node_modules/`, `.git/` and the lock files of git; one signal after 300 ms without a change),
   `find-git-folders.ts` (the git folder and the common git folder: a repo in a folder of a git
   repo and a linked worktree work too). Only the modules of Node: the entry point gives the project
@@ -110,8 +113,12 @@ feature imports only the `index.ts` of a feature.
     `request-feature-review.ts` (`POST /api/features/review`: the button «Viewed» of `FeaturePanel`),
     `listen-to-code-changes.ts` (`EventSource` on `GET /api/map/events`: on each change, and when
     the connection opens, the page checks the map at once; on `map-change`, and when the
-    connection opens again, it reads the map again), `find-map-difference.ts` (`findMapDifference`: a map with the same tree and other texts
-    or marks of the features keeps the view and the selected feature).
+    connection opens again, it reads the map again; during an update, it reads the status in a
+    request of its own for the marks «✎ edited now»), `find-map-difference.ts` (`findMapDifference`:
+    a map with the same tree and other texts or marks of the features keeps the view and the
+    selected feature), `find-edited-features.ts` (`findEditedFeatures`: the features whose
+    `modules` have a file of `changedFiles` of the status; the box, the search, the panel and the
+    header show «✎ edited»; the map does not change, S23b).
 - `src/code-map-contract/` — shared: the shape of the map and the rules to read it. The server, the
   page and the AI agent read it. `code-map-schema.ts`: the `zod` schema: a nested tree, and next to it the
   list `features` (S15). A feature has `nodes` (the feature node, then its parts: the calls of the
@@ -123,7 +130,8 @@ feature imports only the `index.ts` of a feature.
   one time for all of the features; the branch of a feature and the modules that it touches). The
   page highlights the branch with it, and the build of the map counts the `modules`. No `node:`
   modules: the page uses this folder. `map-update-status-schema.ts`: the status of the stored map
-  (the reasons for an update, what stops it now, and `isUpdating`: the server runs an update).
+  (the reasons for an update, what stops it now, `isUpdating`: the server runs an update, and
+  `changedFiles`: the project files with uncommitted changes).
   `code-change-events.ts`: the names of the events of `GET /api/map/events` (`map-change`,
   `code-change`). `mark-stale-features.ts` (`markStaleFeatures`:
   `isStale` on a feature whose description is older than its code; `build` and the namer use it.
