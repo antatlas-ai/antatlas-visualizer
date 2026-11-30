@@ -370,40 +370,56 @@ body {
     3px 3px 0 0 var(--node-border);
 }
 
-/* The bar below the header when the stored map needs an update. */
+/* The bar below the header: the update of the map that the page starts itself. */
 .map-update {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
-  padding: 8px 16px;
+  gap: 4px 12px;
+  padding: 6px 16px;
   border-bottom: 1px solid var(--node-border);
-  background: var(--lit-bg);
+  background: var(--node-bg);
   font-size: 13px;
 }
 
-.map-update__list {
-  flex: 1 1 320px;
-  margin: 0;
-  padding-left: 18px;
+.map-update--updated {
+  color: var(--new);
 }
 
-.map-update__blocker {
+/* A blocker is the usual state while a person writes code: not an error. */
+.map-update--waiting {
+  color: var(--muted);
+}
+
+.map-update--failed {
+  background: var(--lit-bg);
+}
+
+.map-update__note {
+  color: var(--muted);
+}
+
+.map-update__problem {
   color: var(--lit);
 }
 
-.map-update__button {
-  padding: 6px 16px;
-  border: 1px solid var(--lit);
-  border-radius: 6px;
-  background: var(--node-bg);
-  color: var(--fg);
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
+.map-update__spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--node-border);
+  border-top-color: var(--changed);
+  border-radius: 50%;
+  animation: map-update-spin 0.8s linear infinite;
 }
 
-.map-update__button:disabled {
-  cursor: progress;
-  opacity: 0.6;
+@keyframes map-update-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-update__spinner {
+    animation: none;
+  }
 }

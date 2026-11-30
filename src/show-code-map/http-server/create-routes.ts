@@ -38,16 +38,24 @@ type ReviewResult = { isReviewed: true } | { isReviewed: false; problem: string 
 
 export function createRoutes(dependencies: RouteDependencies): Hono {
   const app = new Hono();
+  // The page starts an update itself. Two pages, or a page that the user opens again during an
+  // update, must not run two updates at the same time: a request gets the result of the running one.
+  const mapUpdate = shareRunningCall(dependencies.updateMap);
   app.use('*', hostGuard);
   app.get('/api/map', (context) => respond(context, 'cannot build the map', dependencies.loadMap));
+  // During an update, a page that opens gets the map before the namer: the status tells it to
+  // wait for the update.
   app.get('/api/map/status', (context) =>
-    respond(context, 'cannot read the status of the map', dependencies.loadMapStatus),
+    respond(context, 'cannot read the status of the map', async () => {
+      const status = await dependencies.loadMapStatus();
+      return mapUpdate.isRunning() ? { ...status, isUpdating: true } : status;
+    }),
   );
-  // The OK button of the page: the update writes `.antatlas/map.json` into the repo. The namer
-  // can take a minute: the answer comes after it.
+  // The page starts the update when the stored map is old: the update writes
+  // `.antatlas/map.json` into the repo. The namer can take a minute: the answer comes after it.
   app.post('/api/map/build', originGuard, (context) =>
     respond(context, 'cannot update the map', async () => {
-      const result = await dependencies.updateMap();
+      const result = await mapUpdate.run();
       if (result.isUpdated) return { map: result.map, namingProblem: result.namingProblem };
       return context.json({ error: 'The map cannot be stored now.', status: result.status }, 409);
     }),
@@ -67,6 +75,26 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
     app.use('/*', serveStatic({ root: dependencies.webFolder }));
   }
   return app;
+}
+
+/**
+ * The call runs one time at a time: a call during a run gets the promise of that run. The next
+ * call after the end of the run starts a new run.
+ */
+function shareRunningCall<Result>(call: () => Promise<Result>): {
+  run: () => Promise<Result>;
+  isRunning: () => boolean;
+} {
+  let runningCall: Promise<Result> | undefined;
+  return {
+    run: () => {
+      runningCall ??= call().finally(() => {
+        runningCall = undefined;
+      });
+      return runningCall;
+    },
+    isRunning: () => runningCall !== undefined,
+  };
 }
 
 /** Gives the value as JSON, or the message of the error with the status 500. */

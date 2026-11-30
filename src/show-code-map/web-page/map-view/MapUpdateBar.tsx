@@ -1,40 +1,52 @@
-import type { MapUpdateStatus } from '../../../code-map-contract/map-update-status-schema.ts';
+/** The length of a commit id on the page, as `git log --oneline` shows it. */
+const SHORT_COMMIT_LENGTH = 7;
+
+/**
+ * The state of the update that the page starts itself. `updating`: the update runs, to the last
+ * commit of the branch. `updated`: the new map is on the page. `waiting`: a blocker stops the
+ * update now, and the page tries again later. `failed`: the update or the check did not work.
+ */
+export type MapUpdateProgress =
+  | { kind: 'idle' }
+  | { kind: 'updating'; branch: string; commit?: string | undefined }
+  | { kind: 'updated'; branch: string; commit?: string | undefined; namingProblem?: string | undefined }
+  | { kind: 'waiting'; blockers: string[] }
+  | { kind: 'failed'; message: string };
 
 interface Props {
-  /** Absent until the server gives the status. */
-  status: MapUpdateStatus | undefined;
-  isUpdating: boolean;
-  /** The message of an update that failed, or the problem of the namer after an update. */
-  updateError?: string | undefined;
-  onUpdateConfirm: () => void;
+  progress: MapUpdateProgress;
 }
 
-// The bar below the header when the stored map needs an update: the reasons, what stops the update
-// now, and the OK button that builds and stores the map.
-export function MapUpdateBar({ status, isUpdating, updateError, onUpdateConfirm }: Props) {
-  const reasons = status?.reasons ?? [];
-  // A blocker matters only for an update: a current map needs none.
-  const blockers = reasons.length > 0 ? (status?.blockers ?? []) : [];
-  if (reasons.length === 0 && !updateError) return null;
+// The bar below the header: the update of the map that runs, its result, or why it waits. The
+// page starts the update itself: the bar has no button.
+export function MapUpdateBar({ progress }: Props) {
+  if (progress.kind === 'idle') return null;
   return (
-    <section className="map-update" aria-label="The update of the map" aria-live="polite">
-      {reasons.length > 0 && <strong className="map-update__title">The map needs an update.</strong>}
-      <ul className="map-update__list">
-        {reasons.map((reason) => (
-          <li key={reason}>{reason}</li>
-        ))}
-        {blockers.map((blocker) => (
-          <li key={blocker} className="map-update__blocker">
-            {blocker}
-          </li>
-        ))}
-        {updateError && <li className="map-update__blocker">{updateError}</li>}
-      </ul>
-      {reasons.length > 0 && (
-        <button type="button" className="map-update__button" disabled={isUpdating} onClick={onUpdateConfirm}>
-          {isUpdating ? 'Updating… (the namer can take a minute)' : 'OK'}
-        </button>
+    <section className={`map-update map-update--${progress.kind}`} aria-label="The update of the map" role="status">
+      {progress.kind === 'updating' && (
+        <>
+          <span className="map-update__spinner" aria-hidden="true" />
+          <span>Updating the map to {formatBranchCommit(progress.branch, progress.commit)}…</span>
+          <span className="map-update__note">The names of the new features can take a minute.</span>
+        </>
+      )}
+      {progress.kind === 'updated' && (
+        <>
+          <span>✓ The map is updated to {formatBranchCommit(progress.branch, progress.commit)}.</span>
+          {progress.namingProblem && <span className="map-update__problem">{progress.namingProblem}</span>}
+        </>
+      )}
+      {progress.kind === 'waiting' && <span>⏸ The map updates later. {progress.blockers.join(' ')}</span>}
+      {progress.kind === 'failed' && (
+        <>
+          <span className="map-update__problem">{progress.message}</span>
+          <span className="map-update__note">The page tries again when you return to it.</span>
+        </>
       )}
     </section>
   );
+}
+
+function formatBranchCommit(branch: string, commit: string | undefined): string {
+  return commit ? `${branch} ${commit.slice(0, SHORT_COMMIT_LENGTH)}` : branch;
 }

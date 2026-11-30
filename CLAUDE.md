@@ -70,7 +70,7 @@ feature imports only the `index.ts` of a feature.
   reviews it, S21); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
   has no current description, and writes the file again at the same commit; the namer writes no
   text when the code changed (`isCodeUnchanged`); a failure of the namer or of the second write is
-  only `namingProblem`). `build` and the OK button of the page run the namer.
+  only `namingProblem`). `build` and the automatic update of the page run the namer.
 - `src/review-feature-changes/` — ◆ removes the mark `change` of a reviewed feature from
   `.antatlas/map.json`, at the same commit, without a build (`markFeatureReviewed`, S21). The entry
   point gives it to the server: the button «Viewed» of the page.
@@ -87,8 +87,11 @@ feature imports only the `index.ts` of a feature.
     the code and the shared code of a feature come from the map, the path to it from the page), `collapse-branches.ts` (the
     visible tree when the user collapses branches), `MapView.tsx`, `FeatureSearch.tsx` (the search field with the dropdown list),
     `FeaturePanel.tsx` (the name, the description and the modules of the selected feature),
-    `MapUpdateBar.tsx` (the reasons for an update of the map and the OK button),
-    `request-map-update.ts` (`GET /api/map/status`, `POST /api/map/build`),
+    `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
+    when it opens and when the user returns to it; it waits when a blocker stops the update),
+    `MapUpdateBar.tsx` (the progress of the update, its result, or why it waits; no button),
+    `request-map-update.ts` (`GET /api/map/status`, `POST /api/map/build`; the server runs one
+    update at a time, and a page that opens during it gets its result),
     `request-feature-review.ts` (`POST /api/features/review`: the button «Viewed» of `FeaturePanel`).
 - `src/code-map-contract/` — shared: the shape of the map and the rules to read it. The server, the
   page and the AI agent read it. `code-map-schema.ts`: the `zod` schema: a nested tree, and next to it the
@@ -101,7 +104,7 @@ feature imports only the `index.ts` of a feature.
   one time for all of the features; the branch of a feature and the modules that it touches). The
   page highlights the branch with it, and the build of the map counts the `modules`. No `node:`
   modules: the page uses this folder. `map-update-status-schema.ts`: the status of the stored map
-  (the reasons for an update, and what stops it now). `mark-stale-features.ts` (`markStaleFeatures`:
+  (the reasons for an update, what stops it now, and `isUpdating`: the server runs an update). `mark-stale-features.ts` (`markStaleFeatures`:
   `isStale` on a feature whose description is older than its code; `build` and the namer use it.
   `findFeatureAnchors`: the anchor of a feature from one build to the next: the file and the name
   of its node, and the line when another node has the same file and name. `matchEarlierFeatures`:

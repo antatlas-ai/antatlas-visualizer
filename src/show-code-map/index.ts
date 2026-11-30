@@ -16,7 +16,7 @@ export interface ServerOptions {
   webFolder: string;
   /** The status of the stored map. The entry point gives it from the feature that updates the map. */
   loadMapStatus: RouteDependencies['loadMapStatus'];
-  /** Builds and stores the map: the OK button of the page. */
+  /** Builds and stores the map: the page starts it when the stored map is old. */
   updateMap: RouteDependencies['updateMap'];
   /** Removes the mark of a reviewed feature from the stored map: the «Viewed» button of the page. */
   reviewFeature: RouteDependencies['reviewFeature'];

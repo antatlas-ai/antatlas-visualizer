@@ -82,6 +82,52 @@ describe('POST /api/map/build', () => {
     expect(updateMap).toHaveBeenCalledOnce();
   });
 
+  it('runs one update for two pages that ask at the same time', async () => {
+    let finishUpdate: () => void = () => {};
+    const updateMap = vi.fn(
+      () =>
+        new Promise<{ isUpdated: true; map: CodeMap }>((resolve) => {
+          finishUpdate = () => resolve({ isUpdated: true, map: { ...MAP, branch: 'main', commit: 'b2' } });
+        }),
+    );
+    const app = createTestRoutes({ updateMap });
+    const firstResponse = app.request('/api/map/build', post());
+    const secondResponse = app.request('/api/map/build', post());
+    await vi.waitFor(() => expect(updateMap).toHaveBeenCalledOnce());
+    finishUpdate();
+    const responses = await Promise.all([firstResponse, secondResponse]);
+    expect(responses.map((response) => response.status)).toEqual([200, 200]);
+    expect(updateMap).toHaveBeenCalledOnce();
+  });
+
+  it('tells in the status that an update runs, until its end', async () => {
+    let finishUpdate: () => void = () => {};
+    const updateMap = () =>
+      new Promise<{ isUpdated: true; map: CodeMap }>((resolve) => {
+        finishUpdate = () => resolve({ isUpdated: true, map: { ...MAP, branch: 'main', commit: 'b2' } });
+      });
+    const app = createTestRoutes({ updateMap });
+    const readStatus = async () => (await app.request('/api/map/status', LOCAL)).json();
+    expect(await readStatus()).toEqual(CURRENT_STATUS);
+    const response = app.request('/api/map/build', post());
+    await vi.waitFor(async () => expect(await readStatus()).toEqual({ ...CURRENT_STATUS, isUpdating: true }));
+    finishUpdate();
+    await response;
+    expect(await readStatus()).toEqual(CURRENT_STATUS);
+  });
+
+  it('starts a new update after the end of the last update, also after a failure', async () => {
+    const updateMap = vi
+      .fn<RouteDependencies['updateMap']>()
+      .mockRejectedValueOnce(new Error('git is gone'))
+      .mockResolvedValue({ isUpdated: true, map: { ...MAP, branch: 'main', commit: 'b2' } });
+    const app = createTestRoutes({ updateMap });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect((await app.request('/api/map/build', post())).status).toBe(500);
+    expect((await app.request('/api/map/build', post())).status).toBe(200);
+    expect(updateMap).toHaveBeenCalledTimes(2);
+  });
+
   it('gives the problem of the namer with the stored map', async () => {
     const namingProblem = 'Some features got no name or description. Run `antatlas-viz name`.';
     const map = { ...MAP, branch: 'main', commit: 'b2' };
@@ -138,7 +184,7 @@ describe('POST /api/map/build', () => {
     expect(response.status).toBe(403);
   });
 
-  it('refuses GET: only the button of the page starts an update', async () => {
+  it('refuses GET: only a POST of the page starts an update', async () => {
     const updateMap = vi.fn();
     const response = await createTestRoutes({ updateMap }).request('/api/map/build', LOCAL);
     expect(response.status).toBe(404);

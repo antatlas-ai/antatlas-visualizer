@@ -73,7 +73,7 @@ try {
 /** The output of the commands and of the namer of the server. */
 const consoleOutput = { info: console.log, error: console.error };
 
-/** The namer with Claude Code: `build` and the OK button of the page run it after the update of the map. */
+/** The namer with Claude Code: `build` and the automatic update of the page run it after the update of the map. */
 const nameFeatures: FeatureNamer = (namerTarget, isCodeUnchanged) =>
   runNamer(namerTarget, consoleOutput, { isCodeUnchanged });
 

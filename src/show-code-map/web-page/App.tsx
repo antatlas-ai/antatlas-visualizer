@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CodeMap, Feature, TreeNode } from '../../code-map-contract/code-map-schema.ts';
 import { indexNodes } from '../../code-map-contract/find-feature-branch.ts';
-import type { MapUpdateStatus } from '../../code-map-contract/map-update-status-schema.ts';
 import {
   buildVisibleTree,
   findBranchesBelowRoot,
@@ -10,12 +9,13 @@ import {
   removeIds,
   toggleId,
 } from './map-view/collapse-branches.ts';
+import { decideMapUpdate } from './map-view/decide-map-update.ts';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch } from './map-view/FeatureSearch.tsx';
 import { fetchMap } from './map-view/fetch-map.ts';
 import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout-tree.ts';
 import { type FeatureListItem, listFeatures } from './map-view/list-features.ts';
-import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
+import { MapUpdateBar, type MapUpdateProgress } from './map-view/MapUpdateBar.tsx';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
 import { requestFeatureReview } from './map-view/request-feature-review.ts';
@@ -48,6 +48,9 @@ interface CollapseState {
   fit?: FitRequest | undefined;
 }
 
+/** The time that the page shows the message of a good update, in milliseconds. */
+const UPDATED_MESSAGE_TIME = 4000;
+
 export function App() {
   const mapArea = useRef<HTMLElement>(null);
   const [state, setState] = useState<PageState>({ kind: 'loading' });
@@ -56,9 +59,11 @@ export function App() {
   const [selected, setSelected] = useState<FeatureListItem | undefined>();
   const fitRequestCount = useRef(0);
 
-  const [mapStatus, setMapStatus] = useState<MapUpdateStatus | undefined>();
-  const [isUpdating, setIsUpdating] = useState(false);
-  const [updateError, setUpdateError] = useState<string | undefined>();
+  const [updateProgress, setUpdateProgress] = useState<MapUpdateProgress>({ kind: 'idle' });
+  // A check of the status or an update runs: a second one does not start.
+  const isCheckingUpdate = useRef(false);
+  // Counts the maps that the updates showed: the first load does not replace a newer map.
+  const updatedMapCount = useRef(0);
   const [isReviewing, setIsReviewing] = useState(false);
   const [reviewError, setReviewError] = useState<string | undefined>();
 
@@ -88,30 +93,70 @@ export function App() {
     });
   }, []);
 
-  useEffect(() => {
-    fetchMap()
-      .then(showMap)
-      .catch((error: unknown) => setState({ kind: 'error', message: String(error) }));
-    fetchMapStatus()
-      .then(setMapStatus)
-      .catch((error: unknown) => setUpdateError(`Cannot read the status of the map: ${String(error)}`));
+  // The page updates an old map itself, at once: the server builds and stores the map and names
+  // the new features, then the page shows the new map. A blocker (uncommitted changes, HEAD on
+  // another commit) is not an error: the bar tells it quietly, and the next check tries again.
+  const updateOldMap = useCallback(async () => {
+    if (isCheckingUpdate.current) return;
+    isCheckingUpdate.current = true;
+    try {
+      const status = await fetchMapStatus().catch((error: unknown) => {
+        throw new Error(`Cannot read the status of the map: ${formatError(error)}`);
+      });
+      const decision = decideMapUpdate(status);
+      if (decision === 'none') {
+        // A problem of the namer stays until the next update: the user must see it.
+        return setUpdateProgress((previous) => (previous.kind === 'updated' ? previous : { kind: 'idle' }));
+      }
+      if (decision === 'wait') return setUpdateProgress({ kind: 'waiting', blockers: status.blockers });
+      setUpdateProgress({ kind: 'updating', branch: status.branch, commit: status.branchCommit });
+      const result = await requestMapUpdate().catch((error: unknown) => {
+        throw new Error(`Cannot update the map: ${formatError(error)}`);
+      });
+      if ('status' in result) return setUpdateProgress({ kind: 'waiting', blockers: result.status.blockers });
+      updatedMapCount.current += 1;
+      await showMap(result.map);
+      setUpdateProgress({
+        kind: 'updated',
+        branch: result.map.branch ?? status.branch,
+        commit: result.map.commit,
+        namingProblem: result.namingProblem,
+      });
+    } catch (error) {
+      setUpdateProgress({ kind: 'failed', message: formatError(error) });
+    } finally {
+      isCheckingUpdate.current = false;
+    }
   }, [showMap]);
 
-  // The OK button: the server builds and stores the map and names the new features, then the page
-  // shows the new map. A problem of the namer shows in the bar: the map is stored all the same.
-  const onUpdateConfirm = (): void => {
-    setIsUpdating(true);
-    setUpdateError(undefined);
-    requestMapUpdate()
-      .then(async (result) => {
-        if ('status' in result) return setMapStatus(result.status);
-        await showMap(result.map);
-        if (result.namingProblem !== undefined) setUpdateError(result.namingProblem);
-        setMapStatus(await fetchMapStatus());
-      })
-      .catch((error: unknown) => setUpdateError(`Cannot update the map: ${String(error)}`))
-      .finally(() => setIsUpdating(false));
-  };
+  useEffect(() => {
+    const loadedMapCount = updatedMapCount.current;
+    fetchMap()
+      .then((map) => (updatedMapCount.current === loadedMapCount ? showMap(map) : undefined))
+      .catch((error: unknown) => setState({ kind: 'error', message: String(error) }));
+    void updateOldMap();
+    // The user commits in the terminal and returns to the page: the page checks the map again. The
+    // server does no periodic work (S19).
+    const onPageReturn = (): void => {
+      if (document.visibilityState === 'visible') void updateOldMap();
+    };
+    document.addEventListener('visibilitychange', onPageReturn);
+    window.addEventListener('focus', onPageReturn);
+    return () => {
+      document.removeEventListener('visibilitychange', onPageReturn);
+      window.removeEventListener('focus', onPageReturn);
+    };
+  }, [showMap, updateOldMap]);
+
+  // The message of a good update goes away after a short time. A problem of the namer stays.
+  useEffect(() => {
+    if (updateProgress.kind !== 'updated' || updateProgress.namingProblem !== undefined) return;
+    const timer = setTimeout(
+      () => setUpdateProgress((previous) => (previous === updateProgress ? { kind: 'idle' } : previous)),
+      UPDATED_MESSAGE_TIME,
+    );
+    return () => clearTimeout(timer);
+  }, [updateProgress]);
 
   const root = state.kind === 'ready' ? state.root : undefined;
   const mapRoot = state.kind === 'ready' ? state.mapRoot : undefined;
@@ -212,12 +257,7 @@ export function App() {
           </div>
         )}
       </header>
-      <MapUpdateBar
-        status={mapStatus}
-        isUpdating={isUpdating}
-        updateError={updateError}
-        onUpdateConfirm={onUpdateConfirm}
-      />
+      <MapUpdateBar progress={updateProgress} />
       <main className="app-body" ref={mapArea}>
         {state.kind === 'loading' && <p className="status">Loading the map…</p>}
         {state.kind === 'error' && <p className="status">Cannot load the map: {state.message}</p>}
@@ -244,6 +284,11 @@ export function App() {
       </main>
     </div>
   );
+}
+
+/** The error as a line of the page, without the `Error:` prefix. */
+function formatError(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 /** The repo, the entry file, the branch and the commit of a stored map, and the number of the old descriptions. */

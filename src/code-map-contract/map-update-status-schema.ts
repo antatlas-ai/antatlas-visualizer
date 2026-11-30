@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 // The state of the stored map (`.antatlas/map.json`) against the target branch of the repo. The
-// server gives it to the page, and the `build` command shows it. The page shows the reasons and an
-// OK button that updates the map.
+// server gives it to the page, and the `build` command shows it. The page starts the update itself
+// when the map needs one and no blocker stops it.
 export const MapUpdateStatusSchema = z.object({
   /** The target branch, for example `main`. */
   branch: z.string().min(1),
@@ -14,6 +14,11 @@ export const MapUpdateStatusSchema = z.object({
   reasons: z.array(z.string().min(1)),
   /** Why the update cannot start now. Empty: it can start. */
   blockers: z.array(z.string().min(1)),
+  /**
+   * The server runs an update now. The stored map can be between its two writes (before the
+   * namer): the page waits for the result of the update.
+   */
+  isUpdating: z.boolean().optional(),
 });
 
 export type MapUpdateStatus = z.infer<typeof MapUpdateStatusSchema>;

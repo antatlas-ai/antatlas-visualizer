@@ -67,6 +67,10 @@ The owner's plan. The owner gives the details of each stage when it starts.
 
 > «помечай новые фичи/ изменения до тех пор пока это не “просмотрено”»
 
+> «Хорошо. Теперь, когда обновляется карта, я не хочу узнать, что в виде сообщения об ошибке, что
+> нужно карту обновить. Проект должен обновить сам себя. Ты можешь сразу, типа, есть обновление, и
+> сразу начинаю стартовать, показать, что ты начинаешь обновлять.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -92,6 +96,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S19b | Live check: the descriptions of the changed features are marked as old | Claude proposes | done |
 | S20 | The namer runs automatically after an update of the map | — | done |
 | S21 | Mark the new and changed features until the user reviews them | — | done |
+| S22 | The page updates the map automatically and shows the progress | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -187,6 +192,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S20: `tests/architecture.test.ts` refuses the import of the namer into `update-code-map`. The
   entry point gives the namer to the update as a function, as it gives `updateMap` to the server.
 - S21: no remarks.
+- S22: S19 removed the periodic work of the server. S22 keeps this: the page checks the status
+  when it opens and when the user returns to it. The periodic check stays in `## Later`.
+- S22: an update cannot start when the code has uncommitted changes or HEAD is not at the last
+  commit of the branch. This is the usual state while a person writes code. The page must tell it
+  quietly, not as an error.
+- S22: two open pages, or a return to the page during an update, can start two updates at the same
+  time. The server must run one update at a time.
 
 ## Stages
 
@@ -825,6 +837,41 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   the page and in `map.json`; after a reload, only «Count down» had a mark. A POST with
   `Origin: https://evil.example` got 403, and a POST with an old commit got 409. 21 new tests.
 
+### S22 — The page updates the map automatically and shows the progress
+
+- Details — the owner's words: «Проект должен обновить сам себя. Ты можешь сразу, типа, есть
+  обновление, и сразу начинаю стартовать, показать, что ты начинаешь обновлять.»
+  - The page does not show a message that the map needs an update.
+  - The page starts the update itself, at once, and shows that the update runs.
+  - The owner said «go» for the card of Claude: the page checks the status when it opens and when
+    the user returns to it. It starts `POST /api/map/build` when nothing stops the update. A
+    blocker shows as a quiet grey line. The server runs one update at a time.
+- Done when:
+  - After a commit on `main` of a git copy of `sample-app`, the page shows «Updating the map…» at
+    once when it opens or when the user returns to it. No click is necessary. Then the page shows
+    the new map, and the header shows `main <the new commit>`.
+  - With an uncommitted change, the page shows no red text and no button: only a grey line that
+    tells that the map updates after a commit.
+  - Two pages at the same time start one update. `scripts/gate.sh` passes.
+- Result: `decideMapUpdate` in `src/show-code-map/web-page/map-view/decide-map-update.ts`
+  (`start`, `wait` or `none`). The page checks the status when it opens and on `focus` or
+  `visibilitychange`. `MapUpdateBar.tsx` shows the progress, the result or the blocker, and it has
+  no button. `createRoutes` runs one update at a time (`shareRunningCall`). During an update,
+  `GET /api/map/status` gives `isUpdating: true`, and the page waits for the same update. A real
+  run on a git copy of `sample-app`:
+  - On the current map, the page showed no bar.
+  - With a change that is not in a commit, a return to the page showed a grey line without a
+    button: «⏸ The map updates later. Commit the changes in the project files first.»
+  - After a commit that added «Audit», a return to the page showed «Updating the map to main
+    aedb086…» after 0.2 s and «✓ The map is updated to main aedb086.» after 5.4 s. The namer gave
+    «Audit» a description, and the line went away after 4 s.
+  - The first build of S22 had a bug. A page that opened during the namer got the map before the
+    namer («⚠ 2 old descriptions»), and its status was current, so it kept that map. The fix is
+    `isUpdating` in the status.
+  - After the fix, two pages opened during one update. The second page showed «Updating…», and
+    both pages showed `main 8ea5e4a` without old descriptions. The log showed one run of the namer.
+  - 8 new tests.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -1069,6 +1116,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S21 qa** — a feature of the earlier map is the feature with the same anchor, else the feature
   with the same file and name and the nearest line (`matchEarlierFeatures`). The marks `isStale` and
   `change` use the modules of the feature in the new map and in the earlier map.
+- **S22** — the page starts the update of the map, not the server: the server keeps no periodic
+  work (S19). The page checks when it opens and when the user returns to it. Revisit when a map
+  must update without an open page.
+- **S22** — `createRoutes` keeps the running update in memory: this works for one server process.
+  Revisit if two processes can write the same `.antatlas/map.json`.
 
 ## Later
 
@@ -1110,8 +1162,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   top-level code that runs. Find the features in the calls into the modules too.
 - The code of a library module (for example, `buildMap` of the engine) is in the branch of the first
   feature that calls it (the namer). Another feature gets a `repeat` node.
-- The OK button of the page shows also when a blocker stops the update; the click then shows the
-  blocker. Hide the button, or tell the blocker on it.
 - The guessed name `update-code-map` of the new feature: `antatlas-viz name` gives it a name and a
   description.
 - A periodic check of the target branch (S19 removed it for now): the server runs
