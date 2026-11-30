@@ -17,7 +17,7 @@
     },
     {
       "name": "Feature naming with AI",
-      "description": "This feature gives names to guessed features and descriptions to features without a current description, with Claude through the Claude Code program. It builds the map with Code map engine and copies the old marks of Stored map file. It sends the call tree and the code of each group to the model. It writes the new texts into the feature file, but not when the code changed.",
+      "description": "This feature gives names to guessed features and new descriptions to features without a current description. It sends the call tree and the code of each group to Claude through Claude Code. It writes the texts into the feature file and keeps the texts of a person. It uses Code map engine and the marks of old descriptions in Stored map file.",
       "file": "src/name-and-describe-features/index.ts"
     },
     {
@@ -58,7 +58,7 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature starts a local web server that shows the code map of a repository in a browser page. It gives the stored map and its status, starts a map update, and marks a reviewed feature. It sends each code change to all open pages. It refuses requests from other sites and uses Stored map file, Stored map updates and Live code changes.",
+      "description": "This feature starts a local web server that shows the code map of the repository in a browser. It gives the stored map, or a map that the Code map engine makes in memory. The user can update the map and mark a changed feature as viewed, with Stored map updates and Feature change review. It sends Live code changes to all open pages and refuses requests from other sites.",
       "file": "src/show-code-map/index.ts"
     },
     {
@@ -68,7 +68,7 @@
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map file at the last commit of the target branch. The build command makes a new map, stores it and shows the counts of new features, changed features and old descriptions. When the map cannot be stored, it shows the reasons and the blockers. It uses Code map engine, Stored map file and Feature naming with AI.",
+      "description": "This feature builds the code map and keeps it in the repo at the last commit of the target branch. It writes the map only when HEAD is at that commit and the project files have no uncommitted changes. It marks new and changed features and old descriptions. It uses Code map engine to build the map, Feature naming with AI for new texts, and Git for the state of the repo.",
       "file": "src/update-code-map/index.ts"
     },
     {
@@ -83,7 +83,7 @@
     },
     {
       "name": "Feature change review",
-      "description": "This feature removes the change mark from one feature in the stored map after the user reviews that feature on the page. The user sends the commit, the entry file and the feature id. It checks that the stored map has the same commit and entry file, and that the feature exists. Then it removes the mark and the lists of changed and new files, and keeps the build time of the Stored map file.",
+      "description": "The user marks a feature as reviewed on the page, and this feature removes the change marks of that feature and of all features below it from the stored map. It first checks that the stored map has the same commit and entry file as the map on the page. If the map changed or the feature is not there, it gives a problem. It writes the map again with the same build time, and it uses Stored map file.",
       "file": "src/review-feature-changes/index.ts"
     },
     {

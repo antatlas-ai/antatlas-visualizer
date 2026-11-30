@@ -116,6 +116,9 @@ feature imports only the `index.ts` of a feature.
     `request-map-update.ts` (`GET /api/map/status`, `POST /api/map/build`; the server runs one
     update at a time, and a page that opens during it gets its result),
     `request-feature-review.ts` (`POST /api/features/review`: the button «Viewed» of `FeaturePanel`),
+    `use-stored-map.ts` (`useStoredMap`, S26: the requests of the map and of its status for `App.tsx`:
+    the first load, the update of an old map, the events of the server and the return of the user;
+    it gives each map to the page in the correct order, and `App.tsx` keeps only the view),
     `listen-to-code-changes.ts` (`EventSource` on `GET /api/map/events`: on each change, and when
     the connection opens, the page checks the map at once; on `map-change`, and when the
     connection opens again, it reads the map again; during an update, it reads the status in a

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CodeMap, Feature, TreeNode } from '../../code-map-contract/code-map-schema.ts';
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
-import type { MapUpdateStatus } from '../../code-map-contract/map-update-status-schema.ts';
 import {
   buildVisibleTree,
   findBranchesBelowRoot,
@@ -10,21 +9,18 @@ import {
   removeIds,
   toggleId,
 } from './map-view/collapse-branches.ts';
-import { decideMapUpdate } from './map-view/decide-map-update.ts';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch } from './map-view/FeatureSearch.tsx';
-import { fetchMap } from './map-view/fetch-map.ts';
 import { findChangedBranches, findNewlyMarkedFeatures } from './map-view/find-changed-branches.ts';
 import { type FeatureEdits, findEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
 import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout-tree.ts';
 import { type FeatureListItem, listFeatures } from './map-view/list-features.ts';
-import { listenToCodeChanges } from './map-view/listen-to-code-changes.ts';
-import { MapUpdateBar, type MapUpdateProgress } from './map-view/MapUpdateBar.tsx';
+import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
 import { requestFeatureReview } from './map-view/request-feature-review.ts';
-import { fetchMapStatus, requestMapUpdate } from './map-view/request-map-update.ts';
+import { useStoredMap } from './map-view/use-stored-map.ts';
 
 /**
  * `root` is the tree that the page shows: the parts of a feature are below its box. `mapRoot` is the
@@ -53,9 +49,6 @@ interface CollapseState {
   fit?: FitRequest | undefined;
 }
 
-/** The time that the page shows the message of a good update, in milliseconds. */
-const UPDATED_MESSAGE_TIME = 4000;
-
 export function App() {
   const mapArea = useRef<HTMLElement>(null);
   const [state, setState] = useState<PageState>({ kind: 'loading' });
@@ -64,22 +57,10 @@ export function App() {
   const [selected, setSelected] = useState<FeatureListItem | undefined>();
   const fitRequestCount = useRef(0);
 
-  const [updateProgress, setUpdateProgress] = useState<MapUpdateProgress>({ kind: 'idle' });
-  // A check of the status or an update runs: a second one does not start at the same time.
-  const isCheckingUpdate = useRef(false);
-  // The user returned to the page during a check: one more check runs after it.
-  const hasSkippedCheck = useRef(false);
-  // Counts the calls of `showMap`: only the last call shows its map, and the first load does not
-  // replace a newer map.
+  // Counts the calls of `showMap`: only the last call shows its map.
   const showMapCount = useRef(0);
   // The map on the page, as the server gave it. Absent until the page shows a map.
   const shownMap = useRef<CodeMap | undefined>(undefined);
-  // Counts the requests of the map: the answer of an older request does not replace a newer map.
-  const mapRequestCount = useRef(0);
-  // The project files with uncommitted changes, from the last status: the marks «✎ edited now».
-  const [changedFiles, setChangedFiles] = useState<readonly string[]>([]);
-  // Counts the requests of the status: the answer of an older request does not replace the files.
-  const statusRequestCount = useRef(0);
   const [isReviewing, setIsReviewing] = useState(false);
   const [reviewError, setReviewError] = useState<string | undefined>();
 
@@ -151,157 +132,12 @@ export function App() {
     [showMap],
   );
 
-  // Reads the stored map again and shows it when it is different. Only the answer of the last
-  // request counts: a slow answer can hold an older map.
-  const reloadMap = useCallback(async () => {
-    const request = ++mapRequestCount.current;
-    const map = await fetchMap();
-    if (request === mapRequestCount.current) await showChangedMap(map);
-  }, [showChangedMap]);
-
-  // Reads the status of the stored map, and keeps its changed files when no newer request started.
-  const readMapStatus = useCallback(async (): Promise<MapUpdateStatus> => {
-    const request = ++statusRequestCount.current;
-    const status = await fetchMapStatus();
-    if (request === statusRequestCount.current) {
-      const files = status.changedFiles ?? [];
-      // The same files keep the same list: the features and the layout do not change.
-      const isSameList = (previous: readonly string[]): boolean =>
-        previous.length === files.length && previous.every((file, index) => file === files[index]);
-      setChangedFiles((previous) => (isSameList(previous) ? previous : files));
-    }
-    return status;
-  }, []);
-
-  // The page updates an old map itself, at once: the server builds and stores the map and names
-  // the new features, then the page shows the new map. A blocker (uncommitted changes, HEAD on
-  // another commit) is not an error: the bar tells it quietly, and the next check tries again.
-  // Gives true when the server refused the update: a blocker came after the check of the status.
-  const checkAndUpdateMap = useCallback(async (): Promise<boolean> => {
-    try {
-      const status = await readMapStatus().catch((error: unknown) => {
-        throw new Error(`Cannot read the status of the map: ${formatError(error)}`);
-      });
-      const decision = decideMapUpdate(status);
-      // Another page or `antatlas-viz build` stored a newer map: the page shows it.
-      if (decision !== 'start' && shownMap.current && status.mapCommit !== shownMap.current.commit) {
-        await reloadMap();
-      }
-      if (decision === 'none') {
-        // A problem of the namer stays until the next update: the user must see it.
-        setUpdateProgress((previous) => (previous.kind === 'updated' ? previous : { kind: 'idle' }));
-        return false;
-      }
-      if (decision === 'wait') {
-        setUpdateProgress(formatWaiting(status));
-        return false;
-      }
-      setUpdateProgress({ kind: 'updating', branch: status.branch, commit: status.branchCommit });
-      const result = await requestMapUpdate().catch((error: unknown) => {
-        throw new Error(`Cannot update the map: ${formatError(error)}`);
-      });
-      if ('status' in result) {
-        setUpdateProgress(formatWaiting(result.status));
-        return true;
-      }
-      // The map of the update is newer than the answer of a request that started before it.
-      ++mapRequestCount.current;
-      await showChangedMap(result.map);
-      setUpdateProgress({
-        kind: 'updated',
-        branch: result.map.branch ?? status.branch,
-        commit: result.map.commit,
-        namingProblem: result.namingProblem,
-      });
-    } catch (error) {
-      setUpdateProgress({ kind: 'failed', message: formatError(error) });
-    }
-    return false;
-  }, [showChangedMap, reloadMap, readMapStatus]);
-
-  // One check at a time. A return to the page during a check (the namer can take a minute) is not
-  // lost: a new commit can come with it, so one more check runs after the current one. When the
-  // server refused the update (for example, a commit came during the build), one more check tells
-  // whether the blocker stays: the page has no button to start the update again.
-  const updateOldMap = useCallback(async () => {
-    if (isCheckingUpdate.current) {
-      hasSkippedCheck.current = true;
-      return;
-    }
-    isCheckingUpdate.current = true;
-    let hasCheckedAfterRefusal = false;
-    try {
-      do {
-        hasSkippedCheck.current = false;
-        const isRefused = await checkAndUpdateMap();
-        if (isRefused && !hasCheckedAfterRefusal) {
-          hasCheckedAfterRefusal = true;
-          hasSkippedCheck.current = true;
-        }
-      } while (hasSkippedCheck.current);
-    } finally {
-      isCheckingUpdate.current = false;
-    }
-  }, [checkAndUpdateMap]);
-
-  useEffect(() => {
-    const loadedMapCount = showMapCount.current;
-    fetchMap()
-      // An update showed a newer map during the first load: the first map does not replace it.
-      .then((map) => (showMapCount.current === loadedMapCount ? showMap(map) : undefined))
-      .catch((error: unknown) =>
-        setState((previous) => (previous.kind === 'ready' ? previous : { kind: 'error', message: String(error) })),
-      );
-    void updateOldMap();
-    // The observer of the server tells each change of the code: a save, a commit, a checkout. The
-    // page checks the map at once, also when it is not visible. After a change of the stored map
-    // (an update or a review on another page, `antatlas-viz build`), it reads the map again.
-    // A map that cannot be read now: the check of the status tells the problem.
-    // A change of the code. During an update (the namer can take a minute), the next check of the
-    // map waits for its end: the marks «✎ edited now» come from a read of the status of their own.
-    const onCodeChange = (): void => {
-      if (isCheckingUpdate.current) readMapStatus().catch(() => undefined);
-      void updateOldMap();
-    };
-    const onMapChange = (): void => {
-      reloadMap().catch(() => undefined);
-      onCodeChange();
-    };
-    let hasConnected = false;
-    const stopListening = listenToCodeChanges({
-      // After a break of the connection, the page reads the map again: a review on another page or
-      // the namer can change the map at the same commit, and the page did not get that event. The
-      // first connection can come after the first check: a save between them gives the marks now.
-      onConnect: () => {
-        if (hasConnected) onMapChange();
-        else onCodeChange();
-        hasConnected = true;
-      },
-      onCodeChange,
-      onMapChange,
-    });
-    // A second path: the user returns to the page. The server does no periodic work (S19).
-    const onPageReturn = (): void => {
-      if (document.visibilityState === 'visible') void updateOldMap();
-    };
-    document.addEventListener('visibilitychange', onPageReturn);
-    window.addEventListener('focus', onPageReturn);
-    return () => {
-      stopListening();
-      document.removeEventListener('visibilitychange', onPageReturn);
-      window.removeEventListener('focus', onPageReturn);
-    };
-  }, [showMap, reloadMap, readMapStatus, updateOldMap]);
-
-  // The message of a good update goes away after a short time. A problem of the namer stays.
-  useEffect(() => {
-    if (updateProgress.kind !== 'updated' || updateProgress.namingProblem !== undefined) return;
-    const timer = setTimeout(
-      () => setUpdateProgress((previous) => (previous === updateProgress ? { kind: 'idle' } : previous)),
-      UPDATED_MESSAGE_TIME,
-    );
-    return () => clearTimeout(timer);
-  }, [updateProgress]);
+  // The requests of the map and of its status (S26). The page shows each map that the hook gives.
+  const { updateProgress, changedFiles } = useStoredMap({
+    showMap: showChangedMap,
+    onLoadError: (message) =>
+      setState((previous) => (previous.kind === 'ready' ? previous : { kind: 'error', message })),
+  });
 
   const root = state.kind === 'ready' ? state.root : undefined;
   const mapRoot = state.kind === 'ready' ? state.mapRoot : undefined;
@@ -453,21 +289,6 @@ export function App() {
       </main>
     </div>
   );
-}
-
-/** The bar of a blocker. On a current map, the blocker tells that HEAD is not at the commit of the map. */
-function formatWaiting(status: MapUpdateStatus): MapUpdateProgress {
-  return {
-    kind: 'waiting',
-    branch: status.branch,
-    blockers: status.blockers,
-    isMapCurrent: status.reasons.length === 0,
-  };
-}
-
-/** The error as a line of the page, without the `Error:` prefix. */
-function formatError(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 /** The repo, the entry file, the branch and the commit of a stored map, and the number of the old descriptions. */

@@ -81,6 +81,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > «Просто для изменений Если модуль существовал, изменения должны подсвечиваться синим, как это было
 > раньше. Новые вещи должны светиться зеленым.»
 
+> «S26 — вынести запросы карты и статуса в отдельный hook»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -111,6 +113,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S23b | A live mark «✎ edited now» on each feature with uncommitted files, without a build | — | done |
 | S24 | The branch of a new or changed feature is open and green: each new module, not only the first | — | done |
 | S25 | Changed code of a module that existed is blue, new code is green | — | done |
+| S26 | Move the requests of the map and of the status into a hook of their own | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -228,6 +231,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S24: the page shows `changed` in blue now (S21). The owner asks for green.
 - S25: the map tells the changed files of a `changed` feature (`changedModules`), but not which of
   them are new. To make a new file green and a changed old file blue, the map must tell the new files.
+- S26: no test checks the order of the requests of the page now. A move can break it, and no test
+  fails. The real run must check a commit during an update and a second open page.
 
 ## Stages
 
@@ -1139,6 +1144,55 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     green. The stored map had no `change`, `changedModules` or `newModules` on «Audit» and «Store».
   - 12 new tests and 8 changed tests.
 
+### S26 — Move the requests of the map and of the status into a hook of their own
+
+- Details: the owner's words are in the quote at the top. The idea came from `## Later`. A Codex
+  review of the card gave 7 findings. Claude dropped one (the trailer is a rule of each stage).
+  The owner said: «Добавить все правки и продолжай.»
+- The card, with the findings 1–6 of the Codex review:
+  1. The new file `src/show-code-map/web-page/map-view/use-stored-map.ts` holds the hook
+     `useStoredMap({ showMap, onLoadError })`. It gives `{ updateProgress, changedFiles }`.
+  2. The hook gets these parts of `App.tsx`: the requests `fetchMap`, `fetchMapStatus` and
+     `requestMapUpdate`, the counters of the requests, `isCheckingUpdate`, `hasSkippedCheck`,
+     `reloadMap`, `readMapStatus`, `checkAndUpdateMap`, `updateOldMap`, the first load,
+     `listenToCodeChanges`, the listeners of `visibilitychange` and `focus`, the timer of the
+     message of a good update, `formatWaiting` and `formatError`.
+  3. `App.tsx` keeps the view: `showMap`, `showChangedMap`, `showMapCount`, `shownMap` («Viewed»
+     uses it), the collapse, the layout, the selected feature and the review. It gives
+     `showChangedMap` to the hook as `showMap`.
+  4. The first load keeps its rule: the page ignores its answer only when the hook gave a newer map
+     to the page. A newer request that fails does not stop the first map.
+  5. The hook compares the commit of the status with the last map that the page showed. It keeps a
+     map only after `showMap` ends without an error: a map that ELK cannot lay out is read again.
+  6. The hook keeps the last functions of the page in a `ref`. Thus the `EventSource` does not
+     connect again after each render.
+  7. No test for the hook: it needs `jsdom` and `@testing-library/react`, new dependencies. The
+     tests of the order of the requests go to `## Later`. The line of `## Later` for S26 goes away.
+  8. `CLAUDE.md` → `Structure` tells the new file. The commit holds the texts of the namer in
+     `.antatlas/features.json` too.
+- Done when:
+  - `App.tsx` has no `fetchMap`, `fetchMapStatus`, `requestMapUpdate` and `listenToCodeChanges`,
+    and no counters of these requests. `scripts/gate.sh` passes.
+  - A real run on a git copy of `sample-app`, on port 4860. A fake `claude` in `PATH` waits 20 s.
+    The first commit changes the code of a feature that needs a text, so the namer runs:
+    - the page opens with the map;
+    - a save of a file shows «✎ edited», also during an update;
+    - a commit while the first `POST /api/map/build` waits gives a second `POST /api/map/build`.
+      The header of the two tabs shows the second commit without a reload;
+    - after «Viewed», the selected feature and the collapsed branches stay, and the mark goes away
+      in the second tab without a reload.
+- Result: `useStoredMap` (`src/show-code-map/web-page/map-view/use-stored-map.ts`) holds the
+  requests of the map and of its status. `App.tsx` has 331 lines (510 before) and keeps only the
+  view. A Codex review of the card gave 7 findings; the owner took the 6 that Claude verified. A
+  real run on a git copy of `sample-app` with «Count down», «Store» and «Report», on port 4860.
+  The fake `claude` waited 30 s, not 20 s, to give more time for the steps in the browser:
+  - the page opened with the map at `b6d3493`. A save of `src/log.ts` gave «✎ 2 edited»;
+  - a commit of it started the update. A save of `src/math.ts` during the update gave «✎ 1 edited»;
+  - a commit during the first `POST /api/map/build` gave a second `POST /api/map/build` in each
+    tab. The two tabs showed `3a181f8` without a reload;
+  - «Viewed» on «Count down» removed its mark. The feature stayed selected, and `loadConfig` stayed
+    collapsed. The second tab showed «● 2 new» without a reload.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -1503,3 +1557,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   that the commit of the update did not change, shows that file without color. Green needs the
   commit of the last review of each feature: then the tool can ask git whether the file existed
   at that commit.
+- S26: tests of the order of the requests of `useStoredMap`: the first load after a newer map, a
+  newer request that fails, a check during an update. They need `jsdom` and
+  `@testing-library/react`.
