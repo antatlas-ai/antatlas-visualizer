@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { findFeatureBranch, indexNodes, listFeatureModules } from '../src/code-map-contract/find-feature-branch.ts';
 import {
   filterFeatures,
+  findMatchRange,
   formatFeaturePath,
   listFeatures,
 } from '../src/show-code-map/web-page/map-view/list-features.ts';
@@ -86,6 +87,17 @@ describe('the feature list of the page', () => {
     expect(filterFeatures(items, 'LOG').map(formatFeaturePath)).toEqual(['user › login']);
     expect(filterFeatures(items, 'profileRouter').map(formatFeaturePath)).toEqual(['profile']);
     expect(filterFeatures(items, '  ')).toHaveLength(3);
+  });
+
+  it('finds a feature by its file, and tells the part of a text that matches', () => {
+    const root = tree();
+    const login = root.children[0]?.children[0]?.children[0];
+    if (login) login.file = 'controllers/userController.js';
+    const items = listTreeFeatures(root);
+    expect(filterFeatures(items, 'controllers/').map(formatFeaturePath)).toEqual(['user › login']);
+    expect(findMatchRange('UserController.login', 'LOG')).toEqual({ start: 15, end: 18 });
+    expect(findMatchRange('UserController.login', 'profile')).toBeUndefined();
+    expect(findMatchRange('UserController.login', ' ')).toBeUndefined();
   });
 
   it('highlights the path from the entry point and all of the nodes below the feature', () => {

@@ -106,7 +106,11 @@ feature imports only the `index.ts` of a feature.
     feature list and its search), `nest-feature-parts.ts` (one box for each feature: the page
     moves the parts of a feature below its box; the map does not change; `findNestedFeatureBranch`:
     the code and the shared code of a feature come from the map, the path to it from the page), `collapse-branches.ts` (the
-    visible tree when the user collapses branches), `MapView.tsx`, `FeatureSearch.tsx` (the search field with the dropdown list),
+    visible tree when the user collapses branches), `MapView.tsx`, `FeatureSearch.tsx` (the search field with the dropdown tree of the features:
+    the groups, the keys `→`/`←` without a query, the panel of the active feature), `group-features.ts`
+    (`groupFeatures`: the visible lines of the tree by `parent`, S27; a query opens each group with
+    a match and shows the groups above a match as context; `filterFeatures` finds the path, the node
+    name and the file),
     `FeaturePanel.tsx` (the name, the description and the modules of the selected feature),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
     when it opens and when the user returns to it; it waits when a blocker stops the update, or

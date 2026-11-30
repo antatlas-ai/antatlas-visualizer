@@ -83,6 +83,10 @@ The owner's plan. The owner gives the details of each stage when it starts.
 
 > «S26 — вынести запросы карты и статуса в отдельный hook»
 
+> «Хорошо, давай теперь фичи под фичи сгруппируем как-то для того, чтобы удобнее их искать было. Я
+> имею в виду про find feature список. Подумай с точки зрения UX UI для пользователя. Наш
+> пользователь девы, поэтому учти это.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -114,6 +118,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S24 | The branch of a new or changed feature is open and green: each new module, not only the first | — | done |
 | S25 | Changed code of a module that existed is blue, new code is green | — | done |
 | S26 | Move the requests of the map and of the status into a hook of their own | — | done |
+| S27 | Group the features under their parent features in the search list | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -1193,6 +1198,68 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - «Viewed» on «Count down» removed its mark. The feature stayed selected, and `loadConfig` stayed
     collapsed. The second tab showed «● 2 new» without a reload.
 
+### S27 — Group the features under their parent features in the search list
+
+- Details: the owner's words are in the quote at the top. The users of the tool are developers.
+  Before S27, the list of `cc_api` has 41 features, and only 7 fit on the screen. Each line
+  repeats the path of the parent, and the description takes two more lines. A Codex review of the
+  card gave 9 findings. Claude dropped one (the stages add their own test files). The owner said:
+  «возьми все. И продолжай.»
+- The card, with the findings 1–8 of the Codex review:
+  1. The list is a tree by `parent`. A feature at the top is the header of a group: a chevron, the
+     name, and the number of the features below it. A feature below shows only its own name, with
+     an indent. The depth has no limit. A feature without children has no chevron.
+  2. Each feature has one line: the name and the marks (`● new`, `● changed`, `✎ edited`) at the
+     left, `nodeName` in a monospace font at the right. A panel at the bottom of the list shows the
+     `location` and the description of the active feature. Thus the lines keep their height.
+  3. Without a query, the groups are collapsed: the list is a table of contents of the product.
+     Each feature above the selected feature is open. A collapsed group shows the sum of the marks
+     below it (`● 2 ✎ 1`).
+  4. With a query, all of the groups are open, without chevrons. A feature matches by its path,
+     its `nodeName` or its file (`location`). A match shows all of the features below it. A group
+     that is in the list only for a match below it is pale. The page shows the matched text in
+     bold.
+  5. The keys: `↑`/`↓` move the active line, `Enter` selects, `Escape` closes. `→` and `←` act on
+     the tree only when the field has no query: `→` opens a group or moves to its first feature,
+     `←` closes a group or moves to the parent. With a query, `←`/`→` move the cursor in the text.
+  6. A click on a line selects the feature, also a group. A click on the chevron only opens or
+     closes the group: its `onMouseDown` stops the event, the list stays open, and the selection
+     does not change. ARIA: `role="tree"` and `treeitem` with `aria-level` and `aria-expanded`.
+  7. The text of the field and the filter are two values. After a selection, the field shows the
+     path, and the filter is empty until the user types. On a focus, the page selects all of the
+     text, and the list shows the full tree with the selected feature active.
+  8. The new file `src/show-code-map/web-page/map-view/group-features.ts` holds the pure function
+     `groupFeatures(items, query, expandedIds)`: the visible lines of the tree. The tests are in
+     `tests/group-features.test.ts`. `filterFeatures` finds the `location` too. The map, the
+     schema and the server do not change.
+- Done when:
+  - On `cc_api`, the empty field shows 8 lines at the top: 6 groups and 2 features without
+    children. The query `chat` shows the matches in their groups. The query `userRouter` shows
+    «Account and sign-in» with its 12 features.
+  - `→`/`←` open and close a group, and move to a child and to the parent. `Enter` and a click
+    select a feature, also a group: the map highlights its branch, and the panel opens. A click on
+    the chevron does not select. `scripts/gate.sh` passes.
+  - In a window of 1400×900, the list shows 18 or more lines of one row. The panel at the bottom
+    stays in its place when the list scrolls.
+- Result: `groupFeatures` (`src/show-code-map/web-page/map-view/group-features.ts`) gives the
+  visible lines of the tree, and `FeatureSearch.tsx` shows them with the keys and the panel of the
+  active feature. A Codex review of the card gave 9 findings; the owner took the 8 that Claude
+  verified. A real run on `cc_api` (port 4748, a window of 1400×900):
+  - the empty field showed 8 lines: 6 groups with a chevron, and «AI historical figure replies» and
+    «User reports» without one;
+  - `→` opened «Account and sign-in», the next `→` moved to its first feature, `←` returned to the
+    group, and the next `←` closed it. A click on the chevron of «Character conversations» opened
+    it and did not select it;
+  - a click on «List my chats, pinned first» selected it: the panel opened, and the map highlighted
+    5 nodes. A new focus selected all of the text and showed the full tree with the feature active;
+  - `chat` showed «Character conversations» as pale context with 6 matches, and «Chat messages» with
+    its 3 features. With the query, `←` moved the cursor in the text. `userRouter` showed «Account
+    and sign-in» with its 12 features, and `Enter` selected the group: the map highlighted 88 nodes;
+  - with two open groups, the list showed 21 of 28 lines, each 26 px high. The panel at the bottom
+    stayed at 610 px when the list scrolled by 170 px.
+  - The maps of the run had no marks. Only `tests/group-features.test.ts` checks the sum of the marks
+    of a collapsed group.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -1557,6 +1624,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   that the commit of the update did not change, shows that file without color. Green needs the
   commit of the last review of each feature: then the tool can ask git whether the file existed
   at that commit.
+- S27: a fuzzy search in the feature list, as in the quick open of an editor: `lgnem` finds «Log
+  in with email and password».
 - S26: tests of the order of the requests of `useStoredMap`: the first load after a newer map, a
   newer request that fails, a check during an update. They need `jsdom` and
   `@testing-library/react`.

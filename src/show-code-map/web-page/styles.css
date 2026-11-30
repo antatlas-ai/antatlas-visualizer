@@ -146,28 +146,40 @@ body {
   cursor: pointer;
 }
 
-.feature-search__list {
+/* The dropdown: the tree of the features, and the panel of the active feature at the bottom
+   (S27). It is wider than the field, so that a name and a node name fit on one line. */
+.feature-search__popup {
   position: absolute;
   z-index: 10;
   top: calc(100% + 4px);
-  left: 0;
   right: 0;
-  max-height: 60vh;
-  overflow-y: auto;
-  margin: 0;
-  padding: 4px 0;
-  list-style: none;
+  display: flex;
+  flex-direction: column;
+  width: max(100%, 560px);
+  max-width: calc(100vw - 32px);
+  max-height: min(70vh, 640px);
   border: 1px solid var(--node-border);
   border-radius: 6px;
   background: var(--node-bg);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
 }
 
+.feature-search__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+/* One line for each feature: its height does not change. */
 .feature-search__item {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 5px 8px;
+  align-items: center;
+  gap: 6px;
+  /* The right padding keeps the node name out from below an overlay scroll bar. */
+  padding: 3px 16px 3px 8px;
+  line-height: 20px;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -175,11 +187,108 @@ body {
   background: var(--lit-bg);
 }
 
-.feature-search__text {
+/* A group that is in the list only for a match below it. */
+.feature-search__item--context {
+  color: var(--muted);
+}
+
+.feature-search__chevron {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 20px;
+  color: var(--muted);
+}
+
+/* An arrow from two borders: it is sharp at each size of the font. */
+.feature-search__chevron--collapsed::before,
+.feature-search__chevron--expanded::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+}
+
+.feature-search__chevron--collapsed::before {
+  transform: rotate(-45deg);
+}
+
+.feature-search__chevron--expanded::before {
+  transform: rotate(45deg);
+}
+
+.feature-search__chevron--collapsed:hover,
+.feature-search__chevron--expanded:hover {
+  color: var(--fg);
+}
+
+.feature-search__name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.feature-search__count,
+.feature-search__marks-below {
+  flex: none;
+  font-size: 11px;
+}
+
+.feature-search__count {
+  color: var(--muted);
+}
+
+.feature-search__marks-below {
+  display: flex;
+  gap: 4px;
+}
+
+.change-mark {
+  flex: none;
+}
+
+.feature-search__node {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 45%;
+  margin-left: auto;
+  padding-left: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.feature-search__match {
+  background: none;
+  color: inherit;
+  font-weight: 700;
+}
+
+/* The panel of the active feature: its file and a short part of its description. It has a fixed
+   height, so that the list does not move when the active line changes. */
+.feature-search__preview {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
+  box-sizing: border-box;
+  height: 64px;
+  padding: 6px 10px;
+  overflow: hidden;
+  border-top: 1px solid var(--node-border);
+}
+
+.feature-search__location {
+  overflow: hidden;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* A short part of the description: 2 lines. The panel of the selected feature shows all of it. */
@@ -192,10 +301,6 @@ body {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.35;
-}
-
-.feature-search__node {
-  flex-shrink: 0;
 }
 
 .feature-panel {
@@ -289,7 +394,7 @@ body {
 }
 
 .feature-search__empty {
-  padding: 5px 8px;
+  padding: 8px 10px;
 }
 
 /* The top node of a feature. */

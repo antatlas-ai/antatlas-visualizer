@@ -40,13 +40,21 @@ export function formatFeaturePath(item: FeatureListItem): string {
   return item.namePath.join(' › ');
 }
 
-/** The features whose label or node name has the query in it. Case does not matter. */
+/** The features whose label, node name or file has the query in it. Case does not matter. */
 export function filterFeatures(items: readonly FeatureListItem[], query: string): FeatureListItem[] {
   const normalizedQuery = query.trim().toLowerCase();
   if (normalizedQuery === '') return [...items];
-  return items.filter(
-    (item) =>
-      formatFeaturePath(item).toLowerCase().includes(normalizedQuery) ||
-      item.nodeName.toLowerCase().includes(normalizedQuery),
+  return items.filter((item) =>
+    [formatFeaturePath(item), item.nodeName, item.location].some((text) =>
+      text.toLowerCase().includes(normalizedQuery),
+    ),
   );
+}
+
+/** The first part of the text that is equal to the query, as the search finds it. */
+export function findMatchRange(text: string, query: string): { start: number; end: number } | undefined {
+  const normalizedQuery = query.trim().toLowerCase();
+  if (normalizedQuery === '') return undefined;
+  const start = text.toLowerCase().indexOf(normalizedQuery);
+  return start < 0 ? undefined : { start, end: start + normalizedQuery.length };
 }
