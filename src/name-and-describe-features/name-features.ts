@@ -244,8 +244,9 @@ function collectGroupCode(
  * time of the write: a person can change the file while the model works. The text of a person
  * stays:
  * - a feature with an entry keeps its name. It gets the description only when its entry has none,
- *   or when the description is older than the code (`isStale`). Its entry is the last entry that
- *   points to its node, because that entry wins in `findFeatures`;
+ *   or when the description is older than the code (`isStale`) and the entry still has the old text
+ *   that the model got. Its entry is the last entry that points to its node, because that entry wins
+ *   in `findFeatures`;
  * - a feature without an entry gets a new entry at the end.
  * A new entry has `line` only when another node of the tree has the same file and the same name: a
  * line changes when the code above it changes.
@@ -266,7 +267,9 @@ export function addTextsToNamedFeatures(
     const ownerIndex = ownerIndexByNode.get(node);
     const owner = ownerIndex === undefined ? undefined : updatedFeatures[ownerIndex];
     if (ownerIndex !== undefined && owner) {
-      if (owner.description === undefined || feature.isStale) {
+      // A person can write a new description while the model works: that text stays.
+      const isOldDescription = feature.isStale === true && owner.description === feature.description;
+      if (owner.description === undefined || isOldDescription) {
         // The old description is not in `rest`: it must not replace the new one.
         const { name: keptName, file, description: _oldDescription, ...rest } = owner;
         updatedFeatures[ownerIndex] = { name: keptName, description, file, ...rest };

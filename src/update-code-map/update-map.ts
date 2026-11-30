@@ -7,11 +7,30 @@ import { checkMapUpdate } from './check-map-update.ts';
 import { readChangedFilesBetween } from './read-git-state.ts';
 
 /**
- * Gives a name and a description to each feature without a current description, and writes them
- * into the feature file. Gives false when a feature got no text. The entry point gives the namer:
- * this feature does not import it.
+ * What the namer did. `describedFeatures`: the anchors (`findFeatureAnchors`) of the features that
+ * got a new text. The namer of the entry point (`runNamer`) gives it.
  */
-export type FeatureNamer = (target: Target) => Promise<boolean>;
+export interface NamingResult {
+  /** False when a feature got no text. */
+  isComplete: boolean;
+  describedFeatures: ReadonlySet<string>;
+}
+
+/**
+ * Gives a name and a description to each feature without a current description, and writes them
+ * into the feature file. It writes no text when `isCodeUnchanged` gives false: the texts are then
+ * for other code. The entry point gives the namer: this feature does not import it.
+ */
+export type FeatureNamer = (target: Target, isCodeUnchanged: () => boolean) => Promise<NamingResult>;
+
+/**
+ * The names of the update. `featureNamer` runs after the write of the map. `describedFeatures`: the
+ * anchors of the features that a namer described before the update (the `name` command).
+ */
+export interface MapUpdateNaming {
+  featureNamer?: FeatureNamer | undefined;
+  describedFeatures?: ReadonlySet<string> | undefined;
+}
 
 /**
  * The new stored map, or the status that tells why the update cannot start now. `namingProblem`
@@ -22,43 +41,84 @@ export type MapUpdateResult =
   | { isUpdated: false; status: MapUpdateStatus };
 
 const NAMING_FAILED = 'Some features got no name or description. Run `antatlas-viz name`.';
+const NAMED_MAP_NOT_STORED = 'The map with the new names cannot be stored:';
 
 /**
  * Builds the map from the working tree and stores it at the last commit of the target branch
  * (`storeMap`). When a feature has no current description, the namer gives the texts, and the map
- * is stored again with them. A failure of the namer does not remove the stored map.
+ * is stored again with them, at the same commit. A failure of the namer or of the second write does
+ * not remove the stored map.
  */
-export async function updateMap(target: Target, branch: string, featureNamer?: FeatureNamer): Promise<MapUpdateResult> {
-  const result = await storeMap(target, branch);
+export async function updateMap(
+  target: Target,
+  branch: string,
+  naming: MapUpdateNaming = {},
+): Promise<MapUpdateResult> {
+  const { featureNamer } = naming;
+  const result = await storeMap(target, branch, { describedFeatures: naming.describedFeatures });
   if (!result.isUpdated || !featureNamer || result.map.features.every(hasCurrentDescription)) return result;
-  const namingProblem = await runFeatureNamer(featureNamer, target);
+  const { commit } = result.map;
+  const isCodeUnchanged = (): boolean => isCodeAtCommit(target, branch, commit);
+  const namerRun = await runFeatureNamer(featureNamer, target, isCodeUnchanged);
   // The namer can write some texts and fail on others: the map is stored again in each case.
-  const namedResult = await storeMap(target, branch);
+  let namedResult: MapUpdateResult;
+  try {
+    namedResult = await storeMap(target, branch, {
+      expectedCommit: commit,
+      describedFeatures: namerRun.describedFeatures,
+    });
+  } catch (error) {
+    return { ...result, namingProblem: `${NAMED_MAP_NOT_STORED} ${(error as Error).message}` };
+  }
   if (!namedResult.isUpdated) {
     const blockers = namedResult.status.blockers.join(' ');
-    return { ...result, namingProblem: `The map with the new names cannot be stored: ${blockers}` };
+    return { ...result, namingProblem: `${NAMED_MAP_NOT_STORED} ${blockers}` };
   }
-  return namingProblem === undefined ? namedResult : { ...namedResult, namingProblem };
+  return namerRun.problem === undefined ? namedResult : { ...namedResult, namingProblem: namerRun.problem };
 }
 
-/** Runs the namer. Gives the problem when a feature got no text, or `undefined`. */
-async function runFeatureNamer(featureNamer: FeatureNamer, target: Target): Promise<string | undefined> {
+/**
+ * Runs the namer. Gives the anchors of the described features, and the problem when a feature got
+ * no text.
+ */
+async function runFeatureNamer(
+  featureNamer: FeatureNamer,
+  target: Target,
+  isCodeUnchanged: () => boolean,
+): Promise<{ describedFeatures: ReadonlySet<string>; problem?: string }> {
   try {
-    return (await featureNamer(target)) ? undefined : NAMING_FAILED;
+    const { isComplete, describedFeatures } = await featureNamer(target, isCodeUnchanged);
+    return isComplete ? { describedFeatures } : { describedFeatures, problem: NAMING_FAILED };
   } catch (error) {
-    return `${NAMING_FAILED} ${error instanceof Error ? error.message : String(error)}`;
+    const message = error instanceof Error ? error.message : String(error);
+    return { describedFeatures: new Set(), problem: `${NAMING_FAILED} ${message}` };
   }
+}
+
+/** True when HEAD and the code files are at this commit of the target branch, with no uncommitted changes. */
+function isCodeAtCommit(target: Target, branch: string, commit: string): boolean {
+  const status = checkMapUpdate(target, branch);
+  return status.blockers.length === 0 && status.branchCommit === commit;
 }
 
 /**
  * Builds the map from the working tree and writes it into `.antatlas/map.json` with the last commit
- * of the target branch. It writes nothing when the status has a blocker. The check runs again after
- * the build: a commit or a change of the code during the build stops the write too. The features
- * whose code changed after their description get `isStale` (`markStaleFeatures`).
+ * of the target branch. It writes nothing when the status has a blocker, or when the branch is not
+ * at `expectedCommit`: the namer described the code of that commit. The check runs again after the
+ * build: a commit or a change of the code during the build stops the write too. The features whose
+ * code changed after their description get `isStale` (`markStaleFeatures`).
  */
-async function storeMap(target: Target, branch: string): Promise<MapUpdateResult> {
+async function storeMap(
+  target: Target,
+  branch: string,
+  options: { expectedCommit?: string; describedFeatures?: ReadonlySet<string> | undefined },
+): Promise<MapUpdateResult> {
   const before = checkMapUpdate(target, branch);
   if (before.blockers.length > 0 || before.branchCommit === undefined) return { isUpdated: false, status: before };
+  if (options.expectedCommit !== undefined && before.branchCommit !== options.expectedCommit) {
+    const blockers = ['The code changed while the namer worked. Start the update again.'];
+    return { isUpdated: false, status: { ...before, blockers } };
+  }
   const earlierMap = readEarlierMap(target.repoPath);
   const map = await buildMap(target, readFeatureFile(target.repoPath));
   const after = checkMapUpdate(target, branch);
@@ -67,7 +127,12 @@ async function storeMap(target: Target, branch: string): Promise<MapUpdateResult
     return { isUpdated: false, status: { ...after, blockers } };
   }
   const changedFiles = earlierMap && readChangedFilesBetween(target.repoPath, earlierMap.commit, before.branchCommit);
-  const markedMap = markStaleFeatures(map, earlierMap, changedFiles ? new Set(changedFiles) : undefined);
+  const markedMap = markStaleFeatures(
+    map,
+    earlierMap,
+    changedFiles ? new Set(changedFiles) : undefined,
+    options.describedFeatures,
+  );
   const storedMap: StoredCodeMap = { ...markedMap, branch, commit: before.branchCommit };
   writeMapFile(target.repoPath, storedMap);
   return { isUpdated: true, map: storedMap };

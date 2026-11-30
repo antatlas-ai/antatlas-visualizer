@@ -73,7 +73,8 @@ try {
 const consoleOutput = { info: console.log, error: console.error };
 
 /** The namer with Claude Code: `build` and the OK button of the page run it after the update of the map. */
-const nameFeatures: FeatureNamer = async (namerTarget) => (await runNamer(namerTarget, consoleOutput)) === 0;
+const nameFeatures: FeatureNamer = (namerTarget, isCodeUnchanged) =>
+  runNamer(namerTarget, consoleOutput, { isCodeUnchanged });
 
 /** A command needs the target: without it, the start of the CLI already stopped with the usage. */
 function findTargetOfCommand(): Target {
@@ -83,11 +84,13 @@ function findTargetOfCommand(): Target {
 
 if (command === 'name') {
   try {
-    const namerExitCode = await runNamer(findTargetOfCommand(), consoleOutput);
+    const { isComplete, describedFeatures } = await runNamer(findTargetOfCommand(), consoleOutput);
     // The new descriptions go into the stored map too, and their marks of old descriptions go away.
     // The update gets no namer: the namer does not run two times.
-    const updateExitCode = await runMapUpdate(findTargetOfCommand(), values.branch, consoleOutput);
-    process.exit(Math.max(namerExitCode, updateExitCode));
+    const updateExitCode = await runMapUpdate(findTargetOfCommand(), values.branch, consoleOutput, {
+      describedFeatures,
+    });
+    process.exit(Math.max(isComplete ? 0 : 1, updateExitCode));
   } catch (error) {
     console.error(`antatlas-viz: ${(error as Error).message}`);
     process.exit(1);
@@ -96,7 +99,9 @@ if (command === 'name') {
 
 if (command === 'build') {
   try {
-    process.exit(await runMapUpdate(findTargetOfCommand(), values.branch, consoleOutput, nameFeatures));
+    process.exit(
+      await runMapUpdate(findTargetOfCommand(), values.branch, consoleOutput, { featureNamer: nameFeatures }),
+    );
   } catch (error) {
     console.error(`antatlas-viz: ${(error as Error).message}`);
     process.exit(1);
@@ -116,7 +121,7 @@ const { url } = startServer({
   port,
   webFolder,
   loadMapStatus: () => checkMapUpdate(findServerTarget(), branch),
-  updateMap: () => updateMap(findServerTarget(), branch, nameFeatures),
+  updateMap: () => updateMap(findServerTarget(), branch, { featureNamer: nameFeatures }),
 });
 const targetText = target ? `${target.language.id}, entry ${target.entryFile}` : 'no entry file';
 console.log(`antatlas-viz: ${url} — repo ${repoPath}, ${targetText}, branch ${branch}`);

@@ -1,14 +1,22 @@
-import { describe, expect, it } from 'vitest';
+import { cpSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
+import { readFeatureFile, updateFeatureFile } from '../src/analysed-repo/feature-file.ts';
 import type { NamedFeature } from '../src/analysed-repo/feature-file-schema.ts';
 import { findFeatures, type NodeFeature } from '../src/build-code-map/find-features.ts';
+import { buildMap, findTarget } from '../src/build-code-map/index.ts';
 import type { CodeMap, Feature, TreeNode } from '../src/code-map-contract/code-map-schema.ts';
+import { findFeatureAnchors } from '../src/code-map-contract/mark-stale-features.ts';
 import {
   findFeatureGroups,
   findFeaturePaths,
   formatGroupOutline,
 } from '../src/name-and-describe-features/find-feature-groups.ts';
 import { findLongSentences } from '../src/name-and-describe-features/find-long-sentences.ts';
+import { runNamer } from '../src/name-and-describe-features/index.ts';
 import type { LanguageModel, LanguageModelRequest } from '../src/name-and-describe-features/language-model.ts';
 import {
   addTextsToNamedFeatures,
@@ -592,10 +600,63 @@ describe('the namer and an old description (S19b)', () => {
     ]);
   });
 
+  it('keeps a description that a person wrote while the model worked', () => {
+    const { map, nodes } = sampleMapWithOldSend();
+    const send = findFeatureOf(map, nodes.send);
+    const texts: FeatureText[] = [{ feature: send, node: nodes.send as TreeNode, description: 'A text of the model.' }];
+    const entries = FILE_ENTRIES.map((entry) =>
+      entry.name === 'Send a message' ? { ...entry, description: 'A text of a person.' } : entry,
+    );
+    expect(addTextsToNamedFeatures(map.root, entries, texts)).toEqual(entries);
+  });
+
   it('keeps a description that is not old: the text of a person stays', () => {
     const { map, nodes } = sampleMap();
     const send = findFeatureOf(map, nodes.send);
     const texts: FeatureText[] = [{ feature: send, node: nodes.send as TreeNode, description: 'Another text.' }];
     expect(addTextsToNamedFeatures(map.root, FILE_ENTRIES, texts)).toEqual(FILE_ENTRIES);
+  });
+});
+
+describe('the name command', () => {
+  const SAMPLE_APP = fileURLToPath(new URL('./fixtures/sample-app', import.meta.url));
+  const folders: string[] = [];
+  const silentOutput = { info: () => undefined, error: () => undefined };
+  const COUNTDOWN_ENTRY = { name: 'Count down', file: 'src/math.ts', function: 'countdown' };
+
+  afterEach(() => {
+    for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+  });
+
+  /** A copy of `sample-app` with the entry of `countdown` without a description. */
+  function copySampleApp(): string {
+    const repo = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-namer-')));
+    folders.push(repo);
+    cpSync(SAMPLE_APP, repo, { recursive: true });
+    updateFeatureFile(repo, () => [COUNTDOWN_ENTRY]);
+    return repo;
+  }
+
+  it('gives the anchors of the features that got a new text', async () => {
+    const repo = copySampleApp();
+    const target = findTarget(repo);
+    const map = await buildMap(target, [COUNTDOWN_ENTRY]);
+    const countdown = map.features.find((feature) => feature.name === 'Count down');
+    const result = await runNamer(target, silentOutput, { languageModel: new FakeLanguageModel() });
+    expect(result).toEqual({
+      isComplete: true,
+      describedFeatures: new Set([findFeatureAnchors(map).get(countdown?.id ?? '')]),
+    });
+    expect(readFeatureFile(repo)).toEqual([{ ...COUNTDOWN_ENTRY, description: expect.any(String) }]);
+  });
+
+  it('writes no text when the code changed while the model worked', async () => {
+    const repo = copySampleApp();
+    const result = await runNamer(findTarget(repo), silentOutput, {
+      languageModel: new FakeLanguageModel(),
+      isCodeUnchanged: () => false,
+    });
+    expect(result).toEqual({ isComplete: false, describedFeatures: new Set() });
+    expect(readFeatureFile(repo)).toEqual([COUNTDOWN_ENTRY]);
   });
 });

@@ -7,10 +7,16 @@ import { MAP_FILE_PATH } from '../analysed-repo/map-file.ts';
 import { isFileInRepo } from '../analysed-repo/repo-files.ts';
 import type { Target } from '../build-code-map/index.ts';
 import { shortenCommit } from './check-map-update.ts';
-import { type FeatureNamer, updateMap } from './update-map.ts';
+import { type MapUpdateNaming, updateMap } from './update-map.ts';
 
 export { checkMapUpdate } from './check-map-update.ts';
-export { type FeatureNamer, type MapUpdateResult, updateMap } from './update-map.ts';
+export {
+  type FeatureNamer,
+  type MapUpdateNaming,
+  type MapUpdateResult,
+  type NamingResult,
+  updateMap,
+} from './update-map.ts';
 
 /** True when the repo has a stored map: the server can show it without the entry file of the working tree. */
 export function hasStoredMap(repoPath: string): boolean {
@@ -25,16 +31,17 @@ export interface CommandOutput {
 
 /**
  * `antatlas-viz build`: builds the map and stores it at the last commit of the target branch. With
- * the namer, the new features get their names and descriptions too. Returns the exit code: 1 when
- * the map cannot be stored now. A problem of the namer is only a warning: the map is stored.
+ * the namer, the new features get their names and descriptions too (`MapUpdateNaming`). Returns the
+ * exit code: 1 when the map cannot be stored now. A problem of the namer is only a warning: the map
+ * is stored.
  */
 export async function runMapUpdate(
   target: Target,
   branch: string,
   output: CommandOutput,
-  featureNamer?: FeatureNamer,
+  naming: MapUpdateNaming = {},
 ): Promise<number> {
-  const result = await updateMap(target, branch, featureNamer);
+  const result = await updateMap(target, branch, naming);
   if (result.isUpdated) {
     const { map } = result;
     if (result.namingProblem !== undefined) output.error(`antatlas-viz: ⚠ ${result.namingProblem}`);

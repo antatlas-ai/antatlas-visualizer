@@ -5,7 +5,7 @@ import { readMapFile } from '../analysed-repo/map-file.ts';
 import { readRepoFile } from '../analysed-repo/repo-files.ts';
 import { buildMap, type Target } from '../build-code-map/index.ts';
 import type { CodeMap } from '../code-map-contract/code-map-schema.ts';
-import { markStaleFeatures } from '../code-map-contract/mark-stale-features.ts';
+import { findFeatureAnchors, markStaleFeatures } from '../code-map-contract/mark-stale-features.ts';
 import { ClaudeCodeLanguageModel } from './claude-code-language-model.ts';
 import { findLongSentences, MAX_SENTENCE_WORDS } from './find-long-sentences.ts';
 import type { LanguageModel } from './language-model.ts';
@@ -18,15 +18,33 @@ export interface CommandOutput {
 }
 
 /**
+ * What the namer did. `describedFeatures`: the anchors (`findFeatureAnchors`) of the features that
+ * got a new text. The update of the map removes their marks of old descriptions with it.
+ */
+export interface NamingResult {
+  /** False when a feature got no text: the exit code of `name` is then 1. */
+  isComplete: boolean;
+  describedFeatures: ReadonlySet<string>;
+}
+
+export interface NamerOptions {
+  languageModel?: LanguageModel;
+  /**
+   * False when the code changed after the namer read it: the namer then writes no text. The update
+   * of the map gives it: the texts must be for the commit of the stored map.
+   */
+  isCodeUnchanged?: () => boolean;
+}
+
+/**
  * `antatlas-viz name`: gives new names to the guessed features of a repo, and a description to each
- * feature that has none. Writes them into the feature file of the repo. Returns the exit code: 1
- * when a request failed.
+ * feature that has none or an old one. Writes them into the feature file of the repo.
  */
 export async function runNamer(
   target: Target,
   output: CommandOutput,
-  languageModel: LanguageModel = new ClaudeCodeLanguageModel(),
-): Promise<number> {
+  { languageModel = new ClaudeCodeLanguageModel(), isCodeUnchanged = () => true }: NamerOptions = {},
+): Promise<NamingResult> {
   const map = copyStaleMarks(await buildMap(target, readFeatureFile(target.repoPath)), target.repoPath);
   // A file that cannot be read (for example, no permission) gives `undefined`: the request goes without it.
   const readFile = (file: string): string | undefined => readRepoFile(target.repoPath, file);
@@ -35,7 +53,7 @@ export async function runNamer(
     output.info(
       'antatlas-viz: all of the features have a name and a current description in the feature file. Nothing to do.',
     );
-    return 0;
+    return { isComplete: true, describedFeatures: new Set() };
   }
   output.error(
     `antatlas-viz: describes ${groupCount} groups of features of ${map.repo} with ${languageModel.modelName} — about a minute`,
@@ -46,8 +64,14 @@ export async function runNamer(
     onGroupDone: (result) => output.error(formatGroupProgress(result)),
   });
   const texts = results.flatMap((result) => result.texts);
+  if (texts.length > 0 && !isCodeUnchanged()) {
+    output.error('antatlas-viz: the code changed while the model worked. The new texts are not written.');
+    return { isComplete: false, describedFeatures: new Set() };
+  }
   if (texts.length > 0)
     updateFeatureFile(target.repoPath, (namedFeatures) => addTextsToNamedFeatures(map.root, namedFeatures, texts));
+  const anchorById = findFeatureAnchors(map);
+  const describedFeatures = new Set(texts.flatMap(({ feature }) => anchorById.get(feature.id) ?? []));
   let longDescriptionCount = 0;
   for (const result of results) {
     for (const { feature, node, name, description } of result.texts) {
@@ -75,9 +99,8 @@ export async function runNamer(
   }
   if (failedResults.length > 0) {
     output.error(`antatlas-viz: ${failedResults.length} groups got no texts. Run the command again for them.`);
-    return 1;
   }
-  return 0;
+  return { isComplete: failedResults.length === 0, describedFeatures };
 }
 
 /**

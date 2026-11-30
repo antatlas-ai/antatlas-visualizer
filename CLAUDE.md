@@ -57,7 +57,9 @@ feature imports only the `index.ts` of a feature.
   `name-features.ts` (one request for each group, 4 at a time; the entries of the feature file),
   `find-long-sentences.ts` (finds a sentence of more than 25 words: the descriptions are in
   ASD-STE100). A name or a description that is in the feature file stays; a description with
-  `isStale` in the stored map gets a new text. After the namer, `name` stores the map again.
+  `isStale` in the stored map gets a new text, unless a person changed it during the run.
+  `runNamer` gives the anchors of the described features (`NamingResult`): the next write of the
+  map removes their marks. After the namer, `name` stores the map again.
 - `src/update-code-map/` — ◆ stores the map in `.antatlas/map.json` at the last commit of the
   target branch (S19). `index.ts` (`checkMapUpdate`, `updateMap`, the `build` command:
   `runMapUpdate`), `read-git-state.ts` (git with a list of arguments, no shell: the last commit of
@@ -65,8 +67,9 @@ feature imports only the `index.ts` of a feature.
   and what stops the update now), `update-map.ts` (builds the map, checks again, marks the old
   descriptions from `git diff` between the commit of the earlier map and the new commit, writes
   the file; then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
-  has no current description, and writes the file again; a failure of the namer is only
-  `namingProblem`). `build` and the OK button of the page run the namer.
+  has no current description, and writes the file again at the same commit; the namer writes no
+  text when the code changed (`isCodeUnchanged`); a failure of the namer or of the second write is
+  only `namingProblem`). `build` and the OK button of the page run the namer.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory).
   - `http-server/` — Hono: `create-routes.ts` (routes: `GET /api/map`, `GET /api/map/status`,
@@ -93,7 +96,9 @@ feature imports only the `index.ts` of a feature.
   page highlights the branch with it, and the build of the map counts the `modules`. No `node:`
   modules: the page uses this folder. `map-update-status-schema.ts`: the status of the stored map
   (the reasons for an update, and what stops it now). `mark-stale-features.ts` (`markStaleFeatures`:
-  `isStale` on a feature whose description is older than its code; `build` and the namer use it).
+  `isStale` on a feature whose description is older than its code; `build` and the namer use it.
+  `findFeatureAnchors`: the anchor of a feature from one build to the next: the file and the name
+  of its node, and the line when another node has the same file and name).
 - `src/analysed-repo/` — shared: the files of the analysed repo and its feature file.
   `repo-files.ts` is the only code that reads and writes the files of the repo (`isFileInRepo`,
   `readRepoFile`, `writeRepoFile`, `readModifiedTime`: only a regular file that is really inside the

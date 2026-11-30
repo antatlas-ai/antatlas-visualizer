@@ -999,6 +999,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   local service (another port) has a local Origin too.
 - **QA after S19a** — without the entry file in the working tree, the server starts when the repo
   has a stored map. It selects the target again for each request: the user can switch the branch.
+- **QA after S20** — the namer gives the anchors of the features that it described
+  (`NamingResult.describedFeatures`). The next write of the map removes their marks. A text that is
+  the same as the old one is then current too. The first `name` without `map.json` does not mark
+  its own new texts as old.
+- **QA after S20** — the anchor of a feature has the line of its node when another node of the tree
+  has the same file and the same name. Two such features do not exchange their marks.
+- **QA after S20** — the namer of an update writes no text when the code is not at the commit of
+  the stored map (`isCodeUnchanged`). The second write of the map needs the same commit. When it
+  fails, the first map stays, and the problem goes to `namingProblem`.
 - **S19b** — the mark of an old description goes from the earlier map to the new map by the file
   and the name of the feature node — the ids of the nodes change from one build to the next. A
   description that is not the one of the earlier map is current: someone wrote it for the code of

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CodeMap, TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 import { CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
-import { markStaleFeatures } from '../src/code-map-contract/mark-stale-features.ts';
+import { findFeatureAnchors, markStaleFeatures } from '../src/code-map-contract/mark-stale-features.ts';
 
 // Two features below the entry: `login` (src/user.ts, it uses src/db.ts) and `report` (src/report.ts).
 // A build gives new ids to the nodes: `idPrefix` makes the ids of another build.
@@ -91,10 +91,74 @@ describe('the marks of the old descriptions', () => {
     expect(CodeMapSchema.parse(marked)).toEqual(marked);
   });
 
+  it('removes the mark of a feature that the namer described now, also when the text is the same', () => {
+    const earlierMap = buildTestMap(DESCRIBED, { isLoginStale: true });
+    const map = buildTestMap(DESCRIBED, { idPrefix: 'b' });
+    const loginAnchor = findFeatureAnchors(map).get('b-login') ?? '';
+    expect(staleNames(markStaleFeatures(map, earlierMap, new Set(), new Set([loginAnchor])))).toEqual([]);
+    // Without an earlier map, only the described features are current.
+    expect(staleNames(markStaleFeatures(map, undefined, undefined, new Set([loginAnchor])))).toEqual(['report']);
+  });
+
   it('refuses a map with a mark on a feature without a description', () => {
     const map = buildTestMap({});
     const [login] = map.features;
     const broken = { ...map, features: [{ ...login, isStale: true }] };
     expect(() => CodeMapSchema.parse(broken)).toThrow(/feature a-login: \\"isStale\\" without a description/);
+  });
+});
+
+// Two features with the same name in one file: `handler` of src/routes.ts at the lines 3 and 9.
+function buildSameNameMap(idPrefix: string, isFirstStale: boolean): CodeMap {
+  const handler = (line: number): TreeNode => ({
+    id: `${idPrefix}-handler-${line}`,
+    name: 'handler',
+    kind: 'function',
+    file: 'src/routes.ts',
+    line,
+    children: [],
+  });
+  const [first, second] = [handler(3), handler(9)];
+  const feature = (node: TreeNode, description: string) => ({
+    id: node.id,
+    name: `handler at ${node.line}`,
+    source: 'file' as const,
+    description,
+    nodes: [node.id],
+    modules: ['src/routes.ts'],
+  });
+  return {
+    repo: 'app',
+    language: 'typescript',
+    entry: 'src/index.ts',
+    root: {
+      id: `${idPrefix}-root`,
+      name: 'src/index.ts',
+      kind: 'file',
+      file: 'src/index.ts',
+      line: 1,
+      children: [first, second],
+    },
+    features: [
+      { ...feature(first, 'Opens a session.'), ...(isFirstStale && { isStale: true }) },
+      feature(second, 'Ends the session.'),
+    ],
+  };
+}
+
+describe('the anchors of the features', () => {
+  it('gives the line only to a feature that has the same file and name as another node', () => {
+    const anchors = findFeatureAnchors(buildSameNameMap('a', false));
+    expect([...anchors.values()]).toEqual(['src/routes.ts\nhandler\n3', 'src/routes.ts\nhandler\n9']);
+    expect([...findFeatureAnchors(buildTestMap(DESCRIBED)).values()]).toEqual([
+      'src/user.ts\nlogin',
+      'src/report.ts\nreport',
+    ]);
+  });
+
+  it('keeps the mark of each of two features with the same name in one file', () => {
+    const earlierMap = buildSameNameMap('a', true);
+    const map = buildSameNameMap('b', false);
+    expect(staleNames(markStaleFeatures(map, earlierMap, new Set()))).toEqual(['handler at 3']);
   });
 });

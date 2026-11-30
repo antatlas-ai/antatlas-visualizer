@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAP_FILE_PATH, readMapFile, writeMapFile } from '../src/analysed-repo/map-file.ts';
 import { findTarget } from '../src/build-code-map/index.ts';
+import { findFeatureAnchors } from '../src/code-map-contract/mark-stale-features.ts';
 import { checkMapUpdate, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
 
 // The tests use real git in temporary repos: the feature reads the state of a repo with git.
@@ -341,18 +342,28 @@ describe('the namer after the update of the map (S20)', () => {
     return readMapFile(repo)?.features.find((feature) => feature.name === 'Count down');
   }
 
+  /** What a namer gives when it described `countdown`: its anchor in the stored map. */
+  function describeCountdown(repo: string) {
+    const map = readMapFile(repo);
+    const countdownAnchor = map && findFeatureAnchors(map).get(readCountdownFeature(repo)?.id ?? '');
+    return { isComplete: true, describedFeatures: new Set(countdownAnchor ? [countdownAnchor] : []) };
+  }
+
+  const DESCRIBED_NOTHING = { isComplete: true, describedFeatures: new Set<string>() };
+
   it('runs the namer after the write of the map, and stores the map again with the new description', async () => {
     const repo = makeGitRepo();
     writeCountdownEntry(repo);
     const target = findTarget(repo);
-    const featureNamer = vi.fn(async () => {
+    const featureNamer = vi.fn(async (_target: unknown, isCodeUnchanged: () => boolean) => {
       // The map is stored before the namer starts: the namer reads the same commit.
       expect(readCountdownFeature(repo)?.description).toBeUndefined();
+      expect(isCodeUnchanged()).toBe(true);
       writeCountdownEntry(repo, 'Counts down to one.');
-      return true;
+      return DESCRIBED_NOTHING;
     });
-    const result = await updateMap(target, 'main', featureNamer);
-    expect(featureNamer).toHaveBeenCalledExactlyOnceWith(target);
+    const result = await updateMap(target, 'main', { featureNamer });
+    expect(featureNamer).toHaveBeenCalledExactlyOnceWith(target, expect.any(Function));
     expect(result.isUpdated && result.namingProblem).toBeUndefined();
     expect(readCountdownFeature(repo)).toMatchObject({ description: 'Counts down to one.' });
     expect(readCountdownFeature(repo)?.isStale).toBeUndefined();
@@ -369,9 +380,9 @@ describe('the namer after the update of the map (S20)', () => {
     await updateMap(target, 'main');
     const featureNamer = vi.fn(async () => {
       writeCountdownEntry(repo, 'Counts down to one.');
-      return true;
+      return DESCRIBED_NOTHING;
     });
-    await updateMap(target, 'main', featureNamer);
+    await updateMap(target, 'main', { featureNamer });
     expect(featureNamer).not.toHaveBeenCalled();
 
     writeFileSync(
@@ -379,17 +390,17 @@ describe('the namer after the update of the map (S20)', () => {
       'export function countdown(n: number): number {\n  return n <= 1 ? 1 : countdown(n - 1);\n}\n\nexport const double = (n: number): number => n * 2;\n',
     );
     git(repo, 'commit', '--quiet', '-am', 'change countdown');
-    await updateMap(target, 'main', featureNamer);
+    await updateMap(target, 'main', { featureNamer });
     expect(featureNamer).toHaveBeenCalledOnce();
     expect(readCountdownFeature(repo)).toMatchObject({ description: 'Counts down to one.' });
     expect(readCountdownFeature(repo)?.isStale).toBeUndefined();
   });
 
   it.each([
-    ['gives false', async () => false, NAMING_FAILED],
+    ['gives an incomplete result', async () => ({ ...DESCRIBED_NOTHING, isComplete: false }), NAMING_FAILED],
     [
       'throws',
-      async (): Promise<boolean> => {
+      async (): Promise<typeof DESCRIBED_NOTHING> => {
         throw new Error('spawn claude ENOENT');
       },
       `${NAMING_FAILED} spawn claude ENOENT`,
@@ -397,7 +408,7 @@ describe('the namer after the update of the map (S20)', () => {
   ])('keeps the stored map and tells the problem when the namer %s', async (_, featureNamer, namingProblem) => {
     const repo = makeGitRepo();
     writeCountdownEntry(repo);
-    const result = await updateMap(findTarget(repo), 'main', featureNamer);
+    const result = await updateMap(findTarget(repo), 'main', { featureNamer });
     expect(result).toEqual({ isUpdated: true, map: expect.anything(), namingProblem });
     expect(readMapFile(repo)?.commit).toBe(git(repo, 'rev-parse', 'main'));
     expect(readCountdownFeature(repo)?.description).toBeUndefined();
@@ -408,9 +419,73 @@ describe('the namer after the update of the map (S20)', () => {
     writeCountdownEntry(repo, 'Counts down.');
     const lines: string[] = [];
     const output = { info: (text: string) => lines.push(text), error: (text: string) => lines.push(text) };
-    expect(await runMapUpdate(findTarget(repo), 'main', output, async () => false)).toBe(0);
+    const featureNamer = async () => ({ ...DESCRIBED_NOTHING, isComplete: false });
+    expect(await runMapUpdate(findTarget(repo), 'main', output, { featureNamer })).toBe(0);
     expect(lines[0]).toBe(`antatlas-viz: ⚠ ${NAMING_FAILED}`);
     expect(lines[1]).toMatch(/\(\d+ features, 1 old description\) → /);
     expect(lines).toHaveLength(2);
+  });
+
+  it('removes the mark of a feature that the namer described, also when the model gave the same text', async () => {
+    const repo = makeGitRepo();
+    writeCountdownEntry(repo, 'Counts down.');
+    // Without an earlier map, the description is old. The namer gives the same text again.
+    const result = await updateMap(findTarget(repo), 'main', { featureNamer: async () => describeCountdown(repo) });
+    expect(result.isUpdated && result.namingProblem).toBeUndefined();
+    expect(readCountdownFeature(repo)).toMatchObject({ description: 'Counts down.' });
+    expect(readCountdownFeature(repo)?.isStale).toBeUndefined();
+  });
+
+  it('name: the descriptions that the namer gave before the update are current without an earlier map', async () => {
+    const repo = makeGitRepo();
+    writeCountdownEntry(repo, 'Counts down.');
+    // The `name` command runs the namer first; then the update gets the anchors of its texts.
+    const target = findTarget(repo);
+    await updateMap(target, 'main');
+    const { describedFeatures } = describeCountdown(repo);
+    rmSync(join(repo, MAP_FILE_PATH));
+    await updateMap(target, 'main', { describedFeatures });
+    expect(readCountdownFeature(repo)?.isStale).toBeUndefined();
+  });
+
+  it('stores no texts of the namer when a commit comes while the namer works', async () => {
+    const repo = makeGitRepo();
+    writeCountdownEntry(repo);
+    const firstCommit = git(repo, 'rev-parse', 'main');
+    const isCodeUnchangedAnswers: boolean[] = [];
+    const featureNamer = async (_target: unknown, isCodeUnchanged: () => boolean) => {
+      changeCodeFile(repo);
+      git(repo, 'add', '.');
+      git(repo, 'commit', '--quiet', '-m', 'a commit while the namer works');
+      isCodeUnchangedAnswers.push(isCodeUnchanged());
+      writeCountdownEntry(repo, 'Counts down to one.');
+      return describeCountdown(repo);
+    };
+    const result = await updateMap(findTarget(repo), 'main', { featureNamer });
+    expect(isCodeUnchangedAnswers).toEqual([false]);
+    expect(result).toMatchObject({
+      isUpdated: true,
+      namingProblem:
+        'The map with the new names cannot be stored: The code changed while the namer worked. Start the update again.',
+    });
+    expect(readMapFile(repo)?.commit).toBe(firstCommit);
+    expect(readCountdownFeature(repo)?.description).toBeUndefined();
+  });
+
+  it('gives the first map and the problem when the second write of the map fails', async () => {
+    const repo = makeGitRepo();
+    writeCountdownEntry(repo);
+    const featureNamer = async () => {
+      // A folder in place of the map file stops the write.
+      rmSync(join(repo, MAP_FILE_PATH));
+      mkdirSync(join(repo, MAP_FILE_PATH));
+      return DESCRIBED_NOTHING;
+    };
+    const result = await updateMap(findTarget(repo), 'main', { featureNamer });
+    expect(result).toEqual({
+      isUpdated: true,
+      map: expect.objectContaining({ commit: git(repo, 'rev-parse', 'main') }),
+      namingProblem: expect.stringMatching(/^The map with the new names cannot be stored: .+/),
+    });
   });
 });
