@@ -4,7 +4,7 @@ interface Props {
   /** Absent until the server gives the status. */
   status: MapUpdateStatus | undefined;
   isUpdating: boolean;
-  /** The message of an update that failed. */
+  /** The message of an update that failed, or the problem of the namer after an update. */
   updateError?: string | undefined;
   onUpdateConfirm: () => void;
 }
@@ -32,7 +32,7 @@ export function MapUpdateBar({ status, isUpdating, updateError, onUpdateConfirm 
       </ul>
       {reasons.length > 0 && (
         <button type="button" className="map-update__button" disabled={isUpdating} onClick={onUpdateConfirm}>
-          {isUpdating ? 'Updating…' : 'OK'}
+          {isUpdating ? 'Updating… (the namer can take a minute)' : 'OK'}
         </button>
       )}
     </section>

@@ -3,7 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utime
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAP_FILE_PATH, readMapFile, writeMapFile } from '../src/analysed-repo/map-file.ts';
 import { findTarget } from '../src/build-code-map/index.ts';
 import { checkMapUpdate, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
@@ -323,5 +323,94 @@ describe('the marks of the old descriptions in the stored map (S19b)', () => {
     expect(await runMapUpdate(findTarget(repo), 'main', output)).toBe(0);
     expect(lines[0]).toMatch(/\(\d+ features, 2 old descriptions\) → /);
     expect(lines[1]).toBe('antatlas-viz: run `antatlas-viz name` to give new descriptions.');
+  });
+});
+
+describe('the namer after the update of the map (S20)', () => {
+  const NAMING_FAILED = 'Some features got no name or description. Run `antatlas-viz name`.';
+
+  /** Writes the entries of the feature file for `countdown` (src/math.ts). */
+  function writeCountdownEntry(repo: string, description?: string): void {
+    mkdirSync(join(repo, '.antatlas'), { recursive: true });
+    const entry = { name: 'Count down', file: 'src/math.ts', function: 'countdown' };
+    const features = [description === undefined ? entry : { ...entry, description }];
+    writeFileSync(join(repo, '.antatlas/features.json'), JSON.stringify({ features }));
+  }
+
+  function readCountdownFeature(repo: string) {
+    return readMapFile(repo)?.features.find((feature) => feature.name === 'Count down');
+  }
+
+  it('runs the namer after the write of the map, and stores the map again with the new description', async () => {
+    const repo = makeGitRepo();
+    writeCountdownEntry(repo);
+    const target = findTarget(repo);
+    const featureNamer = vi.fn(async () => {
+      // The map is stored before the namer starts: the namer reads the same commit.
+      expect(readCountdownFeature(repo)?.description).toBeUndefined();
+      writeCountdownEntry(repo, 'Counts down to one.');
+      return true;
+    });
+    const result = await updateMap(target, 'main', featureNamer);
+    expect(featureNamer).toHaveBeenCalledExactlyOnceWith(target);
+    expect(result.isUpdated && result.namingProblem).toBeUndefined();
+    expect(readCountdownFeature(repo)).toMatchObject({ description: 'Counts down to one.' });
+    expect(readCountdownFeature(repo)?.isStale).toBeUndefined();
+    expect(checkMapUpdate(target, 'main').reasons).toEqual([]);
+  });
+
+  it('does not run the namer when each description is current; runs it for a description that a commit made old', async () => {
+    const repo = makeGitRepo();
+    writeCountdownEntry(repo, 'Counts down.');
+    const target = findTarget(repo);
+    // The first map marks the description as old; a new description removes the mark.
+    await updateMap(target, 'main');
+    writeCountdownEntry(repo, 'Counts down to zero.');
+    await updateMap(target, 'main');
+    const featureNamer = vi.fn(async () => {
+      writeCountdownEntry(repo, 'Counts down to one.');
+      return true;
+    });
+    await updateMap(target, 'main', featureNamer);
+    expect(featureNamer).not.toHaveBeenCalled();
+
+    writeFileSync(
+      join(repo, 'src/math.ts'),
+      'export function countdown(n: number): number {\n  return n <= 1 ? 1 : countdown(n - 1);\n}\n\nexport const double = (n: number): number => n * 2;\n',
+    );
+    git(repo, 'commit', '--quiet', '-am', 'change countdown');
+    await updateMap(target, 'main', featureNamer);
+    expect(featureNamer).toHaveBeenCalledOnce();
+    expect(readCountdownFeature(repo)).toMatchObject({ description: 'Counts down to one.' });
+    expect(readCountdownFeature(repo)?.isStale).toBeUndefined();
+  });
+
+  it.each([
+    ['gives false', async () => false, NAMING_FAILED],
+    [
+      'throws',
+      async (): Promise<boolean> => {
+        throw new Error('spawn claude ENOENT');
+      },
+      `${NAMING_FAILED} spawn claude ENOENT`,
+    ],
+  ])('keeps the stored map and tells the problem when the namer %s', async (_, featureNamer, namingProblem) => {
+    const repo = makeGitRepo();
+    writeCountdownEntry(repo);
+    const result = await updateMap(findTarget(repo), 'main', featureNamer);
+    expect(result).toEqual({ isUpdated: true, map: expect.anything(), namingProblem });
+    expect(readMapFile(repo)?.commit).toBe(git(repo, 'rev-parse', 'main'));
+    expect(readCountdownFeature(repo)?.description).toBeUndefined();
+  });
+
+  it('build: warns about the problem of the namer, and gives 0 because the map is stored', async () => {
+    const repo = makeGitRepo();
+    writeCountdownEntry(repo, 'Counts down.');
+    const lines: string[] = [];
+    const output = { info: (text: string) => lines.push(text), error: (text: string) => lines.push(text) };
+    expect(await runMapUpdate(findTarget(repo), 'main', output, async () => false)).toBe(0);
+    expect(lines[0]).toBe(`antatlas-viz: ⚠ ${NAMING_FAILED}`);
+    expect(lines[1]).toMatch(/\(\d+ features, 1 old description\) → /);
+    expect(lines).toHaveLength(2);
   });
 });

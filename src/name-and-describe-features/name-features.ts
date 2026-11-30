@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { NamedFeature } from '../analysed-repo/feature-file-schema.ts';
 import { findNamedFeatureNode } from '../analysed-repo/find-named-feature-node.ts';
 import type { CodeMap, Feature, TreeNode } from '../code-map-contract/code-map-schema.ts';
+import { hasCurrentDescription } from '../code-map-contract/mark-stale-features.ts';
 import {
   type FeatureGroup,
   type FeatureMap,
@@ -126,7 +127,7 @@ export function findGroupsToName(map: FeatureMap): FeatureGroup[] {
  * has none), and the ones with a description that is older than their code.
  */
 function findFeaturesToDescribe(group: FeatureGroup): Feature[] {
-  return group.features.filter((feature) => feature.description === undefined || feature.isStale === true);
+  return group.features.filter((feature) => !hasCurrentDescription(feature));
 }
 
 const isGuessedFeature = (feature: Feature): boolean => feature.source === 'guessed';

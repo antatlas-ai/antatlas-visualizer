@@ -63,6 +63,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > «Я хочу постоянно понимать, что все данные в схеме up-to-date, согласно последнему коммиту, ветки
 > main. К примеру, давай будет target branch всегда»
 
+> «после map update - naming feature запускается автоматически для нового функционала»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -86,6 +88,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S18 | No false features on the calls through an interface | — | done |
 | S19a | Live check: the map is stored at a commit of the target branch, and the page updates it | Claude proposes | done |
 | S19b | Live check: the descriptions of the changed features are marked as old | Claude proposes | done |
+| S20 | The namer runs automatically after an update of the map | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -172,6 +175,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S19: the namer builds its map from the working tree too. It must read the same commit as the
   server. Else the `line` of a new entry can point at other code.
 - S19 is larger than one go: the snapshot of the commit and the check of the names are two parts.
+- S20: two actions update the map: `antatlas-viz build` and the OK button of the page. The namer
+  must run after each of them.
+- S20: the namer needs `claude` and the login of Claude Code, and a run takes up to a minute. When
+  the namer fails, the new map must stay stored. The error goes to the output and to the page.
+- S20: a first `build` without `.antatlas/map.json` marks all descriptions as old (S19b). Thus the
+  automatic namer gives a new description to each feature (`cc_api`: 41 features). The names stay.
+- S20: `tests/architecture.test.ts` refuses the import of the namer into `update-code-map`. The
+  entry point gives the namer to the update as a function, as it gives `updateMap` to the server.
 
 ## Stages
 
@@ -749,6 +760,37 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   gone. A test found a bug: an old description replaced the new one in the entry (`...rest`).
   13 new tests.
 
+### S20 — The namer runs automatically after an update of the map
+
+- Details — the owner's words: «после map update - naming feature запускается автоматически для
+  нового функционала».
+  - After an update of the stored map, the namer runs without a separate command.
+  - The namer works only on the new features and on the features with an old description.
+  - The owner said «go» for the card of Claude: `updateMap` gets the namer as a function from the
+    entry point. After the write of `map.json`, the namer runs when a feature has no current
+    description, and the map is stored again. A failure of the namer keeps the stored map and
+    gives `namingProblem`. `build` and the OK button of the page run the namer; `name` does not
+    run it two times.
+- Done when:
+  - After a commit with a new feature on `main` of a copy of `sample-app`, a click on OK shows the
+    new map, and the new feature has a name and a description from Claude without
+    `antatlas-viz name`.
+  - `antatlas-viz build` does the same in the terminal.
+  - Without `claude`, the map is stored, and the page tells that the new features have no names.
+    `scripts/gate.sh` passes.
+- Result: `updateMap` gets the optional `FeatureNamer` (`src/update-code-map/update-map.ts`). After
+  the write of `map.json`, it runs the namer when a feature has no current description
+  (`hasCurrentDescription` in `src/code-map-contract/mark-stale-features.ts`; the namer uses the
+  same rule), and it stores the map again. A failure of the namer gives `namingProblem`: `build`
+  shows a warning and gives 0, and `POST /api/map/build` gives `{ map, namingProblem }`, which the
+  bar of the page shows. A real run on a git copy of `sample-app` with 3 modules `*Report`:
+  `build` gave names and descriptions to the 3 guessed features in 4.7 s («Sales report»,
+  «Stock report», «Audit report»). A commit added `userReport`; a click on OK showed
+  `main 65a9f3c` and «◆ User report» with a description. The namer sent 1 request, and the 3 other
+  texts did not change. A commit added `orderReport`; with no `claude` in `PATH`, OK stored the map
+  at `a40e9fd` with the guessed feature `order`, and the bar showed «Some features got no name or
+  description. Run `antatlas-viz name`.» 6 new tests.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -967,6 +1009,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S19b** — `name` runs the update of the map after the namer, in `bin/antatlas-viz.ts` — the
   namer does not import `update-code-map`: else the load of that feature is below the namer on the
   map, and the feature has no box (S19a).
+- **S20** — the entry point gives the namer to `updateMap` as a function (`FeatureNamer`) —
+  `update-code-map` does not import the namer (`tests/architecture.test.ts`), and a test uses a
+  fake namer. The OK button waits for the namer in one request. Revisit if a run of the namer is
+  longer than the patience of the user: then store the map first and name the features after.
 
 ## Later
 
@@ -1016,3 +1062,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `git fetch origin main` at an interval, compares `origin/main` with the commit of
   `.antatlas/map.json`, and runs `build` when the working tree is clean and on `main`. The page
   asks the server for a new map at an interval.
+- The problem of the namer shows on the page only one time, after OK. After a reload, the page
+  does not tell that a feature has no current description, and the page cannot start the namer
+  when the map is current.

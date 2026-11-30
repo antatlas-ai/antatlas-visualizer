@@ -7,10 +7,10 @@ import { MAP_FILE_PATH } from '../analysed-repo/map-file.ts';
 import { isFileInRepo } from '../analysed-repo/repo-files.ts';
 import type { Target } from '../build-code-map/index.ts';
 import { shortenCommit } from './check-map-update.ts';
-import { updateMap } from './update-map.ts';
+import { type FeatureNamer, updateMap } from './update-map.ts';
 
 export { checkMapUpdate } from './check-map-update.ts';
-export { type MapUpdateResult, updateMap } from './update-map.ts';
+export { type FeatureNamer, type MapUpdateResult, updateMap } from './update-map.ts';
 
 /** True when the repo has a stored map: the server can show it without the entry file of the working tree. */
 export function hasStoredMap(repoPath: string): boolean {
@@ -24,19 +24,28 @@ export interface CommandOutput {
 }
 
 /**
- * `antatlas-viz build`: builds the map and stores it at the last commit of the target branch.
- * Returns the exit code: 1 when the map cannot be stored now.
+ * `antatlas-viz build`: builds the map and stores it at the last commit of the target branch. With
+ * the namer, the new features get their names and descriptions too. Returns the exit code: 1 when
+ * the map cannot be stored now. A problem of the namer is only a warning: the map is stored.
  */
-export async function runMapUpdate(target: Target, branch: string, output: CommandOutput): Promise<number> {
-  const result = await updateMap(target, branch);
+export async function runMapUpdate(
+  target: Target,
+  branch: string,
+  output: CommandOutput,
+  featureNamer?: FeatureNamer,
+): Promise<number> {
+  const result = await updateMap(target, branch, featureNamer);
   if (result.isUpdated) {
     const { map } = result;
+    if (result.namingProblem !== undefined) output.error(`antatlas-viz: ⚠ ${result.namingProblem}`);
     const staleCount = map.features.filter((feature) => feature.isStale).length;
     const staleNote = staleCount > 0 ? `, ${staleCount} old ${staleCount === 1 ? 'description' : 'descriptions'}` : '';
     output.info(
       `antatlas-viz: the map of ${map.repo} at ${branch} ${shortenCommit(map.commit)} (${map.features.length} features${staleNote}) → ${join(target.repoPath, MAP_FILE_PATH)}`,
     );
-    if (staleCount > 0) output.info('antatlas-viz: run `antatlas-viz name` to give new descriptions.');
+    // After a problem of the namer, its warning already tells the command.
+    if (staleCount > 0 && result.namingProblem === undefined)
+      output.info('antatlas-viz: run `antatlas-viz name` to give new descriptions.');
     return 0;
   }
   const { reasons, blockers } = result.status;

@@ -76,8 +76,18 @@ describe('POST /api/map/build', () => {
     const updateMap = vi.fn(async () => ({ isUpdated: true as const, map: { ...MAP, branch: 'main', commit: 'b2' } }));
     const response = await createTestRoutes({ updateMap }).request('/api/map/build', post());
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ branch: 'main', commit: 'b2' });
+    const body = await response.json();
+    expect(body).toEqual({ map: expect.objectContaining({ branch: 'main', commit: 'b2' }) });
     expect(updateMap).toHaveBeenCalledOnce();
+  });
+
+  it('gives the problem of the namer with the stored map', async () => {
+    const namingProblem = 'Some features got no name or description. Run `antatlas-viz name`.';
+    const map = { ...MAP, branch: 'main', commit: 'b2' };
+    const app = createTestRoutes({ updateMap: async () => ({ isUpdated: true, map, namingProblem }) });
+    const response = await app.request('/api/map/build', post());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ map, namingProblem });
   });
 
   it('gives the status with 409 when the update cannot start now', async () => {

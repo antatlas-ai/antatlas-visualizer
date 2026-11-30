@@ -6,7 +6,13 @@ import { parseArgs } from 'node:util';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
 import { runNamer } from '../src/name-and-describe-features/index.ts';
 import { startServer } from '../src/show-code-map/index.ts';
-import { checkMapUpdate, hasStoredMap, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
+import {
+  checkMapUpdate,
+  type FeatureNamer,
+  hasStoredMap,
+  runMapUpdate,
+  updateMap,
+} from '../src/update-code-map/index.ts';
 
 const USAGE = [
   'Usage: antatlas-viz [--repo <path>] [--entry <file>] [--branch <name>] [--port <number>]',
@@ -16,7 +22,8 @@ const USAGE = [
   '  build  build the map and store it in .antatlas/map.json of the repo, at the last commit of the',
   '         target branch (--branch, default main); HEAD must be at that commit, and the files of',
   '         the project must have no uncommitted changes; a feature whose code changed after its',
-  '         description gets a mark: the description is old',
+  '         description gets a mark: the description is old; then the namer gives the texts to the',
+  '         new features and to the marked features (as `name`), and the map is stored again',
   '  name   give new names to the guessed features, and a description to each feature without one',
   '         or with an old one, with Claude Code (`claude -p`); write them into',
   '         .antatlas/features.json of the repo, then store the map again; a name that is in the',
@@ -62,6 +69,12 @@ try {
   console.error(`antatlas-viz: ${error.message}. The server shows the stored map.`);
 }
 
+/** The output of the commands and of the namer of the server. */
+const consoleOutput = { info: console.log, error: console.error };
+
+/** The namer with Claude Code: `build` and the OK button of the page run it after the update of the map. */
+const nameFeatures: FeatureNamer = async (namerTarget) => (await runNamer(namerTarget, consoleOutput)) === 0;
+
 /** A command needs the target: without it, the start of the CLI already stopped with the usage. */
 function findTargetOfCommand(): Target {
   if (!target) throw new Error('no target');
@@ -70,10 +83,10 @@ function findTargetOfCommand(): Target {
 
 if (command === 'name') {
   try {
-    const output = { info: console.log, error: console.error };
-    const namerExitCode = await runNamer(findTargetOfCommand(), output);
+    const namerExitCode = await runNamer(findTargetOfCommand(), consoleOutput);
     // The new descriptions go into the stored map too, and their marks of old descriptions go away.
-    const updateExitCode = await runMapUpdate(findTargetOfCommand(), values.branch, output);
+    // The update gets no namer: the namer does not run two times.
+    const updateExitCode = await runMapUpdate(findTargetOfCommand(), values.branch, consoleOutput);
     process.exit(Math.max(namerExitCode, updateExitCode));
   } catch (error) {
     console.error(`antatlas-viz: ${(error as Error).message}`);
@@ -83,7 +96,7 @@ if (command === 'name') {
 
 if (command === 'build') {
   try {
-    process.exit(await runMapUpdate(findTargetOfCommand(), values.branch, { info: console.log, error: console.error }));
+    process.exit(await runMapUpdate(findTargetOfCommand(), values.branch, consoleOutput, nameFeatures));
   } catch (error) {
     console.error(`antatlas-viz: ${(error as Error).message}`);
     process.exit(1);
@@ -103,7 +116,7 @@ const { url } = startServer({
   port,
   webFolder,
   loadMapStatus: () => checkMapUpdate(findServerTarget(), branch),
-  updateMap: () => updateMap(findServerTarget(), branch),
+  updateMap: () => updateMap(findServerTarget(), branch, nameFeatures),
 });
 const targetText = target ? `${target.language.id}, entry ${target.entryFile}` : 'no entry file';
 console.log(`antatlas-viz: ${url} — repo ${repoPath}, ${targetText}, branch ${branch}`);

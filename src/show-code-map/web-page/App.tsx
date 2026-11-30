@@ -80,7 +80,8 @@ export function App() {
       .catch((error: unknown) => setUpdateError(`Cannot read the status of the map: ${String(error)}`));
   }, [showMap]);
 
-  // The OK button: the server builds and stores the map, then the page shows the new map.
+  // The OK button: the server builds and stores the map and names the new features, then the page
+  // shows the new map. A problem of the namer shows in the bar: the map is stored all the same.
   const onUpdateConfirm = (): void => {
     setIsUpdating(true);
     setUpdateError(undefined);
@@ -88,6 +89,7 @@ export function App() {
       .then(async (result) => {
         if ('status' in result) return setMapStatus(result.status);
         await showMap(result.map);
+        if (result.namingProblem !== undefined) setUpdateError(result.namingProblem);
         setMapStatus(await fetchMapStatus());
       })
       .catch((error: unknown) => setUpdateError(`Cannot update the map: ${String(error)}`))

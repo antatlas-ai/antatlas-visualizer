@@ -10,7 +10,8 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 - Start (server + built page on 4747): `npm run build && npm start -- --repo <path> [--entry <file>] [--branch <name>] [--port <n>]`
 - Store the map at the last commit of the target branch (default `main`; writes
   `.antatlas/map.json` of the repo; HEAD must be at that commit and the code must have no
-  uncommitted changes): `node bin/antatlas-viz.ts build --repo <path> [--branch <name>]`
+  uncommitted changes; then the namer gives the texts to the features without a current
+  description, and the map is stored again): `node bin/antatlas-viz.ts build --repo <path> [--branch <name>]`
 - Test (all): `npm test`
 - Test (one): `npx vitest run <path or pattern>`
 - Lint (Biome + `tsc --noEmit` for both TypeScript configs): `npm run lint`
@@ -63,7 +64,9 @@ feature imports only the `index.ts` of a feature.
   the branch, HEAD, the uncommitted changes), `check-map-update.ts` (why the map needs an update,
   and what stops the update now), `update-map.ts` (builds the map, checks again, marks the old
   descriptions from `git diff` between the commit of the earlier map and the new commit, writes
-  the file).
+  the file; then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
+  has no current description, and writes the file again; a failure of the namer is only
+  `namingProblem`). `build` and the OK button of the page run the namer.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory).
   - `http-server/` — Hono: `create-routes.ts` (routes: `GET /api/map`, `GET /api/map/status`,

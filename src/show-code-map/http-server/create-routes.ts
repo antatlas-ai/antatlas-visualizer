@@ -10,8 +10,13 @@ export interface RouteDependencies {
   loadMap: () => CodeMap | Promise<CodeMap>;
   /** Tells whether the stored map needs an update, and whether the update can start now. */
   loadMapStatus: () => MapUpdateStatus | Promise<MapUpdateStatus>;
-  /** Builds and stores the map. Gives the status when the update cannot start now. */
-  updateMap: () => Promise<{ isUpdated: true; map: CodeMap } | { isUpdated: false; status: MapUpdateStatus }>;
+  /**
+   * Builds and stores the map, and names the new features. Gives the status when the update cannot
+   * start now. `namingProblem` tells why a new feature has no name: the map is stored all the same.
+   */
+  updateMap: () => Promise<
+    { isUpdated: true; map: CodeMap; namingProblem?: string } | { isUpdated: false; status: MapUpdateStatus }
+  >;
   /** The built page (dist/web). Absent in dev, where Vite serves the page. */
   webFolder?: string;
 }
@@ -23,11 +28,12 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
   app.get('/api/map/status', (context) =>
     respond(context, 'cannot read the status of the map', dependencies.loadMapStatus),
   );
-  // The OK button of the page: the update writes `.antatlas/map.json` into the repo.
+  // The OK button of the page: the update writes `.antatlas/map.json` into the repo. The namer
+  // can take a minute: the answer comes after it.
   app.post('/api/map/build', originGuard, (context) =>
     respond(context, 'cannot update the map', async () => {
       const result = await dependencies.updateMap();
-      if (result.isUpdated) return result.map;
+      if (result.isUpdated) return { map: result.map, namingProblem: result.namingProblem };
       return context.json({ error: 'The map cannot be stored now.', status: result.status }, 409);
     }),
   );

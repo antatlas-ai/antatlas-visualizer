@@ -35,6 +35,14 @@ export function markStaleFeatures(
   return { ...map, features };
 }
 
+/**
+ * True when the feature has a description for the code of now. A guessed feature has no
+ * description; a feature with `isStale` has an old one. The namer gives a text to the other features.
+ */
+export function hasCurrentDescription(feature: Feature): boolean {
+  return feature.description !== undefined && feature.isStale !== true;
+}
+
 function indexFeaturesByKey(map: CodeMap): Map<string, Feature> {
   const keyById = findFeatureKeys(map);
   return new Map(map.features.map((feature) => [keyById.get(feature.id) ?? '', feature]));
