@@ -7,7 +7,10 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 ## Commands
 
 - Dev (server on 4747 with `node --watch` + Vite on 5173, `/api` proxied): `npm run dev`
-- Start (server + built page on 4747): `npm run build && npm start -- --repo <path> [--entry <file>] [--port <n>]`
+- Start (server + built page on 4747): `npm run build && npm start -- --repo <path> [--entry <file>] [--branch <name>] [--port <n>]`
+- Store the map at the last commit of the target branch (default `main`; writes
+  `.antatlas/map.json` of the repo; HEAD must be at that commit and the code must have no
+  uncommitted changes): `node bin/antatlas-viz.ts build --repo <path> [--branch <name>]`
 - Test (all): `npm test`
 - Test (one): `npx vitest run <path or pattern>`
 - Lint (Biome + `tsc --noEmit` for both TypeScript configs): `npm run lint`
@@ -23,8 +26,10 @@ One folder of `src/` for each feature of the product (`docs/PLAN.md` → S16). T
 folder is a verb: what the feature does. A shared folder has a noun name: what it holds. Another
 feature imports only the `index.ts` of a feature.
 
-- `bin/antatlas-viz.ts` — the CLI: `--repo`, `--entry` (from the repo root), `--port`; selects the
-  language and the entry file, then starts the server. The command `name` runs the namer instead.
+- `bin/antatlas-viz.ts` — the CLI: `--repo`, `--entry` (from the repo root), `--branch` (the target
+  branch, default `main`), `--port`; selects the language and the entry file, then starts the server.
+  It gives the functions of `update-code-map` to the server: the server does not import that
+  feature. The command `name` runs the namer instead; the command `build` stores the map.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`). `build-map.ts`: the call graph → the walk → the features → the list
   of the features → `CodeMapSchema.parse`; the caller gives the named features. The steps:
@@ -49,17 +54,25 @@ feature imports only the `index.ts` of a feature.
   `name-features.ts` (one request for each group, 4 at a time; the entries of the feature file),
   `find-long-sentences.ts` (finds a sentence of more than 25 words: the descriptions are in
   ASD-STE100). A name or a description that is in the feature file stays.
+- `src/update-code-map/` — ◆ stores the map in `.antatlas/map.json` at the last commit of the
+  target branch (S19). `index.ts` (`checkMapUpdate`, `updateMap`, the `build` command:
+  `runMapUpdate`), `read-git-state.ts` (git with a list of arguments, no shell: the last commit of
+  the branch, HEAD, the uncommitted changes), `check-map-update.ts` (why the map needs an update,
+  and what stops the update now), `update-map.ts` (builds the map, checks again, writes the file).
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
-  127.0.0.1, reads the feature file and builds the map for each request).
-  - `http-server/` — Hono: `create-routes.ts` (routes: `GET /api/map`, the static page), `host-guard.ts`
-    (refuses a Host that is not local).
+  127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory).
+  - `http-server/` — Hono: `create-routes.ts` (routes: `GET /api/map`, `GET /api/map/status`,
+    `POST /api/map/build`, the static page), `host-guard.ts` (refuses a Host that is not local),
+    `origin-guard.ts` (refuses a POST from a page of another site).
   - `web-page/` — React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes the
     layout. `map-view/`: `layout-tree.ts`, `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
     feature list and its search), `nest-feature-parts.ts` (one box for each feature: the page
     moves the parts of a feature below its box; the map does not change; `findNestedFeatureBranch`:
     the code and the shared code of a feature come from the map, the path to it from the page), `collapse-branches.ts` (the
     visible tree when the user collapses branches), `MapView.tsx`, `FeatureSearch.tsx` (the search field with the dropdown list),
-    `FeaturePanel.tsx` (the name, the description and the modules of the selected feature).
+    `FeaturePanel.tsx` (the name, the description and the modules of the selected feature),
+    `MapUpdateBar.tsx` (the reasons for an update of the map and the OK button),
+    `request-map-update.ts` (`GET /api/map/status`, `POST /api/map/build`).
 - `src/code-map-contract/` — shared: the shape of the map and the rules to read it. The server, the
   page and the AI agent read it. `code-map-schema.ts`: the `zod` schema: a nested tree, and next to it the
   list `features` (S15). A feature has `nodes` (the feature node, then its parts: the calls of the
@@ -69,11 +82,13 @@ feature imports only the `index.ts` of a feature.
   (`indexNodes`, `findFeatureBranch`, `listFeatureModules`: the index of the nodes of a tree, made
   one time for all of the features; the branch of a feature and the modules that it touches). The
   page highlights the branch with it, and the build of the map counts the `modules`. No `node:`
-  modules: the page uses this folder.
+  modules: the page uses this folder. `map-update-status-schema.ts`: the status of the stored map
+  (the reasons for an update, and what stops it now).
 - `src/analysed-repo/` — shared: the files of the analysed repo and its feature file.
   `repo-files.ts` is the only code that reads and writes the files of the repo (`isFileInRepo`,
-  `readRepoFile`, `writeRepoFile`: only a regular file that is really inside the repo; a write
-  replaces the file in one step). The feature file `.antatlas/features.json` (what a person, an AI
+  `readRepoFile`, `writeRepoFile`, `readModifiedTime`: only a regular file that is really inside the
+  repo; a write replaces the file in one step). `map-file.ts`: the stored map `.antatlas/map.json`
+  (the map of `/api/map` with `branch` and `commit`). The feature file `.antatlas/features.json` (what a person, an AI
   agent or the namer tells about the code, and its anchor): `feature-file-schema.ts` (the `zod`
   contract), `find-named-feature-node.ts` (`findNamedFeatureNode`: the node of an entry of the feature
   file, by `file`, `function` and `line`), `feature-file.ts` (reads and writes it through

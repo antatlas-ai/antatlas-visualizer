@@ -24,6 +24,7 @@
     "src/name-and-describe-features",
     "src/show-code-map/index.ts",
     "src/show-code-map/http-server",
+    "src/update-code-map",
     "tests",
     "vite.config.ts",
     "vitest.config.ts"

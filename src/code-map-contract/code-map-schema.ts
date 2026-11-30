@@ -80,6 +80,12 @@ export const CodeMapSchema = z
     language: z.string().min(1),
     /** The entry file, from the repo root. */
     entry: z.string().min(1),
+    /**
+     * The target branch and its commit that the map shows. Only a stored map
+     * (`.antatlas/map.json`) has them: a map that the server builds in memory shows the working tree.
+     */
+    branch: z.string().min(1).optional(),
+    commit: z.string().min(1).optional(),
     root: TreeNodeSchema,
     /** The features of the tree, in the order of the tree. */
     features: z.array(FeatureSchema),

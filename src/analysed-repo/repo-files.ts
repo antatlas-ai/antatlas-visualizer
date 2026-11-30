@@ -40,6 +40,15 @@ export function readRepoFile(repoPath: string, file: string): string | undefined
 }
 
 /**
+ * The time of the last change of a file of the repo (from the repo root), in milliseconds.
+ * `undefined` when the file is not a regular file that is really inside the repo.
+ */
+export function readModifiedTime(repoPath: string, file: string): number | undefined {
+  const stats = statInRepo(repoPath, file);
+  return stats?.isFile() ? stats.mtimeMs : undefined;
+}
+
+/**
  * Writes `text` into `file` (from the repo root), and makes the folder of the file when the repo has
  * none. The folder must be really inside the repo. A file that exists must be a regular file that is
  * really inside the repo. The new file replaces the old one in one step: a stop in the middle of the

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { TreeNode } from '../../code-map-contract/code-map-schema.ts';
+import type { CodeMap, TreeNode } from '../../code-map-contract/code-map-schema.ts';
 import { indexNodes } from '../../code-map-contract/find-feature-branch.ts';
+import type { MapUpdateStatus } from '../../code-map-contract/map-update-status-schema.ts';
 import {
   buildVisibleTree,
   findBranchesBelowRoot,
@@ -14,8 +15,10 @@ import { FeatureSearch } from './map-view/FeatureSearch.tsx';
 import { fetchMap } from './map-view/fetch-map.ts';
 import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout-tree.ts';
 import { type FeatureListItem, listFeatures } from './map-view/list-features.ts';
+import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
+import { fetchMapStatus, requestMapUpdate } from './map-view/request-map-update.ts';
 
 /** `root` is the tree that the page shows: the parts of a feature are below its box. `mapRoot` is the tree of the map. */
 type PageState =
@@ -41,30 +44,55 @@ export function App() {
   const [selected, setSelected] = useState<FeatureListItem | undefined>();
   const fitRequestCount = useRef(0);
 
+  const [mapStatus, setMapStatus] = useState<MapUpdateStatus | undefined>();
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [updateError, setUpdateError] = useState<string | undefined>();
+
   // When the full tree is too large to read, the page opens with the features collapsed: the user
-  // sees the parts of the app first.
+  // sees the parts of the app first. A new map clears the selected feature: the ids of the nodes
+  // change from one build to the next.
+  const showMap = useCallback(async (map: CodeMap) => {
+    // One box for each feature: the parts of a feature are below its box.
+    const root = nestFeatureParts(map.root, map.features);
+    const fullLayout = await layoutTree(root, map.features);
+    const viewSize = {
+      width: mapArea.current?.clientWidth ?? 1200,
+      height: mapArea.current?.clientHeight ?? 800,
+    };
+    const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
+    setSelected(undefined);
+    setCollapse({ collapsed: isTooLarge ? findCollapsibleFeatures(root, map.features) : new Set() });
+    setState({
+      kind: 'ready',
+      title: formatMapTitle(map),
+      root,
+      mapRoot: map.root,
+      features: listFeatures(root, map.features),
+    });
+  }, []);
+
   useEffect(() => {
     fetchMap()
-      .then(async (map) => {
-        // One box for each feature: the parts of a feature are below its box.
-        const root = nestFeatureParts(map.root, map.features);
-        const fullLayout = await layoutTree(root, map.features);
-        const viewSize = {
-          width: mapArea.current?.clientWidth ?? 1200,
-          height: mapArea.current?.clientHeight ?? 800,
-        };
-        const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
-        setCollapse({ collapsed: isTooLarge ? findCollapsibleFeatures(root, map.features) : new Set() });
-        setState({
-          kind: 'ready',
-          title: `${map.repo} · ${map.entry}`,
-          root,
-          mapRoot: map.root,
-          features: listFeatures(root, map.features),
-        });
-      })
+      .then(showMap)
       .catch((error: unknown) => setState({ kind: 'error', message: String(error) }));
-  }, []);
+    fetchMapStatus()
+      .then(setMapStatus)
+      .catch((error: unknown) => setUpdateError(`Cannot read the status of the map: ${String(error)}`));
+  }, [showMap]);
+
+  // The OK button: the server builds and stores the map, then the page shows the new map.
+  const onUpdateConfirm = (): void => {
+    setIsUpdating(true);
+    setUpdateError(undefined);
+    requestMapUpdate()
+      .then(async (result) => {
+        if ('status' in result) return setMapStatus(result.status);
+        await showMap(result.map);
+        setMapStatus(await fetchMapStatus());
+      })
+      .catch((error: unknown) => setUpdateError(`Cannot update the map: ${String(error)}`))
+      .finally(() => setIsUpdating(false));
+  };
 
   const root = state.kind === 'ready' ? state.root : undefined;
   const mapRoot = state.kind === 'ready' ? state.mapRoot : undefined;
@@ -137,6 +165,12 @@ export function App() {
           </div>
         )}
       </header>
+      <MapUpdateBar
+        status={mapStatus}
+        isUpdating={isUpdating}
+        updateError={updateError}
+        onUpdateConfirm={onUpdateConfirm}
+      />
       <main className="app-body" ref={mapArea}>
         {state.kind === 'loading' && <p className="status">Loading the map…</p>}
         {state.kind === 'error' && <p className="status">Cannot load the map: {state.message}</p>}
@@ -156,4 +190,10 @@ export function App() {
       </main>
     </div>
   );
+}
+
+/** The repo, the entry file, and the branch and the commit of a stored map. */
+function formatMapTitle(map: CodeMap): string {
+  const source = map.commit ? `${map.branch} ${map.commit.slice(0, 7)}` : 'not stored';
+  return `${map.repo} · ${map.entry} · ${source}`;
 }

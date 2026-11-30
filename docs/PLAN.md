@@ -57,6 +57,12 @@ The owner's plan. The owner gives the details of each stage when it starts.
 
 > «давай S18, убери ложные подфичи CommandOutput»
 
+> «Хорошо, теперь я хочу чекать live состояние схем. Давай подумаем над тем, где мы создадим новую
+> сущность. И как будет устроен этот двигатель. Проверки live состояния.»
+>
+> «Я хочу постоянно понимать, что все данные в схеме up-to-date, согласно последнему коммиту, ветки
+> main. К примеру, давай будет target branch всегда»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -78,6 +84,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S16 | Folders: one folder for each feature of the product | Claude proposes | done |
 | S17 | One box for each feature on the page | — | done |
 | S18 | No false features on the calls through an interface | — | done |
+| S19a | Live check: the map is stored at a commit of the target branch, and the page updates it | Claude proposes | done |
+| S19b | Live check: the descriptions of the changed features are marked as old | Claude proposes | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -154,6 +162,16 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   the AI agent. Now only the page and the namer read `/api/map`.
 - S15 is larger than one go. The owner accepted a split: S15a adds `features` and keeps
   `node.feature`; S15b moves the page and the namer to `features` and removes `node.feature`.
+- S19: the map has two types of data. The engine calculates the tree, the guessed names and
+  `modules` from the code. The feature file keeps the names and the descriptions. Only the second
+  type can be old for new code.
+- S19: the server builds the map from the working tree now. After S19, it reads the files of the
+  last commit of the target branch. A change that is not in that commit is not on the map.
+- S19: git ignores `.antatlas/` in this repo, thus the feature file is not in a commit. The names
+  come from the working tree, and the code comes from the commit.
+- S19: the namer builds its map from the working tree too. It must read the same commit as the
+  server. Else the `line` of a new entry can point at other code.
+- S19 is larger than one go: the snapshot of the commit and the check of the names are two parts.
 
 ## Stages
 
@@ -636,6 +654,83 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   checks `Sink.write` of `sample-app`. Commit `stage(S18): No false features on the calls through
   an interface`.
 
+### S19 — Live check: the data of the map is current for the last commit of the target branch
+
+- Details — the owner's words in the talk:
+
+  > «Чувак, а почему просто, блядь, не запоминать последний коммит, и проверять изменения в новых
+  > коммитах? Почему не так?»
+
+  > «Поясняю. К примеру, мы сделали схему на коммите вот таком-то. Это main branch, последний
+  > коммит, на котором мы его сделали. И мы проверяем всякий раз, когда пушится в main что-то еще.»
+
+  > «Чувак, давай мы будем хранить еще в .antatlas возле features Также мы будем типа build map
+  > хранить. нашего кода. Нам нужен build map, который типа, да, пусть он собирается быстро, но нам
+  > нужно его хранить»
+
+  > «Да, он нужен. Да, мне нужен map.json.»
+
+  > «Она отказывается работать, если HEAD не на последнем коммите main или в коде есть
+  > незакоммиченные правки — она должна извещать что нам нужно обновить карту»
+
+  > «Давай пока не надо мне, чтобы на сервер каждые 60 секунд что-то делало. Это пока»
+
+  > «И он говорит, нужно обновить карту, ты нажимаешь клик ОК, и он обновляет карту.»
+
+  - The schema is made at one commit of the target branch (`main`). The tool stores this commit.
+  - Each new commit that is pushed to `main` is compared with the stored commit.
+  - The tool stores the built map in `.antatlas/map.json`, next to `.antatlas/features.json`.
+  - When HEAD is not on the last commit of `main`, or the code has uncommitted changes, `build`
+    does not write the map. It tells the user that the map needs an update, and why.
+  - The server does no periodic work in S19: no timer, no `git fetch`, no automatic `build`.
+    It compares the map with the local `main` only when the page asks for the map.
+  - The page shows "the map needs an update" with an OK button. A click on OK updates the map.
+- The owner accepted this list («Супер, сделай это как отдельный flow. И размести это в нужном
+  месте. Согласно наших директорий.»):
+  1. `.antatlas/map.json` is the map of `/api/map` with `branch` and `commit`.
+  2. `antatlas-viz build` builds the map from the working tree and writes `map.json`. When HEAD is
+     not on the last commit of the branch, or the code has uncommitted changes, it writes nothing.
+     It tells that the map needs an update, and why.
+  3. A build from commit X to commit Y runs `git diff --name-only X..Y`. Each feature with a
+     changed file in `modules` gets `isStale: true` in `map.json`, until the namer removes it.
+  4. `name` gives a new description to each feature with `isStale` (the name stays), removes the
+     mark and writes `map.json` again.
+  5. The server gives `map.json`. It does not build the map for each request.
+  6. When the page asks for the map, the server compares `commit` with the local branch and with
+     the uncommitted changes. The page then shows "the map needs an update" and the reasons.
+  7. An OK button sends `POST /api/map/build`. The server does what `build` does, and the page
+     shows the new map. The request must come from the local page (the `Origin` check).
+  8. The page shows the commit of the map. It loads the map one time.
+  9. A first `build` without an earlier `map.json` marks all descriptions as old.
+  10. `--branch` sets the target branch; the default is `main`.
+  11. Later: a stable id for a node; the periodic check.
+  12. S19a: items 1, 2, 5, 6, 7, 8, 10. S19b: items 3, 4, 9.
+- The new flow is the feature folder `src/update-code-map/` (S16: one folder for each feature of
+  the product, with a verb name).
+- S19a — Done when:
+  - `antatlas-viz build` on a clean `main` writes `.antatlas/map.json` with `branch` and `commit`.
+    With uncommitted changes in the code, it writes nothing, tells the reasons and exits with 1.
+  - The page shows the commit of the stored map. After a new commit on `main`, a reload of the
+    page shows "The map needs an update" with the reason and an OK button. A click on OK writes
+    the new map, and the page shows it.
+  - On the map of this repo, «Collapse all» shows the new flow as a box with only the files of
+    `src/update-code-map/`. `scripts/gate.sh` passes.
+- S19a — Result: the new feature `src/update-code-map/` (`readGitState`, `checkMapUpdate`,
+  `updateMap`, `runMapUpdate`), the stored map `src/analysed-repo/map-file.ts`, the status contract
+  `src/code-map-contract/map-update-status-schema.ts`, the routes `GET /api/map/status` and
+  `POST /api/map/build` (with `origin-guard.ts`), and `MapUpdateBar.tsx` on the page. A real run on
+  a git copy of `sample-app`: `build` wrote the map at `main 2ac3965`; with the new file
+  `src/audit.ts` not in a commit, `build` wrote nothing, told the reason and gave 1. After a
+  commit, the page showed «The map needs an update. The map is at 2ac3965, and "main" is at
+  e4d1e14 (1 new commit).» A click on OK wrote `map.json` at `e4d1e14`; the bar was gone, and the
+  header showed `main e4d1e14`. With a change that is not in a commit, OK showed «Commit the
+  changes in the code files first.» A POST with `Origin: https://evil.example` got 403. On this
+  repo, «Collapse all» shows 4 features below the entry: «Code map engine» (+25), «Feature naming
+  with AI» (+99), «Code map web viewer» (+17) and `update-code-map` (+34). The box of
+  `update-code-map` has only its own files and the shared `analysed-repo`. 37 new tests.
+  - A Codex review of the first proposal gave 10 findings. The snapshot of the commit and the hash
+    of the code are not in the design now: the stored map replaces them.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -816,6 +911,25 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   (`CommandOutput.info`, `CommandOutput.error`), thus the rule of the names made false features.
   The adapter gives the flag, thus the search for the features still does not depend on the
   language. The node stays in the tree: the caller calls it.
+- **S19a** — the tool stores the map in `.antatlas/map.json` with `branch` and `commit`, and the
+  server gives the stored map, not a new map for each request — the owner wants the schema of one
+  commit of the target branch. Revisit if a user needs the map of the working tree again.
+- **S19a** — without a stored map that it can read, the server builds the map of the working tree
+  in memory, as before S19 — a repo without git still shows its map, and the page tells why.
+- **S19a** — `src/update-code-map/` runs `git` with `execFileSync` and a list of arguments, with no
+  shell and no interface — git is local, and the tests use real temporary repos. A branch name that
+  starts with `-` or that `git check-ref-format` refuses never goes to git; the commit of a stored
+  map goes to git only as a full commit id. Revisit if a test needs a fake git.
+- **S19a** — the server does not import `update-code-map`: `bin/antatlas-viz.ts` gives
+  `checkMapUpdate` and `updateMap` to `startServer` — when the server imported the feature, the
+  load of the feature was below the server on the map, and the feature had no box.
+- **S19a** — in `bin/antatlas-viz.ts`, the `build` command comes after the `name` command — the
+  engine expands `buildMap` in the branch of its first caller. The namer keeps it, as before S19a.
+- **S19a** — `POST /api/map/build` refuses a request with an `Origin` that is not local — the host
+  guard does not stop a form of another site: the browser sends the local Host.
+- **S19a** — the map needs an update also when `.antatlas/features.json` is newer than
+  `.antatlas/map.json` (the times of the files) — the namer and a person change the names without
+  a commit. Revisit in S19b, when `name` writes `map.json` again.
 
 ## Later
 
@@ -857,3 +971,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   top-level code that runs. Find the features in the calls into the modules too.
 - The code of a library module (for example, `buildMap` of the engine) is in the branch of the first
   feature that calls it (the namer). Another feature gets a `repeat` node.
+- The OK button of the page shows also when a blocker stops the update; the click then shows the
+  blocker. Hide the button, or tell the blocker on it.
+- The guessed name `update-code-map` of the new feature: `antatlas-viz name` gives it a name and a
+  description.
+- A periodic check of the target branch (S19 removed it for now): the server runs
+  `git fetch origin main` at an interval, compares `origin/main` with the commit of
+  `.antatlas/map.json`, and runs `build` when the working tree is clean and on `main`. The page
+  asks the server for a new map at an interval.

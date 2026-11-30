@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { type CodeMap, CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
-import { createRoutes } from '../src/show-code-map/http-server/create-routes.ts';
+import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
+import { createRoutes, type RouteDependencies } from '../src/show-code-map/http-server/create-routes.ts';
 import { parseHostName } from '../src/show-code-map/http-server/host-guard.ts';
 
 const MAP: CodeMap = {
@@ -11,17 +12,34 @@ const MAP: CodeMap = {
   features: [],
 };
 const LOCAL = { headers: { host: '127.0.0.1:4747' } };
+const CURRENT_STATUS: MapUpdateStatus = {
+  branch: 'main',
+  mapCommit: 'a1',
+  branchCommit: 'a1',
+  reasons: [],
+  blockers: [],
+};
+
+/** The routes with a fake engine: each dependency that a test does not give returns a fixed value. */
+function createTestRoutes(dependencies: Partial<RouteDependencies> = {}) {
+  return createRoutes({
+    loadMap: () => MAP,
+    loadMapStatus: () => CURRENT_STATUS,
+    updateMap: async () => ({ isUpdated: true, map: { ...MAP, branch: 'main', commit: 'b2' } }),
+    ...dependencies,
+  });
+}
 
 describe('GET /api/map', () => {
   it('gives the map of the engine', async () => {
-    const response = await createRoutes({ loadMap: () => MAP }).request('/api/map', LOCAL);
+    const response = await createTestRoutes().request('/api/map', LOCAL);
     expect(response.status).toBe(200);
     expect(CodeMapSchema.parse(await response.json())).toEqual(MAP);
   });
 
   it('gives the message of an engine error as JSON', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    const app = createRoutes({
+    const app = createTestRoutes({
       loadMap: () => {
         throw new Error('TypeScript cannot open the entry file: index.ts');
       },
@@ -32,10 +50,76 @@ describe('GET /api/map', () => {
   });
 
   it('refuses a host that is not local', async () => {
-    const response = await createRoutes({ loadMap: () => MAP }).request('/api/map', {
+    const response = await createTestRoutes().request('/api/map', {
       headers: { host: 'evil.example:4747' },
     });
     expect(response.status).toBe(403);
+  });
+});
+
+describe('GET /api/map/status', () => {
+  it('gives the status of the stored map', async () => {
+    const status = { ...CURRENT_STATUS, reasons: ['The map is not stored in .antatlas/map.json.'] };
+    const response = await createTestRoutes({ loadMapStatus: () => status }).request('/api/map/status', LOCAL);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(status);
+  });
+});
+
+describe('POST /api/map/build', () => {
+  const post = (headers: Record<string, string> = {}) => ({
+    method: 'POST',
+    headers: { ...LOCAL.headers, ...headers },
+  });
+
+  it('stores the map and gives it', async () => {
+    const updateMap = vi.fn(async () => ({ isUpdated: true as const, map: { ...MAP, branch: 'main', commit: 'b2' } }));
+    const response = await createTestRoutes({ updateMap }).request('/api/map/build', post());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ branch: 'main', commit: 'b2' });
+    expect(updateMap).toHaveBeenCalledOnce();
+  });
+
+  it('gives the status with 409 when the update cannot start now', async () => {
+    const status = {
+      ...CURRENT_STATUS,
+      reasons: ['1 code file with uncommitted changes: a.ts.'],
+      blockers: ['Commit the changes in the code files first.'],
+    };
+    const app = createTestRoutes({ updateMap: async () => ({ isUpdated: false, status }) });
+    const response = await app.request('/api/map/build', post());
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'The map cannot be stored now.', status });
+  });
+
+  it('refuses a request from a page of another site: the host guard does not stop a form of that page', async () => {
+    const updateMap = vi.fn();
+    const response = await createTestRoutes({ updateMap }).request(
+      '/api/map/build',
+      post({ origin: 'https://evil.example' }),
+    );
+    expect(response.status).toBe(403);
+    expect(updateMap).not.toHaveBeenCalled();
+  });
+
+  it.each(['http://localhost:5173', 'http://127.0.0.1:4747', 'http://[::1]:4747'])(
+    'accepts the local page %s',
+    async (origin) => {
+      const response = await createTestRoutes().request('/api/map/build', post({ origin }));
+      expect(response.status).toBe(200);
+    },
+  );
+
+  it('refuses the origin "null" of a sandboxed page or a local file', async () => {
+    const response = await createTestRoutes().request('/api/map/build', post({ origin: 'null' }));
+    expect(response.status).toBe(403);
+  });
+
+  it('refuses GET: only the button of the page starts an update', async () => {
+    const updateMap = vi.fn();
+    const response = await createTestRoutes({ updateMap }).request('/api/map/build', LOCAL);
+    expect(response.status).toBe(404);
+    expect(updateMap).not.toHaveBeenCalled();
   });
 });
 

@@ -320,3 +320,41 @@ body {
     3px 3px 0 -1px var(--node-bg),
     3px 3px 0 0 var(--node-border);
 }
+
+/* The bar below the header when the stored map needs an update. */
+.map-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--node-border);
+  background: var(--lit-bg);
+  font-size: 13px;
+}
+
+.map-update__list {
+  flex: 1 1 320px;
+  margin: 0;
+  padding-left: 18px;
+}
+
+.map-update__blocker {
+  color: var(--lit);
+}
+
+.map-update__button {
+  padding: 6px 16px;
+  border: 1px solid var(--lit);
+  border-radius: 6px;
+  background: var(--node-bg);
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.map-update__button:disabled {
+  cursor: progress;
+  opacity: 0.6;
+}

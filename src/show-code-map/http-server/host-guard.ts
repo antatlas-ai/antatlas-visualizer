@@ -10,8 +10,13 @@ export function parseHostName(hostHeader: string | undefined): string {
   return hostHeader.split(':')[0] ?? '';
 }
 
+/** True for `127.0.0.1`, `localhost` and `[::1]`. */
+export function isLocalHostName(hostName: string): boolean {
+  return LOCAL_HOSTS.has(hostName.toLowerCase());
+}
+
 export const hostGuard: MiddlewareHandler = async (context, next) => {
-  if (!LOCAL_HOSTS.has(parseHostName(context.req.header('host')).toLowerCase())) {
+  if (!isLocalHostName(parseHostName(context.req.header('host')))) {
     return context.json({ error: 'forbidden host' }, 403);
   }
   await next();

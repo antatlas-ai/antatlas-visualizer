@@ -1,0 +1,80 @@
+import { execFileSync } from 'node:child_process';
+
+/** A full commit id: SHA-1 or SHA-256. */
+const COMMIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+
+/** What git tells about the analysed repo and its target branch. */
+export interface GitState {
+  /** The last commit of the target branch. Absent: the repo has no such branch, or git cannot tell. */
+  branchCommit?: string;
+  /** The commit of HEAD. Absent: the repo has no commit, or git cannot tell. */
+  headCommit?: string;
+  /** The number of the commits of the branch after `mapCommit`. Absent: git does not know `mapCommit`. */
+  newCommitCount?: number;
+  /** The files with uncommitted changes, also the new files that git does not ignore. Paths from the repo root. */
+  changedFiles: string[];
+  /** Why git cannot give the state. Absent: git gave it. */
+  problem?: string;
+}
+
+/**
+ * Reads the state of the repo with git: the last commit of the target branch, HEAD and the
+ * uncommitted changes. `repoPath` can be a folder inside a git repo: the paths are then from this
+ * folder, and the changes outside it do not count.
+ */
+export function readGitState(repoPath: string, branch: string, mapCommit?: string): GitState {
+  const isGitRepo = runGit(repoPath, ['rev-parse', '--is-inside-work-tree']);
+  if (isGitRepo.problem) return { changedFiles: [], problem: isGitRepo.problem };
+  if (isGitRepo.output?.trim() !== 'true') return { changedFiles: [], problem: 'The repo is not a git repository.' };
+  // The name goes into a full ref: a name such as `HEAD~3` is not a branch. Git does not make a
+  // branch with a name that starts with `-` either.
+  if (branch.startsWith('-') || runGit(repoPath, ['check-ref-format', `refs/heads/${branch}`]).output === undefined) {
+    return { changedFiles: [], problem: `"${branch}" is not a correct name of a branch.` };
+  }
+  const branchCommit = readCommit(repoPath, `refs/heads/${branch}`);
+  const headCommit = readCommit(repoPath, 'HEAD');
+  // `mapCommit` comes from a file of the repo: only a commit id goes to git, never an option.
+  const isKnownMapCommit =
+    mapCommit !== undefined && COMMIT_ID.test(mapCommit) && readCommit(repoPath, mapCommit) === mapCommit;
+  const newCommitCount =
+    isKnownMapCommit && branchCommit
+      ? Number(runGit(repoPath, ['rev-list', '--count', `${mapCommit}..${branchCommit}`]).output ?? Number.NaN)
+      : undefined;
+  return {
+    ...(branchCommit && { branchCommit }),
+    ...(headCommit && { headCommit }),
+    ...(newCommitCount !== undefined && Number.isInteger(newCommitCount) && { newCommitCount }),
+    changedFiles: headCommit ? readChangedFiles(repoPath) : [],
+  };
+}
+
+function readCommit(repoPath: string, revision: string): string | undefined {
+  return runGit(repoPath, ['rev-parse', '--verify', '--quiet', `${revision}^{commit}`]).output?.trim() || undefined;
+}
+
+/** The changes of the tracked files against HEAD (staged or not), and the new files that git does not ignore. */
+function readChangedFiles(repoPath: string): string[] {
+  const tracked = runGit(repoPath, ['diff', '--name-only', '-z', '--relative', 'HEAD', '--', '.']).output ?? '';
+  const untracked = runGit(repoPath, ['ls-files', '--others', '--exclude-standard', '-z', '--', '.']).output ?? '';
+  const files = `${tracked}${untracked}`.split('\0').filter((file) => file !== '');
+  return [...new Set(files)].sort();
+}
+
+/**
+ * Runs git in the repo with a list of arguments: no shell reads them. `output` is absent when git
+ * exits with an error. `GIT_OPTIONAL_LOCKS=0`: a read does not lock the index of the user.
+ */
+function runGit(repoPath: string, args: readonly string[]): { output?: string; problem?: string } {
+  try {
+    const output = execFileSync('git', args, {
+      cwd: repoPath,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+    });
+    return { output };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { problem: 'Git is not installed.' };
+    return {};
+  }
+}
