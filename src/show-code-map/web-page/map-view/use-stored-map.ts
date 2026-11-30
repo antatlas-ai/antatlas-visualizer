@@ -46,6 +46,9 @@ export function useStoredMap(display: MapDisplay): StoredMapState {
   const givenMapCount = useRef(0);
   // The last map that the page showed without an error. Absent until the page shows a map.
   const shownMap = useRef<CodeMap | undefined>(undefined);
+  // The first map did not come, or the page could not show it: each check reads the map again
+  // until the page shows a map.
+  const hasFirstLoadFailed = useRef(false);
   // Counts the requests of the map: the answer of an older request does not replace a newer map.
   const mapRequestCount = useRef(0);
   // The project files with uncommitted changes, from the last status: the marks «✎ edited now».
@@ -93,10 +96,10 @@ export function useStoredMap(display: MapDisplay): StoredMapState {
         throw new Error(`Cannot read the status of the map: ${formatError(error)}`);
       });
       const decision = decideMapUpdate(status);
-      // Another page or `antatlas-viz build` stored a newer map: the page shows it.
-      if (decision !== 'start' && shownMap.current && status.mapCommit !== shownMap.current.commit) {
-        await reloadMap();
-      }
+      // Another page or `antatlas-viz build` stored a newer map: the page shows it. After a failed
+      // first load, the page has no map: it reads the map again.
+      const isMapToRead = shownMap.current ? status.mapCommit !== shownMap.current.commit : hasFirstLoadFailed.current;
+      if (decision !== 'start' && isMapToRead) await reloadMap();
       if (decision === 'none') {
         // A problem of the namer stays until the next update: the user must see it.
         setUpdateProgress((previous) => (previous.kind === 'updated' ? previous : { kind: 'idle' }));
@@ -160,7 +163,10 @@ export function useStoredMap(display: MapDisplay): StoredMapState {
       // An update gave a newer map during the first load: the first map does not replace it. A newer
       // request of the map that fails does not stop the first map.
       .then((map) => (givenMapCount.current === firstMapCount ? giveMap(map) : undefined))
-      .catch((error: unknown) => latestDisplay.current.onLoadError(String(error)));
+      .catch((error: unknown) => {
+        hasFirstLoadFailed.current = true;
+        latestDisplay.current.onLoadError(String(error));
+      });
     void updateOldMap();
     // The observer of the server tells each change of the code: a save, a commit, a checkout. The
     // page checks the map at once, also when it is not visible. After a change of the stored map

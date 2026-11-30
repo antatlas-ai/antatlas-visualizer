@@ -72,14 +72,19 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
     const row = rows[(activeIndex + step + rows.length) % rows.length];
     if (row) setActiveId(row.feature.id);
   };
-  const onFocus = (event: FocusEvent<HTMLInputElement>): void => {
+  // Opens the list. Without a query, the list shows the selected feature: each group above it is
+  // open, and it is the active line.
+  const openList = (): void => {
     setIsOpen(true);
-    event.currentTarget.select();
     if (selected && typedQuery === undefined) {
       const ancestorIds = findAncestorIds(features, selected.id);
       setExpandedIds((ids) => new Set([...ids, ...ancestorIds]));
       setActiveId(selected.id);
     }
+  };
+  const onFocus = (event: FocusEvent<HTMLInputElement>): void => {
+    event.currentTarget.select();
+    openList();
   };
   // `←` and `→` act on the tree only without a query. With a query, they move the cursor in the text.
   const moveInTree = (key: 'ArrowLeft' | 'ArrowRight'): boolean => {
@@ -126,7 +131,10 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
           setIsOpen(true);
         }}
         onMouseDown={(event) => {
-          isFocusedByMouse.current = document.activeElement !== event.currentTarget;
+          const isFocused = document.activeElement === event.currentTarget;
+          isFocusedByMouse.current = !isFocused;
+          // The field keeps the focus after a selection or Escape: a click opens the list again.
+          if (isFocused && !isOpen) openList();
         }}
         onMouseUp={(event) => {
           if (isFocusedByMouse.current) event.preventDefault();
@@ -164,7 +172,10 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
           )}
           {activeRow && (
             <div className="feature-search__preview">
-              <span className="feature-search__location">{activeRow.feature.location}</span>
+              {/* A match in the file of a feature shows here: the line shows the node name. */}
+              <span className="feature-search__location">
+                <MatchedText text={activeRow.feature.location} query={query} />
+              </span>
               <span className="feature-search__description">
                 {activeRow.feature.description ?? 'No description yet.'}
               </span>

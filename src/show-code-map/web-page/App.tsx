@@ -105,7 +105,11 @@ export function App() {
   const showChangedMap = useCallback(
     async (map: CodeMap) => {
       const difference = shownMap.current ? findMapDifference(shownMap.current, map) : 'tree';
-      if (difference === 'none') return;
+      // The map on the page is the newest map: a map that is in the layout now must not replace it.
+      if (difference === 'none') {
+        ++showMapCount.current;
+        return;
+      }
       if (difference === 'tree') return showMap(map);
       // A map that is in the layout now must not replace this newer map.
       ++showMapCount.current;
