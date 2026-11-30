@@ -117,20 +117,21 @@ feature imports only the `index.ts` of a feature.
     the connection opens, the page checks the map at once; on `map-change`, and when the
     connection opens again, it reads the map again; during an update, it reads the status in a
     request of its own for the marks «✎ edited now»), `find-map-difference.ts` (`findMapDifference`:
-    a map with the same tree and other texts or marks of the features keeps the view and the
-    selected feature), `find-edited-features.ts` (`findEditedFeatures`: the features whose
+    a map with the same tree and another commit, other texts or other marks of the features keeps
+    the view and the selected feature), `find-edited-features.ts` (`findEditedFeatures`: the features whose
     `modules` have a file of `changedFiles` of the status; the box, the search, the panel and the
     header show «✎ edited»; the map does not change, S23b), `find-changed-branches.ts`
     (`findChangedBranches`: the green nodes of new or changed code and the branches that the page
     opens: each node of the branch of a `new` feature, and the nodes of the `changedModules` of a
-    `changed` feature, also in its shared code, S24).
+    `changed` feature, also in its shared code, S24; `findNewlyMarkedFeatures`: on a map with the
+    same tree, the features with a new mark open their full branches again).
 - `src/code-map-contract/` — shared: the shape of the map and the rules to read it. The server, the
   page and the AI agent read it. `code-map-schema.ts`: the `zod` schema: a nested tree, and next to it the
   list `features` (S15). A feature has `nodes` (the feature node, then its parts: the calls of the
   parent into the module that the feature node loads), `parent` (the nearest feature above, also
   through the parts), `modules`, and in a stored map `isStale` and `change` (`new` or `changed`:
-  the user did not review it) with `changedModules` (the changed files of a `changed` feature;
-  absent: each module counts). A node of the tree has no feature. A node of a function without
+  the user did not review it) with `changedModules` (the changed files of a `changed` feature, only
+  on it; absent: each module counts). A node of the tree has no feature. A node of a function without
   code (an interface member, an abstract method) has `isAbstract`: it is never a feature. `find-feature-branch.ts`
   (`indexNodes`, `findFeatureBranch`, `listFeatureModules`: the index of the nodes of a tree, made
   one time for all of the features; the branch of a feature and the modules that it touches). The

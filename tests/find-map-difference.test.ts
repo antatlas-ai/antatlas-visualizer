@@ -38,8 +38,12 @@ describe('findMapDifference', () => {
     expect(findMapDifference(MAP, changeFeature({ isStale: true }))).toBe('features');
   });
 
-  it('shows the map from the start when the commit, the tree or the nodes of a feature changed', () => {
-    expect(findMapDifference(MAP, { ...MAP, commit: 'b2' })).toBe('tree');
+  it('keeps the view after a commit that does not change the tree: for example, a commit of the docs', () => {
+    expect(findMapDifference(MAP, { ...MAP, commit: 'b2' })).toBe('features');
+    expect(findMapDifference(MAP, changeFeature({ change: 'changed', changedModules: ['login.ts'] }))).toBe('features');
+  });
+
+  it('shows the map from the start when the entry, the tree or the nodes of a feature changed', () => {
     expect(findMapDifference(MAP, { ...MAP, entry: 'main.ts' })).toBe('tree');
     expect(findMapDifference(MAP, { ...MAP, root: { ...MAP.root, children: [] } })).toBe('tree');
     expect(findMapDifference(MAP, changeFeature({ nodes: ['n1', 'n0'] }))).toBe('tree');

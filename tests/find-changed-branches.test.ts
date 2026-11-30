@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Feature } from '../src/code-map-contract/code-map-schema.ts';
 import { indexNodes } from '../src/code-map-contract/find-feature-branch.ts';
-import { findChangedBranches } from '../src/show-code-map/web-page/map-view/find-changed-branches.ts';
+import {
+  findChangedBranches,
+  findNewlyMarkedFeatures,
+} from '../src/show-code-map/web-page/map-view/find-changed-branches.ts';
 import { nestFeatureParts } from '../src/show-code-map/web-page/map-view/nest-feature-parts.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
@@ -86,5 +89,36 @@ describe('the green nodes and the open branches of the new and the changed featu
 
   it('gives nothing for a feature without a mark, also with an old list', () => {
     expect(findForMarks({ Store: { changedModules: ['src/log.ts'] } })).toEqual({ changed: [], opened: [] });
+  });
+});
+
+describe('the new marks of a map with the same tree (qa of S24)', () => {
+  const feature = (id: string, mark: Pick<Feature, 'change' | 'changedModules'> = {}) => ({ id, nodes: [id], ...mark });
+  const findIds = (earlier: ReturnType<typeof feature>[], features: ReturnType<typeof feature>[]) =>
+    findNewlyMarkedFeatures(earlier, features).map((item) => item.id);
+
+  it('gives a feature with a new mark, also when an earlier mark opened the same path', () => {
+    const earlier = [feature('n1', { change: 'changed', changedModules: ['src/log.ts'] }), feature('n5')];
+    const features = [
+      feature('n1', { change: 'changed', changedModules: ['src/log.ts'] }),
+      feature('n5', { change: 'new' }),
+    ];
+    expect(findIds(earlier, features)).toEqual(['n5']);
+  });
+
+  it('gives a feature with other changed files, and not a feature with the same mark', () => {
+    const earlier = [
+      feature('n1', { change: 'changed', changedModules: ['src/log.ts'] }),
+      feature('n5', { change: 'new' }),
+    ];
+    const features = [
+      feature('n1', { change: 'changed', changedModules: ['src/log.ts', 'src/store.ts'] }),
+      feature('n5', { change: 'new' }),
+    ];
+    expect(findIds(earlier, features)).toEqual(['n1']);
+  });
+
+  it('gives no feature after a review: a removed mark opens nothing', () => {
+    expect(findIds([feature('n1', { change: 'new' })], [feature('n1')])).toEqual([]);
   });
 });

@@ -50,3 +50,24 @@ export function findChangedBranches(
   }
   return { changedNodes, openedNodes };
 }
+
+type MarkedFeature = Pick<Feature, 'id' | 'nodes' | 'change' | 'changedModules'>;
+
+/**
+ * The features with a mark that the earlier list of the same tree did not have: a new mark, another
+ * mark, or other changed files. The page opens their full branches again.
+ */
+export function findNewlyMarkedFeatures<Item extends MarkedFeature>(
+  earlierFeatures: readonly MarkedFeature[],
+  features: readonly Item[],
+): Item[] {
+  const earlierFeatureById = new Map(earlierFeatures.map((feature) => [feature.id, feature]));
+  return features.filter((feature) => {
+    if (!feature.change) return false;
+    const earlierFeature = earlierFeatureById.get(feature.id);
+    return (
+      earlierFeature?.change !== feature.change ||
+      JSON.stringify(earlierFeature.changedModules) !== JSON.stringify(feature.changedModules)
+    );
+  });
+}

@@ -75,18 +75,23 @@ export interface TreeNode {
 // page makes their nodes green. An empty list: no file of the feature now changed (for example, a
 // change removed a module from it). Absent on a `changed` feature: each module counts. A `new`
 // feature has no list: its full branch is new.
-export const FeatureSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  source: FeatureSourceSchema,
-  description: z.string().min(1).optional(),
-  nodes: z.array(z.string().min(1)).min(1),
-  parent: z.string().min(1).optional(),
-  modules: z.array(z.string().min(1)).min(1),
-  isStale: z.boolean().optional(),
-  change: FeatureChangeSchema.optional(),
-  changedModules: z.array(z.string().min(1)).optional(),
-});
+export const FeatureSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    source: FeatureSourceSchema,
+    description: z.string().min(1).optional(),
+    nodes: z.array(z.string().min(1)).min(1),
+    parent: z.string().min(1).optional(),
+    modules: z.array(z.string().min(1)).min(1),
+    isStale: z.boolean().optional(),
+    change: FeatureChangeSchema.optional(),
+    changedModules: z.array(z.string().min(1)).optional(),
+  })
+  .refine((feature) => feature.changedModules === undefined || feature.change === 'changed', {
+    message: 'Only a changed feature has changedModules.',
+    path: ['changedModules'],
+  });
 
 export type Feature = z.infer<typeof FeatureSchema>;
 

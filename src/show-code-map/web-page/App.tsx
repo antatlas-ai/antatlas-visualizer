@@ -14,7 +14,7 @@ import { decideMapUpdate } from './map-view/decide-map-update.ts';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch } from './map-view/FeatureSearch.tsx';
 import { fetchMap } from './map-view/fetch-map.ts';
-import { findChangedBranches } from './map-view/find-changed-branches.ts';
+import { findChangedBranches, findNewlyMarkedFeatures } from './map-view/find-changed-branches.ts';
 import { type FeatureEdits, findEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
 import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout-tree.ts';
@@ -118,9 +118,9 @@ export function App() {
   }, []);
 
   // A map from the server: after an update, or after a change of the stored map. The page draws it
-  // again only when it is different. When only the texts and the marks of the features changed (a
-  // review on another page, the names of the namer), the view, the selected feature and the
-  // collapsed nodes stay.
+  // again only when it is different. When only the commit, the texts and the marks of the features
+  // changed (a review on another page, the names of the namer, a commit that does not change the
+  // tree), the view, the selected feature and the collapsed nodes stay.
   const showChangedMap = useCallback(
     async (map: CodeMap) => {
       const difference = shownMap.current ? findMapDifference(shownMap.current, map) : 'tree';
@@ -133,14 +133,18 @@ export function App() {
       // The same tree and the same nodes of the features: the boxes of the page do not change.
       const root = nestFeatureParts(map.root, map.features);
       const features = listFeatures(root, map.features);
-      // The branches of the new marks open. The user collapsed the other branches: they stay.
-      const openedBefore = previousMap ? findOpenedNodes(previousMap, root) : new Set<string>();
-      const newlyOpened = [...findOpenedNodes(map, root)].filter((id) => !openedBefore.has(id));
-      if (newlyOpened.length > 0) {
-        setCollapse((previous) => ({ collapsed: removeIds(previous.collapsed, newlyOpened) }));
+      // The full branch of each new mark opens, also a path that the user collapsed after an earlier
+      // mark. The user collapsed the other branches: they stay.
+      const newlyMarkedFeatures = findNewlyMarkedFeatures(previousMap?.features ?? [], map.features);
+      if (newlyMarkedFeatures.length > 0) {
+        const { openedNodes } = findChangedBranches(indexNodes(map.root), indexNodes(root), newlyMarkedFeatures);
+        setCollapse((previous) => ({ collapsed: removeIds(previous.collapsed, openedNodes) }));
       }
+      // «Viewed» sends the commit of the map: a commit that does not change the tree changes it too.
       setState((previous) =>
-        previous.kind === 'ready' ? { ...previous, title: formatMapTitle(map), features } : previous,
+        previous.kind === 'ready'
+          ? { ...previous, title: formatMapTitle(map), commit: map.commit, features }
+          : previous,
       );
       setSelected((previous) => previous && features.find((feature) => feature.id === previous.id));
     },

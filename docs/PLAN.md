@@ -1358,6 +1358,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   «● changed» is green too (S21 had blue); the text tells it from «● new».
 - **S24** — the page opens the branches of the marked features when it shows a map. The user can
   still collapse them.
+- **qa (S24)** — a map at another commit with the same tree keeps the view, the selected feature
+  and the collapsed nodes: for example, after a commit of the docs. This changes the rule of S23a,
+  which showed such a map from the start. The page finds the new marks by feature and opens their
+  full branches, also a path that the user collapsed. The owner chose it («fix all»).
 
 ## Later
 
