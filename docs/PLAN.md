@@ -1121,6 +1121,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   must update without an open page.
 - **S22** — `createRoutes` keeps the running update in memory: this works for one server process.
   Revisit if two processes can write the same `.antatlas/map.json`.
+- **S22 qa** — `POST /api/map/build` means «update the map when it is old»: when no update runs
+  and the map is current, it gives the stored map without a build. After a refusal (409), the page
+  checks the status one more time: the page has no button to start the update again.
 
 ## Later
 

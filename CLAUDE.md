@@ -88,7 +88,8 @@ feature imports only the `index.ts` of a feature.
     visible tree when the user collapses branches), `MapView.tsx`, `FeatureSearch.tsx` (the search field with the dropdown list),
     `FeaturePanel.tsx` (the name, the description and the modules of the selected feature),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
-    when it opens and when the user returns to it; it waits when a blocker stops the update),
+    when it opens and when the user returns to it; it waits when a blocker stops the update, and
+    it shows a newer map that another page or `build` stored),
     `MapUpdateBar.tsx` (the progress of the update, its result, or why it waits; no button),
     `request-map-update.ts` (`GET /api/map/status`, `POST /api/map/build`; the server runs one
     update at a time, and a page that opens during it gets its result),

@@ -19,6 +19,11 @@ const CURRENT_STATUS: MapUpdateStatus = {
   reasons: [],
   blockers: [],
 };
+const OLD_STATUS: MapUpdateStatus = {
+  ...CURRENT_STATUS,
+  branchCommit: 'b2',
+  reasons: ['The map is at a1, and "main" is at b2 (1 new commit).'],
+};
 
 /** The routes with a fake engine: each dependency that a test does not give returns a fixed value. */
 function createTestRoutes(dependencies: Partial<RouteDependencies> = {}) {
@@ -72,10 +77,21 @@ describe('POST /api/map/build', () => {
     method: 'POST',
     headers: { ...LOCAL.headers, ...headers },
   });
+  /** The routes of a repo with an old stored map: a POST starts an update. */
+  const createUpdateRoutes = (dependencies: Partial<RouteDependencies> = {}) =>
+    createTestRoutes({ loadMapStatus: () => OLD_STATUS, ...dependencies });
+
+  it('gives the stored map without a build when the map is current: the update of the page ended', async () => {
+    const updateMap = vi.fn();
+    const response = await createTestRoutes({ updateMap }).request('/api/map/build', post());
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ map: MAP });
+    expect(updateMap).not.toHaveBeenCalled();
+  });
 
   it('stores the map and gives it', async () => {
     const updateMap = vi.fn(async () => ({ isUpdated: true as const, map: { ...MAP, branch: 'main', commit: 'b2' } }));
-    const response = await createTestRoutes({ updateMap }).request('/api/map/build', post());
+    const response = await createUpdateRoutes({ updateMap }).request('/api/map/build', post());
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body).toEqual({ map: expect.objectContaining({ branch: 'main', commit: 'b2' }) });
@@ -90,7 +106,7 @@ describe('POST /api/map/build', () => {
           finishUpdate = () => resolve({ isUpdated: true, map: { ...MAP, branch: 'main', commit: 'b2' } });
         }),
     );
-    const app = createTestRoutes({ updateMap });
+    const app = createUpdateRoutes({ updateMap });
     const firstResponse = app.request('/api/map/build', post());
     const secondResponse = app.request('/api/map/build', post());
     await vi.waitFor(() => expect(updateMap).toHaveBeenCalledOnce());
@@ -106,14 +122,14 @@ describe('POST /api/map/build', () => {
       new Promise<{ isUpdated: true; map: CodeMap }>((resolve) => {
         finishUpdate = () => resolve({ isUpdated: true, map: { ...MAP, branch: 'main', commit: 'b2' } });
       });
-    const app = createTestRoutes({ updateMap });
+    const app = createUpdateRoutes({ updateMap });
     const readStatus = async () => (await app.request('/api/map/status', LOCAL)).json();
-    expect(await readStatus()).toEqual(CURRENT_STATUS);
+    expect(await readStatus()).toEqual(OLD_STATUS);
     const response = app.request('/api/map/build', post());
-    await vi.waitFor(async () => expect(await readStatus()).toEqual({ ...CURRENT_STATUS, isUpdating: true }));
+    await vi.waitFor(async () => expect(await readStatus()).toEqual({ ...OLD_STATUS, isUpdating: true }));
     finishUpdate();
     await response;
-    expect(await readStatus()).toEqual(CURRENT_STATUS);
+    expect(await readStatus()).toEqual(OLD_STATUS);
   });
 
   it('starts a new update after the end of the last update, also after a failure', async () => {
@@ -121,7 +137,7 @@ describe('POST /api/map/build', () => {
       .fn<RouteDependencies['updateMap']>()
       .mockRejectedValueOnce(new Error('git is gone'))
       .mockResolvedValue({ isUpdated: true, map: { ...MAP, branch: 'main', commit: 'b2' } });
-    const app = createTestRoutes({ updateMap });
+    const app = createUpdateRoutes({ updateMap });
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect((await app.request('/api/map/build', post())).status).toBe(500);
     expect((await app.request('/api/map/build', post())).status).toBe(200);
@@ -131,7 +147,7 @@ describe('POST /api/map/build', () => {
   it('gives the problem of the namer with the stored map', async () => {
     const namingProblem = 'Some features got no name or description. Run `antatlas-viz name`.';
     const map = { ...MAP, branch: 'main', commit: 'b2' };
-    const app = createTestRoutes({ updateMap: async () => ({ isUpdated: true, map, namingProblem }) });
+    const app = createUpdateRoutes({ updateMap: async () => ({ isUpdated: true, map, namingProblem }) });
     const response = await app.request('/api/map/build', post());
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ map, namingProblem });
@@ -143,7 +159,7 @@ describe('POST /api/map/build', () => {
       reasons: ['1 code file with uncommitted changes: a.ts.'],
       blockers: ['Commit the changes in the code files first.'],
     };
-    const app = createTestRoutes({ updateMap: async () => ({ isUpdated: false, status }) });
+    const app = createUpdateRoutes({ updateMap: async () => ({ isUpdated: false, status }) });
     const response = await app.request('/api/map/build', post());
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: 'The map cannot be stored now.', status });
@@ -151,7 +167,7 @@ describe('POST /api/map/build', () => {
 
   it('refuses a request from a page of another site: the host guard does not stop a form of that page', async () => {
     const updateMap = vi.fn();
-    const response = await createTestRoutes({ updateMap }).request(
+    const response = await createUpdateRoutes({ updateMap }).request(
       '/api/map/build',
       post({ origin: 'https://evil.example' }),
     );
@@ -165,13 +181,13 @@ describe('POST /api/map/build', () => {
     // `npm run dev`: the proxy of Vite keeps the Host of the page.
     ['localhost:5173', 'http://localhost:5173'],
   ])('accepts the page of its own Host %s', async (host, origin) => {
-    const response = await createTestRoutes().request('/api/map/build', post({ host, origin }));
+    const response = await createUpdateRoutes().request('/api/map/build', post({ host, origin }));
     expect(response.status).toBe(200);
   });
 
   it('refuses a page of another local service: the Origin is not the page of this server', async () => {
     const updateMap = vi.fn();
-    const response = await createTestRoutes({ updateMap }).request(
+    const response = await createUpdateRoutes({ updateMap }).request(
       '/api/map/build',
       post({ origin: 'http://localhost:3000' }),
     );
@@ -180,13 +196,13 @@ describe('POST /api/map/build', () => {
   });
 
   it('refuses the origin "null" of a sandboxed page or a local file', async () => {
-    const response = await createTestRoutes().request('/api/map/build', post({ origin: 'null' }));
+    const response = await createUpdateRoutes().request('/api/map/build', post({ origin: 'null' }));
     expect(response.status).toBe(403);
   });
 
   it('refuses GET: only a POST of the page starts an update', async () => {
     const updateMap = vi.fn();
-    const response = await createTestRoutes({ updateMap }).request('/api/map/build', LOCAL);
+    const response = await createUpdateRoutes({ updateMap }).request('/api/map/build', LOCAL);
     expect(response.status).toBe(404);
     expect(updateMap).not.toHaveBeenCalled();
   });

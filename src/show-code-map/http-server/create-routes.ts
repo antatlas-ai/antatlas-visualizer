@@ -55,6 +55,12 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
   // `.antatlas/map.json` into the repo. The namer can take a minute: the answer comes after it.
   app.post('/api/map/build', originGuard, (context) =>
     respond(context, 'cannot update the map', async () => {
+      // A page can ask after the end of the update that its status told: a current map needs no
+      // new build.
+      if (!mapUpdate.isRunning()) {
+        const status = await dependencies.loadMapStatus();
+        if (status.reasons.length === 0) return { map: await dependencies.loadMap() };
+      }
       const result = await mapUpdate.run();
       if (result.isUpdated) return { map: result.map, namingProblem: result.namingProblem };
       return context.json({ error: 'The map cannot be stored now.', status: result.status }, 409);

@@ -60,10 +60,15 @@ export function App() {
   const fitRequestCount = useRef(0);
 
   const [updateProgress, setUpdateProgress] = useState<MapUpdateProgress>({ kind: 'idle' });
-  // A check of the status or an update runs: a second one does not start.
+  // A check of the status or an update runs: a second one does not start at the same time.
   const isCheckingUpdate = useRef(false);
-  // Counts the maps that the updates showed: the first load does not replace a newer map.
-  const updatedMapCount = useRef(0);
+  // The user returned to the page during a check: one more check runs after it.
+  const hasSkippedCheck = useRef(false);
+  // Counts the calls of `showMap`: only the last call shows its map, and the first load does not
+  // replace a newer map.
+  const showMapCount = useRef(0);
+  // The commit and the entry file of the map on the page. Absent until the page shows a map.
+  const shownMap = useRef<{ commit: string | undefined; entry: string } | undefined>(undefined);
   const [isReviewing, setIsReviewing] = useState(false);
   const [reviewError, setReviewError] = useState<string | undefined>();
 
@@ -71,9 +76,12 @@ export function App() {
   // sees the parts of the app first. A new map clears the selected feature: the ids of the nodes
   // change from one build to the next.
   const showMap = useCallback(async (map: CodeMap) => {
+    const call = ++showMapCount.current;
     // One box for each feature: the parts of a feature are below its box.
     const root = nestFeatureParts(map.root, map.features);
     const fullLayout = await layoutTree(root, map.features);
+    // A newer map came during the layout: the older map does not replace it.
+    if (call !== showMapCount.current) return;
     const viewSize = {
       width: mapArea.current?.clientWidth ?? 1200,
       height: mapArea.current?.clientHeight ?? 800,
@@ -82,6 +90,7 @@ export function App() {
     setSelected(undefined);
     setReviewError(undefined);
     setCollapse({ collapsed: isTooLarge ? findCollapsibleFeatures(root, map.features) : new Set() });
+    shownMap.current = { commit: map.commit, entry: map.entry };
     setState({
       kind: 'ready',
       title: formatMapTitle(map),
@@ -96,25 +105,34 @@ export function App() {
   // The page updates an old map itself, at once: the server builds and stores the map and names
   // the new features, then the page shows the new map. A blocker (uncommitted changes, HEAD on
   // another commit) is not an error: the bar tells it quietly, and the next check tries again.
-  const updateOldMap = useCallback(async () => {
-    if (isCheckingUpdate.current) return;
-    isCheckingUpdate.current = true;
+  // Gives true when the server refused the update: a blocker came after the check of the status.
+  const checkAndUpdateMap = useCallback(async (): Promise<boolean> => {
     try {
       const status = await fetchMapStatus().catch((error: unknown) => {
         throw new Error(`Cannot read the status of the map: ${formatError(error)}`);
       });
       const decision = decideMapUpdate(status);
+      // Another page or `antatlas-viz build` stored a newer map: the page shows it.
+      if (decision !== 'start' && shownMap.current && status.mapCommit !== shownMap.current.commit) {
+        await showMap(await fetchMap());
+      }
       if (decision === 'none') {
         // A problem of the namer stays until the next update: the user must see it.
-        return setUpdateProgress((previous) => (previous.kind === 'updated' ? previous : { kind: 'idle' }));
+        setUpdateProgress((previous) => (previous.kind === 'updated' ? previous : { kind: 'idle' }));
+        return false;
       }
-      if (decision === 'wait') return setUpdateProgress({ kind: 'waiting', blockers: status.blockers });
+      if (decision === 'wait') {
+        setUpdateProgress({ kind: 'waiting', blockers: status.blockers });
+        return false;
+      }
       setUpdateProgress({ kind: 'updating', branch: status.branch, commit: status.branchCommit });
       const result = await requestMapUpdate().catch((error: unknown) => {
         throw new Error(`Cannot update the map: ${formatError(error)}`);
       });
-      if ('status' in result) return setUpdateProgress({ kind: 'waiting', blockers: result.status.blockers });
-      updatedMapCount.current += 1;
+      if ('status' in result) {
+        setUpdateProgress({ kind: 'waiting', blockers: result.status.blockers });
+        return true;
+      }
       await showMap(result.map);
       setUpdateProgress({
         kind: 'updated',
@@ -124,16 +142,43 @@ export function App() {
       });
     } catch (error) {
       setUpdateProgress({ kind: 'failed', message: formatError(error) });
+    }
+    return false;
+  }, [showMap]);
+
+  // One check at a time. A return to the page during a check (the namer can take a minute) is not
+  // lost: a new commit can come with it, so one more check runs after the current one. When the
+  // server refused the update (for example, a commit came during the build), one more check tells
+  // whether the blocker stays: the page has no button to start the update again.
+  const updateOldMap = useCallback(async () => {
+    if (isCheckingUpdate.current) {
+      hasSkippedCheck.current = true;
+      return;
+    }
+    isCheckingUpdate.current = true;
+    let hasCheckedAfterRefusal = false;
+    try {
+      do {
+        hasSkippedCheck.current = false;
+        const isRefused = await checkAndUpdateMap();
+        if (isRefused && !hasCheckedAfterRefusal) {
+          hasCheckedAfterRefusal = true;
+          hasSkippedCheck.current = true;
+        }
+      } while (hasSkippedCheck.current);
     } finally {
       isCheckingUpdate.current = false;
     }
-  }, [showMap]);
+  }, [checkAndUpdateMap]);
 
   useEffect(() => {
-    const loadedMapCount = updatedMapCount.current;
+    const loadedMapCount = showMapCount.current;
     fetchMap()
-      .then((map) => (updatedMapCount.current === loadedMapCount ? showMap(map) : undefined))
-      .catch((error: unknown) => setState({ kind: 'error', message: String(error) }));
+      // An update showed a newer map during the first load: the first map does not replace it.
+      .then((map) => (showMapCount.current === loadedMapCount ? showMap(map) : undefined))
+      .catch((error: unknown) =>
+        setState((previous) => (previous.kind === 'ready' ? previous : { kind: 'error', message: String(error) })),
+      );
     void updateOldMap();
     // The user commits in the terminal and returns to the page: the page checks the map again. The
     // server does no periodic work (S19).
@@ -211,8 +256,13 @@ export function App() {
     if (state.kind !== 'ready' || state.commit === undefined) return;
     setIsReviewing(true);
     setReviewError(undefined);
-    requestFeatureReview({ commit: state.commit, entry: state.entry, featureId: feature.id })
+    const reviewedMap = { commit: state.commit, entry: state.entry };
+    requestFeatureReview({ ...reviewedMap, featureId: feature.id })
       .then(() => {
+        // An update showed another map during the review: the ids of its nodes can be for other code.
+        const isSameMap =
+          shownMap.current?.commit === reviewedMap.commit && shownMap.current?.entry === reviewedMap.entry;
+        if (!isSameMap) return;
         setState((previous) =>
           previous.kind === 'ready'
             ? { ...previous, features: previous.features.map((item) => removeChangeMark(item, feature.id)) }
