@@ -553,3 +553,49 @@ describe('the check of a description', () => {
     expect(findLongSentences('  ')).toEqual([]);
   });
 });
+
+describe('the namer and an old description (S19b)', () => {
+  /** The sample map, with the mark of an old description on `Send a message`. */
+  function sampleMapWithOldSend() {
+    const { map, nodes } = sampleMap();
+    const features = map.features.map((feature) =>
+      feature.id === nodes.send?.id ? { ...feature, isStale: true } : feature,
+    );
+    return { map: { ...map, features }, nodes };
+  }
+
+  it('asks only a new description for a feature whose description is older than its code', async () => {
+    const { map, nodes } = sampleMapWithOldSend();
+    const languageModel = new FakeLanguageModel();
+    await nameFeatures(map, { languageModel, readFile: readCode });
+    const chatRequest = languageModel.requests.find((request) => request.prompt.includes(nodes.send?.id ?? ''));
+    expect(listRequestedFields(chatRequest)).toEqual({
+      [nodes.chat?.id ?? '']: ['description'],
+      [nodes.send?.id ?? '']: ['description'],
+    });
+    expect(chatRequest?.prompt).toContain(
+      `Give a new description to each of these ids, from the code of now, and keep their names: their code changed after the old description: ${nodes.send?.id}.`,
+    );
+    expect(chatRequest?.prompt).not.toContain('Sends a message.');
+  });
+
+  it('writes the new description over the old one, and the name stays', () => {
+    const { map, nodes } = sampleMapWithOldSend();
+    const send = findFeatureOf(map, nodes.send);
+    const texts: FeatureText[] = [
+      { feature: send, node: nodes.send as TreeNode, description: 'Sends a message to a chat.' },
+    ];
+    expect(addTextsToNamedFeatures(map.root, FILE_ENTRIES, texts)).toEqual([
+      FILE_ENTRIES[0],
+      { ...FILE_ENTRIES[1], description: 'Sends a message to a chat.' },
+      FILE_ENTRIES[2],
+    ]);
+  });
+
+  it('keeps a description that is not old: the text of a person stays', () => {
+    const { map, nodes } = sampleMap();
+    const send = findFeatureOf(map, nodes.send);
+    const texts: FeatureText[] = [{ feature: send, node: nodes.send as TreeNode, description: 'Another text.' }];
+    expect(addTextsToNamedFeatures(map.root, FILE_ENTRIES, texts)).toEqual(FILE_ENTRIES);
+  });
+});

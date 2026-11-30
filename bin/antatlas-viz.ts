@@ -11,14 +11,16 @@ import { checkMapUpdate, hasStoredMap, runMapUpdate, updateMap } from '../src/up
 const USAGE = [
   'Usage: antatlas-viz [--repo <path>] [--entry <file>] [--branch <name>] [--port <number>]',
   '       antatlas-viz build [--repo <path>] [--entry <file>] [--branch <name>]',
-  '       antatlas-viz name [--repo <path>] [--entry <file>]',
+  '       antatlas-viz name [--repo <path>] [--entry <file>] [--branch <name>]',
   '',
   '  build  build the map and store it in .antatlas/map.json of the repo, at the last commit of the',
-  '         target branch (--branch, default main); HEAD must be at that commit, and the code must',
-  '         have no uncommitted changes',
-  '  name   give new names to the guessed features and a description to each feature without one,',
-  '         with Claude Code (`claude -p`); write them into .antatlas/features.json of the repo;',
-  '         a name that is in the file stays',
+  '         target branch (--branch, default main); HEAD must be at that commit, and the files of',
+  '         the project must have no uncommitted changes; a feature whose code changed after its',
+  '         description gets a mark: the description is old',
+  '  name   give new names to the guessed features, and a description to each feature without one',
+  '         or with an old one, with Claude Code (`claude -p`); write them into',
+  '         .antatlas/features.json of the repo, then store the map again; a name that is in the',
+  '         file stays',
 ].join('\n');
 
 function exitWithUsage(message: string): never {
@@ -68,7 +70,11 @@ function findTargetOfCommand(): Target {
 
 if (command === 'name') {
   try {
-    process.exit(await runNamer(findTargetOfCommand(), { info: console.log, error: console.error }));
+    const output = { info: console.log, error: console.error };
+    const namerExitCode = await runNamer(findTargetOfCommand(), output);
+    // The new descriptions go into the stored map too, and their marks of old descriptions go away.
+    const updateExitCode = await runMapUpdate(findTargetOfCommand(), values.branch, output);
+    process.exit(Math.max(namerExitCode, updateExitCode));
   } catch (error) {
     console.error(`antatlas-viz: ${(error as Error).message}`);
     process.exit(1);

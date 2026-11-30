@@ -192,8 +192,10 @@ export function App() {
   );
 }
 
-/** The repo, the entry file, and the branch and the commit of a stored map. */
+/** The repo, the entry file, the branch and the commit of a stored map, and the number of the old descriptions. */
 function formatMapTitle(map: CodeMap): string {
   const source = map.commit ? `${map.branch} ${map.commit.slice(0, 7)}` : 'not stored';
-  return `${map.repo} · ${map.entry} · ${source}`;
+  const staleCount = map.features.filter((feature) => feature.isStale).length;
+  const staleNote = staleCount > 0 ? ` · ⚠ ${staleCount} old ${staleCount === 1 ? 'description' : 'descriptions'}` : '';
+  return `${map.repo} · ${map.entry} · ${source}${staleNote}`;
 }

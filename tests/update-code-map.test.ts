@@ -275,3 +275,53 @@ describe('antatlas-viz build', () => {
     ]);
   });
 });
+
+describe('the marks of the old descriptions in the stored map (S19b)', () => {
+  /** Writes the feature file: `Count down` (src/math.ts) and `Report` (src/log.ts) do not share a module. */
+  function writeFeatureFile(repo: string, descriptions: { countdown: string; report: string }): void {
+    mkdirSync(join(repo, '.antatlas'), { recursive: true });
+    const features = [
+      { name: 'Count down', description: descriptions.countdown, file: 'src/math.ts', function: 'countdown' },
+      { name: 'Report', description: descriptions.report, file: 'src/log.ts', function: 'report' },
+    ];
+    writeFileSync(join(repo, '.antatlas/features.json'), JSON.stringify({ features }));
+  }
+
+  async function storeMapAndReadMarks(repo: string): Promise<string[]> {
+    const result = await updateMap(findTarget(repo), 'main');
+    expect(result.isUpdated).toBe(true);
+    return (readMapFile(repo)?.features ?? []).filter((feature) => feature.isStale).map((feature) => feature.name);
+  }
+
+  it('marks the feature whose module changed in a new commit, and keeps the mark until a new description', async () => {
+    const repo = makeGitRepo();
+    writeFeatureFile(repo, { countdown: 'Counts down.', report: 'Writes a report.' });
+    // The first map: the tool does not know when the descriptions were written.
+    expect(await storeMapAndReadMarks(repo)).toEqual(['Count down', 'Report']);
+    // The namer writes new descriptions for the code of now.
+    writeFeatureFile(repo, { countdown: 'Counts down to zero.', report: 'Writes a line of a report.' });
+    expect(await storeMapAndReadMarks(repo)).toEqual([]);
+
+    writeFileSync(
+      join(repo, 'src/math.ts'),
+      'export function countdown(n: number): number {\n  return n <= 1 ? 1 : countdown(n - 1);\n}\n\nexport const double = (n: number): number => n * 2;\n',
+    );
+    git(repo, 'commit', '--quiet', '-am', 'change countdown');
+    expect(await storeMapAndReadMarks(repo)).toEqual(['Count down']);
+    // A build without a new commit keeps the mark: the description is still old.
+    expect(await storeMapAndReadMarks(repo)).toEqual(['Count down']);
+
+    writeFeatureFile(repo, { countdown: 'Counts down to one.', report: 'Writes a line of a report.' });
+    expect(await storeMapAndReadMarks(repo)).toEqual([]);
+  });
+
+  it('tells the number of the old descriptions after the build', async () => {
+    const repo = makeGitRepo();
+    writeFeatureFile(repo, { countdown: 'Counts down.', report: 'Writes a report.' });
+    const lines: string[] = [];
+    const output = { info: (text: string) => lines.push(text), error: (text: string) => lines.push(text) };
+    expect(await runMapUpdate(findTarget(repo), 'main', output)).toBe(0);
+    expect(lines[0]).toMatch(/\(\d+ features, 2 old descriptions\) → /);
+    expect(lines[1]).toBe('antatlas-viz: run `antatlas-viz name` to give new descriptions.');
+  });
+});

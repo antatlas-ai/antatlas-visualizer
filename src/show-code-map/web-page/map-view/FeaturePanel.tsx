@@ -7,12 +7,19 @@ interface Props {
 
 // The panel of the selected feature, in the corner of the map: its name, what it does, the number of
 // the modules that it touches, and the node at its top. A feature without a description tells the
-// command that writes one. A click on the number shows the list of the modules.
+// command that writes one, and an old description tells it too. A click on the number shows the
+// list of the modules.
 export function FeaturePanel({ feature }: Props) {
   const { modules } = feature;
   return (
     <section className="feature-panel" aria-label="The selected feature" aria-live="polite">
       <h2 className="feature-panel__name">{formatFeaturePath(feature)}</h2>
+      {feature.isStale && (
+        <p className="feature-panel__stale">
+          ⚠ The description is older than the code: a module of this feature changed after it. Run{' '}
+          <code>antatlas-viz name</code> to write a new one.
+        </p>
+      )}
       {feature.description ? (
         <p className="feature-panel__description">{feature.description}</p>
       ) : (

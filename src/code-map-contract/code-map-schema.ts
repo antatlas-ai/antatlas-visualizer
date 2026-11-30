@@ -62,6 +62,8 @@ export interface TreeNode {
 // `parent` — the id of the nearest feature above it, also through the parts of that feature.
 // `modules` — the files that the feature touches: its nodes, the nodes below them and the shared
 // code that it runs (the target of a `repeat` node below the feature).
+// `isStale` — the description is older than the code: a file of `modules` changed in a commit after
+// the description. Only a stored map has it (S19b).
 export const FeatureSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -70,6 +72,7 @@ export const FeatureSchema = z.object({
   nodes: z.array(z.string().min(1)).min(1),
   parent: z.string().min(1).optional(),
   modules: z.array(z.string().min(1)).min(1),
+  isStale: z.boolean().optional(),
 });
 
 export type Feature = z.infer<typeof FeatureSchema>;
@@ -121,6 +124,9 @@ export const CodeMapSchema = z
       featureIds.add(feature.id);
       if (feature.nodes[0] !== feature.id) report(`feature ${feature.id}: the first node is not the feature node`);
       if (new Set(feature.nodes).size !== feature.nodes.length) report(`feature ${feature.id}: a node comes two times`);
+      if (feature.isStale && feature.description === undefined) {
+        report(`feature ${feature.id}: "isStale" without a description`);
+      }
       for (const nodeId of feature.nodes) {
         if (!ids.has(nodeId)) report(`feature ${feature.id}: unknown node id ${nodeId}`);
         else if (nodeId !== feature.id && parentIdOf.get(nodeId) !== parentIdOf.get(feature.id)) {

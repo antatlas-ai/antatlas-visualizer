@@ -219,6 +219,10 @@ body {
   line-height: 1.45;
 }
 
+.feature-panel__stale {
+  color: var(--lit);
+}
+
 .feature-panel__description--none,
 .feature-panel__node {
   color: var(--muted);
@@ -260,6 +264,11 @@ body {
 /* The top node of a feature. */
 .react-flow__node.tree-node--feature {
   border-left: 4px solid var(--lit);
+}
+
+/* A feature whose description is older than its code. */
+.react-flow__node.tree-node--stale {
+  border-left-style: dashed;
 }
 
 /* A selected feature: the path from the entry point and the nodes below the feature. */

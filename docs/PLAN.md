@@ -85,7 +85,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S17 | One box for each feature on the page | — | done |
 | S18 | No false features on the calls through an interface | — | done |
 | S19a | Live check: the map is stored at a commit of the target branch, and the page updates it | Claude proposes | done |
-| S19b | Live check: the descriptions of the changed features are marked as old | Claude proposes | todo |
+| S19b | Live check: the descriptions of the changed features are marked as old | Claude proposes | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -730,6 +730,24 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `update-code-map` has only its own files and the shared `analysed-repo`. 37 new tests.
   - A Codex review of the first proposal gave 10 findings. The snapshot of the commit and the hash
     of the code are not in the design now: the stored map replaces them.
+- S19b — Details: the owner said «go» for the card of Claude. A mark goes from the old map to the
+  new map by the anchor of the feature (the file and the name of the feature node): the ids of the
+  nodes change. A new description in the feature file removes the mark.
+- S19b — Done when:
+  - After a commit that changes a file of a feature, OK gives this feature a mark on the page and
+    `isStale: true` in `.antatlas/map.json`.
+  - `antatlas-viz name` gives a new description to the marked feature, and the mark is gone.
+- S19b — Result: `src/code-map-contract/mark-stale-features.ts` (`markStaleFeatures`), the field
+  `isStale` of a feature, `readChangedFilesBetween` in `read-git-state.ts`, the namer gives a new
+  description to a marked feature, and `name` stores the map again. The page shows `⚠` and a dashed
+  border on the box, a line in the panel of the feature and the number of the old descriptions in
+  the header. A real run on a git copy of `sample-app` with the entries «Count down»
+  (`src/math.ts`) and «Report» (`src/log.ts`): a commit changed `countdown`; after OK, the box showed
+  «◆ Count down ⚠», the header showed «⚠ 1 old description», and `map.json` had `isStale: true` on
+  «Count down» only. `antatlas-viz name` sent 1 request (5 s) and gave a new description («counts
+  down from a start number to one»); the name stayed, «Report» did not change, and the mark was
+  gone. A test found a bug: an old description replaced the new one in the entry (`...rest`).
+  13 new tests.
 
 ## Decisions
 
@@ -939,6 +957,16 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   local service (another port) has a local Origin too.
 - **QA after S19a** — without the entry file in the working tree, the server starts when the repo
   has a stored map. It selects the target again for each request: the user can switch the branch.
+- **S19b** — the mark of an old description goes from the earlier map to the new map by the file
+  and the name of the feature node — the ids of the nodes change from one build to the next. A
+  description that is not the one of the earlier map is current: someone wrote it for the code of
+  now. A feature is old when a file of its `modules` changed: also the shared code that it runs.
+- **S19b** — the namer takes the marks from `.antatlas/map.json`, not from its own `git diff` — the
+  marks of the stored map are the ones that the page shows. Run `build` (or OK) before `name` after
+  a new commit.
+- **S19b** — `name` runs the update of the map after the namer, in `bin/antatlas-viz.ts` — the
+  namer does not import `update-code-map`: else the load of that feature is below the namer on the
+  map, and the feature has no box (S19a).
 
 ## Later
 

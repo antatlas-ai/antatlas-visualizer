@@ -31,9 +31,12 @@ export async function runMapUpdate(target: Target, branch: string, output: Comma
   const result = await updateMap(target, branch);
   if (result.isUpdated) {
     const { map } = result;
+    const staleCount = map.features.filter((feature) => feature.isStale).length;
+    const staleNote = staleCount > 0 ? `, ${staleCount} old ${staleCount === 1 ? 'description' : 'descriptions'}` : '';
     output.info(
-      `antatlas-viz: the map of ${map.repo} at ${branch} ${shortenCommit(map.commit)} (${map.features.length} features) → ${join(target.repoPath, MAP_FILE_PATH)}`,
+      `antatlas-viz: the map of ${map.repo} at ${branch} ${shortenCommit(map.commit)} (${map.features.length} features${staleNote}) → ${join(target.repoPath, MAP_FILE_PATH)}`,
     );
+    if (staleCount > 0) output.info('antatlas-viz: run `antatlas-viz name` to give new descriptions.');
     return 0;
   }
   const { reasons, blockers } = result.status;

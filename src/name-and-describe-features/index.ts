@@ -1,8 +1,11 @@
 import { join } from 'node:path';
 import { readFeatureFile, updateFeatureFile } from '../analysed-repo/feature-file.ts';
 import { FEATURE_FILE_PATH } from '../analysed-repo/feature-file-schema.ts';
+import { readMapFile } from '../analysed-repo/map-file.ts';
 import { readRepoFile } from '../analysed-repo/repo-files.ts';
 import { buildMap, type Target } from '../build-code-map/index.ts';
+import type { CodeMap } from '../code-map-contract/code-map-schema.ts';
+import { markStaleFeatures } from '../code-map-contract/mark-stale-features.ts';
 import { ClaudeCodeLanguageModel } from './claude-code-language-model.ts';
 import { findLongSentences, MAX_SENTENCE_WORDS } from './find-long-sentences.ts';
 import type { LanguageModel } from './language-model.ts';
@@ -24,12 +27,14 @@ export async function runNamer(
   output: CommandOutput,
   languageModel: LanguageModel = new ClaudeCodeLanguageModel(),
 ): Promise<number> {
-  const map = await buildMap(target, readFeatureFile(target.repoPath));
+  const map = copyStaleMarks(await buildMap(target, readFeatureFile(target.repoPath)), target.repoPath);
   // A file that cannot be read (for example, no permission) gives `undefined`: the request goes without it.
   const readFile = (file: string): string | undefined => readRepoFile(target.repoPath, file);
   const groupCount = findGroupsToName(map).length;
   if (groupCount === 0) {
-    output.info('antatlas-viz: all of the features have a name and a description in the feature file. Nothing to do.');
+    output.info(
+      'antatlas-viz: all of the features have a name and a current description in the feature file. Nothing to do.',
+    );
     return 0;
   }
   output.error(
@@ -73,6 +78,21 @@ export async function runNamer(
     return 1;
   }
   return 0;
+}
+
+/**
+ * The map with the marks of the old descriptions of the stored map (`.antatlas/map.json`): the
+ * namer gives a new description to these features. The marks of the stored map stay current until
+ * the next `build`.
+ */
+function copyStaleMarks(map: CodeMap, repoPath: string): CodeMap {
+  let storedMap: CodeMap | undefined;
+  try {
+    storedMap = readMapFile(repoPath);
+  } catch {
+    // The status of the map tells the problem of the stored map. The namer works without the marks.
+  }
+  return storedMap ? markStaleFeatures(map, storedMap, new Set()) : map;
 }
 
 function formatGroupProgress(result: GroupResult): string {

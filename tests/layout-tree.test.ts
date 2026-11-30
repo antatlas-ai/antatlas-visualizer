@@ -23,6 +23,21 @@ async function measureSpaceBelow(feature: string): Promise<number> {
 }
 
 describe('the layout of the page', () => {
+  it('marks the node of a feature whose description is older than its code', async () => {
+    const login = node('n1', { feature: { name: 'Log in', source: 'file', description: 'Starts a session.' } });
+    const root = node('n0', { children: [login, node('n2', { feature: { name: 'Report', source: 'guessed' } })] });
+    const features = collectTestFeatures(root).map((feature) =>
+      feature.id === 'n1' ? { ...feature, isStale: true } : feature,
+    );
+    const { nodes } = await layoutTree(root, features);
+    const loginNode = nodes.find((item) => item.id === 'n1');
+    const reportNode = nodes.find((item) => item.id === 'n2');
+    expect(loginNode?.data.label).toBe('◆ Log in ⚠\nn1\na.js:1');
+    expect(loginNode?.className).toContain('tree-node--stale');
+    expect(reportNode?.data.label).toBe('◆ Report\nn2\na.js:1');
+    expect(reportNode?.className).not.toContain('tree-node--stale');
+  });
+
   it('keeps more space below a node whose long name takes two lines', async () => {
     // `◆ Suggest characters from saved interests` has 41 characters: it does not fit on one line.
     expect(await measureSpaceBelow('Suggest characters from saved interests')).toBeGreaterThan(

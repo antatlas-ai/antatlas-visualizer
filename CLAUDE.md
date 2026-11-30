@@ -55,12 +55,15 @@ feature imports only the `index.ts` of a feature.
   outline of its calls and relations, its files),
   `name-features.ts` (one request for each group, 4 at a time; the entries of the feature file),
   `find-long-sentences.ts` (finds a sentence of more than 25 words: the descriptions are in
-  ASD-STE100). A name or a description that is in the feature file stays.
+  ASD-STE100). A name or a description that is in the feature file stays; a description with
+  `isStale` in the stored map gets a new text. After the namer, `name` stores the map again.
 - `src/update-code-map/` — ◆ stores the map in `.antatlas/map.json` at the last commit of the
   target branch (S19). `index.ts` (`checkMapUpdate`, `updateMap`, the `build` command:
   `runMapUpdate`), `read-git-state.ts` (git with a list of arguments, no shell: the last commit of
   the branch, HEAD, the uncommitted changes), `check-map-update.ts` (why the map needs an update,
-  and what stops the update now), `update-map.ts` (builds the map, checks again, writes the file).
+  and what stops the update now), `update-map.ts` (builds the map, checks again, marks the old
+  descriptions from `git diff` between the commit of the earlier map and the new commit, writes
+  the file).
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory).
   - `http-server/` — Hono: `create-routes.ts` (routes: `GET /api/map`, `GET /api/map/status`,
@@ -86,7 +89,8 @@ feature imports only the `index.ts` of a feature.
   one time for all of the features; the branch of a feature and the modules that it touches). The
   page highlights the branch with it, and the build of the map counts the `modules`. No `node:`
   modules: the page uses this folder. `map-update-status-schema.ts`: the status of the stored map
-  (the reasons for an update, and what stops it now).
+  (the reasons for an update, and what stops it now). `mark-stale-features.ts` (`markStaleFeatures`:
+  `isStale` on a feature whose description is older than its code; `build` and the namer use it).
 - `src/analysed-repo/` — shared: the files of the analysed repo and its feature file.
   `repo-files.ts` is the only code that reads and writes the files of the repo (`isFileInRepo`,
   `readRepoFile`, `writeRepoFile`, `readModifiedTime`: only a regular file that is really inside the

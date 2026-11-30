@@ -52,6 +52,28 @@ export function readGitState(repoPath: string, branch: string, mapCommit?: strin
   };
 }
 
+/**
+ * The files that changed between two commits, from the repo folder. `undefined` when git does not
+ * know one of the commits (for example, a rebase removed the earlier commit). `--no-renames`: a
+ * renamed file gives its old path and its new path.
+ */
+export function readChangedFilesBetween(repoPath: string, fromCommit: string, toCommit: string): string[] | undefined {
+  // The commits come from a file of the repo: only a commit id goes to git, never an option.
+  if (!COMMIT_ID.test(fromCommit) || !COMMIT_ID.test(toCommit)) return undefined;
+  const diff = runGit(repoPath, [
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '-z',
+    '--relative',
+    fromCommit,
+    toCommit,
+    '--',
+    '.',
+  ]);
+  return diff.output?.split('\0').filter((file) => file !== '');
+}
+
 function readCommit(repoPath: string, revision: string): string | undefined {
   return runGit(repoPath, ['rev-parse', '--verify', '--quiet', `${revision}^{commit}`]).output?.trim() || undefined;
 }

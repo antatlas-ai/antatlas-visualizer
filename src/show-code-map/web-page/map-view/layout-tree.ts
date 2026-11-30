@@ -85,7 +85,8 @@ export async function layoutTree(
       const isCollapsed = hiddenCounts.has(node.id);
       const isBranch = isCollapsed || node.children.length > 0;
       const isFeatureTop = featureByNodeId.has(node.id);
-      const baseClassName = buildNodeClassName(node, isFeatureTop, isBranch, isCollapsed);
+      const isStale = featureByNodeId.get(node.id)?.isStale === true;
+      const baseClassName = buildNodeClassName(node, { isFeatureTop, isStale, isBranch, isCollapsed });
       return {
         id: node.id,
         position: positionById.get(node.id) ?? { x: 0, y: 0 },
@@ -131,9 +132,18 @@ function computeNodeHeight(label: string): number {
   return Math.max(NODE_HEIGHT, NODE_HEIGHT + (lines - 2) * LINE_HEIGHT);
 }
 
-function buildNodeClassName(node: TreeNode, isFeatureTop: boolean, isBranch: boolean, isCollapsed: boolean): string {
+interface NodeState {
+  isFeatureTop: boolean;
+  /** The node of a feature whose description is older than its code. */
+  isStale: boolean;
+  isBranch: boolean;
+  isCollapsed: boolean;
+}
+
+function buildNodeClassName(node: TreeNode, { isFeatureTop, isStale, isBranch, isCollapsed }: NodeState): string {
   const classes = ['tree-node', node.mark ? `tree-node--${node.mark}` : `tree-node--${node.kind}`];
   if (isFeatureTop) classes.push('tree-node--feature');
+  if (isStale) classes.push('tree-node--stale');
   if (isBranch) classes.push('tree-node--branch');
   if (isCollapsed) classes.push('tree-node--collapsed');
   return classes.join(' ');
@@ -141,10 +151,11 @@ function buildNodeClassName(node: TreeNode, isFeatureTop: boolean, isBranch: boo
 
 // A marked node is not expanded here: `repeat` — another branch expands it; `recursion` — a node above it does.
 // A file node shows its path one time: the name of a file node is its path.
-// The node of a feature shows the name of the feature on the first line.
+// The node of a feature shows the name of the feature on the first line, with `⚠` when its
+// description is older than its code.
 // A collapsed node shows the number of the nodes below it on the last line.
 function formatNodeLabel(node: TreeNode, feature: Feature | undefined, hiddenCount: number | undefined): string {
-  const featureLine = feature ? `◆ ${feature.name}\n` : '';
+  const featureLine = feature ? `◆ ${feature.name}${feature.isStale ? ' ⚠' : ''}\n` : '';
   const locationLine = node.kind === 'file' ? '' : `\n${node.file}:${node.line}`;
   const markNote = node.mark ? ` · ${node.mark}` : '';
   const hiddenLine = hiddenCount === undefined ? '' : `\n▸ +${hiddenCount}`;
