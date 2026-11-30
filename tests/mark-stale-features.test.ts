@@ -66,6 +66,19 @@ describe('the marks of the old descriptions', () => {
     expect(staleNames(markStaleFeatures(map, earlierMap, new Set(['README.md'])))).toEqual([]);
   });
 
+  it('marks a feature that lost a changed module: the modules of the earlier map count too', () => {
+    const earlierMap = buildTestMap(DESCRIBED);
+    const map = buildTestMap(DESCRIBED, { idPrefix: 'b' });
+    const loginWithoutDb = {
+      ...map,
+      features: map.features.map((feature) => ({
+        ...feature,
+        modules: feature.modules.filter((file) => file !== 'src/db.ts'),
+      })),
+    };
+    expect(staleNames(markStaleFeatures(loginWithoutDb, earlierMap, new Set(['src/db.ts'])))).toEqual(['login']);
+  });
+
   it('keeps the mark of the earlier map when the description is the same, with new ids of the nodes', () => {
     const earlierMap = buildTestMap(DESCRIBED, { isLoginStale: true });
     const map = buildTestMap(DESCRIBED, { idPrefix: 'b' });

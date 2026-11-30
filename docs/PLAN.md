@@ -1063,8 +1063,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S21** — the first map has no marks: no earlier map exists to compare. The `modules` of a feature
   have the files of the features below it, thus a change below a feature marks it too, and a
   collapsed box shows the change.
-- **S21** — a review sends the commit of the map that the page shows: the ids of the nodes change
-  from one build to the next. The server refuses (409) a review for a map at another commit.
+- **S21** — a review sends the commit and the entry file of the map that the page shows: the ids of
+  the nodes come from the code and the entry file. The server refuses (409) a review for another
+  map. A review keeps the modified time of `map.json`: the check of the feature file compares it.
+- **S21 qa** — a feature of the earlier map is the feature with the same anchor, else the feature
+  with the same file and name and the nearest line (`matchEarlierFeatures`). The marks `isStale` and
+  `change` use the modules of the feature in the new map and in the earlier map.
 
 ## Later
 

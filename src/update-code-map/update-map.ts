@@ -121,13 +121,15 @@ async function storeMap(
     const blockers = ['The code changed while the namer worked. Start the update again.'];
     return { isUpdated: false, status: { ...before, blockers } };
   }
-  const earlierMap = readEarlierMap(target.repoPath);
   const map = await buildMap(target, readFeatureFile(target.repoPath));
   const after = checkMapUpdate(target, branch);
   if (after.blockers.length > 0 || after.branchCommit !== before.branchCommit) {
     const blockers = [...after.blockers, 'The code changed during the build. Start the update again.'];
     return { isUpdated: false, status: { ...after, blockers } };
   }
+  // The earlier map is read after the build: a review during the build stays. From here to the
+  // write, the code is synchronous: no request of the server can change the map file between them.
+  const earlierMap = readEarlierMap(target.repoPath);
   const changedFiles = earlierMap && readChangedFilesBetween(target.repoPath, earlierMap.commit, before.branchCommit);
   const changedFileSet = changedFiles ? new Set(changedFiles) : undefined;
   const markedMap = markChangedFeatures(

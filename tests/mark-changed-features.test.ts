@@ -79,6 +79,50 @@ describe('the marks of the new and the changed features', () => {
     });
   });
 
+  it('marks a feature that lost a changed module: the modules of the earlier map count too', () => {
+    const earlierMap = buildTestMap();
+    const map = buildTestMap({ idPrefix: 'b' });
+    const loginWithoutDb = {
+      ...map,
+      features: map.features.map((feature) => ({ ...feature, modules: [feature.modules.at(-1) ?? ''] })),
+    };
+    expect(loginWithoutDb.features[0]?.modules).toEqual(['src/user.ts']);
+    expect(readChanges(markChangedFeatures(loginWithoutDb, earlierMap, new Set(['src/db.ts'])))).toEqual({
+      login: 'changed',
+    });
+  });
+
+  it('finds the feature of the earlier map when a second function with the same name comes into its file', () => {
+    // The earlier map: `run` in src/job.ts:3. The new map: the same `run` at line 3, and a new `run` at line 20.
+    const run = (id: string, line: number): TreeNode => ({
+      id,
+      name: 'run',
+      kind: 'function',
+      file: 'src/job.ts',
+      line,
+      children: [],
+    });
+    const buildJobMap = (nodes: TreeNode[]): CodeMap => ({
+      repo: 'app',
+      language: 'typescript',
+      entry: 'src/index.ts',
+      root: { id: 'root', name: 'src/index.ts', kind: 'file', file: 'src/index.ts', line: 1, children: nodes },
+      features: nodes.map((node) => ({
+        id: node.id,
+        name: `run ${node.line}`,
+        source: 'file',
+        nodes: [node.id],
+        modules: ['src/job.ts'],
+      })),
+    });
+    const earlierMap = buildJobMap([run('a-run', 3)]);
+    const map = buildJobMap([run('b-run', 3), run('b-other-run', 20)]);
+    expect(readChanges(markChangedFeatures(map, earlierMap, new Set(['src/job.ts'])))).toEqual({
+      'run 3': 'changed',
+      'run 20': 'new',
+    });
+  });
+
   it('gives a map that agrees with the schema', () => {
     const map = markChangedFeatures(buildTestMap({ idPrefix: 'b', hasAudit: true }), buildTestMap(), new Set());
     expect(CodeMapSchema.parse(map)).toEqual(map);

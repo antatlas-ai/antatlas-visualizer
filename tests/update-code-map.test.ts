@@ -380,11 +380,44 @@ describe('the marks of the new and the changed features in the stored map (S21)'
     git(repo, 'commit', '--quiet', '-m', 'note');
     expect(await storeMapAndReadMarks(repo)).toEqual({ Audit: 'new', 'Count down': 'changed' });
 
-    const map = readMapFile(repo);
-    const audit = map?.features.find((feature) => feature.name === 'Audit');
-    expect(markFeatureReviewed(repo, map?.commit ?? '', audit?.id ?? '')).toEqual({ isReviewed: true });
+    expect(reviewFeature(repo, 'Audit')).toEqual({ isReviewed: true });
     git(repo, 'commit', '--quiet', '--allow-empty', '-m', 'empty');
     expect(await storeMapAndReadMarks(repo)).toEqual({ 'Count down': 'changed' });
+  });
+
+  /** The user clicks «Viewed» on the feature of the stored map with this name. */
+  function reviewFeature(repo: string, name: string) {
+    const map = readMapFile(repo);
+    const featureId = map?.features.find((feature) => feature.name === name)?.id ?? '';
+    return markFeatureReviewed(repo, { commit: map?.commit ?? '', entry: map?.entry ?? '', featureId });
+  }
+
+  it('keeps a review that the user gives during a build at the same commit', async () => {
+    const repo = makeGitRepo();
+    writeFeatureFile(repo);
+    await storeMapAndReadMarks(repo);
+    commitNewFeatureAndChange(repo);
+    await storeMapAndReadMarks(repo);
+    // The update starts; the review comes before the build ends.
+    const update = updateMap(findTarget(repo), 'main');
+    expect(reviewFeature(repo, 'Audit')).toEqual({ isReviewed: true });
+    expect((await update).isUpdated).toBe(true);
+    expect(await storeMapAndReadMarks(repo)).toEqual({ 'Count down': 'changed' });
+  });
+
+  it('still tells a change of the feature file after a review: a review is not a build', async () => {
+    const repo = makeGitRepo();
+    writeFeatureFile(repo);
+    await storeMapAndReadMarks(repo);
+    commitNewFeatureAndChange(repo);
+    await storeMapAndReadMarks(repo);
+    const earlier = new Date(Date.now() - 60_000);
+    utimesSync(join(repo, MAP_FILE_PATH), earlier, earlier);
+    writeFeatureFile(repo, true);
+    expect(reviewFeature(repo, 'Audit')).toEqual({ isReviewed: true });
+    expect(checkMapUpdate(findTarget(repo), 'main').reasons).toEqual([
+      '.antatlas/features.json changed after the map was stored.',
+    ]);
   });
 
   it('tells the number of the marks after the build', async () => {

@@ -123,7 +123,7 @@ const { url } = startServer({
   webFolder,
   loadMapStatus: () => checkMapUpdate(findServerTarget(), branch),
   updateMap: () => updateMap(findServerTarget(), branch, { featureNamer: nameFeatures }),
-  reviewFeature: ({ commit, featureId }) => markFeatureReviewed(repoPath, commit, featureId),
+  reviewFeature: (review) => markFeatureReviewed(repoPath, review),
 });
 const targetText = target ? `${target.language.id}, entry ${target.entryFile}` : 'no entry file';
 console.log(`antatlas-viz: ${url} — repo ${repoPath}, ${targetText}, branch ${branch}`);

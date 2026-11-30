@@ -31,8 +31,16 @@ export function readMapFile(repoPath: string): StoredCodeMap | undefined {
   return { ...map, branch: map.branch, commit: map.commit };
 }
 
-/** Writes the map into the map file. The new file replaces the old one in one step. */
-export function writeMapFile(repoPath: string, map: StoredCodeMap): void {
+/**
+ * Writes the map into the map file. The new file replaces the old one in one step. With
+ * `shouldKeepModifiedTime`, the file keeps the time of the last build: a review of a feature is not
+ * a build, and the check of the feature file compares this time (`checkMapUpdate`).
+ */
+export function writeMapFile(
+  repoPath: string,
+  map: StoredCodeMap,
+  options: { shouldKeepModifiedTime?: boolean } = {},
+): void {
   const checkedMap = CodeMapSchema.parse(map);
-  writeRepoFile(repoPath, MAP_FILE_PATH, `${JSON.stringify(checkedMap, null, 2)}\n`);
+  writeRepoFile(repoPath, MAP_FILE_PATH, `${JSON.stringify(checkedMap, null, 2)}\n`, options);
 }

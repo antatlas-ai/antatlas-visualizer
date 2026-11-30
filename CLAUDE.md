@@ -104,11 +104,12 @@ feature imports only the `index.ts` of a feature.
   (the reasons for an update, and what stops it now). `mark-stale-features.ts` (`markStaleFeatures`:
   `isStale` on a feature whose description is older than its code; `build` and the namer use it.
   `findFeatureAnchors`: the anchor of a feature from one build to the next: the file and the name
-  of its node, and the line when another node has the same file and name).
+  of its node, and the line when another node has the same file and name. `matchEarlierFeatures`:
+  the feature of the earlier map, by the anchor or by the file, the name and the nearest line).
 - `src/analysed-repo/` — shared: the files of the analysed repo and its feature file.
   `repo-files.ts` is the only code that reads and writes the files of the repo (`isFileInRepo`,
   `readRepoFile`, `writeRepoFile`, `readModifiedTime`: only a regular file that is really inside the
-  repo; a write replaces the file in one step). `map-file.ts`: the stored map `.antatlas/map.json`
+  repo; a write replaces the file in one step and can keep its modified time). `map-file.ts`: the stored map `.antatlas/map.json`
   (the map of `/api/map` with `branch` and `commit`). The feature file `.antatlas/features.json` (what a person, an AI
   agent or the namer tells about the code, and its anchor): `feature-file-schema.ts` (the `zod`
   contract), `find-named-feature-node.ts` (`findNamedFeatureNode`: the node of an entry of the feature

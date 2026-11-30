@@ -8,6 +8,7 @@ import {
   rmSync,
   type Stats,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, normalize, relative, sep } from 'node:path';
@@ -52,9 +53,15 @@ export function readModifiedTime(repoPath: string, file: string): number | undef
  * Writes `text` into `file` (from the repo root), and makes the folder of the file when the repo has
  * none. The folder must be really inside the repo. A file that exists must be a regular file that is
  * really inside the repo. The new file replaces the old one in one step: a stop in the middle of the
- * write does not damage it.
+ * write does not damage it. With `shouldKeepModifiedTime`, the new file keeps the modified time of the
+ * old file: a check that compares the times of two files does not see the write.
  */
-export function writeRepoFile(repoPath: string, file: string, text: string): void {
+export function writeRepoFile(
+  repoPath: string,
+  file: string,
+  text: string,
+  { shouldKeepModifiedTime = false }: { shouldKeepModifiedTime?: boolean } = {},
+): void {
   const folder = dirname(file);
   mkdirSync(join(repoPath, folder), { recursive: true });
   if (!isFolderInRepo(repoPath, folder)) throw new Error(`${folder} is not a folder inside the repo`);
@@ -67,6 +74,8 @@ export function writeRepoFile(repoPath: string, file: string, text: string): voi
   const temporaryPath = `${path}.${randomUUID()}.tmp`;
   try {
     writeFileSync(temporaryPath, text, { flag: 'wx' });
+    const oldStats = shouldKeepModifiedTime ? statSync(path, { throwIfNoEntry: false }) : undefined;
+    if (oldStats) utimesSync(temporaryPath, oldStats.atimeMs / 1000, oldStats.mtimeMs / 1000);
     renameSync(temporaryPath, path);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') rmSync(temporaryPath, { force: true });

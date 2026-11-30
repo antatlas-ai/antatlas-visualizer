@@ -19,16 +19,20 @@ export interface RouteDependencies {
     { isUpdated: true; map: CodeMap; namingProblem?: string } | { isUpdated: false; status: MapUpdateStatus }
   >;
   /**
-   * Removes the mark `change` of a feature from the stored map: the user reviewed it. `commit` is the
-   * commit of the map that the page shows. `problem` tells why the mark stays.
+   * Removes the mark `change` of a feature from the stored map: the user reviewed it. `commit` and
+   * `entry` tell the map that the page shows. `problem` tells why the mark stays.
    */
   reviewFeature: (request: FeatureReviewRequest) => ReviewResult | Promise<ReviewResult>;
   /** The built page (dist/web). Absent in dev, where Vite serves the page. */
   webFolder?: string;
 }
 
-/** The body of `POST /api/features/review`: the feature that the user reviewed, in the map of this commit. */
-const FeatureReviewRequestSchema = z.object({ commit: z.string().min(1), featureId: z.string().min(1) });
+/** The body of `POST /api/features/review`: the feature that the user reviewed, in the map of this commit and entry file. */
+const FeatureReviewRequestSchema = z.object({
+  commit: z.string().min(1),
+  entry: z.string().min(1),
+  featureId: z.string().min(1),
+});
 export type FeatureReviewRequest = z.infer<typeof FeatureReviewRequestSchema>;
 type ReviewResult = { isReviewed: true } | { isReviewed: false; problem: string };
 
@@ -53,7 +57,7 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
     respond(context, 'cannot mark the feature as reviewed', async () => {
       const body: unknown = await context.req.json().catch(() => undefined);
       const request = FeatureReviewRequestSchema.safeParse(body);
-      if (!request.success) return context.json({ error: 'Give "commit" and "featureId".' }, 400);
+      if (!request.success) return context.json({ error: 'Give "commit", "entry" and "featureId".' }, 400);
       const result = await dependencies.reviewFeature(request.data);
       if (result.isReviewed) return { isReviewed: true };
       return context.json({ error: result.problem }, 409);

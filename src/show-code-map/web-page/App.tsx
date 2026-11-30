@@ -23,7 +23,7 @@ import { fetchMapStatus, requestMapUpdate } from './map-view/request-map-update.
 
 /**
  * `root` is the tree that the page shows: the parts of a feature are below its box. `mapRoot` is the
- * tree of the map. `commit` is the commit of a stored map: a review of a feature needs it.
+ * tree of the map. `commit` and `entry` tell the stored map: a review of a feature needs them.
  */
 type PageState =
   | { kind: 'loading' }
@@ -32,6 +32,7 @@ type PageState =
       kind: 'ready';
       title: string;
       commit: string | undefined;
+      entry: string;
       root: TreeNode;
       mapRoot: TreeNode;
       features: FeatureListItem[];
@@ -80,6 +81,7 @@ export function App() {
       kind: 'ready',
       title: formatMapTitle(map),
       commit: map.commit,
+      entry: map.entry,
       root,
       mapRoot: map.root,
       features: listFeatures(root, map.features),
@@ -164,7 +166,7 @@ export function App() {
     if (state.kind !== 'ready' || state.commit === undefined) return;
     setIsReviewing(true);
     setReviewError(undefined);
-    requestFeatureReview(state.commit, feature.id)
+    requestFeatureReview({ commit: state.commit, entry: state.entry, featureId: feature.id })
       .then(() => {
         setState((previous) =>
           previous.kind === 'ready'
