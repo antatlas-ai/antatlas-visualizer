@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
 import { runNamer } from '../src/name-and-describe-features/index.ts';
+import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
 import { startServer } from '../src/show-code-map/index.ts';
 import {
   checkMapUpdate,
@@ -122,6 +123,7 @@ const { url } = startServer({
   webFolder,
   loadMapStatus: () => checkMapUpdate(findServerTarget(), branch),
   updateMap: () => updateMap(findServerTarget(), branch, { featureNamer: nameFeatures }),
+  reviewFeature: ({ commit, featureId }) => markFeatureReviewed(repoPath, commit, featureId),
 });
 const targetText = target ? `${target.language.id}, entry ${target.entryFile}` : 'no entry file';
 console.log(`antatlas-viz: ${url} — repo ${repoPath}, ${targetText}, branch ${branch}`);

@@ -74,7 +74,8 @@ export function findFeatureAnchors(map: CodeMap): Map<string, string> {
   );
 }
 
-function indexFeaturesByAnchor(map: CodeMap): Map<string, Feature> {
+/** The features of the map by their anchor (`findFeatureAnchors`). */
+export function indexFeaturesByAnchor(map: CodeMap): Map<string, Feature> {
   const anchorById = findFeatureAnchors(map);
   return new Map(map.features.map((feature) => [anchorById.get(feature.id) ?? '', feature]));
 }

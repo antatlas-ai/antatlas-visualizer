@@ -4,6 +4,7 @@ import { buildMap, type Target } from '../build-code-map/index.ts';
 import type { MapUpdateStatus } from '../code-map-contract/map-update-status-schema.ts';
 import { hasCurrentDescription, markStaleFeatures } from '../code-map-contract/mark-stale-features.ts';
 import { checkMapUpdate } from './check-map-update.ts';
+import { markChangedFeatures } from './mark-changed-features.ts';
 import { readChangedFilesBetween } from './read-git-state.ts';
 
 /**
@@ -106,7 +107,8 @@ function isCodeAtCommit(target: Target, branch: string, commit: string): boolean
  * of the target branch. It writes nothing when the status has a blocker, or when the branch is not
  * at `expectedCommit`: the namer described the code of that commit. The check runs again after the
  * build: a commit or a change of the code during the build stops the write too. The features whose
- * code changed after their description get `isStale` (`markStaleFeatures`).
+ * code changed after their description get `isStale` (`markStaleFeatures`). The new and the changed
+ * features get `change` until the user reviews them (`markChangedFeatures`).
  */
 async function storeMap(
   target: Target,
@@ -127,11 +129,11 @@ async function storeMap(
     return { isUpdated: false, status: { ...after, blockers } };
   }
   const changedFiles = earlierMap && readChangedFilesBetween(target.repoPath, earlierMap.commit, before.branchCommit);
-  const markedMap = markStaleFeatures(
-    map,
+  const changedFileSet = changedFiles ? new Set(changedFiles) : undefined;
+  const markedMap = markChangedFeatures(
+    markStaleFeatures(map, earlierMap, changedFileSet, options.describedFeatures),
     earlierMap,
-    changedFiles ? new Set(changedFiles) : undefined,
-    options.describedFeatures,
+    changedFileSet,
   );
   const storedMap: StoredCodeMap = { ...markedMap, branch, commit: before.branchCommit };
   writeMapFile(target.repoPath, storedMap);

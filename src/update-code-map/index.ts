@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { MAP_FILE_PATH } from '../analysed-repo/map-file.ts';
 import { isFileInRepo } from '../analysed-repo/repo-files.ts';
 import type { Target } from '../build-code-map/index.ts';
+import type { Feature } from '../code-map-contract/code-map-schema.ts';
 import { shortenCommit } from './check-map-update.ts';
 import { type MapUpdateNaming, updateMap } from './update-map.ts';
 
@@ -48,7 +49,7 @@ export async function runMapUpdate(
     const staleCount = map.features.filter((feature) => feature.isStale).length;
     const staleNote = staleCount > 0 ? `, ${staleCount} old ${staleCount === 1 ? 'description' : 'descriptions'}` : '';
     output.info(
-      `antatlas-viz: the map of ${map.repo} at ${branch} ${shortenCommit(map.commit)} (${map.features.length} features${staleNote}) → ${join(target.repoPath, MAP_FILE_PATH)}`,
+      `antatlas-viz: the map of ${map.repo} at ${branch} ${shortenCommit(map.commit)} (${map.features.length} features${formatChangeNote(map.features)}${staleNote}) → ${join(target.repoPath, MAP_FILE_PATH)}`,
     );
     // After a problem of the namer, its warning already tells the command.
     if (staleCount > 0 && result.namingProblem === undefined)
@@ -63,4 +64,11 @@ export async function runMapUpdate(
   output.error('antatlas-viz: the map cannot be stored now:');
   for (const blocker of blockers) output.error(`  ✗ ${blocker}`);
   return 1;
+}
+
+/** The number of the new and the changed features that the user did not review: `, 1 new, 2 changed`. */
+function formatChangeNote(features: readonly Feature[]): string {
+  const newCount = features.filter((feature) => feature.change === 'new').length;
+  const changedCount = features.filter((feature) => feature.change === 'changed').length;
+  return `${newCount > 0 ? `, ${newCount} new` : ''}${changedCount > 0 ? `, ${changedCount} changed` : ''}`;
 }

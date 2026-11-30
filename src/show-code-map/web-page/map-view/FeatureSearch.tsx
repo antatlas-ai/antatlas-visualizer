@@ -95,7 +95,12 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
               onMouseEnter={() => setActiveIndex(index)}
             >
               <span className="feature-search__text">
-                <span className="feature-search__name">{formatFeaturePath(feature)}</span>
+                <span className="feature-search__name">
+                  {formatFeaturePath(feature)}
+                  {feature.change && (
+                    <span className={`change-mark change-mark--${feature.change}`}> ● {feature.change}</span>
+                  )}
+                </span>
                 {feature.description && <span className="feature-search__description">{feature.description}</span>}
               </span>
               <span className="feature-search__node">{feature.nodeName}</span>

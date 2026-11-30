@@ -1,0 +1,88 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { MAP_FILE_PATH, readMapFile, type StoredCodeMap, writeMapFile } from '../src/analysed-repo/map-file.ts';
+import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
+
+const folders: string[] = [];
+
+afterEach(() => {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+const COMMIT = 'a'.repeat(40);
+const MAP_CHANGED = 'The stored map changed after the page loaded it. Reload the page.';
+
+// The entry calls `login` (new) and `report` (changed).
+const MAP: StoredCodeMap = {
+  repo: 'my-repo',
+  language: 'typescript',
+  entry: 'index.ts',
+  branch: 'main',
+  commit: COMMIT,
+  root: {
+    id: 'n0',
+    name: 'index.ts',
+    kind: 'file',
+    file: 'index.ts',
+    line: 1,
+    children: [
+      { id: 'n1', name: 'login', kind: 'function', file: 'user.ts', line: 1, children: [] },
+      { id: 'n2', name: 'report', kind: 'function', file: 'report.ts', line: 1, children: [] },
+    ],
+  },
+  features: [
+    { id: 'n1', name: 'Login', source: 'file', nodes: ['n1'], modules: ['user.ts'], change: 'new' },
+    { id: 'n2', name: 'Report', source: 'file', nodes: ['n2'], modules: ['report.ts'], change: 'changed' },
+  ],
+};
+
+function makeRepoWithMap(): string {
+  const repo = mkdtempSync(join(tmpdir(), 'antatlas-review-'));
+  folders.push(repo);
+  writeMapFile(repo, MAP);
+  return repo;
+}
+
+const readChanges = (repo: string) => readMapFile(repo)?.features.map((feature) => [feature.name, feature.change]);
+
+describe('the review of a new or changed feature', () => {
+  it('removes the mark of the reviewed feature only, at the same commit', () => {
+    const repo = makeRepoWithMap();
+    expect(markFeatureReviewed(repo, COMMIT, 'n1')).toEqual({ isReviewed: true });
+    expect(readChanges(repo)).toEqual([
+      ['Login', undefined],
+      ['Report', 'changed'],
+    ]);
+    expect(readMapFile(repo)?.commit).toBe(COMMIT);
+  });
+
+  it('accepts a feature without a mark and does not write the map', () => {
+    const repo = makeRepoWithMap();
+    markFeatureReviewed(repo, COMMIT, 'n1');
+    const text = readFileSync(join(repo, MAP_FILE_PATH), 'utf8');
+    expect(markFeatureReviewed(repo, COMMIT, 'n1')).toEqual({ isReviewed: true });
+    expect(readFileSync(join(repo, MAP_FILE_PATH), 'utf8')).toBe(text);
+  });
+
+  it('refuses a review of the map of another commit: the ids of the nodes can point to other features', () => {
+    const repo = makeRepoWithMap();
+    expect(markFeatureReviewed(repo, 'b'.repeat(40), 'n1')).toEqual({ isReviewed: false, problem: MAP_CHANGED });
+    expect(readChanges(repo)).toEqual([
+      ['Login', 'new'],
+      ['Report', 'changed'],
+    ]);
+  });
+
+  it('refuses a feature that the map does not have, and a repo without a stored map', () => {
+    const repo = makeRepoWithMap();
+    expect(markFeatureReviewed(repo, COMMIT, 'n9')).toEqual({
+      isReviewed: false,
+      problem: 'The stored map has no feature with the id n9.',
+    });
+    const emptyRepo = mkdtempSync(join(tmpdir(), 'antatlas-review-'));
+    folders.push(emptyRepo);
+    expect(markFeatureReviewed(emptyRepo, COMMIT, 'n1')).toEqual({ isReviewed: false, problem: MAP_CHANGED });
+  });
+});

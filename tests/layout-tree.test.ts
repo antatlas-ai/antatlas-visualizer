@@ -38,6 +38,29 @@ describe('the layout of the page', () => {
     expect(reportNode?.className).not.toContain('tree-node--stale');
   });
 
+  it('marks the node of a new or changed feature that the user did not review', async () => {
+    const root = node('n0', {
+      children: [
+        node('n1', { feature: { name: 'Log in', source: 'file' } }),
+        node('n2', { feature: { name: 'Report', source: 'file' } }),
+        node('n3', { feature: { name: 'Audit', source: 'file' } }),
+      ],
+    });
+    const changes = { n1: 'new', n2: 'changed' } as const;
+    const features = collectTestFeatures(root).map((feature) => {
+      const change = changes[feature.id as keyof typeof changes];
+      return change ? { ...feature, change } : feature;
+    });
+    const { nodes } = await layoutTree(root, features);
+    const findNode = (id: string) => nodes.find((item) => item.id === id);
+    expect(findNode('n1')?.data.label).toBe('◆ Log in ● new\nn1\na.js:1');
+    expect(findNode('n1')?.className).toContain('tree-node--new');
+    expect(findNode('n2')?.data.label).toBe('◆ Report ● changed\nn2\na.js:1');
+    expect(findNode('n2')?.className).toContain('tree-node--changed');
+    expect(findNode('n3')?.data.label).toBe('◆ Audit\nn3\na.js:1');
+    expect(findNode('n3')?.className).not.toMatch(/tree-node--(new|changed)/);
+  });
+
   it('keeps more space below a node whose long name takes two lines', async () => {
     // `◆ Suggest characters from saved interests` has 41 characters: it does not fit on one line.
     expect(await measureSpaceBelow('Suggest characters from saved interests')).toBeGreaterThan(

@@ -26,6 +26,7 @@ function createTestRoutes(dependencies: Partial<RouteDependencies> = {}) {
     loadMap: () => MAP,
     loadMapStatus: () => CURRENT_STATUS,
     updateMap: async () => ({ isUpdated: true, map: { ...MAP, branch: 'main', commit: 'b2' } }),
+    reviewFeature: () => ({ isReviewed: true }),
     ...dependencies,
   });
 }
@@ -142,6 +143,51 @@ describe('POST /api/map/build', () => {
     const response = await createTestRoutes({ updateMap }).request('/api/map/build', LOCAL);
     expect(response.status).toBe(404);
     expect(updateMap).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /api/features/review', () => {
+  const post = (body: unknown, headers: Record<string, string> = {}) => ({
+    method: 'POST',
+    headers: { ...LOCAL.headers, 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+
+  it('gives the commit and the feature to the review', async () => {
+    const reviewFeature = vi.fn(() => ({ isReviewed: true as const }));
+    const response = await createTestRoutes({ reviewFeature }).request(
+      '/api/features/review',
+      post({ commit: 'b2', featureId: 'n4' }),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ isReviewed: true });
+    expect(reviewFeature).toHaveBeenCalledWith({ commit: 'b2', featureId: 'n4' });
+  });
+
+  it('gives the problem with 409 when the mark stays', async () => {
+    const problem = 'The stored map changed after the page loaded it. Reload the page.';
+    const app = createTestRoutes({ reviewFeature: () => ({ isReviewed: false, problem }) });
+    const response = await app.request('/api/features/review', post({ commit: 'a1', featureId: 'n4' }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: problem });
+  });
+
+  it('refuses a body without the commit or the feature', async () => {
+    const reviewFeature = vi.fn();
+    const app = createTestRoutes({ reviewFeature });
+    expect((await app.request('/api/features/review', post({ featureId: 'n4' }))).status).toBe(400);
+    expect((await app.request('/api/features/review', { ...post({}), body: 'not json' })).status).toBe(400);
+    expect(reviewFeature).not.toHaveBeenCalled();
+  });
+
+  it('refuses a request from a page of another site', async () => {
+    const reviewFeature = vi.fn();
+    const response = await createTestRoutes({ reviewFeature }).request(
+      '/api/features/review',
+      post({ commit: 'b2', featureId: 'n4' }, { origin: 'https://evil.example' }),
+    );
+    expect(response.status).toBe(403);
+    expect(reviewFeature).not.toHaveBeenCalled();
   });
 });
 

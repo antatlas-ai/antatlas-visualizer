@@ -18,6 +18,8 @@ export interface ServerOptions {
   loadMapStatus: RouteDependencies['loadMapStatus'];
   /** Builds and stores the map: the OK button of the page. */
   updateMap: RouteDependencies['updateMap'];
+  /** Removes the mark of a reviewed feature from the stored map: the «Viewed» button of the page. */
+  reviewFeature: RouteDependencies['reviewFeature'];
 }
 
 export function startServer(options: ServerOptions): { url: string; close: () => void } {
@@ -25,6 +27,7 @@ export function startServer(options: ServerOptions): { url: string; close: () =>
     loadMap: () => loadStoredMap(options.repoPath, options.findTarget),
     loadMapStatus: options.loadMapStatus,
     updateMap: options.updateMap,
+    reviewFeature: options.reviewFeature,
     webFolder: existsSync(options.webFolder) ? options.webFolder : undefined,
   });
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: options.port });

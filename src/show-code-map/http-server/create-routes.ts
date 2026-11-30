@@ -1,5 +1,6 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
+import { z } from 'zod';
 import type { CodeMap } from '../../code-map-contract/code-map-schema.ts';
 import type { MapUpdateStatus } from '../../code-map-contract/map-update-status-schema.ts';
 import { hostGuard } from './host-guard.ts';
@@ -17,9 +18,19 @@ export interface RouteDependencies {
   updateMap: () => Promise<
     { isUpdated: true; map: CodeMap; namingProblem?: string } | { isUpdated: false; status: MapUpdateStatus }
   >;
+  /**
+   * Removes the mark `change` of a feature from the stored map: the user reviewed it. `commit` is the
+   * commit of the map that the page shows. `problem` tells why the mark stays.
+   */
+  reviewFeature: (request: FeatureReviewRequest) => ReviewResult | Promise<ReviewResult>;
   /** The built page (dist/web). Absent in dev, where Vite serves the page. */
   webFolder?: string;
 }
+
+/** The body of `POST /api/features/review`: the feature that the user reviewed, in the map of this commit. */
+const FeatureReviewRequestSchema = z.object({ commit: z.string().min(1), featureId: z.string().min(1) });
+export type FeatureReviewRequest = z.infer<typeof FeatureReviewRequestSchema>;
+type ReviewResult = { isReviewed: true } | { isReviewed: false; problem: string };
 
 export function createRoutes(dependencies: RouteDependencies): Hono {
   const app = new Hono();
@@ -35,6 +46,17 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
       const result = await dependencies.updateMap();
       if (result.isUpdated) return { map: result.map, namingProblem: result.namingProblem };
       return context.json({ error: 'The map cannot be stored now.', status: result.status }, 409);
+    }),
+  );
+  // The «Viewed» button of the page: the review writes `.antatlas/map.json` into the repo.
+  app.post('/api/features/review', originGuard, (context) =>
+    respond(context, 'cannot mark the feature as reviewed', async () => {
+      const body: unknown = await context.req.json().catch(() => undefined);
+      const request = FeatureReviewRequestSchema.safeParse(body);
+      if (!request.success) return context.json({ error: 'Give "commit" and "featureId".' }, 400);
+      const result = await dependencies.reviewFeature(request.data);
+      if (result.isReviewed) return { isReviewed: true };
+      return context.json({ error: result.problem }, 409);
     }),
   );
   if (dependencies.webFolder) {

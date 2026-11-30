@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAP_FILE_PATH, readMapFile, writeMapFile } from '../src/analysed-repo/map-file.ts';
 import { findTarget } from '../src/build-code-map/index.ts';
 import { findFeatureAnchors } from '../src/code-map-contract/mark-stale-features.ts';
+import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
 import { checkMapUpdate, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
 
 // The tests use real git in temporary repos: the feature reads the state of a repo with git.
@@ -324,6 +325,77 @@ describe('the marks of the old descriptions in the stored map (S19b)', () => {
     expect(await runMapUpdate(findTarget(repo), 'main', output)).toBe(0);
     expect(lines[0]).toMatch(/\(\d+ features, 2 old descriptions\) → /);
     expect(lines[1]).toBe('antatlas-viz: run `antatlas-viz name` to give new descriptions.');
+  });
+});
+
+describe('the marks of the new and the changed features in the stored map (S21)', () => {
+  /** The entries of the feature file: `Count down` (src/math.ts), `Report` (src/log.ts) and, when given, `Audit`. */
+  function writeFeatureFile(repo: string, hasAudit = false): void {
+    mkdirSync(join(repo, '.antatlas'), { recursive: true });
+    const features = [
+      { name: 'Count down', file: 'src/math.ts', function: 'countdown' },
+      { name: 'Report', file: 'src/log.ts', function: 'report' },
+      ...(hasAudit ? [{ name: 'Audit', file: 'src/audit.ts', function: 'audit' }] : []),
+    ];
+    writeFileSync(join(repo, '.antatlas/features.json'), JSON.stringify({ features }));
+  }
+
+  async function storeMapAndReadMarks(repo: string): Promise<Record<string, string>> {
+    const result = await updateMap(findTarget(repo), 'main');
+    expect(result.isUpdated).toBe(true);
+    const features = readMapFile(repo)?.features ?? [];
+    return Object.fromEntries(features.flatMap((feature) => (feature.change ? [[feature.name, feature.change]] : [])));
+  }
+
+  function commitNewFeatureAndChange(repo: string): void {
+    writeFileSync(
+      join(repo, 'src/audit.ts'),
+      "import { log } from './log.ts';\n\nexport function audit(name: string): void {\n  log(`audit ${name}`);\n}\n",
+    );
+    writeFileSync(
+      join(repo, 'src/index.ts'),
+      "import { audit } from './audit.ts';\nimport { loadConfig } from './config.ts';\nimport { report } from './log.ts';\nimport { countdown, double } from './math.ts';\nimport { Store } from './store.ts';\n\nfunction main(): void {\n  const config = loadConfig();\n  const store = new Store(config.name);\n  store.save([1, 2].map(double));\n  countdown(3);\n  report(config.name, store.size());\n  audit(config.name);\n}\n\nmain();\n",
+    );
+    writeFileSync(
+      join(repo, 'src/math.ts'),
+      'export function countdown(n: number): number {\n  return n <= 1 ? 1 : countdown(n - 1);\n}\n\nexport const double = (n: number): number => n * 2;\n',
+    );
+    writeFeatureFile(repo, true);
+    git(repo, 'add', '.');
+    git(repo, 'commit', '--quiet', '-m', 'add audit, change countdown');
+  }
+
+  it('marks the new and the changed features, and keeps the marks until the user reviews them', async () => {
+    const repo = makeGitRepo();
+    writeFeatureFile(repo);
+    // The first map: the tool cannot compare.
+    expect(await storeMapAndReadMarks(repo)).toEqual({});
+
+    commitNewFeatureAndChange(repo);
+    expect(await storeMapAndReadMarks(repo)).toEqual({ Audit: 'new', 'Count down': 'changed' });
+
+    // A commit that does not change the code of the features keeps the marks.
+    writeFileSync(join(repo, 'README.md'), 'A note.\n');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '--quiet', '-m', 'note');
+    expect(await storeMapAndReadMarks(repo)).toEqual({ Audit: 'new', 'Count down': 'changed' });
+
+    const map = readMapFile(repo);
+    const audit = map?.features.find((feature) => feature.name === 'Audit');
+    expect(markFeatureReviewed(repo, map?.commit ?? '', audit?.id ?? '')).toEqual({ isReviewed: true });
+    git(repo, 'commit', '--quiet', '--allow-empty', '-m', 'empty');
+    expect(await storeMapAndReadMarks(repo)).toEqual({ 'Count down': 'changed' });
+  });
+
+  it('tells the number of the marks after the build', async () => {
+    const repo = makeGitRepo();
+    writeFeatureFile(repo);
+    await updateMap(findTarget(repo), 'main');
+    commitNewFeatureAndChange(repo);
+    const lines: string[] = [];
+    const output = { info: (text: string) => lines.push(text), error: (text: string) => lines.push(text) };
+    expect(await runMapUpdate(findTarget(repo), 'main', output)).toBe(0);
+    expect(lines[0]).toMatch(/\(3 features, 1 new, 1 changed\) → /);
   });
 });
 

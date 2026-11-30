@@ -7,6 +7,8 @@
   --edge: #8a8a84;
   --lit: #c2410c;
   --lit-bg: #fde8d8;
+  --new: #15803d;
+  --changed: #1d4ed8;
   color-scheme: light;
 }
 
@@ -20,6 +22,8 @@
     --edge: #77776f;
     --lit: #fb923c;
     --lit-bg: #3b2416;
+    --new: #4ade80;
+    --changed: #60a5fa;
     color-scheme: dark;
   }
 }
@@ -223,6 +227,23 @@ body {
   color: var(--lit);
 }
 
+.feature-panel__change {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 6px;
+}
+
+.feature-panel__change button {
+  flex-shrink: 0;
+}
+
+.feature-panel__review-error {
+  margin: 0 0 6px;
+  color: var(--lit);
+}
+
 .feature-panel__description--none,
 .feature-panel__node {
   color: var(--muted);
@@ -269,6 +290,25 @@ body {
 /* A feature whose description is older than its code. */
 .react-flow__node.tree-node--stale {
   border-left-style: dashed;
+}
+
+/* A new or changed feature that the user did not review (S21). */
+.react-flow__node.tree-node--new {
+  outline: 2px solid var(--new);
+  outline-offset: 2px;
+}
+
+.react-flow__node.tree-node--changed {
+  outline: 2px solid var(--changed);
+  outline-offset: 2px;
+}
+
+.change-mark--new {
+  color: var(--new);
+}
+
+.change-mark--changed {
+  color: var(--changed);
 }
 
 /* A selected feature: the path from the entry point and the nodes below the feature. */

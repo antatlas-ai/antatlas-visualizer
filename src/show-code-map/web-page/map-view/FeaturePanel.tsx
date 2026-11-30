@@ -3,17 +3,36 @@ import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 interface Props {
   /** The selected feature. `feature.modules` are the modules that it touches (from the map). */
   feature: FeatureListItem;
+  /** The «Viewed» button of a new or changed feature: the user reviewed it. */
+  onReview: () => void;
+  isReviewing: boolean;
+  /** Why the mark of the feature stays after a click on «Viewed». */
+  reviewError?: string | undefined;
 }
+
+const CHANGE_TEXTS = {
+  new: 'New feature: it is not in the earlier map.',
+  changed: 'The code of this feature changed: a module of it changed in a new commit.',
+} as const;
 
 // The panel of the selected feature, in the corner of the map: its name, what it does, the number of
 // the modules that it touches, and the node at its top. A feature without a description tells the
 // command that writes one, and an old description tells it too. A click on the number shows the
-// list of the modules.
-export function FeaturePanel({ feature }: Props) {
+// list of the modules. A new or changed feature has the «Viewed» button: the user reviewed it.
+export function FeaturePanel({ feature, onReview, isReviewing, reviewError }: Props) {
   const { modules } = feature;
   return (
     <section className="feature-panel" aria-label="The selected feature" aria-live="polite">
       <h2 className="feature-panel__name">{formatFeaturePath(feature)}</h2>
+      {feature.change && (
+        <div className={`feature-panel__change change-mark--${feature.change}`}>
+          <span>● {CHANGE_TEXTS[feature.change]}</span>
+          <button type="button" onClick={onReview} disabled={isReviewing}>
+            {isReviewing ? 'Saving…' : 'Viewed'}
+          </button>
+        </div>
+      )}
+      {reviewError !== undefined && <p className="feature-panel__review-error">{reviewError}</p>}
       {feature.isStale && (
         <p className="feature-panel__stale">
           ⚠ The description is older than the code: a module of this feature changed after it. Run{' '}

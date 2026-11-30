@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CodeMap, TreeNode } from '../../code-map-contract/code-map-schema.ts';
+import type { CodeMap, Feature, TreeNode } from '../../code-map-contract/code-map-schema.ts';
 import { indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import type { MapUpdateStatus } from '../../code-map-contract/map-update-status-schema.ts';
 import {
@@ -18,13 +18,24 @@ import { type FeatureListItem, listFeatures } from './map-view/list-features.ts'
 import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
+import { requestFeatureReview } from './map-view/request-feature-review.ts';
 import { fetchMapStatus, requestMapUpdate } from './map-view/request-map-update.ts';
 
-/** `root` is the tree that the page shows: the parts of a feature are below its box. `mapRoot` is the tree of the map. */
+/**
+ * `root` is the tree that the page shows: the parts of a feature are below its box. `mapRoot` is the
+ * tree of the map. `commit` is the commit of a stored map: a review of a feature needs it.
+ */
 type PageState =
   | { kind: 'loading' }
   | { kind: 'error'; message: string }
-  | { kind: 'ready'; title: string; root: TreeNode; mapRoot: TreeNode; features: FeatureListItem[] };
+  | {
+      kind: 'ready';
+      title: string;
+      commit: string | undefined;
+      root: TreeNode;
+      mapRoot: TreeNode;
+      features: FeatureListItem[];
+    };
 
 /**
  * The collapsed nodes, and what the view does after the next layout: keep the anchor node at the
@@ -47,6 +58,8 @@ export function App() {
   const [mapStatus, setMapStatus] = useState<MapUpdateStatus | undefined>();
   const [isUpdating, setIsUpdating] = useState(false);
   const [updateError, setUpdateError] = useState<string | undefined>();
+  const [isReviewing, setIsReviewing] = useState(false);
+  const [reviewError, setReviewError] = useState<string | undefined>();
 
   // When the full tree is too large to read, the page opens with the features collapsed: the user
   // sees the parts of the app first. A new map clears the selected feature: the ids of the nodes
@@ -61,10 +74,12 @@ export function App() {
     };
     const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
     setSelected(undefined);
+    setReviewError(undefined);
     setCollapse({ collapsed: isTooLarge ? findCollapsibleFeatures(root, map.features) : new Set() });
     setState({
       kind: 'ready',
       title: formatMapTitle(map),
+      commit: map.commit,
       root,
       mapRoot: map.root,
       features: listFeatures(root, map.features),
@@ -132,6 +147,7 @@ export function App() {
   // the same feature again.
   const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
     setSelected(feature);
+    setReviewError(undefined);
     const branch = feature ? findBranch(feature) : undefined;
     if (!root || !branch) return;
     const { highlighted, featureNodes, sharedNodes } = branch;
@@ -142,12 +158,39 @@ export function App() {
     }));
   };
 
+  // The «Viewed» button: the server removes the mark from the stored map, then the page removes it
+  // from its features. The selected feature, the collapsed nodes and the view stay.
+  const onFeatureReview = (feature: FeatureListItem): void => {
+    if (state.kind !== 'ready' || state.commit === undefined) return;
+    setIsReviewing(true);
+    setReviewError(undefined);
+    requestFeatureReview(state.commit, feature.id)
+      .then(() => {
+        setState((previous) =>
+          previous.kind === 'ready'
+            ? { ...previous, features: previous.features.map((item) => removeChangeMark(item, feature.id)) }
+            : previous,
+        );
+        setSelected((previous) => previous && removeChangeMark(previous, feature.id));
+        setCollapse((previous) => ({ collapsed: previous.collapsed, anchor: feature.id }));
+      })
+      .catch((error: unknown) =>
+        setReviewError(`The mark stays: ${error instanceof Error ? error.message : String(error)}`),
+      )
+      .finally(() => setIsReviewing(false));
+  };
+
   return (
     <div className="app">
       <header className="app-header">
         <span>
           antatlas-visualizer
-          {state.kind === 'ready' && <span className="repo">{state.title}</span>}
+          {state.kind === 'ready' && (
+            <span className="repo">
+              {state.title}
+              {formatChangeNote(state.features)}
+            </span>
+          )}
         </span>
         {state.kind === 'ready' && (
           <div className="app-tools">
@@ -188,7 +231,14 @@ export function App() {
             }
           />
         )}
-        {state.kind === 'ready' && selected && <FeaturePanel feature={selected} />}
+        {state.kind === 'ready' && selected && (
+          <FeaturePanel
+            feature={selected}
+            onReview={() => onFeatureReview(selected)}
+            isReviewing={isReviewing}
+            reviewError={reviewError}
+          />
+        )}
       </main>
     </div>
   );
@@ -200,4 +250,20 @@ function formatMapTitle(map: CodeMap): string {
   const staleCount = map.features.filter((feature) => feature.isStale).length;
   const staleNote = staleCount > 0 ? ` · ⚠ ${staleCount} old ${staleCount === 1 ? 'description' : 'descriptions'}` : '';
   return `${map.repo} · ${map.entry} · ${source}${staleNote}`;
+}
+
+/** The number of the new and the changed features that the user did not review: ` · ● 1 new · 2 changed`. */
+function formatChangeNote(features: readonly Feature[]): string {
+  const newCount = features.filter((feature) => feature.change === 'new').length;
+  const changedCount = features.filter((feature) => feature.change === 'changed').length;
+  const counts = [newCount > 0 ? `${newCount} new` : '', changedCount > 0 ? `${changedCount} changed` : ''];
+  const note = counts.filter((count) => count !== '').join(' · ');
+  return note === '' ? '' : ` · ● ${note}`;
+}
+
+/** The item without its mark `change` when it is the reviewed feature. */
+function removeChangeMark(item: FeatureListItem, reviewedId: string): FeatureListItem {
+  if (item.id !== reviewedId) return item;
+  const { change: _reviewedChange, ...reviewedItem } = item;
+  return reviewedItem;
 }

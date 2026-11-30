@@ -55,6 +55,9 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
   // ◆ Update the code map: build it and store it at the last commit of the target branch (S19). The
   // server does not know it either: the entry point gives its functions to the server.
   'update-code-map': { imports: [BUILD_CODE_MAP_ENTRANCE, 'code-map-contract', 'analysed-repo', 'repo-files'] },
+  // ◆ Review the changes of the features: remove the mark of a reviewed feature from the stored map
+  // (S21). It does not build the map. The entry point gives its function to the server.
+  'review-feature-changes': { imports: ['code-map-contract', 'analysed-repo'] },
   // The page of `show-code-map`. A module of Node (`node:fs` or `fs`) does not work in the browser.
   'web-page': { imports: ['code-map-contract'], isPackageAllowed: (name) => !isBuiltin(name) },
 };
@@ -175,6 +178,9 @@ describe('the module boundaries of src/', () => {
     ['src/update-code-map/index.ts', '../show-code-map/index.ts'],
     ['src/update-code-map/update-map.ts', '../build-code-map/build-map.ts'],
     ['src/update-code-map/update-map.ts', '../name-and-describe-features/index.ts'],
+    ['src/show-code-map/index.ts', '../review-feature-changes/index.ts'],
+    ['src/review-feature-changes/mark-feature-reviewed.ts', '../build-code-map/index.ts'],
+    ['src/review-feature-changes/mark-feature-reviewed.ts', '../update-code-map/index.ts'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -194,6 +200,7 @@ describe('the module boundaries of src/', () => {
     ['src/update-code-map/update-map.ts', '../build-code-map/index.ts'],
     ['src/update-code-map/check-map-update.ts', '../analysed-repo/map-file.ts'],
     ['src/update-code-map/read-git-state.ts', 'node:child_process'],
+    ['src/review-feature-changes/mark-feature-reviewed.ts', '../analysed-repo/map-file.ts'],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });

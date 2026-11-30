@@ -65,6 +65,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 
 > «после map update - naming feature запускается автоматически для нового функционала»
 
+> «помечай новые фичи/ изменения до тех пор пока это не “просмотрено”»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -89,6 +91,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S19a | Live check: the map is stored at a commit of the target branch, and the page updates it | Claude proposes | done |
 | S19b | Live check: the descriptions of the changed features are marked as old | Claude proposes | done |
 | S20 | The namer runs automatically after an update of the map | — | done |
+| S21 | Mark the new and changed features until the user reviews them | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -183,6 +186,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   automatic namer gives a new description to each feature (`cc_api`: 41 features). The names stay.
 - S20: `tests/architecture.test.ts` refuses the import of the namer into `update-code-map`. The
   entry point gives the namer to the update as a function, as it gives `updateMap` to the server.
+- S21: no remarks.
 
 ## Stages
 
@@ -791,6 +795,36 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   at `a40e9fd` with the guessed feature `order`, and the bar showed «Some features got no name or
   description. Run `antatlas-viz name`.» 6 new tests.
 
+### S21 — Mark the new and changed features until the user reviews them
+
+- Details — the owner's words: «помечай новые фичи/ изменения до тех пор пока это не
+  “просмотрено”».
+  - A new feature and a changed feature get a mark.
+  - The mark stays until the user tells that the feature is reviewed.
+  - The owner said «go» for the card of Claude: the field `change` (`new` or `changed`) of a
+    feature in `.antatlas/map.json`, the marks from the anchors and `git diff`, the new feature
+    folder `src/review-feature-changes/`, the route `POST /api/features/review` and the button
+    «Viewed» on the page.
+- Done when:
+  - After a commit on a git copy of `sample-app` that adds a feature and changes another feature,
+    a click on OK shows «new» and «changed» on the boxes and the number of the marks in the header.
+    `map.json` has `change` on the two features.
+  - After one more commit without a review, the marks stay.
+  - A click on «Viewed» in the panel removes the mark. After a reload of the page, the mark does
+    not return. `scripts/gate.sh` passes.
+- Result: the field `change` of a feature (`FeatureChangeSchema`), `markChangedFeatures` in
+  `src/update-code-map/mark-changed-features.ts` (called by `storeMap`), the new feature folder
+  `src/review-feature-changes/` (`markFeatureReviewed`), the route `POST /api/features/review` and,
+  on the page, `● new` or `● changed` with a colored outline on the box, the number of the marks in
+  the header and in the output of `build`, the mark in the list of the search, and the line with the
+  button «Viewed» in the panel. A real run on a git copy of `sample-app` with the entries «Count
+  down» and «Report»: the first map had no marks. A commit added `src/audit.ts` with the entry
+  «Audit» and changed `countdown`; after OK, the header showed «● 1 new · 1 changed», the boxes
+  showed «◆ Audit ● new» and «◆ Count down ● changed», and «Report» had no mark. `map.json` had the
+  same marks. A commit of `README.md` kept the two marks. «Viewed» on «Audit» removed its mark on
+  the page and in `map.json`; after a reload, only «Count down» had a mark. A POST with
+  `Origin: https://evil.example` got 403, and a POST with an old commit got 409. 21 new tests.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -1022,6 +1056,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `update-code-map` does not import the namer (`tests/architecture.test.ts`), and a test uses a
   fake namer. The OK button waits for the namer in one request. Revisit if a run of the namer is
   longer than the patience of the user: then store the map first and name the features after.
+- **S21** — the marks `change` are in `.antatlas/map.json`, not in the feature file and not in the
+  storage of the browser: the AI agent reads them, and they stay after a reload. A review writes
+  the map at the same commit, without a build. Revisit if more than one person reviews the same
+  repo: each copy of the repo has its own `map.json`.
+- **S21** — the first map has no marks: no earlier map exists to compare. The `modules` of a feature
+  have the files of the features below it, thus a change below a feature marks it too, and a
+  collapsed box shows the change.
+- **S21** — a review sends the commit of the map that the page shows: the ids of the nodes change
+  from one build to the next. The server refuses (409) a review for a map at another commit.
 
 ## Later
 
@@ -1074,3 +1117,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - The problem of the namer shows on the page only one time, after OK. After a reload, the page
   does not tell that a feature has no current description, and the page cannot start the namer
   when the map is current.
+- A new feature with a description in the feature file gets `isStale` when its file is new in the
+  commit (S21 run: «Audit»). The rule of S19b keeps a new description current only for a feature
+  of the earlier map.
+- The marks `change` of S21: a button that marks all of the features as reviewed, and a box of a
+  collapsed branch that tells the number of the marks below it.

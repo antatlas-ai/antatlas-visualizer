@@ -16,6 +16,11 @@ export const TreeNodeMarkSchema = z.enum(['repeat', 'recursion']);
 // `file` — the name comes from `.antatlas/features.json` in the repo.
 export const FeatureSourceSchema = z.enum(['guessed', 'file']);
 
+// The change of a feature that the user did not review (S21). Only a stored map has it.
+// `new` — the feature is not in the earlier map. `changed` — a file of its `modules` changed in a
+// commit after the earlier map. The mark stays from one map to the next until the user reviews it.
+export const FeatureChangeSchema = z.enum(['new', 'changed']);
+
 export const TreeNodeSchema = z.object({
   /** Unique in the tree. One function can have more than one node (see `mark`). */
   id: z.string().min(1),
@@ -40,6 +45,7 @@ export const TreeNodeSchema = z.object({
 export type TreeNodeKind = z.infer<typeof TreeNodeKindSchema>;
 export type TreeNodeMark = z.infer<typeof TreeNodeMarkSchema>;
 export type FeatureSource = z.infer<typeof FeatureSourceSchema>;
+export type FeatureChange = z.infer<typeof FeatureChangeSchema>;
 export interface TreeNode {
   id: string;
   name: string;
@@ -64,6 +70,7 @@ export interface TreeNode {
 // code that it runs (the target of a `repeat` node below the feature).
 // `isStale` — the description is older than the code: a file of `modules` changed in a commit after
 // the description. Only a stored map has it (S19b).
+// `change` — the change of the code that the user did not review: `new` or `changed` (S21).
 export const FeatureSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
@@ -73,6 +80,7 @@ export const FeatureSchema = z.object({
   parent: z.string().min(1).optional(),
   modules: z.array(z.string().min(1)).min(1),
   isStale: z.boolean().optional(),
+  change: FeatureChangeSchema.optional(),
 });
 
 export type Feature = z.infer<typeof FeatureSchema>;

@@ -66,14 +66,18 @@ feature imports only the `index.ts` of a feature.
   the branch, HEAD, the uncommitted changes), `check-map-update.ts` (why the map needs an update,
   and what stops the update now), `update-map.ts` (builds the map, checks again, marks the old
   descriptions from `git diff` between the commit of the earlier map and the new commit, writes
-  the file; then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
+  the file (`mark-changed-features.ts`: `change` `new` or `changed` on a feature until the user
+  reviews it, S21); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
   has no current description, and writes the file again at the same commit; the namer writes no
   text when the code changed (`isCodeUnchanged`); a failure of the namer or of the second write is
   only `namingProblem`). `build` and the OK button of the page run the namer.
+- `src/review-feature-changes/` — ◆ removes the mark `change` of a reviewed feature from
+  `.antatlas/map.json`, at the same commit, without a build (`markFeatureReviewed`, S21). The entry
+  point gives it to the server: the button «Viewed» of the page.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory).
   - `http-server/` — Hono: `create-routes.ts` (routes: `GET /api/map`, `GET /api/map/status`,
-    `POST /api/map/build`, the static page), `host-guard.ts` (refuses a Host that is not local),
+    `POST /api/map/build`, `POST /api/features/review`, the static page), `host-guard.ts` (refuses a Host that is not local),
     `origin-guard.ts` (accepts a POST only from the page of its own Host; the proxy of Vite keeps
     the Host: `changeOrigin: false`).
   - `web-page/` — React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes the
@@ -84,12 +88,14 @@ feature imports only the `index.ts` of a feature.
     visible tree when the user collapses branches), `MapView.tsx`, `FeatureSearch.tsx` (the search field with the dropdown list),
     `FeaturePanel.tsx` (the name, the description and the modules of the selected feature),
     `MapUpdateBar.tsx` (the reasons for an update of the map and the OK button),
-    `request-map-update.ts` (`GET /api/map/status`, `POST /api/map/build`).
+    `request-map-update.ts` (`GET /api/map/status`, `POST /api/map/build`),
+    `request-feature-review.ts` (`POST /api/features/review`: the button «Viewed» of `FeaturePanel`).
 - `src/code-map-contract/` — shared: the shape of the map and the rules to read it. The server, the
   page and the AI agent read it. `code-map-schema.ts`: the `zod` schema: a nested tree, and next to it the
   list `features` (S15). A feature has `nodes` (the feature node, then its parts: the calls of the
   parent into the module that the feature node loads), `parent` (the nearest feature above, also
-  through the parts) and `modules`. A node of the tree has no feature. A node of a function without
+  through the parts), `modules`, and in a stored map `isStale` and `change` (`new` or `changed`:
+  the user did not review it). A node of the tree has no feature. A node of a function without
   code (an interface member, an abstract method) has `isAbstract`: it is never a feature. `find-feature-branch.ts`
   (`indexNodes`, `findFeatureBranch`, `listFeatureModules`: the index of the nodes of a tree, made
   one time for all of the features; the branch of a feature and the modules that it touches). The
