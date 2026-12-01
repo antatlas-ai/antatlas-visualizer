@@ -60,6 +60,19 @@ describe('findSearchCommands', () => {
     expect(readSearches('cd - && grep -rn x .')).toEqual([]);
   });
 
+  it('keeps the folder of a cd in its subshell: the parts after the subshell run in the outer folder', () => {
+    expect(readSearches('(cd /tmp && ls) ; rg foo src')).toEqual([
+      { program: 'rg', pattern: 'foo', paths: ['src'], folder: FOLDER },
+    ]);
+    expect(readSearches('(cd sub && rg a .) && (rg b .)')).toEqual([
+      { program: 'rg', pattern: 'a', paths: ['.'], folder: `${FOLDER}/sub` },
+      { program: 'rg', pattern: 'b', paths: ['.'], folder: FOLDER },
+    ]);
+    expect(readSearches('(cd "$other" && rg a src); rg b src')).toEqual([
+      { program: 'rg', pattern: 'b', paths: ['src'], folder: FOLDER },
+    ]);
+  });
+
   it('finds each search of a pipeline, also after xargs', () => {
     expect(readSearches("find src -name '*.ts' -type f | xargs -0 grep -l foo")).toEqual([
       { program: 'find', pattern: '*.ts', paths: ['src'], folder: FOLDER },
@@ -106,7 +119,16 @@ describe('findSearchCommands', () => {
   it('finds no search in a read, a here-document or a comment', () => {
     expect(readSearches('sed -n 1,20p a.ts; cat b.ts')).toEqual([]);
     expect(readSearches("python3 - <<'EOF'\ngrep foo src\nEOF\necho done")).toEqual([]);
+    expect(readSearches('cat << END && echo ok\ngrep foo src\nEND\nrg bar lib')).toEqual([
+      { program: 'rg', pattern: 'bar', paths: ['lib'], folder: FOLDER },
+    ]);
     expect(readSearches('echo start # grep foo src')).toEqual([]);
+  });
+
+  it('starts no here-document at a << inside the quotes or after an escape', () => {
+    expect(readSearches("rg '<<EOF' src\nrg foo lib").map((search) => search.paths)).toEqual([['src'], ['lib']]);
+    expect(readSearches('grep "a<<b" src\nrg c lib').map((search) => search.paths)).toEqual([['src'], ['lib']]);
+    expect(readSearches('echo \\<<x\nrg c lib').map((search) => search.paths)).toEqual([['lib']]);
   });
 });
 

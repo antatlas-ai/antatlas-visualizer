@@ -1,7 +1,7 @@
 import type { Agent, AgentSearchEvent } from '../code-map-contract/agent-search-event-schema.ts';
 import type { AgentLogReader } from './agent-log-reader.ts';
 import type { AgentLogFolder } from './find-agent-log-folders.ts';
-import { followLogLines } from './follow-log-lines.ts';
+import { followLogLines, type LogFollow } from './follow-log-lines.ts';
 import { readClaudeCodeSearches } from './read-claude-code-searches.ts';
 import { readCodexSearches } from './read-codex-searches.ts';
 import { trackAgentSearches } from './track-agent-searches.ts';
@@ -34,16 +34,24 @@ export interface AgentSearchWatch {
  */
 export function watchAgentSearches(repoPath: string, options: AgentSearchWatchOptions): AgentSearchWatch {
   const onSearchStep = trackAgentSearches(repoPath, options.onAgentSearch, options.now ?? Date.now);
-  const follows = options.logFolders.map(({ agent, folder }) =>
-    followLogLines(folder, (line) => {
-      // A line that the reader does not expect must not stop the server.
-      try {
-        for (const step of LOG_READERS[agent](line)) onSearchStep(agent, step);
-      } catch (error) {
-        console.error(`antatlas-viz: cannot read a search of ${agent}: ${(error as Error).message}`);
-      }
-    }),
-  );
+  const readLogLine = (agent: Agent, line: string): void => {
+    // A line that the reader does not expect must not stop the server.
+    try {
+      for (const step of LOG_READERS[agent](line)) onSearchStep(agent, step);
+    } catch (error) {
+      console.error(`antatlas-viz: cannot read a search of ${agent}: ${(error as Error).message}`);
+    }
+  };
+  const follows: LogFollow[] = [];
+  for (const { agent, folder } of options.logFolders) {
+    // A log folder that the server cannot read (no permission) must not stop the server. The
+    // searches of this agent then give no light.
+    try {
+      follows.push(followLogLines(folder, (line) => readLogLine(agent, line)));
+    } catch (error) {
+      console.error(`antatlas-viz: cannot watch the agent logs in ${folder}: ${(error as Error).message}`);
+    }
+  }
   return {
     close: () => {
       for (const follow of follows) follow.close();

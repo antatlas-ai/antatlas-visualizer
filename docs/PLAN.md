@@ -1636,6 +1636,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - after the fixes, a search of the same paths in another folder gave no event, and
     `grep -rln AGENT_SEARCH_EVENT src` gave the folder `src`, then the two files;
   - `scripts/gate.sh` passed.
+- The qa of S31a and S31b (a Codex review) fixed four errors of the server:
+  - a log folder or a subfolder that the server cannot read stopped the start of the server. Now
+    only the searches of that agent give no light, and the server writes the error to its log;
+  - a `cd` in a subshell changed the folder after the subshell: `(cd /tmp && ls); rg foo src`;
+  - a `<<` inside the quotes (`rg '<<EOF' src`) started a here-document, and the reader skipped
+    the next lines of the command;
+  - a command of Codex without a shell lost a word with a space: the reader now quotes each word.
 
 ### S31b — A live view of the searches of an agent — the page: the files where Claude Code or Codex searches light up in violet
 
@@ -1685,6 +1692,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     queueAgentSearches → 2 files · 0.00 s», and the cards «Code map web viewer» and «Send agent
     searches to open pages» got the trace;
   - `scripts/gate.sh` passed.
+- The qa of S31a and S31b: on a narrow screen, a long search made the result «→ 2 files · 3.31 s»
+  invisible. Now only the search gets shorter, and the result stays.
 
 ## Decisions
 

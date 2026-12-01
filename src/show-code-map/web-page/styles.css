@@ -1343,6 +1343,9 @@ body {
   z-index: 5;
   top: 8px;
   left: 8px;
+  display: flex;
+  gap: 0.35em;
+  align-items: baseline;
   box-sizing: border-box;
   max-width: calc(100% - 16px);
   margin: 0;
@@ -1353,12 +1356,20 @@ body {
   background: var(--node-bg);
   color: var(--searched);
   font-size: 13px;
-  text-overflow: ellipsis;
   white-space: nowrap;
   /* The line is not a control: a click goes to the map below it. */
   pointer-events: none;
 }
 
-.agent-search-status__summary {
+.agent-search-status > * {
+  flex: none;
+}
+
+/* Only the search gets shorter on a narrow screen: the agent and the result stay. */
+.agent-search-status > .agent-search-status__summary {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  text-overflow: ellipsis;
 }

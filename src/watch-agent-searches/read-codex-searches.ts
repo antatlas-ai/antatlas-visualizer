@@ -47,12 +47,20 @@ export function readCodexSearches(line: string): LogSearchStep[] {
   ];
 }
 
-/** The command that the shell runs: the word after `-lc`, or all of the words. */
+/**
+ * The command that the shell runs: the word after `-lc`. Without a shell, the words of the program,
+ * each in quotes: a word with a space stays one word.
+ */
 function readShellCommand(command: string | readonly string[]): string {
   if (typeof command === 'string') return command;
   const optionIndex = command.findIndex((word) => SHELL_COMMAND_OPTIONS.has(word));
   const shellCommand = optionIndex >= 0 ? command[optionIndex + 1] : undefined;
-  return shellCommand ?? command.join(' ');
+  return shellCommand ?? command.map(quoteShellWord).join(' ');
+}
+
+/** The word in single quotes: the reader of the shell command reads it again as one word. */
+function quoteShellWord(word: string): string {
+  return `'${word.replaceAll("'", "'\\''")}'`;
 }
 
 /** The folder of the command, from a `file://` URL or a path. */

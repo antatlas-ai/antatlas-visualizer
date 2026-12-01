@@ -51,10 +51,13 @@ export function claudeCodeResult(options: {
   });
 }
 
-/** The record of a command of Codex: one record after the end, with the times of the start and of the end. */
+/**
+ * The record of a command of Codex: one record after the end, with the times of the start and of the end.
+ * A text command runs in the shell; a list of words runs the program without a shell.
+ */
 export function codexCommand(options: {
   id: string;
-  command: string;
+  command: string | string[];
   cwd: string;
   output: string;
   startedAt: number;
@@ -71,9 +74,9 @@ export function codexCommand(options: {
         type: 'CommandExecution',
         id: options.id,
         process_id: '1',
-        command: ['/bin/zsh', '-lc', options.command],
+        command: typeof options.command === 'string' ? ['/bin/zsh', '-lc', options.command] : options.command,
         cwd: new URL(`file://${options.cwd}`).href,
-        parsed_cmd: [{ type: 'unknown', cmd: options.command }],
+        parsed_cmd: [{ type: 'unknown', cmd: [options.command].flat().join(' ') }],
         source: 'unified_exec_startup',
         status: 'completed',
         aggregated_output: options.output,

@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -239,6 +239,34 @@ describe('watchAgentSearches', () => {
     rmSync(join(folders.root, '.codex'), { recursive: true });
     const watch = watchAgentSearches(folders.repo, { logFolders: folders.logFolders, onAgentSearch: () => {} });
     watch.close();
+  });
+
+  it('starts when a log folder cannot be read, and gives the searches of the other agent', async () => {
+    const folders = makeFolders();
+    const lockedFolder = dirname(dirname(dirname(folders.codexLog)));
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    chmodSync(lockedFolder, 0o000);
+    let events: AgentSearchEvent[];
+    try {
+      events = await startWatch(folders);
+      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining('cannot watch the agent logs'));
+    } finally {
+      // The cleanup after the test must remove the folder.
+      chmodSync(lockedFolder, 0o755);
+      consoleError.mockRestore();
+    }
+
+    const now = Date.now();
+    const search = claudeCodeSearch({
+      id: 'call-2',
+      command: 'rg findFeature src',
+      cwd: folders.repo,
+      output: 'src/log.ts:1:findFeature',
+      startedAt: now,
+      endedAt: now + 100,
+    });
+    appendFileSync(folders.claudeCodeLog, search.call + search.result);
+    await vi.waitFor(() => expect(events.map((event) => event.phase)).toEqual(['start', 'end']), EVENT_TIME);
   });
 });
 

@@ -23,7 +23,8 @@ export interface LogFollow {
 /**
  * Gives each new full line of each log file of the folder and of its subfolders. The lines that the
  * files have at the start are old: the reader skips them. A new file is read from its first byte. A
- * partial line waits for the rest of it. A folder that does not exist gives no line.
+ * partial line waits for the rest of it. A folder that does not exist gives no line. A folder or a
+ * subfolder that the reader cannot read is an error.
  */
 export function followLogLines(folder: string, onLogLine: (line: string) => void): LogFollow {
   if (!existsSync(folder)) return { close: () => {} };
@@ -67,11 +68,18 @@ export function followLogLines(folder: string, onLogLine: (line: string) => void
   });
   // After the start of the watch: a line that comes during the listing is in the size, or in an
   // event of the system after it.
-  for (const name of readdirSync(folder, { recursive: true, encoding: 'utf8' })) {
-    if (!name.endsWith(LOG_EXTENSION)) continue;
-    const file = join(folder, name);
-    const stats = statSync(file, { throwIfNoEntry: false });
-    if (stats) files.set(file, { offset: stats.size, partialLine: Buffer.alloc(0) });
+  try {
+    for (const name of readdirSync(folder, { recursive: true, encoding: 'utf8' })) {
+      if (!name.endsWith(LOG_EXTENSION)) continue;
+      const file = join(folder, name);
+      const stats = statSync(file, { throwIfNoEntry: false });
+      if (stats) files.set(file, { offset: stats.size, partialLine: Buffer.alloc(0) });
+    }
+  } catch (error) {
+    // A subfolder that the reader cannot read stops the listing. The caller then gets no `close`:
+    // stop the watch here.
+    watcher.close();
+    throw error;
   }
   return {
     close: () => {

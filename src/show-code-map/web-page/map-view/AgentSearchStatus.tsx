@@ -10,14 +10,16 @@ interface Props {
 
 // The line at the top of the map that tells the last search of an agent: the agent, the search,
 // the number of the files with a match and the real time of the search (S31b). It is on the map,
-// not in the header: the header keeps its height (S29a).
+// not in the header: the header keeps its height (S29a). On a narrow screen, only the search gets
+// shorter: the result stays.
 export function AgentSearchStatus({ search }: Props) {
   if (!search) return null;
   return (
     <p className="agent-search-status">
-      <span aria-hidden="true">🔍 </span>
-      {AGENT_NAMES[search.agent]}: <code className="agent-search-status__summary">{search.summary}</code>{' '}
-      {describeSearchResult(search)}
+      <span aria-hidden="true">🔍</span>
+      <span>{AGENT_NAMES[search.agent]}:</span>
+      <code className="agent-search-status__summary">{search.summary}</code>
+      <span>{describeSearchResult(search)}</span>
     </p>
   );
 }

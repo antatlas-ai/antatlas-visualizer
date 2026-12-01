@@ -181,8 +181,12 @@ export function isExpandedWord(word: string): boolean {
   return EXPANDED_WORD.test(word);
 }
 
-/** The start of a here-document: `<<EOF`, `<<-'EOF'`. A here-string (`<<<`) is not one. */
-const HERE_DOCUMENT_START = /(?<!<)<<(?!<)-?\s*(['"]?)([A-Za-z_][A-Za-z0-9_]*)\1/g;
+/**
+ * A here-document redirection, after the tokenizer removed the quotes: `<<EOF`, `<<-EOF`, `2<<EOF`.
+ * The group is the end word; empty when the end word is the next word (`<< EOF`). A here-string
+ * (`<<<`) is not one.
+ */
+const HERE_DOCUMENT = /^[0-9]*<<(?!<)-?(.*)$/s;
 
 /** A word of the shell. A redirection is a word of its own: `2>&1`, `>`, `>/dev/null`. */
 interface ShellWord {
@@ -195,27 +199,36 @@ interface ShellPart {
   words: ShellWord[];
   /** True when the part reads the output of the part before it (`|`). */
   isPipeInput: boolean;
+  /** The brackets of the subshells between the part before it and this part, in their order: `)(`. */
+  bracketsBefore: string;
 }
 
 /**
  * The search commands of a shell command, in their order. A `cd` changes the folder of the next
- * parts. `folder` is the absolute folder where the agent runs the command.
+ * parts, but not after the end of its subshell `( … )`. `folder` is the absolute folder where the
+ * agent runs the command.
  */
 export function findSearchCommands(command: string, folder: string): SearchCommand[] {
   const searches: SearchCommand[] = [];
-  let currentFolder = folder;
-  for (const part of splitShellCommand(removeHereDocuments(command))) {
+  /** `undefined`: the parts run in a folder that the reader does not know, and are not searches of it. */
+  let currentFolder: string | undefined = folder;
+  const outerFolders: (string | undefined)[] = [];
+  for (const part of splitShellCommand(command)) {
+    for (const bracket of part.bracketsBefore) {
+      if (bracket === '(') outerFolders.push(currentFolder);
+      // A `)` without its `(` (the end of a pattern of `case`) does not change the folder.
+      else if (outerFolders.length > 0) currentFolder = outerFolders.pop();
+    }
     const words = removeRedirections(part.words);
     const programIndex = findProgramIndex(words);
     const programWord = words[programIndex];
-    if (programWord === undefined) continue;
+    if (programWord === undefined || currentFolder === undefined) continue;
     const program = basename(programWord);
     const args = words.slice(programIndex + 1);
     if (program === 'cd') {
       const target = args[0];
-      // The next parts run in a folder that the reader does not know: they are not searches of it.
-      if (target === undefined || target === '-' || isExpandedWord(target)) break;
-      currentFolder = resolve(currentFolder, target);
+      const isKnownTarget = target !== undefined && target !== '-' && !isExpandedWord(target);
+      currentFolder = isKnownTarget ? resolve(currentFolder, target) : undefined;
       continue;
     }
     const search = readSearchCommand(program, args, currentFolder);
@@ -363,35 +376,49 @@ function removeRedirections(words: readonly ShellWord[]): string[] {
   return kept;
 }
 
-/** The command without the lines of its here-documents: they are text, not commands. */
-function removeHereDocuments(command: string): string {
-  const keptLines: string[] = [];
-  const endWords: string[] = [];
-  for (const line of command.split('\n')) {
-    if (endWords.length > 0) {
-      if (line.trim() === endWords[0]) endWords.shift();
-      continue;
+/**
+ * The index of the last character of the here-documents that start after the new line at
+ * `newLineIndex`. Each here-document ends at a line with its end word.
+ */
+function skipHereDocuments(command: string, newLineIndex: number, endWords: readonly string[]): number {
+  let lineStart = newLineIndex + 1;
+  for (const endWord of endWords) {
+    while (lineStart < command.length) {
+      const newLine = command.indexOf('\n', lineStart);
+      const lineEnd = newLine === -1 ? command.length : newLine;
+      const line = command.slice(lineStart, lineEnd);
+      lineStart = lineEnd + 1;
+      if (line.trim() === endWord) break;
     }
-    keptLines.push(line);
-    for (const match of line.matchAll(HERE_DOCUMENT_START)) endWords.push(match[2] as string);
   }
-  return keptLines.join('\n');
+  return lineStart - 1;
 }
 
 /**
  * The parts of a shell command, each as its words. A part ends at `&&`, `||`, `;`, `|`, `&`, a new
  * line or a bracket, but not inside the quotes or after an escape. A comment ends at the new line.
+ * The lines of a here-document are text, not commands: only a `<<` outside the quotes starts one.
  */
 function splitShellCommand(command: string): ShellPart[] {
   const parts: ShellPart[] = [];
   let words: ShellWord[] = [];
   let isPipeInput = false;
+  let bracketsBefore = '';
   let text = '';
   let hasWord = false;
   let isRedirection = false;
   let quote: "'" | '"' | undefined;
+  /** The end words of the here-documents of the current line. */
+  const hereDocumentEndWords: string[] = [];
+  let isHereDocumentEndWordNext = false;
   const endWord = (): void => {
-    if (hasWord) words.push({ text, isRedirection });
+    if (hasWord) {
+      if (isHereDocumentEndWordNext) hereDocumentEndWords.push(text);
+      const hereDocument = isRedirection ? HERE_DOCUMENT.exec(text) : null;
+      isHereDocumentEndWordNext = hereDocument?.[1] === '';
+      if (hereDocument?.[1]) hereDocumentEndWords.push(hereDocument[1]);
+      words.push({ text, isRedirection });
+    }
     text = '';
     hasWord = false;
     isRedirection = false;
@@ -399,7 +426,10 @@ function splitShellCommand(command: string): ShellPart[] {
   /** Ends the part. `isNextPipeInput`: the separator is a pipe. An empty part (`|&`, `| (`) keeps the pipe. */
   const endPart = (isNextPipeInput: boolean): void => {
     endWord();
-    if (words.length > 0) parts.push({ words, isPipeInput });
+    if (words.length > 0) {
+      parts.push({ words, isPipeInput, bracketsBefore });
+      bracketsBefore = '';
+    }
     isPipeInput = words.length > 0 ? isNextPipeInput : isPipeInput || isNextPipeInput;
     words = [];
   };
@@ -446,7 +476,13 @@ function splitShellCommand(command: string): ShellPart[] {
       if (command[index + 1] === '>') operator += command[++index];
       endWord();
       startRedirection(operator);
-    } else if ('&|;\n()'.includes(character)) {
+    } else if (character === '\n') {
+      endPart(false);
+      index = skipHereDocuments(command, index, hereDocumentEndWords.splice(0));
+    } else if (character === '(' || character === ')') {
+      endPart(false);
+      bracketsBefore += character;
+    } else if ('&|;'.includes(character)) {
       const isDoubleSeparator = (character === '&' || character === '|') && next === character;
       endPart(character === '|' && !isDoubleSeparator);
       if (isDoubleSeparator) index++;

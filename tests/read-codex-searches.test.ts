@@ -25,6 +25,20 @@ describe('readCodexSearches', () => {
     ]);
   });
 
+  it('keeps a word with a space or a quote as one word in a command without a shell', () => {
+    const line = codexCommand({
+      id: 'exec-3',
+      command: ['rg', '-n', "it's found", 'my src'],
+      cwd: CWD,
+      output: '',
+      startedAt: 1,
+      endedAt: 2,
+    });
+    expect(readCodexSearches(line)[0]).toMatchObject({
+      commands: [{ program: 'rg', pattern: "it's found", paths: ['my src'], folder: CWD }],
+    });
+  });
+
   it('gives no step for a command that is not a search, or for another record', () => {
     const read = codexCommand({
       id: 'exec-2',

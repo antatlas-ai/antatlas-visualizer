@@ -102,15 +102,17 @@ feature imports only the `index.ts` of a feature.
   search reads the files and does not change them: the session logs of the agents tell it.
   `index.ts` (`watchAgentSearches(repoPath, { logFolders, onAgentSearch }) → { close }`,
   `findAgentLogFolders`: `$CLAUDE_CONFIG_DIR/projects` and `$CODEX_HOME/sessions`, by default in
-  the home folder), `follow-log-lines.ts` (`fs.watch` with `recursive`: the new full lines of each
-  `.jsonl` file after the start; a new file from its first byte), `agent-log-reader.ts` (the
+  the home folder; a log folder that the server cannot read stops only the searches of its agent),
+  `follow-log-lines.ts` (`fs.watch` with `recursive`: the new full lines of each `.jsonl` file
+  after the start; a new file from its first byte), `agent-log-reader.ts` (the
   contract of a reader: a step `start` or `end` of a search), `read-claude-code-searches.ts` (the
   tool call `Grep`, `Glob`, or `Bash` with a search, and its result: the times of the two records),
   `read-codex-searches.ts` (`item_completed` of a `CommandExecution`: `started_at_ms` and
   `completed_at_ms`), `find-search-commands.ts` (the search programs of a shell command: `grep`,
   `rg`, `git grep`, `ag`, `ack`, `find`, `fd`; the quotes, the escapes, the redirections, the
-  here-documents and each `cd`; a filter of a pipe without a path and a folder with a variable are
-  not searches), `find-searched-files.ts` (a path starts from the folder of the command; only a file
+  here-documents (only at a `<<` outside the quotes) and each `cd` (until the end of its subshell);
+  a filter of a pipe without a path and a folder with a variable are not searches),
+  `find-searched-files.ts` (a path starts from the folder of the command; only a file
   or a folder that is really inside the repo), `track-agent-searches.ts` (the events of one repo; a
   start older than 2 minutes is history). The format of a log is not a contract of the agent: one
   reader for each agent, with the tests on its lines (`tests/support/agent-log-lines.ts`).
