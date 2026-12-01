@@ -11,7 +11,11 @@ const PAGE_FILE_NAME = 'index.html';
 const SKIPPED_FOLDER_NAMES = new Set(['node_modules', 'dist', 'build']);
 
 const COMMENT = /<!--[\s\S]*?-->/g;
-const SCRIPT_TAG = /<script\b([^>]*)>/gi;
+/**
+ * A script element: the attributes of its start tag (a `>` in quotes does not end the tag), then
+ * its text up to `</script>`. The text is not read: a `<script` in it is code, not a tag.
+ */
+const SCRIPT_ELEMENT = /<script\b((?:[^>"']|"[^"]*"|'[^']*')*)>[\s\S]*?<\/script\s*>/gi;
 const ATTRIBUTE = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 /** A URL with a scheme (`https:`) or without one (`//cdn.example.com`): the file is not in the repo. */
 const EXTERNAL_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
@@ -40,7 +44,7 @@ export function findPageEntryFiles(repoPath: string, isSourceFile: (file: string
 /** The `src` of each `<script type="module">` of a page, without the query and the fragment. */
 function findModuleScriptSources(html: string): string[] {
   const sources: string[] = [];
-  for (const [, attributeText = ''] of html.replace(COMMENT, '').matchAll(SCRIPT_TAG)) {
+  for (const [, attributeText = ''] of html.replace(COMMENT, '').matchAll(SCRIPT_ELEMENT)) {
     const attributes = new Map<string, string>();
     for (const [, name = '', doubleQuoted, singleQuoted, bare] of attributeText.matchAll(ATTRIBUTE)) {
       attributes.set(name.toLowerCase(), doubleQuoted ?? singleQuoted ?? bare ?? '');

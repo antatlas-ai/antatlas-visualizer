@@ -3,7 +3,8 @@
 # The real checks run in git (.githooks/pre-commit). This hook stops Claude from going around
 # them without the user: for each of these actions it asks the user to approve in the UI.
 #   - git commit with --no-verify or -n, git merge with --no-verify; SOLO_GATE_SKIP=…;
-#   - a change of core.hooksPath to a folder other than .githooks (not in a temporary folder);
+#   - a change of core.hooksPath to a folder other than .githooks (not for a repo in a temporary
+#     folder: `git -C <folder>`, or a `cd <folder>` before the git command);
 #   - a Bash command that can change a gate file: .githooks/, .git/solo-qa/, scripts/gate.sh,
 #     .claude/settings*.json, .claude/hooks/ (a command that only reads or runs one passes);
 #   - `qa-lock.sh lock` over an active lock, or `qa-lock.sh clear` before the stage commit;
@@ -11,7 +12,8 @@
 #     or of a QA test that is locked for the current stage.
 # The Bash checks read the words of each command on the command line. The body of a heredoc is
 # data, and a text in quotes is one word. Thus "commit", "-n" or ".git/solo-qa" in a document,
-# in a commit message or in a Python script do not ask.
+# in a commit message or in a Python script do not ask. A `<<WORD` in quotes or in a comment does
+# not start a heredoc: the next lines are commands.
 # Limits: a script (python3 - <<EOF, node -e, bash -c "…") can still change a file in ways that
 # this check does not see. It stops shortcuts and accidents; git's pre-commit hook is the
 # enforcement.
@@ -40,7 +42,8 @@ root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}"
 # Prints each simple command of a Bash command on a line of its own. It removes the body of each
 # heredoc (the lines after `<<WORD` up to WORD), the comments, the quote marks and the path of
 # the repo. In quotes, a space becomes \037 (a text in quotes stays one word) and `>` becomes
-# \036 (only a `>` outside quotes is a redirection).
+# \036 (only a `>` outside quotes is a redirection). A command substitution (`$(…)`, `…`) is a
+# command of its own on the next line; \035 marks its place in the command before it.
 read -r -d '' split_commands_awk <<'AWK'
 function remove(s, t,   out, i) {
   if (length(t) < 2) return s
@@ -56,16 +59,38 @@ pending {
   if (line == word[done + 1] && ++done == pending) pending = done = 0
   next
 }
+# A `<<WORD` starts a heredoc only outside quotes and comments. The quotes and the command
+# substitutions in double quotes (`"$(cat <<EOF`) continue from one line to the next.
 {
   text = text $0 "\n"
-  s = $0
-  gsub(/<<</, "", s)
-  while (match(s, /<<-?[ \t]*\\?["']?[A-Za-z_][A-Za-z0-9_]*/)) {
-    token = substr(s, RSTART, RLENGTH)
-    s = substr(s, RSTART + RLENGTH)
-    tabs[++pending] = (substr(token, 3, 1) == "-")
-    sub(/^<<-?[ \t]*\\?["']?/, "", token)
-    word[pending] = token
+  n = length($0)
+  for (i = 1; i <= n; i++) {
+    c = substr($0, i, 1)
+    if (scanQuote == "'") { if (c == "'") scanQuote = ""; continue }
+    if (c == "\\") { i++; continue }
+    if (scanQuote == "\"") {
+      if (c == "\"") scanQuote = ""
+      else if (c == "$" && substr($0, i + 1, 1) == "(") { scanSaved[++scanDepth] = scanQuote; scanCloser[scanDepth] = ")"; scanQuote = ""; i++ }
+      else if (c == "`") { scanSaved[++scanDepth] = scanQuote; scanCloser[scanDepth] = "`"; scanQuote = "" }
+      continue
+    }
+    if (c == "'" || c == "\"") { scanQuote = c; continue }
+    if (c == "#" && (i == 1 || substr($0, i - 1, 1) ~ /[ \t;&|()]/)) break
+    if (c == ")" || c == "`") {
+      if (scanDepth > 0 && scanCloser[scanDepth] == c) scanQuote = scanSaved[scanDepth--]
+      else if (c == "`") { scanSaved[++scanDepth] = ""; scanCloser[scanDepth] = "`" }
+      continue
+    }
+    if (c == "(") { scanSaved[++scanDepth] = ""; scanCloser[scanDepth] = ")"; continue }
+    if (substr($0, i, 3) == "<<<") { i += 2; continue }
+    if (substr($0, i, 2) == "<<" && match(substr($0, i), /^<<-?[ \t]*\\?["']?[A-Za-z_][A-Za-z0-9_]*["']?/)) {
+      token = substr($0, i, RLENGTH)
+      i += RLENGTH - 1
+      tabs[++pending] = (substr(token, 3, 1) == "-")
+      sub(/^<<-?[ \t]*\\?["']?/, "", token)
+      sub(/["']$/, "", token)
+      word[pending] = token
+    }
   }
 }
 END {
@@ -88,8 +113,8 @@ END {
     }
     if (quote == "\"") {
       if (c == "\"") quote = ""
-      else if (c == "$" && after == "(") { emit(); saved[++depth] = quote; closer[depth] = ")"; quote = ""; i++ }
-      else if (c == "`") { emit(); saved[++depth] = quote; closer[depth] = "`"; quote = "" }
+      else if (c == "$" && after == "(") { part = part "\035"; emit(); saved[++depth] = quote; closer[depth] = ")"; quote = ""; i++ }
+      else if (c == "`") { part = part "\035"; emit(); saved[++depth] = quote; closer[depth] = "`"; quote = "" }
       else part = part quoted(c)
       continue
     }
@@ -99,12 +124,15 @@ END {
       continue
     }
     if (c == ")" || c == "`") {
-      emit()
-      if (depth > 0 && closer[depth] == c) quote = saved[depth--]
-      else if (c == "`") { saved[++depth] = ""; closer[depth] = "`" }
+      if (depth > 0 && closer[depth] == c) { emit(); quote = saved[depth--] }
+      else if (c == "`") { part = part "\035"; emit(); saved[++depth] = ""; closer[depth] = "`" }
+      else emit()
       continue
     }
-    if (c == "(") { emit(); saved[++depth] = ""; closer[depth] = ")"; continue }
+    if (c == "(") {
+      if (substr(part, length(part)) == "$") part = substr(part, 1, length(part) - 1) "\035"
+      emit(); saved[++depth] = ""; closer[depth] = ")"; continue
+    }
     if (c == "&" && (substr(text, i - 1, 1) == ">" || after == ">")) { part = part c; continue }
     if (c == "|" && substr(text, i - 1, 1) == ">") { part = part c; continue }
     if (c == ";" || c == "&" || c == "|" || c == "\n") { emit(); continue }
@@ -143,12 +171,73 @@ find_command_word() {
   done
 }
 
+# The state of the command so far, for the hooks path of a repo in a temporary folder:
+# `work_folder` — the folder of the last `cd`; `assignments` — the variables that the command set
+# (`NAME=value` lines; the value of `$(…)` is the text of that command); `substitution_owner` — the
+# `cd` or the variable that gets the text of the next command substitution.
+work_folder=""; assignments=""; substitution_owner=""; git_folder=""
+marker="$(printf '\035')"
+
+# Replaces `$NAME` and `${NAME}` with the values that the command set before.
+expand_variables() {
+  local text="$1" line name value pattern k
+  while IFS= read -r line; do
+    [ -n "$line" ] || continue
+    name="${line%%=*}"; value="${line#*=}"
+    text="${text//\$\{$name\}/$value}"
+    pattern='^(.*)\$'"$name"'([^A-Za-z0-9_].*)?$'
+    k=0
+    while [ "$k" -lt 10 ] && [[ $text =~ $pattern ]]; do
+      text="${BASH_REMATCH[1]}$value${BASH_REMATCH[2]}"; k=$((k + 1))
+    done
+  done <<< "$assignments"
+  printf '%s' "$text"
+}
+
+is_temporary_folder() {
+  case "$1" in *scratchpad*|/tmp/*|/private/tmp/*|/var/folders/*|*mktemp*|*TMPDIR*) return 0 ;; esac
+  return 1
+}
+
 # Asks when git's hooks path becomes a folder other than .githooks. A demo repo in a temporary
-# folder can turn off its own hooks.
+# folder can turn off its own hooks: the git command must run in that folder (`git -C <folder>`, or
+# a `cd <folder>` before it in the same command). A temporary path in another command does not count.
 check_hooks_path() {
+  local folder
   case "$1" in .githooks|./.githooks|.githooks/|./.githooks/) return 0 ;; esac
-  case "$segments" in *scratchpad*|*/tmp/*|*mktemp*|*TMPDIR*) return 0 ;; esac
+  folder="$git_folder"
+  if [ -z "$folder" ]; then folder="$work_folder"
+  elif [ -n "$work_folder" ]; then case "$folder" in /*|\$*|"$marker"*) ;; *) folder="$work_folder/$folder" ;; esac
+  fi
+  [ -n "$folder" ] && is_temporary_folder "$(expand_variables "$folder")" && return 0
   ask "this command changes or overrides git's hooks path (core.hooksPath ${1:-unset})"
+}
+
+# Keeps the folder of a `cd` and the variables of an assignment for `check_hooks_path`.
+# A value that is a command substitution (\035) gets the text of the next command.
+remember_command_state() {
+  local k word
+  if [ -n "$substitution_owner" ]; then
+    if [ "$substitution_owner" = cd ]; then work_folder="$1"
+    else assignments="$assignments"$'\n'"$substitution_owner=$1"
+    fi
+    substitution_owner=""
+  fi
+  if [ "$start" -eq "$count" ]; then
+    k=0
+    while [ "$k" -lt "$count" ]; do
+      word="${words[$k]}"
+      if [[ $word =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
+        if [ "${word#*=}" = "$marker" ]; then substitution_owner="${word%%=*}"
+        else assignments="$assignments"$'\n'"$word"
+        fi
+      fi
+      k=$((k + 1))
+    done
+  elif [ "$base" = cd ]; then
+    word="${words[$((start + 1))]:-}"
+    if [ "$word" = "$marker" ]; then substitution_owner=cd; else work_folder="$word"; fi
+  fi
 }
 
 # A command that names a gate file but does not change it: it reads it, runs it, or is a git
@@ -218,7 +307,7 @@ check_git_config() {
 # Finds the git subcommand (`sub`, `sub_at`) and checks `git -c core.hooksPath=…`.
 check_git_command() {
   local j=$((start + 1)) word
-  sub=""; sub_at=$count
+  sub=""; sub_at=$count; git_folder=""
   while [ "$j" -lt "$count" ]; do
     word="${words[$j]}"
     case "$word" in
@@ -226,7 +315,8 @@ check_git_command() {
         word="${words[$((j + 1))]:-}"
         is_hooks_path_key "${word%%=*}" && check_hooks_path "${word#*=}"
         j=$((j + 2)); continue ;;
-      -C|--git-dir|--work-tree|--namespace) j=$((j + 2)); continue ;;
+      -C) git_folder="${words[$((j + 1))]:-}"; j=$((j + 2)); continue ;;
+      --git-dir|--work-tree|--namespace) j=$((j + 2)); continue ;;
       -*) ;;
       *) sub="$word"; sub_at=$j; break ;;
     esac
@@ -262,6 +352,8 @@ check_simple_command() {
   case "$base" in
     bash|sh|zsh) case "${words[$((start + 1))]:-}" in *qa-lock.sh) start=$((start + 1)); name="${words[$start]}"; base=qa-lock.sh ;; esac ;;
   esac
+  git_folder=""
+  remember_command_state "$1"
 
   k=0
   while [ "$k" -lt "$count" ]; do
@@ -288,7 +380,7 @@ check_simple_command() {
   fi
   [ "$base" = qa-lock.sh ] && check_qa_lock "${words[$((start + 1))]:-}" "${words[$((start + 2))]:-}"
   if [ -n "$mentioned" ] && ! is_safe_with_gate_file; then
-    ask "this command can change a gate file ($(printf '%s' "$mentioned" | tr '\036\037' '> '))"
+    ask "this command can change a gate file ($(printf '%s' "$mentioned" | tr '\036\037' '> ' | tr -d '\035'))"
   fi
 }
 

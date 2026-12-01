@@ -154,7 +154,12 @@ export const CodeMapSchema = z
       if (map.entries[0] !== map.entry) report('"entry" is not the first of "entries"');
       if (new Set(map.entries).size !== map.entries.length) report('an entry file comes two times in "entries"');
       if (map.root.kind !== 'repo') report('a map with "entries" has the root "repo"');
-      else if (map.root.children.map((child) => child.file).join('\n') !== map.entries.join('\n')) {
+      else if (
+        !isSameFileList(
+          map.root.children.map((child) => child.file),
+          map.entries,
+        )
+      ) {
         report('the children of the root "repo" are not the entry files of "entries"');
       }
     }
@@ -208,6 +213,11 @@ export const CodeMapSchema = z
   });
 
 export type CodeMap = z.infer<typeof CodeMapSchema>;
+
+/** True when the two lists have the same files in the same order. */
+export function isSameFileList(first: readonly string[], second: readonly string[]): boolean {
+  return first.length === second.length && first.every((file, index) => file === second[index]);
+}
 
 /** The entry files of a map, the main entry file first. A map with one entry file has no `entries`. */
 export function listMapEntries(map: Pick<CodeMap, 'entry' | 'entries'>): string[] {

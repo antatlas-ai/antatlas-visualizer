@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CodeMapSchema,
   type Feature,
+  isSameFileList,
   listMapEntries,
   type TreeNode,
 } from '../src/code-map-contract/code-map-schema.ts';
@@ -127,6 +128,13 @@ describe('a map with more than one entry file (S28b)', () => {
     const root = repoRoot([entryNode('n1', 'cli.ts'), entryNode('n2', 'web/main.tsx')]);
     const parsed = CodeMapSchema.parse(mapWithEntries(root, ['cli.ts', 'web/main.tsx']));
     expect(listMapEntries(parsed)).toEqual(['cli.ts', 'web/main.tsx']);
+  });
+
+  it('compares two lists of entry files file by file (qa of S28b)', () => {
+    expect(isSameFileList(['a.ts', 'b.ts'], ['a.ts', 'b.ts'])).toBe(true);
+    expect(isSameFileList(['b.ts', 'a.ts'], ['a.ts', 'b.ts'])).toBe(false);
+    // A file name with a new line is one file: a join of the names would make the lists equal.
+    expect(isSameFileList(['a.ts\nb.ts'], ['a.ts', 'b.ts'])).toBe(false);
   });
 
   it('reads an old map without `entries`: its entry file is `entry`', () => {

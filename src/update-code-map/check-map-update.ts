@@ -2,7 +2,7 @@ import { FEATURE_FILE_PATH } from '../analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH, readMapFile, type StoredCodeMap } from '../analysed-repo/map-file.ts';
 import { readModifiedTime } from '../analysed-repo/repo-files.ts';
 import type { Target } from '../build-code-map/index.ts';
-import { listMapEntries } from '../code-map-contract/code-map-schema.ts';
+import { isSameFileList, listMapEntries } from '../code-map-contract/code-map-schema.ts';
 import type { MapUpdateStatus } from '../code-map-contract/map-update-status-schema.ts';
 import { readGitState } from './read-git-state.ts';
 
@@ -70,7 +70,7 @@ function checkStoredMap(repoPath: string, branch: string, workingTree: CheckedWo
     );
   }
   const mapEntryFiles = storedMap && listMapEntries(storedMap);
-  if (mapEntryFiles && 'entryFiles' in workingTree && !isSameList(mapEntryFiles, workingTree.entryFiles)) {
+  if (mapEntryFiles && 'entryFiles' in workingTree && !isSameFileList(mapEntryFiles, workingTree.entryFiles)) {
     const entryFileText = mapEntryFiles.length === 1 ? 'the entry file' : 'the entry files';
     reasons.push(
       `The map is for ${entryFileText} ${mapEntryFiles.join(', ')}, not for ${workingTree.entryFiles.join(', ')}.`,
@@ -131,10 +131,6 @@ function findFeatureFileChange(repoPath: string, storedMap: StoredCodeMap): stri
     return `${FEATURE_FILE_PATH} changed after the map was stored.`;
   }
   return undefined;
-}
-
-function isSameList(first: readonly string[], second: readonly string[]): boolean {
-  return first.length === second.length && first.every((item, index) => item === second[index]);
 }
 
 export function shortenCommit(commit: string): string {

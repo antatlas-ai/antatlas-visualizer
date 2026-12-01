@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { type CodeMap, type Feature, listMapEntries, type TreeNode } from '../../code-map-contract/code-map-schema.ts';
+import {
+  type CodeMap,
+  type Feature,
+  isSameFileList,
+  listMapEntries,
+  type TreeNode,
+} from '../../code-map-contract/code-map-schema.ts';
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import {
   buildVisibleTree,
@@ -218,7 +224,7 @@ export function App() {
         // An update showed another map during the review: the ids of its nodes can be for other code.
         const isSameMap =
           shownMap.current?.commit === reviewedMap.commit &&
-          listMapEntries(shownMap.current).join('\n') === reviewedMap.entries.join('\n');
+          isSameFileList(listMapEntries(shownMap.current), reviewedMap.entries);
         if (!isSameMap) return;
         // The server removes the marks of the features below the reviewed feature too (qa of S25).
         const reviewedIds = new Set([feature.id, ...findFeaturesBelow(state.features, feature.id)]);

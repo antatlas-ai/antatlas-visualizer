@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { EngineError, findTarget } from '../src/build-code-map/index.ts';
@@ -16,8 +16,21 @@ const linkRepo = mkdtempSync(join(tmpdir(), 'antatlas-link-'));
 writeFileSync(join(linkRepo, 'types.d.ts'), 'export type A = string;\n');
 symlinkSync(join(outside, 'secret.ts'), join(linkRepo, 'link.ts'));
 
+const madeRepos: string[] = [];
+
+/** A temporary repo with the given files. */
+function makeRepo(files: Record<string, string>): string {
+  const root = mkdtempSync(join(tmpdir(), 'antatlas-target-'));
+  madeRepos.push(root);
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
+  }
+  return root;
+}
+
 afterAll(() => {
-  for (const dir of [goRepo, outside, linkRepo]) rmSync(dir, { recursive: true, force: true });
+  for (const dir of [goRepo, outside, linkRepo, ...madeRepos]) rmSync(dir, { recursive: true, force: true });
 });
 
 describe('findTarget', () => {
@@ -62,9 +75,41 @@ describe('findTarget', () => {
       id: 'go',
       isSourceFile: (file) => file.endsWith('.go'),
       canChangeMap: (file) => file.endsWith('.go') || file === 'go.mod',
-      findEntryFiles: () => ['main.go'],
+      findEntryFiles: () => ({ mainEntryFile: 'main.go', otherEntryFiles: [] }),
       openCallGraph: () => Promise.reject(new Error('not used')),
     };
     expect(findTarget(goRepo, undefined, [go]).language.id).toBe('go');
+  });
+
+  describe('with the entry files of web pages (S28b)', () => {
+    it('selects the language of the main program, also when another language reads the page', () => {
+      // A JavaScript server with a TypeScript page: the server stays in the map.
+      const repo = makeRepo({
+        'package.json': '{ "bin": "cli.js" }',
+        'cli.js': '',
+        'web/index.html': '<script type="module" src="./main.ts"></script>',
+        'web/main.ts': '',
+      });
+      const target = findTarget(repo);
+      expect(target.language.id).toBe('javascript');
+      expect(target.entryFiles).toEqual(['cli.js']);
+    });
+
+    it('adds the pages of the language after the main program', () => {
+      const repo = makeRepo({
+        'package.json': '{ "bin": "cli.ts" }',
+        'cli.ts': '',
+        'web/index.html': '<script type="module" src="./main.ts"></script>',
+        'web/main.ts': '',
+      });
+      expect(findTarget(repo).entryFiles).toEqual(['cli.ts', 'web/main.ts']);
+    });
+
+    it('selects a language with pages only when no language finds a main program', () => {
+      const repo = makeRepo({ 'web/index.html': '<script type="module" src="./main.ts"></script>', 'web/main.ts': '' });
+      const target = findTarget(repo);
+      expect(target.language.id).toBe('typescript');
+      expect(target.entryFiles).toEqual(['web/main.ts']);
+    });
   });
 });

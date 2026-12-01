@@ -1,4 +1,4 @@
-import { cpSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -148,6 +148,30 @@ describe('the TypeScript engine on tests/fixtures/server-and-page (S28b)', () =>
         ],
       },
     ]);
+  });
+
+  it('gives the modules of the expanding branch to a page that the CLI loads too (qa of S28b)', async () => {
+    const repo = mkdtempSync(join(tmpdir(), 'antatlas-loaded-page-'));
+    try {
+      mkdirSync(join(repo, 'web'));
+      writeFileSync(join(repo, 'package.json'), '{ "bin": "cli.ts" }');
+      writeFileSync(join(repo, 'cli.ts'), "import './web/main.ts';\n");
+      writeFileSync(join(repo, 'web/index.html'), '<script type="module" src="./main.ts"></script>');
+      writeFileSync(join(repo, 'web/main.ts'), "import { render } from './render.ts';\n\nrender();\n");
+      writeFileSync(join(repo, 'web/render.ts'), 'export function render(): void {\n  console.log(1);\n}\n');
+      const map = await buildMap(findTarget(repo), []);
+      expect(renderTree(map.root).slice(1)).toEqual([
+        '  cli.ts file cli.ts:1',
+        '    web/main.ts file web/main.ts:1',
+        '      render function web/render.ts:1',
+        '  web/main.ts file web/main.ts:1 (repeat → web/main.ts)',
+      ]);
+      expect(map.features).toEqual([
+        expect.objectContaining({ name: 'web/main.ts', modules: ['web/main.ts', 'web/render.ts'] }),
+      ]);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
   });
 
   it('builds the map of one entry file as before S28b when the user gives the entry file', async () => {

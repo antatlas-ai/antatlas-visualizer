@@ -11,9 +11,9 @@ import {
 
 const repos: string[] = [];
 
-/** The first entry file: the main program. A repo without `index.html` has no other entry file. */
-const findMainTypeScriptEntryFile = (repoPath: string) => findTypeScriptEntryFiles(repoPath)[0];
-const findMainJavaScriptEntryFile = (repoPath: string) => findJavaScriptEntryFiles(repoPath)[0];
+/** The main entry file: the main program. */
+const findMainTypeScriptEntryFile = (repoPath: string) => findTypeScriptEntryFiles(repoPath).mainEntryFile;
+const findMainJavaScriptEntryFile = (repoPath: string) => findJavaScriptEntryFiles(repoPath).mainEntryFile;
 
 /** A temporary repo with the given files. A value of `null` makes an empty file. */
 function makeRepo(files: Record<string, string | object | null>): string {
@@ -144,7 +144,10 @@ describe('findTypeScriptEntryFiles: the entry files of the web pages (S28b)', ()
       'admin/index.html': "<script src='/src/admin.ts' type='module'></script>",
       'admin/src/admin.ts': null,
     });
-    expect(findTypeScriptEntryFiles(root)).toEqual(['bin/cli.ts', 'admin/src/admin.ts', 'web/main.tsx']);
+    expect(findTypeScriptEntryFiles(root)).toEqual({
+      mainEntryFile: 'bin/cli.ts',
+      otherEntryFiles: ['admin/src/admin.ts', 'web/main.tsx'],
+    });
   });
 
   it('finds the page of a Vite app at the repo root, and takes its entry file one time', () => {
@@ -152,7 +155,7 @@ describe('findTypeScriptEntryFiles: the entry files of the web pages (S28b)', ()
       'index.html': '<script type="module" src="/src/main.tsx?v=2"></script>',
       'src/main.tsx': null,
     });
-    expect(findTypeScriptEntryFiles(root)).toEqual(['src/main.tsx']);
+    expect(findTypeScriptEntryFiles(root)).toEqual({ mainEntryFile: 'src/main.tsx', otherEntryFiles: [] });
   });
 
   it('skips a script that is not a module, an external script, a script in a comment and a file outside the repo', () => {
@@ -169,7 +172,22 @@ describe('findTypeScriptEntryFiles: the entry files of the web pages (S28b)', ()
       'web/classic.ts': null,
       'web/old.ts': null,
     });
-    expect(findTypeScriptEntryFiles(root)).toEqual(['index.ts']);
+    expect(findTypeScriptEntryFiles(root)).toEqual({ mainEntryFile: 'index.ts', otherEntryFiles: [] });
+  });
+
+  it('reads a `>` in a quoted attribute, and does not read a script tag in the text of a script (qa of S28b)', () => {
+    const root = makeRepo({
+      'index.ts': null,
+      'web/index.html': [
+        '<script type="module" data-note="a > b" src="./main.ts"></script>',
+        '<script>const html = \'<script type="module" src="./fake.ts"><\\/script>\';</script>',
+        "<script type='module' src='./second.ts'></script>",
+      ].join('\n'),
+      'web/main.ts': null,
+      'web/fake.ts': null,
+      'web/second.ts': null,
+    });
+    expect(findTypeScriptEntryFiles(root).otherEntryFiles).toEqual(['web/main.ts', 'web/second.ts']);
   });
 
   it('does not go into node_modules, dist, build and the folders that start with a dot', () => {
@@ -182,7 +200,7 @@ describe('findTypeScriptEntryFiles: the entry files of the web pages (S28b)', ()
         ]),
       ),
     );
-    expect(findTypeScriptEntryFiles(root)).toEqual(['web/main.ts']);
+    expect(findTypeScriptEntryFiles(root)).toEqual({ mainEntryFile: undefined, otherEntryFiles: ['web/main.ts'] });
   });
 
   it('takes only the source files of the language', () => {
@@ -191,12 +209,15 @@ describe('findTypeScriptEntryFiles: the entry files of the web pages (S28b)', ()
       'app.jsx': null,
       'page.ts': null,
     });
-    expect(findTypeScriptEntryFiles(root)).toEqual(['page.ts']);
-    expect(findJavaScriptEntryFiles(root)).toEqual(['app.jsx']);
+    expect(findTypeScriptEntryFiles(root).otherEntryFiles).toEqual(['page.ts']);
+    expect(findJavaScriptEntryFiles(root).otherEntryFiles).toEqual(['app.jsx']);
   });
 
-  it('gives an empty list for a repo without an entry point', () => {
-    expect(findTypeScriptEntryFiles(makeRepo({ 'README.md': 'hello' }))).toEqual([]);
+  it('gives no entry file for a repo without an entry point', () => {
+    expect(findTypeScriptEntryFiles(makeRepo({ 'README.md': 'hello' }))).toEqual({
+      mainEntryFile: undefined,
+      otherEntryFiles: [],
+    });
   });
 
   it('counts index.html as a project file: a change of it can change the entry files', () => {

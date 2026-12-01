@@ -1668,14 +1668,21 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   which showed such a map from the start. The page finds the new marks by feature and opens their
   full branches, also a path that the user collapsed. The owner chose it («fix all»).
 - **S28b** — in a map with more than one entry file, each entry file after the first is one
-  feature. In the search for the features, it counts as a node of the feature file: below it, the
-  search finds only its actions. The first entry file keeps the rules of a map with one entry file.
+  feature: below it, the search finds only its actions. The first entry file keeps the rules of a
+  map with one entry file (qa of S28b: the search starts at it, not at the node `repo`, thus the
+  entry files are never one group). An entry file that another entry file loads is a `repeat`
+  node and a feature too: its modules come from the node that expands it.
   The tree of the page has 6 false guessed features (the calls `find*` in `App`), thus the rule «an
   entry without a feature» of the card gave no feature to `FeaturePanel.tsx`. The owner said «go».
   Revisit if a page needs features below it that the engine finds.
 - **S28b** — a map with one entry file has no `entries`, and its root is the entry file, as before:
   an old `map.json` and the map of `cc_api` do not change. A map with more than one entry file has
   the root `repo` (`file: '.'`) and the list `entries`; `entry` is the first of them.
+
+- **qa (S28b)** — the tool selects the language by the main entry file, as before S28b, and adds
+  the other entry files of that language after it (`EntryFiles`). A language with only the entry
+  files of pages wins only when no language finds a main entry file. Thus a TypeScript page does not
+  replace the JavaScript program of a repo; the page of the other language is not in the map.
 
 ## Later
 

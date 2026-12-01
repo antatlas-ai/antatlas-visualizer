@@ -1,5 +1,5 @@
 import { readMapFile, writeMapFile } from '../analysed-repo/map-file.ts';
-import { type Feature, listMapEntries } from '../code-map-contract/code-map-schema.ts';
+import { type Feature, isSameFileList, listMapEntries } from '../code-map-contract/code-map-schema.ts';
 import { findFeaturesBelow } from '../code-map-contract/find-feature-branch.ts';
 
 /** The result of a review: `problem` tells why the mark stays. */
@@ -26,7 +26,7 @@ export function markFeatureReviewed(
   { commit, entries, featureId }: FeatureReview,
 ): FeatureReviewResult {
   const map = readMapFile(repoPath);
-  if (!map || map.commit !== commit || listMapEntries(map).join('\n') !== entries.join('\n')) {
+  if (!map || map.commit !== commit || !isSameFileList(listMapEntries(map), entries)) {
     return { isReviewed: false, problem: MAP_CHANGED };
   }
   const feature = map.features.find((candidate) => candidate.id === featureId);

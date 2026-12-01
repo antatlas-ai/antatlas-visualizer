@@ -39,9 +39,10 @@ feature imports only the `index.ts` of a feature.
   (`findTarget`, `buildMap`). `build-map.ts`: the call graph → the walk → the features → the list
   of the features → `CodeMapSchema.parse`; the caller gives the named features. The steps:
   - `read-call-graph/` — the repo and its language give the functions and their calls.
-    `language.ts` (the contract of a language: `Language`, `CallGraph`, `CodeFunction`;
-    `canChangeMap` tells the files that `build` checks for uncommitted changes),
-    `find-target.ts` (selects the language and the entry files), `languages/index.ts` (the list of
+    `language.ts` (the contract of a language: `Language`, `CallGraph`, `CodeFunction`,
+    `EntryFiles` (the main entry file and the other entry files); `canChangeMap` tells the files
+    that `build` checks for uncommitted changes), `find-target.ts` (selects the language by its main
+    entry file, then adds its other entry files), `languages/index.ts` (the list of
     languages), `languages/typescript/` (the adapter on the checker of `typescript/unstable/sync`;
     it reads TypeScript and JavaScript: `open-call-graph.ts` (one project of the checker for each
     entry file), `find-entry-files.ts` (the main entry file, then the pages:
@@ -53,8 +54,8 @@ feature imports only the `index.ts` of a feature.
     on the language.
   - `find-features.ts` — finds the features in the tree, for each language, and does not change
     the tree; a feature on the load of a module gets its parts; an entry of the feature file wins;
-    each entry point after the first is one feature, and below it the search finds only its
-    actions (S28b).
+    the search in the tree of the main entry point is the same as with one entry point, and each
+    other entry point is one feature with its actions, also a `repeat` one (S28b).
   - `collect-features.ts` — the list `features` of the map, with the parent of each feature, also
     through the parts.
 - `src/name-and-describe-features/` — ◆ gives correct names to the guessed features, and a
@@ -153,7 +154,8 @@ feature imports only the `index.ts` of a feature.
   the user did not review it) with `changedModules` (the changed files of a marked feature; absent:
   each module counts) and `newModules` (the files of `changedModules` that did not exist at the last
   review, S25). A map with more than one entry file has `entries` and the root `repo`;
-  `listMapEntries` gives the entry files of each map, also of an old one (S28b). A node of the
+  `listMapEntries` gives the entry files of each map, also of an old one, and `isSameFileList`
+  compares two lists of them (S28b). A node of the
   tree has no feature. A node of a function without
   code (an interface member, an abstract method) has `isAbstract`: it is never a feature. `find-feature-branch.ts`
   (`indexNodes`, `findFeatureBranch`, `listFeatureModules`, `findFeaturesBelow`: the index of the

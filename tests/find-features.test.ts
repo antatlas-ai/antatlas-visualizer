@@ -504,4 +504,35 @@ describe('the features of a map with more than one entry file (S28b)', () => {
       'MapDifference ← findMapDifference (guessed)',
     ]);
   });
+
+  it('does not make the entry files one group when they share a word (qa of S28b)', () => {
+    // `src/main.ts`, `web/main.tsx` and `admin/main.tsx` share `main`: no code dispatches to them.
+    const main = file('src/main.ts', [
+      node('buildCommand', { file: 'src/build-command.ts' }),
+      node('nameCommand', { file: 'src/name-command.ts' }),
+      node('serveCommand', { file: 'src/serve-command.ts' }),
+    ]);
+    const web = file('web/main.tsx', [node('App', { file: 'web/App.tsx' })]);
+    const admin = file('admin/main.tsx', [node('AdminApp', { file: 'admin/AdminApp.tsx' })]);
+    const root = node('app', { kind: 'repo', file: '.', children: [main, web, admin] });
+    markFeatures(root);
+    expect(listFeatureNames(root)).toEqual([
+      'build ← buildCommand (guessed)',
+      'name ← nameCommand (guessed)',
+      'serve ← serveCommand (guessed)',
+      'web/main.tsx ← web/main.tsx (guessed)',
+      'admin/main.tsx ← admin/main.tsx (guessed)',
+    ]);
+  });
+
+  it('makes an entry file that another entry file loads a feature too (qa of S28b)', () => {
+    const page = file('web/main.ts', [node('render', { file: 'web/render.ts' })]);
+    const cli = file('bin/cli.ts', [page]);
+    const pageEntry = file('web/main.ts');
+    pageEntry.mark = 'repeat';
+    pageEntry.ref = page.id;
+    const root = node('app', { kind: 'repo', file: '.', children: [cli, pageEntry] });
+    markFeatures(root);
+    expect(pageEntry.feature).toEqual({ name: 'web/main.ts', source: 'guessed' });
+  });
 });

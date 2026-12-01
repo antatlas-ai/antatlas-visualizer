@@ -43,6 +43,17 @@ export interface CallGraph {
   close(): void;
 }
 
+/**
+ * The entry files of a repo for one language. The main program comes first: the tool selects the
+ * language by it. The other entry files (for example, the scripts of the web pages) come after it.
+ */
+export interface EntryFiles {
+  /** The main program, for example `bin` or `main` of `package.json`; `undefined` when the repo has none. */
+  mainEntryFile: string | undefined;
+  /** The other entry files, without the main entry file. A file comes one time only. */
+  otherEntryFiles: string[];
+}
+
 export interface Language {
   /** For example, `typescript`. The map shows it. */
   id: string;
@@ -54,11 +65,8 @@ export interface Language {
    * The tool stores the map at a commit only when these files have no uncommitted changes.
    */
   canChangeMap(file: string): boolean;
-  /**
-   * The entry files from the repo root, the main entry file first. An empty list when the repo has no
-   * entry point for this language. A file comes one time only.
-   */
-  findEntryFiles(repoPath: string): string[];
+  /** The entry files of the repo for this language, from the repo root. */
+  findEntryFiles(repoPath: string): EntryFiles;
   /** The call graph from one or more entry files. A function of two entry files has one id. */
   openCallGraph(repoPath: string, entryFiles: readonly string[]): Promise<CallGraph>;
 }

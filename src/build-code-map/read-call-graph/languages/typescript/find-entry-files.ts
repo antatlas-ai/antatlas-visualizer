@@ -1,4 +1,5 @@
 import { isFileInRepo, readRepoFile, toRepoPath } from '../../../../analysed-repo/repo-files.ts';
+import type { EntryFiles } from '../../language.ts';
 import { findPageEntryFiles } from './find-page-entry-files.ts';
 
 // The TypeScript checker reads TypeScript and JavaScript. Each one is a separate language in the
@@ -35,20 +36,20 @@ export function isJavaScriptFile(path: string): boolean {
 export const findTypeScriptEntryFiles = createEntryFinder(TYPESCRIPT_EXTENSIONS, isTypeScriptFile);
 export const findJavaScriptEntryFiles = createEntryFinder(JAVASCRIPT_EXTENSIONS, isJavaScriptFile);
 
-// Finds the entry files of a repo. The first entry file is the main program, the first of:
+// Finds the entry files of a repo. The main entry file is the main program, the first of:
 // 1. `bin` in `package.json` (a string, or the first value of an object);
 // 2. `main` in `package.json`;
 // 3. `index`, `src/index`, `main`, `src/main`, each with each extension of the language
 //    (for example `src/main.tsx` in a Vite app).
-// Then come the entry files of the web pages: the module scripts of each `index.html`
-// (`findPageEntryFiles`). A file comes one time only.
+// The other entry files are the entry files of the web pages: the module scripts of each
+// `index.html` (`findPageEntryFiles`), without the main entry file.
 // A candidate counts only when it is a source file of the language and really inside the repo.
 // Thus, for TypeScript, a `bin` that points to built JavaScript (for example, `dist/cli.js`) does
 // not count.
 function createEntryFinder(
   extensions: readonly string[],
   isSourceFile: (file: string) => boolean,
-): (repoPath: string) => string[] {
+): (repoPath: string) => EntryFiles {
   const conventionalEntryFiles = ['index', 'src/index', 'main', 'src/main'].flatMap((name) =>
     extensions.map((extension) => `${name}${extension}`),
   );
@@ -56,8 +57,8 @@ function createEntryFinder(
     const mainEntryFile = [...readPackageEntryFiles(repoPath), ...conventionalEntryFiles].find(
       (candidate) => isSourceFile(candidate) && isFileInRepo(repoPath, candidate),
     );
-    const pageEntryFiles = findPageEntryFiles(repoPath, isSourceFile);
-    return [...new Set([...(mainEntryFile === undefined ? [] : [mainEntryFile]), ...pageEntryFiles])];
+    const otherEntryFiles = findPageEntryFiles(repoPath, isSourceFile).filter((file) => file !== mainEntryFile);
+    return { mainEntryFile, otherEntryFiles };
   };
 }
 
