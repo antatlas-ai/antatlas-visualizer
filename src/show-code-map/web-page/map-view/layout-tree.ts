@@ -168,7 +168,8 @@ function buildNodeClassName(
 }
 
 // A marked node is not expanded here: `repeat` — another branch expands it; `recursion` — a node above it does.
-// A file node shows its path one time: the name of a file node is its path.
+// A file node shows its path one time: the name of a file node is its path. The node `repo` shows
+// only the name of the repo.
 // The node of a feature shows the name of the feature on the first line, with `⚠` when its
 // description is older than its code, with `● new` or `● changed` until the user reviews it, and
 // with `✎ edited` while its modules have uncommitted changes.
@@ -180,7 +181,7 @@ function formatNodeLabel(
 ): string {
   const marks = `${feature?.isStale ? ' ⚠' : ''}${feature?.change ? ` ● ${feature.change}` : ''}${feature?.editedFiles ? ' ✎ edited' : ''}`;
   const featureLine = feature ? `◆ ${feature.name}${marks}\n` : '';
-  const locationLine = node.kind === 'file' ? '' : `\n${node.file}:${node.line}`;
+  const locationLine = node.kind === 'file' || node.kind === 'repo' ? '' : `\n${node.file}:${node.line}`;
   const markNote = node.mark ? ` · ${node.mark}` : '';
   const hiddenLine = hiddenCount === undefined ? '' : `\n▸ +${hiddenCount}`;
   return `${featureLine}${node.name}${locationLine}${markNote}${hiddenLine}`;

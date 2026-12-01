@@ -1,0 +1,6 @@
+{
+  "name": "server-and-page",
+  "private": true,
+  "type": "module",
+  "bin": "bin/cli.ts"
+}

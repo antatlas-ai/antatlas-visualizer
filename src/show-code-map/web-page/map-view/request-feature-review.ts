@@ -1,11 +1,11 @@
 /**
  * Tells the server that the user reviewed the feature: the server removes its mark `change` from
- * the stored map. `commit` and `entry` tell the map that the page shows: the ids of the nodes come
+ * the stored map. `commit` and `entries` tell the map that the page shows: the ids of the nodes come
  * from them. Throws with the message of the server when the mark stays.
  */
 export async function requestFeatureReview(review: {
   commit: string;
-  entry: string;
+  entries: readonly string[];
   featureId: string;
 }): Promise<void> {
   const response = await fetch('/api/features/review', {

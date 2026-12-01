@@ -60,7 +60,7 @@ const readChanges = (repo: string) => readMapFile(repo)?.features.map((feature) 
 describe('the review of a new or changed feature', () => {
   it('removes the mark of the reviewed feature only, at the same commit', () => {
     const repo = makeRepoWithMap();
-    expect(markFeatureReviewed(repo, { commit: COMMIT, entry: 'index.ts', featureId: 'n1' })).toEqual({
+    expect(markFeatureReviewed(repo, { commit: COMMIT, entries: ['index.ts'], featureId: 'n1' })).toEqual({
       isReviewed: true,
     });
     expect(readChanges(repo)).toEqual([
@@ -92,7 +92,7 @@ describe('the review of a new or changed feature', () => {
       feature.id === 'n1' ? { ...feature, modules: ['db.ts', 'user.ts'] } : feature,
     );
     writeMapFile(repo, { ...MAP, root, features: [...features, saveFeature] });
-    markFeatureReviewed(repo, { commit: COMMIT, entry: 'index.ts', featureId: 'n1' });
+    markFeatureReviewed(repo, { commit: COMMIT, entries: ['index.ts'], featureId: 'n1' });
     expect(readChanges(repo)).toEqual([
       ['Login', undefined],
       ['Report', 'changed'],
@@ -103,7 +103,7 @@ describe('the review of a new or changed feature', () => {
   it('removes the changed and the new modules of the reviewed feature with its mark (S24, S25)', () => {
     const repo = makeRepoWithMap();
     expect(readMapFile(repo)?.features[1]?.changedModules).toEqual(['report.ts']);
-    markFeatureReviewed(repo, { commit: COMMIT, entry: 'index.ts', featureId: 'n2' });
+    markFeatureReviewed(repo, { commit: COMMIT, entries: ['index.ts'], featureId: 'n2' });
     const report = readMapFile(repo)?.features[1];
     expect(report).not.toHaveProperty('change');
     expect(report).not.toHaveProperty('changedModules');
@@ -112,9 +112,9 @@ describe('the review of a new or changed feature', () => {
 
   it('accepts a feature without a mark and does not write the map', () => {
     const repo = makeRepoWithMap();
-    markFeatureReviewed(repo, { commit: COMMIT, entry: 'index.ts', featureId: 'n1' });
+    markFeatureReviewed(repo, { commit: COMMIT, entries: ['index.ts'], featureId: 'n1' });
     const text = readFileSync(join(repo, MAP_FILE_PATH), 'utf8');
-    expect(markFeatureReviewed(repo, { commit: COMMIT, entry: 'index.ts', featureId: 'n1' })).toEqual({
+    expect(markFeatureReviewed(repo, { commit: COMMIT, entries: ['index.ts'], featureId: 'n1' })).toEqual({
       isReviewed: true,
     });
     expect(readFileSync(join(repo, MAP_FILE_PATH), 'utf8')).toBe(text);
@@ -122,7 +122,7 @@ describe('the review of a new or changed feature', () => {
 
   it('refuses a review of the map of another commit: the ids of the nodes can point to other features', () => {
     const repo = makeRepoWithMap();
-    expect(markFeatureReviewed(repo, { commit: 'b'.repeat(40), entry: 'index.ts', featureId: 'n1' })).toEqual({
+    expect(markFeatureReviewed(repo, { commit: 'b'.repeat(40), entries: ['index.ts'], featureId: 'n1' })).toEqual({
       isReviewed: false,
       problem: MAP_CHANGED,
     });
@@ -132,9 +132,16 @@ describe('the review of a new or changed feature', () => {
     ]);
   });
 
-  it('refuses a review of the map of another entry file: the ids of the nodes come from the entry', () => {
+  it('refuses a review of the map of other entry files: the ids of the nodes come from the entries', () => {
     const repo = makeRepoWithMap();
-    expect(markFeatureReviewed(repo, { commit: COMMIT, entry: 'other.ts', featureId: 'n1' })).toEqual({
+    expect(markFeatureReviewed(repo, { commit: COMMIT, entries: ['other.ts'], featureId: 'n1' })).toEqual({
+      isReviewed: false,
+      problem: MAP_CHANGED,
+    });
+    // A map with one more entry file (S28b): the ids of the nodes of the tree are other ids.
+    expect(
+      markFeatureReviewed(repo, { commit: COMMIT, entries: ['index.ts', 'web/main.tsx'], featureId: 'n1' }),
+    ).toEqual({
       isReviewed: false,
       problem: MAP_CHANGED,
     });
@@ -146,7 +153,7 @@ describe('the review of a new or changed feature', () => {
     const path = join(repo, MAP_FILE_PATH);
     const buildTime = new Date('2026-01-02T03:04:05.678Z');
     utimesSync(path, buildTime, buildTime);
-    expect(markFeatureReviewed(repo, { commit: COMMIT, entry: 'index.ts', featureId: 'n1' })).toEqual({
+    expect(markFeatureReviewed(repo, { commit: COMMIT, entries: ['index.ts'], featureId: 'n1' })).toEqual({
       isReviewed: true,
     });
     expect(readChanges(repo)?.[0]).toEqual(['Login', undefined]);
@@ -155,13 +162,13 @@ describe('the review of a new or changed feature', () => {
 
   it('refuses a feature that the map does not have, and a repo without a stored map', () => {
     const repo = makeRepoWithMap();
-    expect(markFeatureReviewed(repo, { commit: COMMIT, entry: 'index.ts', featureId: 'n9' })).toEqual({
+    expect(markFeatureReviewed(repo, { commit: COMMIT, entries: ['index.ts'], featureId: 'n9' })).toEqual({
       isReviewed: false,
       problem: 'The stored map has no feature with the id n9.',
     });
     const emptyRepo = mkdtempSync(join(tmpdir(), 'antatlas-review-'));
     folders.push(emptyRepo);
-    expect(markFeatureReviewed(emptyRepo, { commit: COMMIT, entry: 'index.ts', featureId: 'n1' })).toEqual({
+    expect(markFeatureReviewed(emptyRepo, { commit: COMMIT, entries: ['index.ts'], featureId: 'n1' })).toEqual({
       isReviewed: false,
       problem: MAP_CHANGED,
     });

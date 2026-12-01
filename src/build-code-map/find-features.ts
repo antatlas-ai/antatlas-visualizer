@@ -21,6 +21,12 @@ import type { FeatureSource, TreeNode } from '../code-map-contract/code-map-sche
 // `runNamer`. The load holds only the top-level code of the module, and the work is in the call. Thus a feature on the load of
 // a module also holds the calls of the parent into that module (`findModuleCalls`). The actions of
 // the feature are the children of the load and of its parts.
+//
+// The entry points (S28b). In a map with more than one entry point, the first entry point is the
+// main program: the search finds its features as in a map with one entry point. Each other entry
+// point (for example, a web page) is one feature on its entry file. In the search, it counts as a
+// node of the feature file: below it, the search finds only its actions. Without a name from the
+// feature file or from a group, its name is the path of the entry file.
 
 interface GroupRule {
   minMembers: number;
@@ -70,6 +76,8 @@ interface TreeIndex {
   nodeById: ReadonlyMap<string, TreeNode>;
   /** The node of each entry of the feature file. */
   namedFeatureByNode: ReadonlyMap<TreeNode, NamedFeature>;
+  /** The entry points that are features: each entry point after the first one. */
+  entryFeatureNodes: ReadonlySet<TreeNode>;
 }
 
 /** The feature that the engine found at a node. `collectFeatures` makes the list of the map from them. */
@@ -93,6 +101,9 @@ export function findFeatures(root: TreeNode, namedFeatures: readonly NamedFeatur
   const tree = indexTree(root, namedFeatures);
   const featureByNodeId = new Map<string, NodeFeature>();
   markGuessedFeatures(root, tree, featureByNodeId);
+  for (const node of tree.entryFeatureNodes) {
+    if (!featureByNodeId.has(node.id)) featureByNodeId.set(node.id, { name: node.name, source: 'guessed' });
+  }
   for (const [node, namedFeature] of tree.namedFeatureByNode) {
     const feature: NodeFeature = { name: namedFeature.name, source: 'file' };
     if (namedFeature.description !== undefined) feature.description = namedFeature.description;
@@ -114,7 +125,9 @@ function indexTree(root: TreeNode, namedFeatures: readonly NamedFeature[]): Tree
     const node = findNamedFeatureNode(root, namedFeature);
     if (node) namedFeatureByNode.set(node, namedFeature);
   }
-  return { nodeById, namedFeatureByNode };
+  // The children of the root `repo` are the entry points. A marked entry point expands in another one.
+  const entryFeatureNodes = new Set(root.kind === 'repo' ? root.children.slice(1).filter((child) => !child.mark) : []);
+  return { nodeById, namedFeatureByNode, entryFeatureNodes };
 }
 
 /**
@@ -177,10 +190,11 @@ function markGuessedFeatures(node: TreeNode, tree: TreeIndex, featureByNodeId: M
   const guessedFeatures = findGuessedFeatures(node.children, FEATURE_GROUP_RULE);
   for (const { node: featureNode, name } of guessedFeatures)
     featureByNodeId.set(featureNode.id, { name, source: 'guessed' });
-  // A node of the feature file is a feature too: the search finds its parts and its actions.
+  // A node of the feature file and an entry point after the first one are features too: the search
+  // finds their parts and their actions.
   const featureNodes = new Set([
     ...guessedFeatures.map((feature) => feature.node),
-    ...node.children.filter((child) => tree.namedFeatureByNode.has(child)),
+    ...node.children.filter((child) => tree.namedFeatureByNode.has(child) || tree.entryFeatureNodes.has(child)),
   ]);
   const moduleCalls = featureNodes.size > 0 ? findModuleCalls(node, tree) : new Map<TreeNode, TreeNode[]>();
   /** The features and their parts: the search for more features does not go below them. */

@@ -27,8 +27,9 @@ One folder of `src/` for each feature of the product (`docs/PLAN.md` → S16). T
 folder is a verb: what the feature does. A shared folder has a noun name: what it holds. Another
 feature imports only the `index.ts` of a feature.
 
-- `bin/antatlas-viz.ts` — the CLI: `--repo`, `--entry` (from the repo root), `--branch` (the target
-  branch, default `main`), `--port`; selects the language and the entry file, then starts the server.
+- `bin/antatlas-viz.ts` — the CLI: `--repo`, `--entry` (from the repo root: the map then has only
+  this entry file), `--branch` (the target branch, default `main`), `--port`; selects the language
+  and the entry files, then starts the server.
   It gives the functions of `update-code-map` and the observer of `watch-code-changes` to the
   server: the server does not import these features. Without the entry file in the working tree,
   the server still starts when the repo has a stored map. The server finds the entry file again for
@@ -40,15 +41,20 @@ feature imports only the `index.ts` of a feature.
   - `read-call-graph/` — the repo and its language give the functions and their calls.
     `language.ts` (the contract of a language: `Language`, `CallGraph`, `CodeFunction`;
     `canChangeMap` tells the files that `build` checks for uncommitted changes),
-    `find-target.ts` (selects the language and the entry file), `languages/index.ts` (the list of
+    `find-target.ts` (selects the language and the entry files), `languages/index.ts` (the list of
     languages), `languages/typescript/` (the adapter on the checker of `typescript/unstable/sync`;
-    it reads TypeScript and JavaScript: `open-call-graph.ts`, `find-entry-file.ts`; a JSX tag of a
-    component is a call, and a name in a JSX attribute is an argument, S28a). The languages now:
-    `typescript`, `javascript`.
-  - `walk-call-tree.ts` — the tree of the calls from the entry point down to the deepest function.
-    It does not depend on the language.
+    it reads TypeScript and JavaScript: `open-call-graph.ts` (one project of the checker for each
+    entry file), `find-entry-files.ts` (the main entry file, then the pages:
+    `find-page-entry-files.ts`, the `<script type="module" src>` of each `index.html`, S28b); a JSX
+    tag of a component is a call, and a name in a JSX attribute is an argument, S28a). The
+    languages now: `typescript`, `javascript`.
+  - `walk-call-tree.ts` — the tree of the calls from the entry points down to the deepest
+    function. With more than one entry point, the root is a node `repo` (S28b). It does not depend
+    on the language.
   - `find-features.ts` — finds the features in the tree, for each language, and does not change
-    the tree; a feature on the load of a module gets its parts; an entry of the feature file wins.
+    the tree; a feature on the load of a module gets its parts; an entry of the feature file wins;
+    each entry point after the first is one feature, and below it the search finds only its
+    actions (S28b).
   - `collect-features.ts` — the list `features` of the map, with the parent of each feature, also
     through the parts.
 - `src/name-and-describe-features/` — ◆ gives correct names to the guessed features, and a
@@ -146,7 +152,9 @@ feature imports only the `index.ts` of a feature.
   through the parts), `modules`, and in a stored map `isStale` and `change` (`new` or `changed`:
   the user did not review it) with `changedModules` (the changed files of a marked feature; absent:
   each module counts) and `newModules` (the files of `changedModules` that did not exist at the last
-  review, S25). A node of the tree has no feature. A node of a function without
+  review, S25). A map with more than one entry file has `entries` and the root `repo`;
+  `listMapEntries` gives the entry files of each map, also of an old one (S28b). A node of the
+  tree has no feature. A node of a function without
   code (an interface member, an abstract method) has `isAbstract`: it is never a feature. `find-feature-branch.ts`
   (`indexNodes`, `findFeatureBranch`, `listFeatureModules`, `findFeaturesBelow`: the index of the
   nodes of a tree, made one time for all of the features; the branch of a feature, also without the
@@ -163,7 +171,7 @@ feature imports only the `index.ts` of a feature.
   the feature of the earlier map, by the anchor or by the file, the name and the nearest line).
 - `src/analysed-repo/` — shared: the files of the analysed repo and its feature file.
   `repo-files.ts` is the only code that reads and writes the files of the repo (`isFileInRepo`,
-  `readRepoFile`, `writeRepoFile`, `readModifiedTime`: only a regular file that is really inside the
+  `readRepoFile`, `writeRepoFile`, `readModifiedTime`, `listRepoFiles`: only a regular file that is really inside the
   repo; a write replaces the file in one step and can keep its modified time). `map-file.ts`: the stored map `.antatlas/map.json`
   (the map of `/api/map` with `branch` and `commit`). The feature file `.antatlas/features.json` (what a person, an AI
   agent or the namer tells about the code, and its anchor): `feature-file-schema.ts` (the `zod`
@@ -172,7 +180,10 @@ feature imports only the `index.ts` of a feature.
   `repo-files.ts`). In this repo, git keeps the feature file, but not the stored map.
 - `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` (TypeScript),
   `tests/fixtures/sample-js/` (CommonJS, an Express shape), `tests/fixtures/ts-cases/` (edge cases:
-  classes, string keys, imports of types only) and `tests/fixtures/react-app/` (a React page: JSX) are small repos for the engine tests; the root
+  classes, string keys, imports of types only), `tests/fixtures/react-app/` (a React page: JSX) and
+  `tests/fixtures/server-and-page/` (a CLI and a page with shared code: two entry files; the test
+  writes its `web/index.html` into a copy, else the map of this repo gets the page of the fixture)
+  are small repos for the engine tests; the root
   `tsconfig.json` excludes `tests/fixtures`. `tests/cc-api.test.ts` reads the private repo
   `cc_api` from `CC_API_REPO` (default `~/dev/antatlas/cc_api`) and skips when it does not exist.
 

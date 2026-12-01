@@ -150,5 +150,7 @@ const { url } = startServer({
       onCodeChange,
     }),
 });
-const targetText = target ? `${target.language.id}, entry ${target.entryFile}` : 'no entry file';
+const targetText = target
+  ? `${target.language.id}, ${target.entryFiles.length === 1 ? 'entry' : 'entries'} ${target.entryFiles.join(', ')}`
+  : 'no entry file';
 console.log(`antatlas-viz: ${url} — repo ${repoPath}, ${targetText}, branch ${branch}`);

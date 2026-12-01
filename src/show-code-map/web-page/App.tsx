@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { CodeMap, Feature, TreeNode } from '../../code-map-contract/code-map-schema.ts';
+import { type CodeMap, type Feature, listMapEntries, type TreeNode } from '../../code-map-contract/code-map-schema.ts';
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import {
   buildVisibleTree,
@@ -24,7 +24,7 @@ import { useStoredMap } from './map-view/use-stored-map.ts';
 
 /**
  * `root` is the tree that the page shows: the parts of a feature are below its box. `mapRoot` is the
- * tree of the map. `commit` and `entry` tell the stored map: a review of a feature needs them.
+ * tree of the map. `commit` and `entries` tell the stored map: a review of a feature needs them.
  */
 type PageState =
   | { kind: 'loading' }
@@ -33,7 +33,7 @@ type PageState =
       kind: 'ready';
       title: string;
       commit: string | undefined;
-      entry: string;
+      entries: string[];
       root: TreeNode;
       mapRoot: TreeNode;
       features: FeatureListItem[];
@@ -91,7 +91,7 @@ export function App() {
       kind: 'ready',
       title: formatMapTitle(map),
       commit: map.commit,
-      entry: map.entry,
+      entries: listMapEntries(map),
       root,
       mapRoot: map.root,
       features: listFeatures(root, map.features),
@@ -212,12 +212,13 @@ export function App() {
     if (state.kind !== 'ready' || state.commit === undefined) return;
     setIsReviewing(true);
     setReviewError(undefined);
-    const reviewedMap = { commit: state.commit, entry: state.entry };
+    const reviewedMap = { commit: state.commit, entries: state.entries };
     requestFeatureReview({ ...reviewedMap, featureId: feature.id })
       .then(() => {
         // An update showed another map during the review: the ids of its nodes can be for other code.
         const isSameMap =
-          shownMap.current?.commit === reviewedMap.commit && shownMap.current?.entry === reviewedMap.entry;
+          shownMap.current?.commit === reviewedMap.commit &&
+          listMapEntries(shownMap.current).join('\n') === reviewedMap.entries.join('\n');
         if (!isSameMap) return;
         // The server removes the marks of the features below the reviewed feature too (qa of S25).
         const reviewedIds = new Set([feature.id, ...findFeaturesBelow(state.features, feature.id)]);
@@ -295,12 +296,12 @@ export function App() {
   );
 }
 
-/** The repo, the entry file, the branch and the commit of a stored map, and the number of the old descriptions. */
+/** The repo, the entry files, the branch and the commit of a stored map, and the number of the old descriptions. */
 function formatMapTitle(map: CodeMap): string {
   const source = map.commit ? `${map.branch} ${map.commit.slice(0, 7)}` : 'not stored';
   const staleCount = map.features.filter((feature) => feature.isStale).length;
   const staleNote = staleCount > 0 ? ` · ⚠ ${staleCount} old ${staleCount === 1 ? 'description' : 'descriptions'}` : '';
-  return `${map.repo} · ${map.entry} · ${source}${staleNote}`;
+  return `${map.repo} · ${listMapEntries(map).join(', ')} · ${source}${staleNote}`;
 }
 
 /**

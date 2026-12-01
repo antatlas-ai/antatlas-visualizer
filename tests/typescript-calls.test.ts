@@ -1,5 +1,8 @@
+import { cpSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { readFeatureFile } from '../src/analysed-repo/feature-file.ts';
 import { buildMap, findTarget } from '../src/build-code-map/index.ts';
 import { CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
@@ -8,7 +11,22 @@ import { renderTree } from './support/render-tree.ts';
 const SAMPLE_APP = fileURLToPath(new URL('./fixtures/sample-app', import.meta.url));
 const TS_CASES = fileURLToPath(new URL('./fixtures/ts-cases', import.meta.url));
 const REACT_APP = fileURLToPath(new URL('./fixtures/react-app', import.meta.url));
+const SERVER_AND_PAGE_FIXTURE = fileURLToPath(new URL('./fixtures/server-and-page', import.meta.url));
 const THIS_REPO = fileURLToPath(new URL('..', import.meta.url));
+
+/**
+ * A copy of `tests/fixtures/server-and-page` with its page `web/index.html`. The fixture has no
+ * `index.html`: else the map of this repo gets the page of the fixture as one more entry file. The
+ * copy uses the `node_modules` of this repo, as the fixture does.
+ */
+const SERVER_AND_PAGE = mkdtempSync(join(tmpdir(), 'antatlas-server-and-page-'));
+cpSync(SERVER_AND_PAGE_FIXTURE, SERVER_AND_PAGE, { recursive: true });
+symlinkSync(join(THIS_REPO, 'node_modules'), join(SERVER_AND_PAGE, 'node_modules'));
+writeFileSync(
+  join(SERVER_AND_PAGE, 'web/index.html'),
+  '<!doctype html>\n<html lang="en">\n  <body>\n    <div id="root"></div>\n    <script type="module" src="/main.tsx"></script>\n  </body>\n</html>\n',
+);
+afterAll(() => rmSync(SERVER_AND_PAGE, { recursive: true, force: true }));
 
 // These tests start the TypeScript 7 checker, a separate process.
 describe('the TypeScript engine on tests/fixtures/sample-app', () => {
@@ -82,10 +100,69 @@ describe('the TypeScript engine on tests/fixtures/react-app', () => {
   });
 });
 
+describe('the TypeScript engine on tests/fixtures/server-and-page (S28b)', () => {
+  it('builds one tree from the CLI and from the page of web/index.html: the root is the repo', async () => {
+    const map = await buildMap(findTarget(SERVER_AND_PAGE), []);
+    expect(map.entry).toBe('bin/cli.ts');
+    expect(map.entries).toEqual(['bin/cli.ts', 'web/main.tsx']);
+    expect(renderTree(map.root)).toEqual([
+      `${basename(SERVER_AND_PAGE)} repo .:1`,
+      '  bin/cli.ts file bin/cli.ts:1',
+      '    buildCommand function src/commands/build-command.ts:3',
+      '      readMap function shared/map-contract.ts:6',
+      '        checkMap function shared/map-contract.ts:10',
+      '    nameCommand function src/commands/name-command.ts:1',
+      '      askModel function src/commands/name-command.ts:5',
+      '    serveCommand function src/commands/serve-command.ts:3',
+      '      readMap function shared/map-contract.ts:6 (repeat → readMap)',
+      // The page is in no tsconfig: the checker reads it in a project of its own. The contract that
+      // the server and the page share expands one time.
+      '  web/main.tsx file web/main.tsx:1',
+      '    App function web/App.tsx:8',
+      '      readMap function shared/map-contract.ts:6 (repeat → readMap)',
+      '      findOpenedNodes function web/find-opened-nodes.ts:3',
+      '      findEditedFeatures function web/find-edited-features.ts:3',
+      '      findMapDifference function web/find-map-difference.ts:3',
+      '      FeaturePanel function web/FeaturePanel.tsx:1',
+    ]);
+    expect(CodeMapSchema.safeParse(map).success).toBe(true);
+  });
+
+  it('keeps the features of the CLI, and makes the page one feature with all of its modules', async () => {
+    const map = await buildMap(findTarget(SERVER_AND_PAGE), []);
+    expect(map.features.map(({ name, parent, modules }) => ({ name, parent, modules }))).toEqual([
+      { name: 'build', parent: undefined, modules: ['shared/map-contract.ts', 'src/commands/build-command.ts'] },
+      { name: 'name', parent: undefined, modules: ['src/commands/name-command.ts'] },
+      { name: 'serve', parent: undefined, modules: ['shared/map-contract.ts', 'src/commands/serve-command.ts'] },
+      {
+        name: 'web/main.tsx',
+        parent: undefined,
+        modules: [
+          'shared/map-contract.ts',
+          'web/App.tsx',
+          'web/FeaturePanel.tsx',
+          'web/find-edited-features.ts',
+          'web/find-map-difference.ts',
+          'web/find-opened-nodes.ts',
+          'web/main.tsx',
+        ],
+      },
+    ]);
+  });
+
+  it('builds the map of one entry file as before S28b when the user gives the entry file', async () => {
+    const map = await buildMap(findTarget(SERVER_AND_PAGE, 'bin/cli.ts'), []);
+    expect(map).not.toHaveProperty('entries');
+    expect(map.root.kind).toBe('file');
+    expect(map.root.name).toBe('bin/cli.ts');
+  });
+});
+
 describe('the TypeScript engine on this repo', () => {
-  it('starts at bin/antatlas-viz.ts and finds the server below it', async () => {
+  it('starts at bin/antatlas-viz.ts and at the page of index.html, and finds the server below the CLI', async () => {
     const map = await buildMap(findTarget(THIS_REPO), readFeatureFile(THIS_REPO));
     expect(map.entry).toBe('bin/antatlas-viz.ts');
+    expect(map.entries).toEqual(['bin/antatlas-viz.ts', 'src/show-code-map/web-page/main.tsx']);
     const names = renderTree(map.root).map((line) => line.trim().split(' ')[0]);
     expect(names).toEqual(expect.arrayContaining(['startServer', 'createRoutes', 'hostGuard', 'buildMap']));
   });

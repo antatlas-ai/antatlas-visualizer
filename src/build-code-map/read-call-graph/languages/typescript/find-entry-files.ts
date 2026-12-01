@@ -1,4 +1,5 @@
 import { isFileInRepo, readRepoFile, toRepoPath } from '../../../../analysed-repo/repo-files.ts';
+import { findPageEntryFiles } from './find-page-entry-files.ts';
 
 // The TypeScript checker reads TypeScript and JavaScript. Each one is a separate language in the
 // list, so that a repo shows its true language.
@@ -12,8 +13,11 @@ export function isCodeFile(path: string): boolean {
   return isTypeScriptFile(path) || isJavaScriptFile(path);
 }
 
-/** The configuration that the checker reads, and `package.json`: the entry file and the imports of the packages come from it. */
-const PROJECT_CONFIGURATION_FILE = /(?:^|\/)(?:(?:tsconfig|jsconfig)[^/]*\.json|package\.json)$/;
+/**
+ * The configuration that the checker reads, `package.json` (the entry file and the imports of the
+ * packages come from it) and `index.html` (the entry files of the web pages come from it).
+ */
+const PROJECT_CONFIGURATION_FILE = /(?:^|\/)(?:(?:tsconfig|jsconfig)[^/]*\.json|package\.json|index\.html)$/;
 
 /** A file that can change the map: TypeScript or JavaScript (also a declaration file), or the configuration of the project. */
 export function isProjectFile(path: string): boolean {
@@ -28,28 +32,33 @@ export function isJavaScriptFile(path: string): boolean {
   return JAVASCRIPT_EXTENSIONS.some((extension) => path.endsWith(extension));
 }
 
-export const findTypeScriptEntryFile = createEntryFinder(TYPESCRIPT_EXTENSIONS, isTypeScriptFile);
-export const findJavaScriptEntryFile = createEntryFinder(JAVASCRIPT_EXTENSIONS, isJavaScriptFile);
+export const findTypeScriptEntryFiles = createEntryFinder(TYPESCRIPT_EXTENSIONS, isTypeScriptFile);
+export const findJavaScriptEntryFiles = createEntryFinder(JAVASCRIPT_EXTENSIONS, isJavaScriptFile);
 
-// Finds the entry file of a repo. The order:
+// Finds the entry files of a repo. The first entry file is the main program, the first of:
 // 1. `bin` in `package.json` (a string, or the first value of an object);
 // 2. `main` in `package.json`;
 // 3. `index`, `src/index`, `main`, `src/main`, each with each extension of the language
 //    (for example `src/main.tsx` in a Vite app).
+// Then come the entry files of the web pages: the module scripts of each `index.html`
+// (`findPageEntryFiles`). A file comes one time only.
 // A candidate counts only when it is a source file of the language and really inside the repo.
 // Thus, for TypeScript, a `bin` that points to built JavaScript (for example, `dist/cli.js`) does
 // not count.
 function createEntryFinder(
   extensions: readonly string[],
   isSourceFile: (file: string) => boolean,
-): (repoPath: string) => string | undefined {
+): (repoPath: string) => string[] {
   const conventionalEntryFiles = ['index', 'src/index', 'main', 'src/main'].flatMap((name) =>
     extensions.map((extension) => `${name}${extension}`),
   );
-  return (repoPath) =>
-    [...readPackageEntryFiles(repoPath), ...conventionalEntryFiles].find(
+  return (repoPath) => {
+    const mainEntryFile = [...readPackageEntryFiles(repoPath), ...conventionalEntryFiles].find(
       (candidate) => isSourceFile(candidate) && isFileInRepo(repoPath, candidate),
     );
+    const pageEntryFiles = findPageEntryFiles(repoPath, isSourceFile);
+    return [...new Set([...(mainEntryFile === undefined ? [] : [mainEntryFile]), ...pageEntryFiles])];
+  };
 }
 
 function readPackageEntryFiles(repoPath: string): string[] {

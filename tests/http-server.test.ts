@@ -221,11 +221,11 @@ describe('POST /api/features/review', () => {
     const reviewFeature = vi.fn(() => ({ isReviewed: true as const }));
     const response = await createTestRoutes({ reviewFeature }).request(
       '/api/features/review',
-      post({ commit: 'b2', entry: 'index.ts', featureId: 'n4' }),
+      post({ commit: 'b2', entries: ['index.ts'], featureId: 'n4' }),
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ isReviewed: true });
-    expect(reviewFeature).toHaveBeenCalledWith({ commit: 'b2', entry: 'index.ts', featureId: 'n4' });
+    expect(reviewFeature).toHaveBeenCalledWith({ commit: 'b2', entries: ['index.ts'], featureId: 'n4' });
   });
 
   it('gives the problem with 409 when the mark stays', async () => {
@@ -233,17 +233,22 @@ describe('POST /api/features/review', () => {
     const app = createTestRoutes({ reviewFeature: () => ({ isReviewed: false, problem }) });
     const response = await app.request(
       '/api/features/review',
-      post({ commit: 'a1', entry: 'index.ts', featureId: 'n4' }),
+      post({ commit: 'a1', entries: ['index.ts'], featureId: 'n4' }),
     );
     expect(response.status).toBe(409);
     expect(await response.json()).toEqual({ error: problem });
   });
 
-  it('refuses a body without the commit, the entry file or the feature', async () => {
+  it('refuses a body without the commit, the entry files or the feature', async () => {
     const reviewFeature = vi.fn();
     const app = createTestRoutes({ reviewFeature });
-    expect((await app.request('/api/features/review', post({ entry: 'index.ts', featureId: 'n4' }))).status).toBe(400);
+    expect((await app.request('/api/features/review', post({ entries: ['index.ts'], featureId: 'n4' }))).status).toBe(
+      400,
+    );
     expect((await app.request('/api/features/review', post({ commit: 'b2', featureId: 'n4' }))).status).toBe(400);
+    expect(
+      (await app.request('/api/features/review', post({ commit: 'b2', entries: [], featureId: 'n4' }))).status,
+    ).toBe(400);
     expect((await app.request('/api/features/review', { ...post({}), body: 'not json' })).status).toBe(400);
     expect(reviewFeature).not.toHaveBeenCalled();
   });
@@ -252,7 +257,7 @@ describe('POST /api/features/review', () => {
     const reviewFeature = vi.fn();
     const response = await createTestRoutes({ reviewFeature }).request(
       '/api/features/review',
-      post({ commit: 'b2', entry: 'index.ts', featureId: 'n4' }, { origin: 'https://evil.example' }),
+      post({ commit: 'b2', entries: ['index.ts'], featureId: 'n4' }, { origin: 'https://evil.example' }),
     );
     expect(response.status).toBe(403);
     expect(reviewFeature).not.toHaveBeenCalled();

@@ -24,18 +24,18 @@ describe('findTarget', () => {
   it('selects TypeScript and finds the entry file', () => {
     const target = findTarget(SAMPLE_APP);
     expect(target.language.id).toBe('typescript');
-    expect(target.entryFile).toBe('src/index.ts');
+    expect(target.entryFiles).toEqual(['src/index.ts']);
   });
 
   it('selects JavaScript for a repo without TypeScript', () => {
     const target = findTarget(SAMPLE_JS);
     expect(target.language.id).toBe('javascript');
-    expect(target.entryFile).toBe('index.js');
+    expect(target.entryFiles).toEqual(['index.js']);
   });
 
   it('uses the entry file that the user gives', () => {
-    expect(findTarget(SAMPLE_APP, 'src/log.ts').entryFile).toBe('src/log.ts');
-    expect(findTarget(SAMPLE_APP, join(SAMPLE_APP, 'src/math.ts')).entryFile).toBe('src/math.ts');
+    expect(findTarget(SAMPLE_APP, 'src/log.ts').entryFiles).toEqual(['src/log.ts']);
+    expect(findTarget(SAMPLE_APP, join(SAMPLE_APP, 'src/math.ts')).entryFiles).toEqual(['src/math.ts']);
   });
 
   it('refuses an entry file that is not in the repo', () => {
@@ -62,7 +62,7 @@ describe('findTarget', () => {
       id: 'go',
       isSourceFile: (file) => file.endsWith('.go'),
       canChangeMap: (file) => file.endsWith('.go') || file === 'go.mod',
-      findEntryFile: () => 'main.go',
+      findEntryFiles: () => ['main.go'],
       openCallGraph: () => Promise.reject(new Error('not used')),
     };
     expect(findTarget(goRepo, undefined, [go]).language.id).toBe('go');

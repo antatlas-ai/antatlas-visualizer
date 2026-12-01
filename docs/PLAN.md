@@ -125,7 +125,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S26 | Move the requests of the map and of the status into a hook of their own | — | done |
 | S27 | Group the features under their parent features in the search list | — | done |
 | S28a | The engine reads JSX: a component in JSX is a branch | — | done |
-| S28b | The map has more than one entry: the code of the page is in the map, and the page highlights its changes | — | todo |
+| S28b | The map has more than one entry: the code of the page is in the map, and the page highlights its changes | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -1334,6 +1334,18 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
      all of the entries.
   7. Tests: `typescript-entry`, `walk-call-tree`, `find-features`, `code-map-schema` (an old map
      without `entries`), `update-code-map` (a change of the list of the entries).
+- The talk of S28b: a map from `main.tsx` already has 6 guessed features (the calls `find*` in
+  `App`). Thus the rule of item 5 does not apply to the page, and `FeaturePanel.tsx` is in no
+  feature. The owner said «go» for this change of item 5:
+  - each entry after the first is a feature on its entry file. In the search, it counts as a node
+    of the feature file: below it, the search finds only its actions;
+  - the first entry keeps the rules of a map with one entry;
+  - the guessed name of the feature is the path of the entry file. The namer gives the name.
+  Other details of the card: `listRepoFiles` in `repo-files.ts` finds the `index.html` files. A
+  `src` that starts with `/` is from the folder of `index.html` (the root of Vite). The node
+  `repo` has `file: '.'` and `line: 1`. A map with one entry has no field `entries`. The body of
+  `POST /api/features/review` has `entries` in place of `entry`. The new fixture is
+  `tests/fixtures/server-and-page/`.
 - Done when:
   - The map of this repo has two entries. The branch of the page `main.tsx → App → …` is below
     the node of the repo. The map of `cc_api` does not change.
@@ -1341,6 +1353,23 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     gives «✎ edited» to the feature of the page. After a commit, the feature is «● changed», and
     the node `FeaturePanel` is blue.
   - `scripts/gate.sh` passes.
+- Result: the TypeScript adapter finds the entry files: the main entry file, then the module
+  scripts of each `index.html` (`find-page-entry-files.ts`, `listRepoFiles`). The contract has
+  `findEntryFiles`, `openCallGraph(repoPath, entryFiles)` and `CallGraph.roots`. The adapter keeps
+  one project of the checker for each entry file. The walk makes the root `repo` for more than one
+  entry file, and the shared code expands one time. The map has `entries`, and `listMapEntries`
+  reads the entry files of a new or an old map. The status, «Viewed», the header, the CLI and the
+  prompt of the namer use all of the entry files. A real run:
+  - `cc_api`: the map of the old engine and the map of the new engine are the same, byte for byte;
+  - a copy of this repo at the code of S28b (port 4848): the CLI and the header show two entry
+    files. The root is `repo`, with `bin/antatlas-viz.ts` and the feature
+    `src/show-code-map/web-page/main.tsx` (22 modules, `FeaturePanel.tsx` too) below it;
+  - an edit of `FeaturePanel.tsx` gave «✎ edited» to the feature of the page in 1–2 seconds. After
+    the commit, the page updated the map itself: the feature is «● changed» with
+    `changedModules: [FeaturePanel.tsx]`, and the node `FeaturePanel` is blue
+    (`tree-node--changed-code`). «Viewed» removed the mark;
+  - the run had no `claude` in `PATH`: the namer gave only a problem, and the map was stored;
+  - `scripts/gate.sh` passed.
 
 ## Decisions
 
@@ -1638,6 +1667,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   and the collapsed nodes: for example, after a commit of the docs. This changes the rule of S23a,
   which showed such a map from the start. The page finds the new marks by feature and opens their
   full branches, also a path that the user collapsed. The owner chose it («fix all»).
+- **S28b** — in a map with more than one entry file, each entry file after the first is one
+  feature. In the search for the features, it counts as a node of the feature file: below it, the
+  search finds only its actions. The first entry file keeps the rules of a map with one entry file.
+  The tree of the page has 6 false guessed features (the calls `find*` in `App`), thus the rule «an
+  entry without a feature» of the card gave no feature to `FeaturePanel.tsx`. The owner said «go».
+  Revisit if a page needs features below it that the engine finds.
+- **S28b** — a map with one entry file has no `entries`, and its root is the entry file, as before:
+  an old `map.json` and the map of `cc_api` do not change. A map with more than one entry file has
+  the root `repo` (`file: '.'`) and the list `entries`; `entry` is the first of them.
 
 ## Later
 
@@ -1710,3 +1748,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S26: tests of the order of the requests of `useStoredMap`: the first load after a newer map, a
   newer request that fails, a check during an update. They need `jsdom` and
   `@testing-library/react`.
+- S28b: the search for `index.html` finds the pages of test fixtures too. Thus
+  `tests/fixtures/server-and-page/` keeps no `index.html`: the test writes it into a copy. A rule
+  can skip the folders of the tests, or only take the pages that the configuration of Vite names.
+- S28b: the server finds the target for each request of the status, and the search for
+  `index.html` reads all of the folders of the repo. A large repo can make the status slow: keep
+  the list of the pages until the observer tells a change of a folder.
+- S28b: a map of the page alone (`--entry src/show-code-map/web-page/main.tsx`) has 6 false
+  guessed features: the calls `findOpenedNodes`, `findEditedFeatures`, `findMapDifference` and more
+  in `App` share the word `find`. The rule of the groups can skip a group of the functions of one
+  caller that share only a verb.

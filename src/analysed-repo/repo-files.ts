@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type Dirent,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -81,6 +83,34 @@ export function writeRepoFile(
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') rmSync(temporaryPath, { force: true });
     throw error;
   }
+}
+
+/**
+ * The files of the repo with the name `fileName`, from the repo root, in the order of their paths.
+ * The search does not go into a folder for which `isSkippedFolder` is true. It does not follow a
+ * symbolic link, and it ignores a folder that it cannot read.
+ */
+export function listRepoFiles(
+  repoPath: string,
+  fileName: string,
+  isSkippedFolder: (folderName: string) => boolean,
+): string[] {
+  const files: string[] = [];
+  const visit = (folder: string): void => {
+    let entries: Dirent[];
+    try {
+      entries = readdirSync(join(repoPath, folder), { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const path = folder === '' ? entry.name : `${folder}/${entry.name}`;
+      if (entry.isDirectory() && !isSkippedFolder(entry.name)) visit(path);
+      else if (entry.isFile() && entry.name === fileName) files.push(path);
+    }
+  };
+  visit('');
+  return files.sort();
 }
 
 /** True when `folder` (from the repo root) is a folder that is really inside the repo. */

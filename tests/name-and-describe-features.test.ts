@@ -329,6 +329,24 @@ describe('the namer', () => {
     expect(prompt).not.toContain('controllers/like.js ===');
   });
 
+  it('tells the model all of the entry points of a map with more than one entry file (S28b)', async () => {
+    const { map } = sampleMap();
+    const page: TreeNode = {
+      id: 'page',
+      name: 'web/main.js',
+      kind: 'file',
+      file: 'web/main.js',
+      line: 1,
+      children: [],
+    };
+    const root: TreeNode = { id: 'repo', name: 'app', kind: 'repo', file: '.', line: 1, children: [map.root, page] };
+    const languageModel = new FakeLanguageModel();
+    await nameFeatures({ ...map, entries: [map.entry, 'web/main.js'], root }, { languageModel, readFile: readCode });
+    expect(languageModel.requests[0]?.prompt).toContain(
+      'The product: the repository `app` (javascript). The entry points are `index.js`, `web/main.js`.',
+    );
+  });
+
   it('marks the guessed names of the other features, and tells the model not to write them in a description', async () => {
     // A bug: the requests run at the same time, thus the model sees only the guessed names of the
     // other features. A description of `antatlas-visualizer` told «It uses Engine/build-map».

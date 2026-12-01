@@ -4,6 +4,9 @@
 
 import type { TreeNodeKind } from '../../code-map-contract/code-map-schema.ts';
 
+/** The kinds of a function of the repo. The node `repo` is not a function: the walk makes it. */
+export type CodeFunctionKind = Exclude<TreeNodeKind, 'repo'>;
+
 /** A function of the repo, or the top-level code of a file. The shape does not depend on the language. */
 export interface CodeFunction {
   /** Stable for one function in one run. Two calls of the same function give the same id. */
@@ -16,7 +19,7 @@ export interface CodeFunction {
    * - a method: the class and the method, for example `UserController.login`.
    */
   name: string;
-  kind: TreeNodeKind;
+  kind: CodeFunctionKind;
   /** The path from the repo root, with `/` as the separator. */
   file: string;
   /** 1-based. */
@@ -29,8 +32,8 @@ export interface CodeFunction {
 }
 
 export interface CallGraph {
-  /** The top-level code of the entry file. */
-  readonly root: CodeFunction;
+  /** The top-level code of each entry file, in the order of the entry files. */
+  readonly roots: readonly CodeFunction[];
   /**
    * The functions of the repo that `caller` calls or gives to a call as an argument, in source order.
    * Functions from dependencies and from the runtime are not included.
@@ -51,7 +54,11 @@ export interface Language {
    * The tool stores the map at a commit only when these files have no uncommitted changes.
    */
   canChangeMap(file: string): boolean;
-  /** The entry file from the repo root, or `undefined` when the repo has no entry point for this language. */
-  findEntryFile(repoPath: string): string | undefined;
-  openCallGraph(repoPath: string, entryFile: string): Promise<CallGraph>;
+  /**
+   * The entry files from the repo root, the main entry file first. An empty list when the repo has no
+   * entry point for this language. A file comes one time only.
+   */
+  findEntryFiles(repoPath: string): string[];
+  /** The call graph from one or more entry files. A function of two entry files has one id. */
+  openCallGraph(repoPath: string, entryFiles: readonly string[]): Promise<CallGraph>;
 }

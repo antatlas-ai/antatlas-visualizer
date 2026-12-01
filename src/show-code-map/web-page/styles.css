@@ -105,6 +105,11 @@ body {
   font-weight: 600;
 }
 
+/* The root of a map with more than one entry point: the repo. */
+.tree-node--repo {
+  font-weight: 700;
+}
+
 .react-flow__node.tree-node--repeat,
 .react-flow__node.tree-node--recursion {
   border-style: dashed;

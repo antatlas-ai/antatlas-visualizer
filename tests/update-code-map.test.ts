@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAP_FILE_PATH, readMapFile, writeMapFile } from '../src/analysed-repo/map-file.ts';
 import { findTarget } from '../src/build-code-map/index.ts';
+import { listMapEntries } from '../src/code-map-contract/code-map-schema.ts';
 import { findFeatureAnchors } from '../src/code-map-contract/mark-stale-features.ts';
 import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
 import { decideMapUpdate } from '../src/show-code-map/web-page/map-view/decide-map-update.ts';
@@ -304,6 +305,33 @@ describe('the status of the stored map', () => {
     ]);
   });
 
+  it('tells that a commit added an entry file, and stores the map with all of the entry files (S28b)', async () => {
+    const repo = makeGitRepo();
+    await updateMap(findTarget(repo), 'main');
+    mkdirSync(join(repo, 'web'));
+    writeFileSync(join(repo, 'web/index.html'), '<script type="module" src="/main.ts"></script>\n');
+    writeFileSync(join(repo, 'web/main.ts'), "import { report } from '../src/log.ts';\n\nreport('page', 1);\n");
+    // `index.html` is a project file: the update waits for the commit of the page.
+    expect(checkMapUpdate(findTarget(repo), 'main').changedFiles).toEqual(['web/index.html', 'web/main.ts']);
+    git(repo, 'add', '.');
+    git(repo, 'commit', '--quiet', '-m', 'add a web page');
+
+    const target = findTarget(repo);
+    expect(checkMapUpdate(target, 'main').reasons).toContain(
+      'The map is for the entry file src/index.ts, not for src/index.ts, web/main.ts.',
+    );
+    expect((await updateMap(target, 'main')).isUpdated).toBe(true);
+    const map = readMapFile(repo);
+    expect(map?.entries).toEqual(['src/index.ts', 'web/main.ts']);
+    expect(map?.root.kind).toBe('repo');
+    // The page is a new feature: the user did not review it.
+    expect(map?.features.find((feature) => feature.name === 'web/main.ts')).toMatchObject({
+      change: 'new',
+      modules: ['src/log.ts', 'web/main.ts'],
+    });
+    expect(checkMapUpdate(target, 'main').reasons).toEqual([]);
+  });
+
   it('tells that the feature file is gone when the stored map has names from it', async () => {
     const repo = makeGitRepo();
     mkdirSync(join(repo, '.antatlas'));
@@ -489,7 +517,7 @@ describe('the marks of the new and the changed features in the stored map (S21)'
   function reviewFeature(repo: string, name: string) {
     const map = readMapFile(repo);
     const featureId = map?.features.find((feature) => feature.name === name)?.id ?? '';
-    return markFeatureReviewed(repo, { commit: map?.commit ?? '', entry: map?.entry ?? '', featureId });
+    return markFeatureReviewed(repo, { commit: map?.commit ?? '', entries: map ? listMapEntries(map) : [], featureId });
   }
 
   it('keeps a review that the user gives during a build at the same commit', async () => {

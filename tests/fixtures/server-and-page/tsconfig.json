@@ -1,0 +1,12 @@
+{
+  // The server: the CLI and its commands. The page in `web/` is in no tsconfig: the checker reads it
+  // in an inferred project of its own.
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["bin", "src", "shared"]
+}

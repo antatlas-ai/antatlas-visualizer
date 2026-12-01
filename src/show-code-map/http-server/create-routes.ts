@@ -22,7 +22,7 @@ export interface RouteDependencies {
   >;
   /**
    * Removes the mark `change` of a feature from the stored map: the user reviewed it. `commit` and
-   * `entry` tell the map that the page shows. `problem` tells why the mark stays.
+   * `entries` tell the map that the page shows. `problem` tells why the mark stays.
    */
   reviewFeature: (request: FeatureReviewRequest) => ReviewResult | Promise<ReviewResult>;
   /** The changes of the code that the observer tells: `GET /api/map/events` gives them to each open page. */
@@ -31,10 +31,10 @@ export interface RouteDependencies {
   webFolder?: string;
 }
 
-/** The body of `POST /api/features/review`: the feature that the user reviewed, in the map of this commit and entry file. */
+/** The body of `POST /api/features/review`: the feature that the user reviewed, in the map of this commit and entry files. */
 const FeatureReviewRequestSchema = z.object({
   commit: z.string().min(1),
-  entry: z.string().min(1),
+  entries: z.array(z.string().min(1)).min(1),
   featureId: z.string().min(1),
 });
 export type FeatureReviewRequest = z.infer<typeof FeatureReviewRequestSchema>;
@@ -94,7 +94,7 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
     respond(context, 'cannot mark the feature as reviewed', async () => {
       const body: unknown = await context.req.json().catch(() => undefined);
       const request = FeatureReviewRequestSchema.safeParse(body);
-      if (!request.success) return context.json({ error: 'Give "commit", "entry" and "featureId".' }, 400);
+      if (!request.success) return context.json({ error: 'Give "commit", "entries" and "featureId".' }, 400);
       const result = await dependencies.reviewFeature(request.data);
       if (result.isReviewed) return { isReviewed: true };
       return context.json({ error: result.problem }, 409);

@@ -2,13 +2,19 @@
 # solo guard — a Claude Code PreToolUse hook (Bash, Edit, Write, MultiEdit, NotebookEdit).
 # The real checks run in git (.githooks/pre-commit). This hook stops Claude from going around
 # them without the user: for each of these actions it asks the user to approve in the UI.
-#   - git commit with --no-verify or -n; a change of core.hooksPath; SOLO_GATE_SKIP;
-#   - a Bash command that touches .githooks/ or .git/solo-qa/ directly;
+#   - git commit with --no-verify or -n, git merge with --no-verify; SOLO_GATE_SKIP=…;
+#   - a change of core.hooksPath to a folder other than .githooks (not in a temporary folder);
+#   - a Bash command that can change a gate file: .githooks/, .git/solo-qa/, scripts/gate.sh,
+#     .claude/settings*.json, .claude/hooks/ (a command that only reads or runs one passes);
 #   - `qa-lock.sh lock` over an active lock, or `qa-lock.sh clear` before the stage commit;
 #   - an edit of scripts/gate.sh, .githooks/*, .claude/settings*.json, .claude/hooks/*,
 #     or of a QA test that is locked for the current stage.
-# Limits: a Bash command can still change a file in ways this text check does not see. It stops
-# shortcuts and accidents; git's pre-commit hook is the enforcement.
+# The Bash checks read the words of each command on the command line. The body of a heredoc is
+# data, and a text in quotes is one word. Thus "commit", "-n" or ".git/solo-qa" in a document,
+# in a commit message or in a Python script do not ask.
+# Limits: a script (python3 - <<EOF, node -e, bash -c "…") can still change a file in ways that
+# this check does not see. It stops shortcuts and accidents; git's pre-commit hook is the
+# enforcement.
 input="$(cat)"
 field() {
   if command -v jq >/dev/null 2>&1; then
@@ -31,34 +37,271 @@ ask() {
 tool="$(field '.tool_name' tool_name)"
 root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null)}"
 
+# Prints each simple command of a Bash command on a line of its own. It removes the body of each
+# heredoc (the lines after `<<WORD` up to WORD), the comments, the quote marks and the path of
+# the repo. In quotes, a space becomes \037 (a text in quotes stays one word) and `>` becomes
+# \036 (only a `>` outside quotes is a redirection).
+read -r -d '' split_commands_awk <<'AWK'
+function remove(s, t,   out, i) {
+  if (length(t) < 2) return s
+  out = ""
+  while ((i = index(s, t)) > 0) { out = out substr(s, 1, i - 1); s = substr(s, i + length(t)) }
+  return out s
+}
+function emit() { if (part ~ /[^ \t]/) print part; part = "" }
+function quoted(c) { return c ~ /[ \t\n]/ ? "\037" : (c == ">" ? "\036" : c) }
+pending {
+  line = $0
+  if (tabs[done + 1]) sub(/^\t+/, "", line)
+  if (line == word[done + 1] && ++done == pending) pending = done = 0
+  next
+}
+{
+  text = text $0 "\n"
+  s = $0
+  gsub(/<<</, "", s)
+  while (match(s, /<<-?[ \t]*\\?["']?[A-Za-z_][A-Za-z0-9_]*/)) {
+    token = substr(s, RSTART, RLENGTH)
+    s = substr(s, RSTART + RLENGTH)
+    tabs[++pending] = (substr(token, 3, 1) == "-")
+    sub(/^<<-?[ \t]*\\?["']?/, "", token)
+    word[pending] = token
+  }
+}
+END {
+  text = remove(text, ENVIRON["GUARD_ROOT"] "/")
+  text = remove(text, "\"$CLAUDE_PROJECT_DIR\"/")
+  text = remove(text, "$CLAUDE_PROJECT_DIR/")
+  text = remove(text, "\"${CLAUDE_PROJECT_DIR}\"/")
+  text = remove(text, "${CLAUDE_PROJECT_DIR}/")
+  n = length(text); quote = ""; depth = 0; part = ""
+  for (i = 1; i <= n; i++) {
+    c = substr(text, i, 1); after = substr(text, i + 1, 1)
+    if (quote == "'") {
+      if (c == "'") quote = ""; else part = part quoted(c)
+      continue
+    }
+    if (c == "\\") {
+      i++
+      if (after != "\n") part = part (quote == "" && after !~ /[ \t]/ ? after : quoted(after))
+      continue
+    }
+    if (quote == "\"") {
+      if (c == "\"") quote = ""
+      else if (c == "$" && after == "(") { emit(); saved[++depth] = quote; closer[depth] = ")"; quote = ""; i++ }
+      else if (c == "`") { emit(); saved[++depth] = quote; closer[depth] = "`"; quote = "" }
+      else part = part quoted(c)
+      continue
+    }
+    if (c == "'" || c == "\"") { quote = c; continue }
+    if (c == "#" && (part == "" || part ~ /[ \t]$/)) {
+      while (i < n && substr(text, i + 1, 1) != "\n") i++
+      continue
+    }
+    if (c == ")" || c == "`") {
+      emit()
+      if (depth > 0 && closer[depth] == c) quote = saved[depth--]
+      else if (c == "`") { saved[++depth] = ""; closer[depth] = "`" }
+      continue
+    }
+    if (c == "(") { emit(); saved[++depth] = ""; closer[depth] = ")"; continue }
+    if (c == "&" && (substr(text, i - 1, 1) == ">" || after == ">")) { part = part c; continue }
+    if (c == "|" && substr(text, i - 1, 1) == ">") { part = part c; continue }
+    if (c == ";" || c == "&" || c == "|" || c == "\n") { emit(); continue }
+    part = part c
+  }
+  emit()
+}
+AWK
+
+# A word that names a gate file. The awk program removed the path of the repo before it.
+gate_path='\.githooks(/|$)|\.git/solo-qa|(^|=)(\./)?(scripts/gate\.sh|\.claude/settings(\.local)?\.json|\.claude/hooks(/|$))'
+reading_commands=' ls cat head tail less more grep egrep fgrep rg ag wc stat file diff cmp comm test [ [[ shasum sha1sum sha256sum md5 md5sum cut sort uniq tr echo printf readlink realpath basename dirname tree jq bat nl od xxd hexdump strings cd pushd popd true false for case select in done fi esac } ]] '
+
+is_reading() { case "$reading_commands" in *" $1 "*) return 0 ;; esac; return 1; }
+is_hooks_path_key() { case "$1" in [Cc][Oo][Rr][Ee].[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]) return 0 ;; esac; return 1; }
+has_word() { # $1 = an extended regular expression; looks at the words after the command word
+  local k=$((start + 1))
+  while [ "$k" -lt "$count" ]; do [[ ${words[$k]} =~ $1 ]] && return 0; k=$((k + 1)); done
+  return 1
+}
+
+# Sets `start` to the position of the command word: after the keywords, the variable
+# assignments and the wrappers (env, sudo, command, …) with their options.
+find_command_word() {
+  local wrapped=0
+  start=0
+  while [ "$start" -lt "$count" ]; do
+    case "${words[$start]}" in
+      if|then|else|elif|do|while|until|'!'|'{'|time) ;;
+      env|sudo|command|builtin|exec|nohup|nice|xargs) wrapped=1 ;;
+      -*) [ "$wrapped" = 1 ] || return 0 ;;
+      [A-Za-z_]*=*) ;;
+      *) return 0 ;;
+    esac
+    start=$((start + 1))
+  done
+}
+
+# Asks when git's hooks path becomes a folder other than .githooks. A demo repo in a temporary
+# folder can turn off its own hooks.
+check_hooks_path() {
+  case "$1" in .githooks|./.githooks|.githooks/|./.githooks/) return 0 ;; esac
+  case "$segments" in *scratchpad*|*/tmp/*|*mktemp*|*TMPDIR*) return 0 ;; esac
+  ask "this command changes or overrides git's hooks path (core.hooksPath ${1:-unset})"
+}
+
+# A command that names a gate file but does not change it: it reads it, runs it, or is a git
+# command that does not write to the working tree.
+is_safe_with_gate_file() {
+  [[ $name =~ $gate_path ]] && return 0
+  case "$base" in
+    bash|sh|zsh) [[ ${words[$((start + 1))]:-} =~ $gate_path ]]; return ;;
+    sed|awk|gawk) ! has_word '^(-[A-Za-z]*i|--in-place)' ; return ;;
+    find) ! has_word '^-(delete|exec|execdir|ok|okdir|fprint|fprint0|fprintf|fls)$'; return ;;
+    cp|rsync|ditto|install|ln) ! [[ ${words[$((count - 1))]} =~ $gate_path ]]; return ;;
+    git)
+      case "$sub" in
+        status|log|show|diff|ls-files|ls-tree|rev-parse|cat-file|blame|grep|shortlog|describe|add|commit|config|check-ignore|reflog|diff-tree|diff-index|whatchanged|merge-base) return 0 ;;
+      esac
+      return 1 ;;
+  esac
+  is_reading "$base"
+}
+
+check_git_commit() {
+  local j=$((sub_at + 1)) letters k word
+  while [ "$j" -lt "$count" ]; do
+    word="${words[$j]}"
+    case "$word" in
+      --) return 0 ;;
+      --no-veri*) ask "this git commit skips the pre-commit hook (--no-verify)" ;;
+      -m|-F|-C|-c|-t|--message|--file|--author|--date|--template|--reuse-message|--reedit-message|--fixup|--squash|--cleanup|--trailer|--pathspec-from-file)
+        j=$((j + 2)); continue ;;
+      --*) ;;
+      -?*)
+        letters="${word#-}"; k=0
+        while [ "$k" -lt "${#letters}" ]; do
+          case "${letters:$k:1}" in
+            n) ask "this git commit skips the pre-commit hook (-n)" ;;
+            m|F|C|c|t) [ "$k" -eq $((${#letters} - 1)) ] && j=$((j + 1)); break ;;
+            S|u) break ;;
+          esac
+          k=$((k + 1))
+        done ;;
+    esac
+    j=$((j + 1))
+  done
+}
+
+check_git_config() {
+  local j=$((sub_at + 1)) word key=0 mode=set value=""
+  while [ "$j" -lt "$count" ]; do
+    word="${words[$j]}"
+    case "$word" in
+      --get|--get-all|--get-regexp|--get-urlmatch|-l|--list|--show-origin|--show-scope|--name-only|get|list) mode=read ;;
+      --unset|--unset-all|unset) mode=unset ;;
+      --file|-f|--blob|--type|--default|--comment|--value) j=$((j + 2)); continue ;;
+      -*|set) ;;
+      *) if [ "$key" = 1 ]; then [ -n "$value" ] || value="$word"; elif is_hooks_path_key "$word"; then key=1; fi ;;
+    esac
+    j=$((j + 1))
+  done
+  [ "$key" = 1 ] || return 0
+  case "$mode" in
+    read) ;;
+    unset) check_hooks_path "" ;;
+    *) [ -z "$value" ] || check_hooks_path "$value" ;;
+  esac
+}
+
+# Finds the git subcommand (`sub`, `sub_at`) and checks `git -c core.hooksPath=…`.
+check_git_command() {
+  local j=$((start + 1)) word
+  sub=""; sub_at=$count
+  while [ "$j" -lt "$count" ]; do
+    word="${words[$j]}"
+    case "$word" in
+      -c)
+        word="${words[$((j + 1))]:-}"
+        is_hooks_path_key "${word%%=*}" && check_hooks_path "${word#*=}"
+        j=$((j + 2)); continue ;;
+      -C|--git-dir|--work-tree|--namespace) j=$((j + 2)); continue ;;
+      -*) ;;
+      *) sub="$word"; sub_at=$j; break ;;
+    esac
+    j=$((j + 1))
+  done
+  case "$sub" in
+    commit) check_git_commit ;;
+    merge) has_word '^--no-veri' && ask "this git merge skips the pre-merge-commit hook (--no-verify)" ;;
+    config) check_git_config ;;
+  esac
+}
+
+check_qa_lock() { # $1 = lock or clear, $2 = the stage id
+  local gitdir
+  case "$1" in lock|clear) ;; *) return 0 ;; esac
+  [[ $2 =~ ^[SC][0-9]{2,3}[a-z]?$ ]] || return 0
+  gitdir="$(git -C "$root" rev-parse --git-dir 2>/dev/null)" || return 0
+  case "$gitdir" in /*) ;; *) gitdir="$root/$gitdir" ;; esac
+  [ -f "$gitdir/solo-qa/$2/files.sha" ] || return 0
+  if [ "$1" = lock ]; then
+    ask "this replaces the active QA lock of $2 (new or changed QA tests)"
+  elif [ -z "$(git -C "$root" log -1 -E --format=%H --grep="^Solo-(Stage|Slice): $2\$" 2>/dev/null)" ]; then
+    ask "this clears the QA lock of $2 before its stage commit exists"
+  fi
+}
+
+check_simple_command() {
+  local word target k mentioned=""
+  read -ra words <<< "$1"
+  count=${#words[@]}
+  find_command_word
+  name="${words[$start]:-}"; base="${name##*/}"
+  case "$base" in
+    bash|sh|zsh) case "${words[$((start + 1))]:-}" in *qa-lock.sh) start=$((start + 1)); name="${words[$start]}"; base=qa-lock.sh ;; esac ;;
+  esac
+
+  k=0
+  while [ "$k" -lt "$count" ]; do
+    word="${words[$k]}"
+    case "$word" in
+      SOLO_GATE_SKIP=*)
+        if [ "$k" -lt "$start" ] || [ "$base" = export ]; then ask "this command skips the quality gate (SOLO_GATE_SKIP)"; fi ;;
+      *'>'*)
+        target="${word#*>}"; target="${target#>}"; target="${target#|}"
+        [ -n "$target" ] || target="${words[$((k + 1))]:-}"
+        [[ $target =~ $gate_path ]] && ask "this command writes to a gate file ($target)" ;;
+    esac
+    [ -z "$mentioned" ] && [[ $word =~ $gate_path ]] && mentioned="$word"
+    k=$((k + 1))
+  done
+
+  sub=""
+  if [ "$base" = git ]; then
+    check_git_command
+  elif ! is_reading "$base"; then
+    for word in "${words[@]}"; do
+      case "$word" in *[Cc][Oo][Rr][Ee].[Hh][Oo][Oo][Kk][Ss][Pp][Aa][Tt][Hh]*) check_hooks_path "?"; break ;; esac
+    done
+  fi
+  [ "$base" = qa-lock.sh ] && check_qa_lock "${words[$((start + 1))]:-}" "${words[$((start + 2))]:-}"
+  if [ -n "$mentioned" ] && ! is_safe_with_gate_file; then
+    ask "this command can change a gate file ($(printf '%s' "$mentioned" | tr '\036\037' '> '))"
+  fi
+}
+
 case "$tool" in
   Bash)
     cmd="$(field '.tool_input.command' command)"
     [ -n "$cmd" ] || exit 0
-    case "$cmd" in
-      *SOLO_GATE_SKIP*) ask "this command skips the quality gate (SOLO_GATE_SKIP)" ;;
-      *core.hooksPath*) ask "this command changes or overrides git's hooks path" ;;
-      *.githooks/*|*.git/solo-qa*) ask "this command touches the git hooks or the QA locks directly" ;;
-    esac
-    gitdir="$(git -C "$root" rev-parse --git-dir 2>/dev/null)"
-    case "$gitdir" in /*|'') ;; *) gitdir="$root/$gitdir" ;; esac
-    if [ -n "$gitdir" ]; then
-      for m in $(printf '%s' "$cmd" | grep -oE 'qa-lock\.sh[[:space:]]+(lock|clear)[[:space:]]+[SC][0-9]{2,3}[a-z]?' | tr -s '[:space:]' ':'); do
-        action="$(printf '%s' "$m" | cut -d: -f2)"
-        id="$(printf '%s' "$m" | cut -d: -f3)"
-        [ -f "$gitdir/solo-qa/$id/files.sha" ] || continue
-        if [ "$action" = lock ]; then
-          ask "this replaces the active QA lock of $id (new or changed QA tests)"
-        elif [ -z "$(git -C "$root" log -1 -E --format=%H --grep="^Solo-(Stage|Slice): $id\$" 2>/dev/null)" ]; then
-          ask "this clears the QA lock of $id before its stage commit exists"
-        fi
-      done
-    fi
-    if printf '%s' "$cmd" | grep -q 'commit'; then
-      if printf '%s' "$cmd" | grep -Eq -- '--no-verify|(^|[[:space:]])-[a-zA-Z]*n[a-zA-Z]*([[:space:]]|$)'; then
-        ask "this git commit may skip the pre-commit hook (--no-verify / -n)"
-      fi
-    fi
+    # LC_ALL=C: awk reads bytes; a UTF-8 text does not stop it. When awk fails, the guard asks.
+    segments="$(printf '%s\n' "$cmd" | GUARD_ROOT="$root" LC_ALL=C awk "$split_commands_awk" 2>/dev/null)" ||
+      ask "the guard cannot read this command"
+    while IFS= read -r segment; do
+      check_simple_command "$segment"
+    done <<< "$segments"
     ;;
   Edit|Write|MultiEdit|NotebookEdit)
     path="$(field '.tool_input.file_path // .tool_input.notebook_path' file_path)"

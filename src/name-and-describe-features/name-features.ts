@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { NamedFeature } from '../analysed-repo/feature-file-schema.ts';
 import { findNamedFeatureNode } from '../analysed-repo/find-named-feature-node.ts';
-import type { CodeMap, Feature, TreeNode } from '../code-map-contract/code-map-schema.ts';
+import { type CodeMap, type Feature, listMapEntries, type TreeNode } from '../code-map-contract/code-map-schema.ts';
 import { hasCurrentDescription } from '../code-map-contract/mark-stale-features.ts';
 import {
   type FeatureGroup,
@@ -164,8 +164,11 @@ async function nameGroup(
     ),
   );
   const joinIds = (features: readonly Feature[]): string => features.map((feature) => feature.id).join(', ');
+  const entryFiles = listMapEntries(map).map((file) => `\`${file}\``);
+  const entryText =
+    entryFiles.length === 1 ? `The entry point is ${entryFiles[0]}.` : `The entry points are ${entryFiles.join(', ')}.`;
   const prompt = [
-    `The product: the repository \`${map.repo}\` (${map.language}). The entry point is \`${map.entry}\`.`,
+    `The product: the repository \`${map.repo}\` (${map.language}). ${entryText}`,
     `The features at the top of the product: ${product.topLabels.join(', ')}.`,
     `The group: ${formatTopLabel(group)}.`,
     '',

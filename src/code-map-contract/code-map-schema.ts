@@ -2,10 +2,13 @@ import { z } from 'zod';
 
 // The map contract between the server, the page and an AI agent.
 // The map is the tree of the code workflow: the root is the entry point, and each child is a
-// function that its parent calls. The tree goes down to the deepest function. Next to the tree, the
+// function that its parent calls. A map with more than one entry point has the root `repo`: each
+// child of it is an entry point (S28b). The tree goes down to the deepest function. Next to the tree, the
 // map has the list of the features: each feature points to its nodes of the tree.
 
-export const TreeNodeKindSchema = z.enum(['file', 'function', 'method']);
+// `repo` — the root of a map with more than one entry point: `name` is the name of the repo, and
+// `file` is `.`, the repo root. `file` — the load of a module: its top-level code.
+export const TreeNodeKindSchema = z.enum(['repo', 'file', 'function', 'method']);
 
 // `repeat` — the function is expanded in another branch; `ref` is the id of that node.
 // `recursion` — the function is already on the path from the root; `ref` is the id of that node.
@@ -107,8 +110,13 @@ export const CodeMapSchema = z
   .object({
     repo: z.string().min(1),
     language: z.string().min(1),
-    /** The entry file, from the repo root. */
+    /** The entry file, from the repo root. With more than one entry file, the first of `entries`. */
     entry: z.string().min(1),
+    /**
+     * All of the entry files, the main entry file first. Only a map with more than one entry file has
+     * it: then the root is a node `repo`. Use `listMapEntries` to read the entry files of a map.
+     */
+    entries: z.array(z.string().min(1)).min(2).optional(),
     /**
      * The target branch and its commit that the map shows. Only a stored map
      * (`.antatlas/map.json`) has them: a map that the server builds in memory shows the working tree.
@@ -136,9 +144,20 @@ export const CodeMapSchema = z
         context.addIssue({ code: 'custom', message: `node ${node.id}: a marked node has no children` });
       }
       if (node.ref !== undefined) refs.push(node.ref);
+      if (node.kind === 'repo' && node !== map.root) report(`node ${node.id}: only the root is a node "repo"`);
       node.children.forEach(visit);
     };
     visit(map.root);
+    if (map.entries === undefined) {
+      if (map.root.kind === 'repo') report('the root is a node "repo", but the map has no "entries"');
+    } else {
+      if (map.entries[0] !== map.entry) report('"entry" is not the first of "entries"');
+      if (new Set(map.entries).size !== map.entries.length) report('an entry file comes two times in "entries"');
+      if (map.root.kind !== 'repo') report('a map with "entries" has the root "repo"');
+      else if (map.root.children.map((child) => child.file).join('\n') !== map.entries.join('\n')) {
+        report('the children of the root "repo" are not the entry files of "entries"');
+      }
+    }
     for (const ref of refs) {
       if (!ids.has(ref)) context.addIssue({ code: 'custom', message: `unknown node id in "ref": ${ref}` });
     }
@@ -189,3 +208,8 @@ export const CodeMapSchema = z
   });
 
 export type CodeMap = z.infer<typeof CodeMapSchema>;
+
+/** The entry files of a map, the main entry file first. A map with one entry file has no `entries`. */
+export function listMapEntries(map: Pick<CodeMap, 'entry' | 'entries'>): string[] {
+  return map.entries ?? [map.entry];
+}

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { CodeMapSchema, type Feature, type TreeNode } from '../src/code-map-contract/code-map-schema.ts';
+import {
+  CodeMapSchema,
+  type Feature,
+  listMapEntries,
+  type TreeNode,
+} from '../src/code-map-contract/code-map-schema.ts';
 
 const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
   id,
@@ -110,5 +115,53 @@ describe('the list of the features in the map schema', () => {
     ['a feature without modules', [feature('n1', { modules: [] })]],
   ])('refuses %s', (_name, features) => {
     expect(CodeMapSchema.safeParse(map(tree(), features)).success).toBe(false);
+  });
+});
+
+describe('a map with more than one entry file (S28b)', () => {
+  const repoRoot = (children: TreeNode[]) => node('n0', { name: 'app', kind: 'repo', file: '.', children });
+  const entryNode = (id: string, file: string) => node(id, { name: file, kind: 'file', file });
+  const mapWithEntries = (root: TreeNode, entries: string[]) => ({ ...map(root), entry: entries[0], entries });
+
+  it('accepts the root `repo` with one child for each entry file, in the order of `entries`', () => {
+    const root = repoRoot([entryNode('n1', 'cli.ts'), entryNode('n2', 'web/main.tsx')]);
+    const parsed = CodeMapSchema.parse(mapWithEntries(root, ['cli.ts', 'web/main.tsx']));
+    expect(listMapEntries(parsed)).toEqual(['cli.ts', 'web/main.tsx']);
+  });
+
+  it('reads an old map without `entries`: its entry file is `entry`', () => {
+    const parsed = CodeMapSchema.parse(map(node('n0', { kind: 'file' })));
+    expect(parsed).not.toHaveProperty('entries');
+    expect(listMapEntries(parsed)).toEqual(['a.ts']);
+  });
+
+  it.each([
+    ['the root `repo` without `entries`', map(repoRoot([entryNode('n1', 'a.ts')]))],
+    ['`entries` with a root that is not `repo`', mapWithEntries(entryNode('n1', 'a.ts'), ['a.ts', 'b.ts'])],
+    [
+      '`entry` that is not the first of `entries`',
+      {
+        ...mapWithEntries(repoRoot([entryNode('n1', 'a.ts'), entryNode('n2', 'b.ts')]), ['a.ts', 'b.ts']),
+        entry: 'b.ts',
+      },
+    ],
+    ['`entries` with one file only', mapWithEntries(repoRoot([entryNode('n1', 'a.ts')]), ['a.ts'])],
+    [
+      'an entry file two times',
+      mapWithEntries(repoRoot([entryNode('n1', 'a.ts'), entryNode('n2', 'a.ts')]), ['a.ts', 'a.ts']),
+    ],
+    [
+      'children that are not the entry files',
+      mapWithEntries(repoRoot([entryNode('n1', 'a.ts'), entryNode('n2', 'c.ts')]), ['a.ts', 'b.ts']),
+    ],
+    [
+      'a node `repo` below the root',
+      mapWithEntries(
+        repoRoot([entryNode('n1', 'a.ts'), { ...entryNode('n2', 'b.ts'), children: [node('n3', { kind: 'repo' })] }]),
+        ['a.ts', 'b.ts'],
+      ),
+    ],
+  ])('refuses %s', (_name, codeMap) => {
+    expect(CodeMapSchema.safeParse(codeMap).success).toBe(false);
   });
 });

@@ -13,14 +13,18 @@ import { walkCallTree } from './walk-call-tree.ts';
 // the invariants of the map (unique node ids, `mark` with `ref`, each `ref` points to a node, each
 // feature of the list points to its sibling nodes, a part has one feature only).
 export async function buildMap(target: Target, namedFeatures: readonly NamedFeature[]): Promise<CodeMap> {
-  const graph = await target.language.openCallGraph(target.repoPath, target.entryFile);
+  const { entryFiles } = target;
+  const graph = await target.language.openCallGraph(target.repoPath, entryFiles);
   try {
-    const root = await walkCallTree(graph);
+    const repo = basename(target.repoPath);
+    const root = await walkCallTree(graph, repo);
     const featureByNodeId = findFeatures(root, namedFeatures);
     return CodeMapSchema.parse({
-      repo: basename(target.repoPath),
+      repo,
       language: target.language.id,
-      entry: target.entryFile,
+      entry: entryFiles[0],
+      // A map with one entry file stays as before S28b: no `entries`.
+      ...(entryFiles.length > 1 && { entries: [...entryFiles] }),
       root,
       features: collectFeatures(root, featureByNodeId),
     });

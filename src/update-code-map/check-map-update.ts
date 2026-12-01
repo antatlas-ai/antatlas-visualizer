@@ -2,6 +2,7 @@ import { FEATURE_FILE_PATH } from '../analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH, readMapFile, type StoredCodeMap } from '../analysed-repo/map-file.ts';
 import { readModifiedTime } from '../analysed-repo/repo-files.ts';
 import type { Target } from '../build-code-map/index.ts';
+import { listMapEntries } from '../code-map-contract/code-map-schema.ts';
 import type { MapUpdateStatus } from '../code-map-contract/map-update-status-schema.ts';
 import { readGitState } from './read-git-state.ts';
 
@@ -13,13 +14,13 @@ const NAMED_FILE_COUNT = 5;
 /**
  * Compares the stored map with the target branch and with the working tree. The map needs an
  * update when it is not stored, when it is not at the last commit of the branch, when it is for
- * another entry file, when the feature file changed after it, or when a file that can change the map
+ * other entry files, when the feature file changed after it, or when a file that can change the map
  * has uncommitted changes. The update can start only when HEAD is at the last commit of the branch
  * and these files have no uncommitted changes: then the commit in the map tells the truth.
  */
 export function checkMapUpdate(target: Target, branch: string): MapUpdateStatus {
   return checkStoredMap(target.repoPath, branch, {
-    entryFile: target.entryFile,
+    entryFiles: target.entryFiles,
     canChangeMap: target.language.canChangeMap,
   });
 }
@@ -34,8 +35,10 @@ export function checkStoredMapWithoutEntry(repoPath: string, branch: string, pro
   return checkStoredMap(repoPath, branch, { problem });
 }
 
-/** The working tree of the check: its entry file and its project files, or why it has no entry file. */
-type CheckedWorkingTree = { entryFile: string; canChangeMap: (file: string) => boolean } | { problem: string };
+/** The working tree of the check: its entry files and its project files, or why it has no entry file. */
+type CheckedWorkingTree =
+  | { entryFiles: readonly string[]; canChangeMap: (file: string) => boolean }
+  | { problem: string };
 
 function checkStoredMap(repoPath: string, branch: string, workingTree: CheckedWorkingTree): MapUpdateStatus {
   const reasons: string[] = [];
@@ -66,8 +69,12 @@ function checkStoredMap(repoPath: string, branch: string, workingTree: CheckedWo
       `The map is at ${shortenCommit(storedMap.commit)}, and "${branch}" is at ${shortenCommit(git.branchCommit)}${newCommits}.`,
     );
   }
-  if (storedMap && 'entryFile' in workingTree && storedMap.entry !== workingTree.entryFile) {
-    reasons.push(`The map is for the entry file ${storedMap.entry}, not for ${workingTree.entryFile}.`);
+  const mapEntryFiles = storedMap && listMapEntries(storedMap);
+  if (mapEntryFiles && 'entryFiles' in workingTree && !isSameList(mapEntryFiles, workingTree.entryFiles)) {
+    const entryFileText = mapEntryFiles.length === 1 ? 'the entry file' : 'the entry files';
+    reasons.push(
+      `The map is for ${entryFileText} ${mapEntryFiles.join(', ')}, not for ${workingTree.entryFiles.join(', ')}.`,
+    );
   }
   if (storedMap) {
     const featureFileChange = findFeatureFileChange(repoPath, storedMap);
@@ -124,6 +131,10 @@ function findFeatureFileChange(repoPath: string, storedMap: StoredCodeMap): stri
     return `${FEATURE_FILE_PATH} changed after the map was stored.`;
   }
   return undefined;
+}
+
+function isSameList(first: readonly string[], second: readonly string[]): boolean {
+  return first.length === second.length && first.every((item, index) => item === second[index]);
 }
 
 export function shortenCommit(commit: string): string {

@@ -3,7 +3,7 @@ import { InternalSymbolName, type Node, type SourceFile, SyntaxKind } from 'type
 import { API, type Project, SymbolFlags, type Symbol as TsSymbol } from 'typescript/unstable/sync';
 import { toRepoPath } from '../../../../analysed-repo/repo-files.ts';
 import type { CallGraph, CodeFunction } from '../../language.ts';
-import { isCodeFile } from './find-entry-file.ts';
+import { isCodeFile } from './find-entry-files.ts';
 
 // The call graph of a TypeScript or JavaScript repo, from the checker of TypeScript 7
 // (`typescript/unstable/sync`). The checker finds the true declaration behind each call, also across
@@ -70,47 +70,76 @@ const SEPARATE_SCOPE_KINDS = new Set([
 
 const STRING_LITERAL_KINDS = new Set([SyntaxKind.StringLiteral, SyntaxKind.NoSubstitutionTemplateLiteral]);
 
-export async function openTypeScriptCallGraph(repoPath: string, entryFile: string): Promise<CallGraph> {
+export async function openTypeScriptCallGraph(repoPath: string, entryFiles: readonly string[]): Promise<CallGraph> {
+  if (entryFiles.length === 0) throw new Error('TypeScript got no entry file');
   const api = new API({ cwd: repoPath });
   try {
-    const entryPath = join(repoPath, entryFile);
-    const snapshot = api.updateSnapshot({ openFiles: [entryPath] });
-    const project = snapshot.getDefaultProjectForFile(entryPath);
-    const source = project?.program.getSourceFile(entryPath);
-    if (!project || !source) throw new Error(`TypeScript cannot open the entry file: ${entryFile}`);
-    return new TypeScriptCallGraph(api, project, repoPath, source, entryFile);
+    const entryPaths = entryFiles.map((entryFile) => join(repoPath, entryFile));
+    const snapshot = api.updateSnapshot({ openFiles: entryPaths });
+    // Each entry file has its own project of the checker: for example, the server and the web page
+    // have different `tsconfig` files, or the page is in no `tsconfig`.
+    const entries = entryFiles.map((entryFile, index): OpenedEntry => {
+      const entryPath = entryPaths[index] ?? '';
+      const project = snapshot.getDefaultProjectForFile(entryPath);
+      const source = project?.program.getSourceFile(entryPath);
+      if (!project || !source) throw new Error(`TypeScript cannot open the entry file: ${entryFile}`);
+      return { entryFile, project, source };
+    });
+    return new TypeScriptCallGraph(api, repoPath, entries);
   } catch (error) {
     api.close();
     throw error;
   }
 }
 
+/** An entry file, its source in the checker and the project of the checker that reads it. */
+interface OpenedEntry {
+  entryFile: string;
+  project: Project;
+  source: SourceFile;
+}
+
+/**
+ * The node to walk for a function, and the project of the checker that found it: the checker can
+ * read a node only in its own project. `body` is `undefined` when the function has no body (an
+ * interface member).
+ */
+interface FunctionBody {
+  body: Node | undefined;
+  project: Project;
+}
+
 class TypeScriptCallGraph implements CallGraph {
-  readonly root: CodeFunction;
-  /** The node to walk for each function id. `undefined`: the function has no body (an interface member). */
-  private readonly bodyByFunctionId = new Map<string, Node | undefined>();
+  readonly roots: CodeFunction[];
+  /**
+   * The body of each function id. The first project that finds a function keeps it: the code of two
+   * entry files (for example, the shared contract of the server and the page) has one id.
+   */
+  private readonly bodyByFunctionId = new Map<string, FunctionBody>();
   private readonly api: API;
-  private readonly project: Project;
   private readonly repoPath: string;
 
-  constructor(api: API, project: Project, repoPath: string, source: SourceFile, entryFile: string) {
+  constructor(api: API, repoPath: string, entries: readonly OpenedEntry[]) {
     this.api = api;
-    this.project = project;
     this.repoPath = repoPath;
-    this.root = { id: `${entryFile}#file`, name: entryFile, kind: 'file', file: entryFile, line: 1 };
-    this.bodyByFunctionId.set(this.root.id, source);
+    this.roots = entries.map(({ entryFile, project, source }) => {
+      const root: CodeFunction = { id: `${entryFile}#file`, name: entryFile, kind: 'file', file: entryFile, line: 1 };
+      this.rememberBody(root.id, source, project);
+      return root;
+    });
   }
 
   async findCallees(caller: CodeFunction): Promise<CodeFunction[]> {
-    const body = this.bodyByFunctionId.get(caller.id);
-    if (!body) return [];
+    const found = this.bodyByFunctionId.get(caller.id);
+    if (!found?.body) return [];
+    const { body, project } = found;
     const references = collectReferences(body);
     if (references.length === 0) return [];
-    const symbols = this.project.checker.getSymbolAtLocation(references.map((reference) => reference.node));
+    const symbols = project.checker.getSymbolAtLocation(references.map((reference) => reference.node));
     const callees: CodeFunction[] = [];
     references.forEach((reference, index) => {
       const symbol = symbols[index];
-      const callee = symbol && this.findReferencedFunction(symbol, reference);
+      const callee = symbol && this.findReferencedFunction(project, symbol, reference);
       if (callee) callees.push(callee);
     });
     return callees;
@@ -120,63 +149,74 @@ class TypeScriptCallGraph implements CallGraph {
     this.api.close();
   }
 
-  private findReferencedFunction(foundSymbol: TsSymbol, reference: SymbolReference): CodeFunction | undefined {
+  private rememberBody(id: string, body: Node | undefined, project: Project): void {
+    if (!this.bodyByFunctionId.has(id)) this.bodyByFunctionId.set(id, { body, project });
+  }
+
+  private findReferencedFunction(
+    project: Project,
+    foundSymbol: TsSymbol,
+    reference: SymbolReference,
+  ): CodeFunction | undefined {
     let symbol = foundSymbol;
-    if (symbol.flags & SymbolFlags.Alias) symbol = this.project.checker.getAliasedSymbol(symbol);
-    if (reference.kind === 'module') return this.toFileFunction(symbol);
+    if (symbol.flags & SymbolFlags.Alias) symbol = project.checker.getAliasedSymbol(symbol);
+    if (reference.kind === 'module') return this.toFileFunction(project, symbol);
     // A variable or a property that holds a function or a class from another place, for example
     // `const { listen } = require('./server')` with `module.exports = { listen }`: the type of the
     // value leads to the declaration.
     const holderFlags = SymbolFlags.Variable | SymbolFlags.Property;
-    if (symbol.flags & holderFlags && !this.findRepoDeclarations(symbol).some((node) => findFunctionShape(node))) {
-      symbol = this.project.checker.getTypeOfSymbol(symbol)?.getSymbol() ?? symbol;
+    if (
+      symbol.flags & holderFlags &&
+      !this.findRepoDeclarations(project, symbol).some((node) => findFunctionShape(node))
+    ) {
+      symbol = project.checker.getTypeOfSymbol(symbol)?.getSymbol() ?? symbol;
     }
     if (reference.kind === 'new') {
-      const constructorSymbol = symbol.flags & SymbolFlags.Class ? this.findConstructor(symbol) : undefined;
+      const constructorSymbol = symbol.flags & SymbolFlags.Class ? this.findConstructor(project, symbol) : undefined;
       if (!constructorSymbol) return undefined;
       symbol = constructorSymbol;
     }
-    const declarations = this.findRepoDeclarations(symbol);
+    const declarations = this.findRepoDeclarations(project, symbol);
     // An overloaded function has more than one declaration. Take the one with a body.
     const declaration = declarations.find((node) => findFunctionBody(node) !== undefined) ?? declarations[0];
     if (!declaration || (reference.kind === 'argument' && !findFunctionBody(declaration))) return undefined;
-    return this.toCodeFunction(declaration);
+    return this.toCodeFunction(project, declaration);
   }
 
   /**
    * The constructor that `new` runs: the own constructor of the class, else the nearest one of its
    * base classes (`class Admin extends User {}`).
    */
-  private findConstructor(classSymbol: TsSymbol): TsSymbol | undefined {
+  private findConstructor(project: Project, classSymbol: TsSymbol): TsSymbol | undefined {
     let current: TsSymbol | undefined = classSymbol;
     // The limit stops a loop in a broken class hierarchy.
     for (let depth = 0; current && depth < 50; depth++) {
       const constructorSymbol = current.getMembers().get(InternalSymbolName.Constructor);
       if (constructorSymbol) return constructorSymbol;
-      current = this.project.checker.getDeclaredTypeOfSymbol(current).getBaseTypes()?.[0]?.getSymbol();
+      current = project.checker.getDeclaredTypeOfSymbol(current).getBaseTypes()?.[0]?.getSymbol();
     }
     return undefined;
   }
 
   /** The declarations of a symbol in the code of the repo. */
-  private findRepoDeclarations(symbol: TsSymbol): LooseNode[] {
+  private findRepoDeclarations(project: Project, symbol: TsSymbol): LooseNode[] {
     // Do not fetch the files of dependencies and of the runtime: they are not in the tree, and they are large.
     return symbol.declarations
       .filter((handle) => isRepoCode(handle.path))
-      .map((handle) => handle.resolve(this.project) as LooseNode | undefined)
+      .map((handle) => handle.resolve(project) as LooseNode | undefined)
       .filter((node): node is LooseNode => node !== undefined);
   }
 
   /** The top-level code of a file of the repo, as a `file` node. */
-  private toFileFunction(symbol: TsSymbol): CodeFunction | undefined {
+  private toFileFunction(project: Project, symbol: TsSymbol): CodeFunction | undefined {
     if (!(symbol.flags & SymbolFlags.ValueModule)) return undefined;
     const handle = symbol.declarations.find((candidate) => isRepoCode(candidate.path));
-    const source = handle?.resolve(this.project);
+    const source = handle?.resolve(project);
     if (source?.kind !== SyntaxKind.SourceFile) return undefined;
     const file = this.findRepoPath(source as SourceFile);
     if (!file) return undefined;
     const id = `${file}#file`;
-    if (!this.bodyByFunctionId.has(id)) this.bodyByFunctionId.set(id, source);
+    this.rememberBody(id, source, project);
     return { id, name: file, kind: 'file', file, line: 1 };
   }
 
@@ -190,7 +230,7 @@ class TypeScriptCallGraph implements CallGraph {
   }
 
   /** A `CodeFunction` for a declaration of the repo, or `undefined` when it is not a function of the repo. */
-  private toCodeFunction(declaration: LooseNode): CodeFunction | undefined {
+  private toCodeFunction(project: Project, declaration: LooseNode): CodeFunction | undefined {
     const shape = findFunctionShape(declaration);
     if (!shape) return undefined;
     const source = declaration.getSourceFile();
@@ -199,7 +239,7 @@ class TypeScriptCallGraph implements CallGraph {
     const start = (declaration.name ?? declaration).getStart(source);
     const id = `${file}#${start}`;
     const body = findFunctionBody(declaration);
-    if (!this.bodyByFunctionId.has(id)) this.bodyByFunctionId.set(id, body);
+    this.rememberBody(id, body, project);
     const codeFunction: CodeFunction = {
       id,
       name: shape.name,

@@ -443,3 +443,65 @@ describe('the parts of a feature', () => {
     expect(cli.namer.feature?.parts).toBeUndefined();
   });
 });
+
+describe('the features of a map with more than one entry file (S28b)', () => {
+  // The CLI dispatches to three commands; the page calls three `find*` functions in three files.
+  function cliAndPage() {
+    const cli = file('bin/cli.ts', [
+      node('buildCommand', { file: 'src/build-command.ts' }),
+      node('nameCommand', { file: 'src/name-command.ts' }),
+      node('serveCommand', { file: 'src/serve-command.ts' }),
+    ]);
+    const app = node('App', { file: 'web/App.tsx' });
+    app.children = [
+      node('findOpenedNodes', { file: 'web/find-opened-nodes.ts' }),
+      node('findEditedFeatures', { file: 'web/find-edited-features.ts' }),
+      node('findMapDifference', { file: 'web/find-map-difference.ts' }),
+      node('FeaturePanel', { file: 'web/FeaturePanel.tsx' }),
+    ];
+    const page = file('web/main.tsx', [app]);
+    const root = node('app', { kind: 'repo', file: '.', children: [cli, page] });
+    return { root, cli, page };
+  }
+
+  it('finds the features of the first entry file as in a map with one entry file, and makes each other entry file one feature', () => {
+    const { root } = cliAndPage();
+    markFeatures(root);
+    expect(listFeatureNames(root)).toEqual([
+      'build ← buildCommand (guessed)',
+      'name ← nameCommand (guessed)',
+      'serve ← serveCommand (guessed)',
+      'web/main.tsx ← web/main.tsx (guessed)',
+    ]);
+  });
+
+  it('finds the actions of the feature of an entry file, but no features deeper', () => {
+    const { root, page } = cliAndPage();
+    page.children.push(
+      node('renderHeader', { file: 'web/header.tsx' }),
+      node('renderFooter', { file: 'web/footer.tsx' }),
+    );
+    markFeatures(root);
+    expect(listFeatureNames(root).filter((line) => line.startsWith('web/main.tsx'))).toEqual([
+      'web/main.tsx ← web/main.tsx (guessed)',
+      'web/main.tsx › Header ← renderHeader (guessed)',
+      'web/main.tsx › Footer ← renderFooter (guessed)',
+    ]);
+  });
+
+  it('gives the name of the feature file to the feature of an entry file', () => {
+    const { root } = cliAndPage();
+    markFeatures(root, [{ name: 'Web page', file: 'web/main.tsx' }]);
+    expect(listFeatureNames(root)).toContain('Web page ← web/main.tsx (file)');
+  });
+
+  it('does not make the only entry file of a map a feature', () => {
+    const { page } = cliAndPage();
+    markFeatures(page);
+    expect(listFeatureNames(page)).toEqual([
+      'OpenedNodes ← findOpenedNodes (guessed)',
+      'EditedFeatures ← findEditedFeatures (guessed)',
+      'MapDifference ← findMapDifference (guessed)',
+    ]);
+  });
+});

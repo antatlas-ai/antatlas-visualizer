@@ -197,7 +197,7 @@ describe('the module boundaries of src/', () => {
     ['src/show-code-map/index.ts', '../build-code-map/index.ts'],
     ['src/build-code-map/read-call-graph/languages/index.ts', './typescript/open-call-graph.ts'],
     ['src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts', '../../language.ts'],
-    ['src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts', './find-entry-file.ts'],
+    ['src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts', './find-entry-files.ts'],
     ['src/build-code-map/walk-call-tree.ts', './read-call-graph/language.ts'],
     ['src/build-code-map/find-features.ts', '../analysed-repo/find-named-feature-node.ts'],
     ['src/build-code-map/collect-features.ts', './find-features.ts'],
