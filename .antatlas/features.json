@@ -17,7 +17,7 @@
     },
     {
       "name": "Feature naming with AI",
-      "description": "This feature gives names to the guessed features and new descriptions to features with no current description. It builds the code map and sends groups of features to Claude Code. It writes the texts into the feature file of the repository. It also divides large features into sub-features with the help of the model. It uses Code map engine and Stored map file.",
+      "description": "This feature uses Claude Code to give names and descriptions to the features of the code map. It builds the map and finds the features without a current description. It also finds the large features to split. It writes the new texts into the feature file of the repository and shows the progress. It uses the Code map engine and the Stored map file.",
       "file": "src/name-and-describe-features/index.ts"
     },
     {
@@ -28,13 +28,13 @@
     },
     {
       "name": "Find groups without descriptions",
-      "description": "This feature finds the groups of features that need a new text. A group is a feature at the top with all of the features in its branch. It keeps a group when a feature in it has no description or an old description. The model gets one request for each group that it keeps.",
+      "description": "This action finds the groups of features that need a text from the model. A group is a feature at the top with all of the features below it. It keeps a group when a feature in the group has no description or has an old description.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "findGroupsToName"
     },
     {
       "name": "Ask the model for texts",
-      "description": "This feature sends one request to Claude Code for each group, with the tree of the calls and the code of the files. It asks for names and descriptions, or for 2 to 8 sub-features of a large feature. It checks the shape of each answer. It sends four requests at the same time and shows the progress of each group.",
+      "description": "This action sends one request to Claude Code for each group, with the tree of calls and the code of the files. The model gives a name to each guessed feature and a new description to each feature that needs one. For a large feature, the model chooses two to eight sub-features. This action checks each answer against a fixed shape.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "nameFeatures"
     },
@@ -46,7 +46,7 @@
     },
     {
       "name": "Merge new texts with entries",
-      "description": "This feature adds the new texts to the entries of the feature file. A feature with an entry keeps its name. It gets the new description only when the entry has no description or still has the old text. A feature without an entry and a new sub-feature get a new entry. A text that a person writes while the model works stays.",
+      "description": "This action adds the new texts to the entries of the feature file. A name from a person stays. A new description replaces only an empty description or an old description that a person did not change. A feature without an entry and a new sub-feature each get a new entry. It does not add sub-features when somebody split the feature while the model worked.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "addTextsToNamedFeatures"
     },
@@ -112,7 +112,7 @@
     },
     {
       "name": "Naming rules and text limits",
-      "description": "This feature keeps the rules that the model gets for names and for descriptions in Simplified Technical English. It sets the limits of a name to 80 characters and of a description to 600 characters. It limits the code in one request to 200,000 characters. It sends four requests at the same time and allows 2 to 8 sub-features for a large feature.",
+      "description": "This part keeps the rules that the model gets for names and descriptions. A name has at most 80 characters, and a description has at most 600 characters. The rules ask for sentences of 25 words or fewer in Simplified Technical English. This part also limits the code in one request and sends four requests at a time.",
       "file": "src/name-and-describe-features/name-features.ts"
     },
     {
@@ -158,7 +158,7 @@
     },
     {
       "name": "Find large features to split",
-      "description": "This feature finds the large features that have no smaller features. A feature with 15 or more files and no feature below it gets a group of its own. The model then chooses the sub-features of each of these groups.",
+      "description": "This action finds the large features that have no smaller features. A feature with 15 or more files is large. It keeps a feature only when the model can choose two separate start points for sub-features in the tree of calls of the feature.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "findGroupsToSplit"
     },
