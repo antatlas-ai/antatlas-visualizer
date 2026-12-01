@@ -58,7 +58,7 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature starts a local web server that shows the code map of the repo to the browser page. It gives the stored map, its update status, and a map update on request. It records a reviewed feature and sends live code changes and agent searches to each open page. It refuses requests from other hosts and other sites. It uses Stored map file and Code map engine.",
+      "description": "This feature starts a local web server that shows the code map of the repository in a browser. It gives the Stored map file, or a map that the Code map engine makes in memory. The page can start Stored map updates, mark features as reviewed, and get Live code changes and Live agent searches. It refuses requests from other hosts and other sites.",
       "file": "src/show-code-map/index.ts"
     },
     {
@@ -83,7 +83,7 @@
     },
     {
       "name": "Feature change review",
-      "description": "This feature removes the change marks from a reviewed feature and from all of the features below it in the stored map. The user sends the commit, the entry files and the feature from the map page. It checks that the stored map has the same commit and entry files, or it tells the user to reload the page. It writes the map again with the same build time, through Stored map file.",
+      "description": "This feature removes the change marks from features in the stored map after the user reviews them on the page. The user marks one feature with the features below it, or marks all of the features. It checks that the stored map has the same commit and entry files as the page. It writes the map again at the same commit and keeps the time of the build. It uses Stored map file.",
       "file": "src/review-feature-changes/index.ts"
     },
     {
@@ -117,7 +117,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This feature shows the stored code map in the browser as a tree of the code or as a tree of feature cards. The user finds features, opens branches and marks new or changed features as viewed with Feature change review. It reads the map from the server and starts Stored map updates when the map is old. It shows uncommitted changes and the file searches of Claude Code or Codex.",
+      "description": "This feature is the web page that shows the stored code map of the repository. It gets the map from the local server and updates the map when the code changes. The user finds features and selects a feature to see its details. The page marks new, changed and edited features, and it shows the searches of coding agents.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -140,13 +140,13 @@
     },
     {
       "name": "Command project target",
-      "description": "This feature gives the project target to the build command and to the name command. The target holds the language and the entry files that the program finds at the start. If the program found no target, it stops the command with an error. Code map engine finds the target. Feature naming with AI and Stored map updates then use it.",
+      "description": "This feature gives the project target that the build and name commands use. The target has the language and the entry files of the repository, from Repository target detection. If the start of the tool found no target, the feature stops with an error. Usually the start already stopped and showed the usage text before this step.",
       "file": "bin/antatlas-viz.ts",
       "function": "findTargetOfCommand"
     },
     {
       "name": "Live project target search",
-      "description": "This feature finds the project language and the entry files again each time that the map viewer needs them. The working tree can change while the viewer runs, and a commit can rename or remove the entry file. It uses the project search of Target. The viewer uses the result to check the map status and to update the stored map.",
+      "description": "This feature finds the project target again each time that the map server needs it, because the working tree can change while the server runs. It uses the repository folder and the optional entry file of the start. It gives the language and the entry files, with the target search of Repository target detection. The map status, the map update and the server use this target.",
       "file": "bin/antatlas-viz.ts",
       "function": "findServerTarget"
     },
@@ -176,7 +176,7 @@
     },
     {
       "name": "Change the map theme",
-      "description": "The user selects the Classic theme or the Feature tree theme. This part keeps the choice in the browser storage, and the next visit uses it. It changes the colors of the page. When the user goes to the Feature tree theme, it opens the groups above the selected feature and moves the view to its card.",
+      "description": "The user selects the theme «Classic» or «Feature tree». This feature keeps the choice in the browser storage for the next visit. With «Feature tree», it opens the groups above the selected feature and moves the view to its card. With «Classic», it removes the old view moves.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onThemeChange"
     },
@@ -206,7 +206,7 @@
     },
     {
       "name": "Mark a feature as viewed",
-      "description": "The user clicks the button on a new or changed feature. This part sends the feature, the map commit and the entry files to the server. The server removes the mark from the stored map. If the map on the page did not change, the page removes the mark from the feature and the features below it. If the request fails, the panel shows the error. It uses Feature change review.",
+      "description": "The user clicks «Mark as viewed» in the panel of a new or changed feature. This feature sends the feature, the map commit and the entry files to the server. The server removes the marks of the feature and of the features below it, with Feature change review. The page then removes the marks and keeps the view, or it shows why the mark stays.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureReview"
     }
