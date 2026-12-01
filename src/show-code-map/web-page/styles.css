@@ -150,6 +150,12 @@ body {
     flex: 1 1 0;
   }
 
+  /* The counts and «Mark all as viewed» are not wider than the screen: they go to more lines. */
+  .app-header .feature-marks {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
   .app-header .app-tools {
     flex: 1 1 100%;
     flex-wrap: wrap;

@@ -176,9 +176,12 @@ describe('the review of a new or changed feature', () => {
 });
 
 describe('the review of all of the new and changed features (S33)', () => {
+  /** The review of the two marked features of `MAP`, in the map of `COMMIT`. */
+  const ALL_SHOWN = { commit: COMMIT, entries: ['index.ts'], featureIds: ['n1', 'n2'] };
+
   it('removes the marks and the lists of files of each feature in one write, at the same commit', () => {
     const repo = makeRepoWithMap();
-    expect(markAllFeaturesReviewed(repo, { commit: COMMIT, entries: ['index.ts'] })).toEqual({ isReviewed: true });
+    expect(markAllFeaturesReviewed(repo, ALL_SHOWN)).toEqual({ isReviewed: true });
     const map = readMapFile(repo);
     expect(map?.commit).toBe(COMMIT);
     expect(readChanges(repo)).toEqual([
@@ -201,24 +204,33 @@ describe('the review of all of the new and changed features (S33)', () => {
     const path = join(repo, MAP_FILE_PATH);
     const buildTime = new Date('2026-01-02T03:04:05.678Z');
     utimesSync(path, buildTime, buildTime);
-    markAllFeaturesReviewed(repo, { commit: COMMIT, entries: ['index.ts'] });
+    markAllFeaturesReviewed(repo, ALL_SHOWN);
     expect(statSync(path).mtimeMs).toBe(buildTime.getTime());
     const text = readFileSync(path, 'utf8');
-    expect(markAllFeaturesReviewed(repo, { commit: COMMIT, entries: ['index.ts'] })).toEqual({ isReviewed: true });
+    expect(markAllFeaturesReviewed(repo, ALL_SHOWN)).toEqual({ isReviewed: true });
     expect(readFileSync(path, 'utf8')).toBe(text);
   });
 
   it('refuses the map of another commit or of other entry files, and a repo without a stored map', () => {
     const repo = makeRepoWithMap();
     const refusal = { isReviewed: false, problem: MAP_CHANGED };
-    expect(markAllFeaturesReviewed(repo, { commit: 'b'.repeat(40), entries: ['index.ts'] })).toEqual(refusal);
-    expect(markAllFeaturesReviewed(repo, { commit: COMMIT, entries: ['index.ts', 'web/main.tsx'] })).toEqual(refusal);
+    expect(markAllFeaturesReviewed(repo, { ...ALL_SHOWN, commit: 'b'.repeat(40) })).toEqual(refusal);
+    expect(markAllFeaturesReviewed(repo, { ...ALL_SHOWN, entries: ['index.ts', 'web/main.tsx'] })).toEqual(refusal);
     expect(readChanges(repo)).toEqual([
       ['Login', 'new'],
       ['Report', 'changed'],
     ]);
     const emptyRepo = mkdtempSync(join(tmpdir(), 'antatlas-review-'));
     folders.push(emptyRepo);
-    expect(markAllFeaturesReviewed(emptyRepo, { commit: COMMIT, entries: ['index.ts'] })).toEqual(refusal);
+    expect(markAllFeaturesReviewed(emptyRepo, ALL_SHOWN)).toEqual(refusal);
+  });
+
+  it('keeps the mark of a feature that the page did not show with a mark: the namer wrote the map again at the same commit (qa of S34)', () => {
+    const repo = makeRepoWithMap();
+    expect(markAllFeaturesReviewed(repo, { ...ALL_SHOWN, featureIds: ['n2'] })).toEqual({ isReviewed: true });
+    expect(readChanges(repo)).toEqual([
+      ['Login', 'new'],
+      ['Report', undefined],
+    ]);
   });
 });

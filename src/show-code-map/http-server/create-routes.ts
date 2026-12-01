@@ -28,10 +28,11 @@ export interface RouteDependencies {
    */
   reviewFeature: (request: FeatureReviewRequest) => ReviewResult | Promise<ReviewResult>;
   /**
-   * Removes the mark `change` of each feature from the stored map in one write: the user reviewed
-   * all of them (S33). `commit` and `entries` tell the map that the page shows.
+   * Removes the mark `change` of each feature of `featureIds` from the stored map in one write: the
+   * user reviewed all of the marked features that the page shows (S33). `commit` and `entries` tell
+   * the map that the page shows.
    */
-  reviewAllFeatures: (request: ShownMapRequest) => ReviewResult | Promise<ReviewResult>;
+  reviewAllFeatures: (request: AllFeaturesReviewRequest) => ReviewResult | Promise<ReviewResult>;
   /** The changes of the code that the observer tells: `GET /api/map/events` gives them to each open page. */
   codeChanges: CodeChangeFeed;
   /** The searches of the agents in the repo: `GET /api/agent-searches/events` gives them to each open page (S31). */
@@ -40,15 +41,19 @@ export interface RouteDependencies {
   webFolder?: string;
 }
 
-/** The map that the page shows: its commit and its entry files. The body of `POST /api/features/review-all`. */
+/** The map that the page shows: its commit and its entry files. */
 const ShownMapRequestSchema = z.object({
   commit: z.string().min(1),
   entries: z.array(z.string().min(1)).min(1),
 });
-export type ShownMapRequest = z.infer<typeof ShownMapRequestSchema>;
 /** The body of `POST /api/features/review`: the feature that the user reviewed, in the map of this commit and entry files. */
 const FeatureReviewRequestSchema = ShownMapRequestSchema.extend({ featureId: z.string().min(1) });
 export type FeatureReviewRequest = z.infer<typeof FeatureReviewRequestSchema>;
+/** The body of `POST /api/features/review-all`: the features that the page shows with a mark, in the map of this commit and entry files. */
+const AllFeaturesReviewRequestSchema = ShownMapRequestSchema.extend({
+  featureIds: z.array(z.string().min(1)).min(1),
+});
+export type AllFeaturesReviewRequest = z.infer<typeof AllFeaturesReviewRequestSchema>;
 type ReviewResult = { isReviewed: true } | { isReviewed: false; problem: string };
 
 export function createRoutes(dependencies: RouteDependencies): Hono {
@@ -118,8 +123,8 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
   app.post('/api/features/review-all', originGuard, (context) =>
     respond(context, 'cannot mark the features as reviewed', async () => {
       const body: unknown = await context.req.json().catch(() => undefined);
-      const request = ShownMapRequestSchema.safeParse(body);
-      if (!request.success) return context.json({ error: 'Give "commit" and "entries".' }, 400);
+      const request = AllFeaturesReviewRequestSchema.safeParse(body);
+      if (!request.success) return context.json({ error: 'Give "commit", "entries" and "featureIds".' }, 400);
       const result = await dependencies.reviewAllFeatures(request.data);
       if (result.isReviewed) return { isReviewed: true };
       return context.json({ error: result.problem }, 409);

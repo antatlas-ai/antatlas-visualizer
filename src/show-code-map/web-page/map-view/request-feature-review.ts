@@ -17,12 +17,12 @@ export async function requestFeatureReview(review: ShownMap & { featureId: strin
 }
 
 /**
- * Tells the server that the user reviewed all of the features: the server removes each mark
- * `change` from the stored map in one write (S33). Throws with the message of the server when the
- * marks stay.
+ * Tells the server that the user reviewed all of the features that the page shows with a mark: the
+ * server removes their marks `change` from the stored map in one write (S33). Throws with the
+ * message of the server when the marks stay.
  */
-export async function requestAllFeaturesReview(shownMap: ShownMap): Promise<void> {
-  await postReview('/api/features/review-all', shownMap);
+export async function requestAllFeaturesReview(review: ShownMap & { featureIds: readonly string[] }): Promise<void> {
+  await postReview('/api/features/review-all', review);
 }
 
 /** Sends a review to the server. Throws with the message of the server when it refuses the review. */

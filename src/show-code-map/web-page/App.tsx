@@ -467,12 +467,16 @@ export function App() {
   };
 
   // The «Mark all as viewed» button of the header (S33): one click removes each mark «new» and «changed».
+  // The page sends the features that it shows with a mark: a mark that it does not show yet stays
+  // (qa of S34).
   const onAllFeaturesReview = (): void => {
     if (state.kind !== 'ready') return;
+    const featureIds = state.features.filter((feature) => feature.change !== undefined).map((feature) => feature.id);
+    if (featureIds.length === 0) return;
     startReview({
       request: 'all',
-      sendReview: requestAllFeaturesReview,
-      reviewedIds: new Set(state.features.map((feature) => feature.id)),
+      sendReview: (reviewedMap) => requestAllFeaturesReview({ ...reviewedMap, featureIds }),
+      reviewedIds: new Set(featureIds),
       anchorId: selected?.id,
       onReviewError: (message) => setAllReviewError(`The marks stay: ${message}`),
     });
@@ -608,7 +612,6 @@ function findOpenedNodes(map: CodeMap, root: TreeNode): Set<string> {
   return findChangedBranches(indexNodes(map.root), indexNodes(root), map.features).openedNodes;
 }
 
-/** The item without its mark `change` and its lists of files when it is a reviewed feature. */
 /** A review that the page starts: what it sends, the features that it reviews, and where its problem shows. */
 interface FeatureReviewStart {
   request: ReviewRequest;
@@ -618,6 +621,7 @@ interface FeatureReviewStart {
   onReviewError: (message: string) => void;
 }
 
+/** The item without its mark `change` and its lists of files when it is a reviewed feature. */
 function removeChangeMark(item: FeatureListItem, reviewedIds: ReadonlySet<string>): FeatureListItem {
   if (!reviewedIds.has(item.id)) return item;
   const {

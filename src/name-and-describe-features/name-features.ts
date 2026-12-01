@@ -299,6 +299,10 @@ async function splitFeature(
   const topFeature = group.topFeature;
   const functionCount = countOwnFunctions(indexNodes(map.root), map.features, topFeature);
   const smallerFeatures = group.features.filter((feature) => feature.parent === topFeature.id);
+  // The model cannot choose a node in a smaller feature: the outline shows only the line of the feature.
+  const smallerFeatureNodeIds = new Set(
+    group.features.filter((feature) => feature.id !== topFeature.id).flatMap((feature) => feature.nodes),
+  );
   const sizeLine =
     smallerFeatures.length === 0
       ? `The feature: ${formatTopLabel(group)}. It has ${functionCount} functions and no smaller features. A person cannot read it as one part.`
@@ -309,8 +313,8 @@ async function splitFeature(
     '',
     smallerFeatures.length === 0
       ? 'The tree of the calls of the feature. You can choose a line that has the id of its node in brackets.'
-      : 'The tree of the calls of the feature. You can choose a line that has the id of its node in brackets and no name: the other lines with an id are the features that the feature has now.',
-    formatGroupOutline(group, product.featurePaths, new Set(nodeById.keys())),
+      : 'The tree of the calls of the feature, without the code of its smaller features. You can choose a line that has the id of its node in brackets and no name: the other lines with an id are the features that the feature has now.',
+    formatGroupOutline(group, product.featurePaths, new Set(nodeById.keys()), smallerFeatureNodeIds),
     '',
     `Choose ${MIN_SUB_FEATURES} to ${MAX_SUB_FEATURES} ${smallerFeatures.length === 0 ? '' : 'new '}sub-features of this feature. A sub-feature is a part of the product that the user sees or uses, or a large step of the work. Examples: a search, a panel, the load of the data.`,
     '- A sub-feature starts at one node of the tree: give the id of that node. It holds that node and all of the nodes below it.',

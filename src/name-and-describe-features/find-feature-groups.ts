@@ -144,12 +144,15 @@ const MAX_OUTLINE_LINES = 400;
  * each id, thus the limit of the lines does not remove it. A repeated function tells
  * the feature that expands it (from `findFeaturePaths`): the feature uses the code of that feature.
  * A line of `choosableNodeIds` has the id of its node too: the model can choose it as a sub-feature
- * (S32).
+ * (S32). A node of `hiddenBranchIds` has its line, but the outline does not show the nodes below it:
+ * the request of a split does not show the code of the smaller features, thus the limit of the
+ * lines keeps the rest of the code (qa of S34).
  */
 export function formatGroupOutline(
   group: FeatureGroup,
   featurePaths: ReadonlyMap<string, string> = new Map(),
   choosableNodeIds: ReadonlySet<string> = new Set(),
+  hiddenBranchIds: ReadonlySet<string> = new Set(),
 ): string {
   const featureById = indexFeatures(group.features);
   const lines: string[] = [];
@@ -168,6 +171,7 @@ export function formatGroupOutline(
         node.mark === undefined ? '' : node.mark === 'repeat' ? formatRepeatNote(node, featurePaths) : ' — recursion';
       lines.push(`${'  '.repeat(depth)}- ${idLabel}${node.name} (${location})${nameNote}${partNote}${markNote}`);
     }
+    if (hiddenBranchIds.has(node.id)) return;
     for (const child of node.children) addLine(child, depth + 1);
   };
   if (group.parent) {

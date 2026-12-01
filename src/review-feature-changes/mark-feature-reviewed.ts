@@ -18,6 +18,11 @@ export interface FeatureReview extends ReviewedMap {
   featureId: string;
 }
 
+/** The features that the page shows with a mark: the user reviewed all of them (S33). */
+export interface AllFeaturesReview extends ReviewedMap {
+  featureIds: readonly string[];
+}
+
 /**
  * Removes the mark `change` and its `changedModules` and `newModules` of one feature and of each
  * feature below it from the stored map: the user reviewed the full branch of the feature (qa of S25).
@@ -38,14 +43,20 @@ export function markFeatureReviewed(
 }
 
 /**
- * Removes the mark `change` and its lists of files of each feature from the stored map in one write:
- * the button «Mark all as viewed» of the page (S33). The same rules as `markFeatureReviewed`: the
- * same commit, the time of the build, and no write when no feature has a mark.
+ * Removes the mark `change` and its lists of files of each feature that the page shows with a mark,
+ * from the stored map in one write: the button «Mark all as viewed» of the page (S33). The same
+ * rules as `markFeatureReviewed`: the same commit, the time of the build, and no write when no
+ * feature has a mark. A mark that the page does not show stays: the namer can write the map again
+ * at the same commit with new sub-features, before the page reads that map (qa of S34).
  */
-export function markAllFeaturesReviewed(repoPath: string, reviewedMap: ReviewedMap): FeatureReviewResult {
+export function markAllFeaturesReviewed(
+  repoPath: string,
+  { featureIds, ...reviewedMap }: AllFeaturesReview,
+): FeatureReviewResult {
   const map = readMapFile(repoPath);
   if (!isReviewedMap(map, reviewedMap)) return { isReviewed: false, problem: MAP_CHANGED };
-  return storeReview(repoPath, map, () => true);
+  const reviewedIds = new Set(featureIds);
+  return storeReview(repoPath, map, (feature) => reviewedIds.has(feature.id));
 }
 
 /** Tells whether the stored map is the map that the page shows. */

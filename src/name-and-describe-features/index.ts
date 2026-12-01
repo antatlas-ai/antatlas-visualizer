@@ -63,7 +63,8 @@ export async function runNamer(
   const describedFeatures = new Set<string>();
   let earlierFeatureIds: ReadonlySet<string> | undefined;
   for (let round = 1; ; round++) {
-    const map = copyStaleMarks(await buildMap(target, readFeatureFile(target.repoPath)), target.repoPath);
+    const builtMap = await buildMap(target, readFeatureFile(target.repoPath));
+    const map = copyStaleMarks(builtMap, target.repoPath, describedFeatures);
     const groupCount = findGroupsToName(map).length + findGroupsToSplit(map).length;
     if (groupCount === 0) {
       if (round === 1)
@@ -217,16 +218,17 @@ function formatSplitCheck({ feature, level, ownFunctionCount, split }: FeatureSp
 /**
  * The map with the marks of the old descriptions of the stored map (`.antatlas/map.json`): the
  * namer gives a new description to these features. The marks of the stored map stay current until
- * the next `build`.
+ * the next `build`. A feature that an earlier round of this run described (`describedFeatures`) has
+ * no mark, also when the model gave the old text again (qa of S34).
  */
-function copyStaleMarks(map: CodeMap, repoPath: string): CodeMap {
+function copyStaleMarks(map: CodeMap, repoPath: string, describedFeatures: ReadonlySet<string>): CodeMap {
   let storedMap: CodeMap | undefined;
   try {
     storedMap = readMapFile(repoPath);
   } catch {
     // The status of the map tells the problem of the stored map. The namer works without the marks.
   }
-  return storedMap ? markStaleFeatures(map, storedMap, new Set()) : map;
+  return storedMap ? markStaleFeatures(map, storedMap, new Set(), describedFeatures) : map;
 }
 
 function formatGroupProgress(result: GroupResult): string {

@@ -107,8 +107,9 @@ feature imports only the `index.ts` of a feature.
 - `src/review-feature-changes/` — ◆ removes the mark `change` (with `changedModules` and `newModules`) of a reviewed feature
   and of each feature below it (`findFeaturesBelow`) from
   `.antatlas/map.json`, at the same commit, without a build (`markFeatureReviewed`, S21).
-  `markAllFeaturesReviewed` removes the marks of all of the features in one write (S33). The entry
-  point gives them to the server: the buttons «Mark as viewed» and «Mark all as viewed» of the page.
+  `markAllFeaturesReviewed` removes the marks of the features that the page shows with a mark, in one
+  write (S33; a mark that the page does not show yet stays). The entry point gives them to the
+  server: the buttons «Mark as viewed» and «Mark all as viewed» of the page.
 - `src/watch-code-changes/` — ◆ watches the changes of the code, live (S23a). `index.ts`
   (`watchCodeChanges(repoPath, { isProjectFile, mapFile, onCodeChange }) → { close }`),
   `watch-code-changes.ts` (`fs.watch` of Node with `recursive`: the project files and the stored
@@ -193,7 +194,8 @@ feature imports only the `index.ts` of a feature.
     `request-map-update.ts` (`GET /api/map/status`, `POST /api/map/build`; the server runs one
     update at a time, and a page that opens during it gets its result),
     `request-feature-review.ts` (`POST /api/features/review`: the button «Mark as viewed» of `FeaturePanel`;
-    `POST /api/features/review-all`: the button «Mark all as viewed» of the header),
+    `POST /api/features/review-all` with the ids of the marked features: the button «Mark all as
+    viewed» of the header),
     `use-stored-map.ts` (`useStoredMap`, S26: the requests of the map and of its status for `App.tsx`:
     the first load, the update of an old map, the events of the server and the return of the user;
     it gives each map to the page in the correct order, and `App.tsx` keeps only the view),

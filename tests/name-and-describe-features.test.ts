@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { readFeatureFile, updateFeatureFile } from '../src/analysed-repo/feature-file.ts';
 import type { NamedFeature } from '../src/analysed-repo/feature-file-schema.ts';
+import { writeMapFile } from '../src/analysed-repo/map-file.ts';
 import { collectFeatures } from '../src/build-code-map/collect-features.ts';
 import { findFeatures, type NodeFeature } from '../src/build-code-map/find-features.ts';
 import { buildMap, findTarget } from '../src/build-code-map/index.ts';
@@ -865,6 +866,24 @@ describe('new sub-features in the rest of a feature that has sub-features (S34)'
     expect(request.prompt).toContain(`- [${nodes.search.id}] Search (function, Search.tsx:1) — name: Search`);
   });
 
+  it('shows the rest of the code but not the code of the sub-features: a large sub-feature does not fill the limit of the lines (qa of S34)', async () => {
+    const { map, nodes } = pageWithSubFeatures();
+    // The helper of the sub-feature `Search` calls 450 functions: more lines than the limit of the outline.
+    nodes.helper.children = Array.from({ length: 450 }, (_, index) =>
+      node(`match${index}`, 'find-matches.ts', index + 10),
+    );
+    const features = collectTestFeatures(nodes.root);
+    const languageModel = new SubFeatureLanguageModel();
+    languageModel.choose = () => [nodes.panel.id, nodes.steps[0]?.id as string];
+    await nameFeatures({ ...map, features }, { languageModel, readFile: readCode });
+    const prompt = languageModel.requests[0]?.prompt ?? '';
+    for (const rest of [nodes.panel, ...nodes.steps]) expect(prompt).toContain(`- [${rest.id}] ${rest.name} (`);
+    expect(prompt).toContain(`- [${nodes.search.id}] Search (function, Search.tsx:1) — name: Search`);
+    expect(prompt).toContain(`- [${nodes.list.id}] List (function, List.tsx:1) — name: List`);
+    expect(prompt).not.toContain('- findMatches (');
+    expect(prompt).not.toContain('more nodes are not shown');
+  });
+
   it('writes the new sub-features next to the sub-features that the feature had at the read', async () => {
     const { map, nodes, results } = await requestRestSplit();
     const entries = [PAGE_ENTRY, SEARCH_ENTRY, LIST_ENTRY];
@@ -998,6 +1017,48 @@ describe('the name command', () => {
       describedFeatures: new Set(),
     });
     expect(languageModel.requests).toHaveLength(2);
+  });
+
+  it('does not describe a feature again in the next round when the model gave the old text again (qa of S34)', async () => {
+    const repo = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-namer-')));
+    folders.push(repo);
+    writeNestedFeatureRepo(repo);
+    const target = findTarget(repo);
+    // The stored map has the mark of an old description on `runApp`.
+    const builtMap = await buildMap(target, readFeatureFile(repo));
+    const features = builtMap.features.map((feature) =>
+      feature.name === LARGE_FEATURE_ENTRY.name ? { ...feature, isStale: true } : feature,
+    );
+    writeMapFile(repo, { ...builtMap, features, branch: 'main', commit: 'a'.repeat(40) });
+    // The model splits as in the test above, and gives the old text to each request of a description.
+    const splitModel = new SubFeatureLanguageModel();
+    splitModel.choose = (choosableIds, prompt) => {
+      const idByName = findOutlineIds(prompt);
+      const pairs = [
+        ['load', 'show'],
+        ['header', 'body'],
+      ].map((names) => names.map((name) => idByName.get(name) ?? ''));
+      return pairs.find((pair) => pair.every((id) => choosableIds.includes(id))) ?? [];
+    };
+    const describeRequests: LanguageModelRequest<unknown>[] = [];
+    const languageModel: LanguageModel = {
+      modelName: 'fake',
+      async ask<T>(request: LanguageModelRequest<T>): Promise<T> {
+        if ('subFeatures' in (request.schema as unknown as z.ZodObject).shape) return splitModel.ask(request);
+        describeRequests.push(request as LanguageModelRequest<unknown>);
+        const fields = Object.entries(listRequestedFields(request as LanguageModelRequest<unknown>));
+        const answer = fields.map(([id, names]) => [
+          id,
+          Object.fromEntries(names.map((name) => [name, LARGE_FEATURE_ENTRY.description])),
+        ]);
+        return request.schema.parse(Object.fromEntries(answer));
+      },
+    };
+    const result = await runNamer(target, silentOutput, { languageModel });
+    expect(result.isComplete).toBe(true);
+    expect(result.describedFeatures).toContain(`src/app.ts\nrunApp`);
+    expect(describeRequests).toHaveLength(1);
+    expect(splitModel.requests).toHaveLength(2);
   });
 
   it('stops when a round gives no new feature, and tells that the work is not complete', async () => {

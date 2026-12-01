@@ -46,6 +46,17 @@ function exitWithUsage(message: string): never {
   process.exit(2);
 }
 
+/**
+ * Ends the process after each write of a command. On macOS a write to a pipe is asynchronous: a
+ * `process.exit` at once cuts a long output, for example the tree of `check` (qa of S34).
+ */
+async function exitAfterOutput(exitCode: number): Promise<never> {
+  await Promise.all(
+    [process.stdout, process.stderr].map((stream) => new Promise((resolve) => stream.write('', resolve))),
+  );
+  process.exit(exitCode);
+}
+
 const { values, positionals } = parseArgs({
   allowPositionals: true,
   options: {
@@ -107,10 +118,10 @@ if (command === 'name') {
     const updateExitCode = await runMapUpdate(findTargetOfCommand(), values.branch, consoleOutput, {
       describedFeatures,
     });
-    process.exit(Math.max(isComplete ? 0 : 1, updateExitCode));
+    await exitAfterOutput(Math.max(isComplete ? 0 : 1, updateExitCode));
   } catch (error) {
     console.error(`antatlas-viz: ${(error as Error).message}`);
-    process.exit(1);
+    await exitAfterOutput(1);
   }
 }
 
@@ -119,21 +130,21 @@ if (command === 'check') {
     const mapStatus = target
       ? checkMapUpdate(target, values.branch)
       : checkStoredMapWithoutEntry(repoPath, values.branch, targetProblem);
-    process.exit(runSubFeatureCheck(repoPath, mapStatus, consoleOutput));
+    await exitAfterOutput(runSubFeatureCheck(repoPath, mapStatus, consoleOutput));
   } catch (error) {
     console.error(`antatlas-viz: ${(error as Error).message}`);
-    process.exit(2);
+    await exitAfterOutput(2);
   }
 }
 
 if (command === 'build') {
   try {
-    process.exit(
+    await exitAfterOutput(
       await runMapUpdate(findTargetOfCommand(), values.branch, consoleOutput, { featureNamer: nameFeatures }),
     );
   } catch (error) {
     console.error(`antatlas-viz: ${(error as Error).message}`);
-    process.exit(1);
+    await exitAfterOutput(1);
   }
 }
 

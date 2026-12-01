@@ -4,6 +4,7 @@
 // gives its functions to the server.
 
 export {
+  type AllFeaturesReview,
   type FeatureReview,
   type FeatureReviewResult,
   markAllFeaturesReviewed,
