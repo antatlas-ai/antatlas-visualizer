@@ -3,8 +3,10 @@ import { serve } from '@hono/node-server';
 import { readFeatureFile } from '../analysed-repo/feature-file.ts';
 import { readMapFile } from '../analysed-repo/map-file.ts';
 import { buildMap, type Target } from '../build-code-map/index.ts';
+import type { AgentSearchEvent } from '../code-map-contract/agent-search-event-schema.ts';
 import { CODE_CHANGE_EVENTS } from '../code-map-contract/code-change-events.ts';
 import { createRoutes, type RouteDependencies } from './http-server/create-routes.ts';
+import { shareAgentSearches } from './http-server/share-agent-searches.ts';
 import { shareCodeChanges } from './http-server/share-code-changes.ts';
 
 export interface ServerOptions {
@@ -27,6 +29,11 @@ export interface ServerOptions {
    * code. `isMapChanged`: the stored map changed too.
    */
   watchCodeChanges: (onCodeChange: (change: { isMapChanged: boolean }) => void) => { close: () => void };
+  /**
+   * Starts the observer of the searches of the agents in the repo (S31). The entry point gives it
+   * from the feature that watches the searches.
+   */
+  watchAgentSearches: (onAgentSearch: (event: AgentSearchEvent) => void) => { close: () => void };
 }
 
 export function startServer(options: ServerOptions): { url: string; close: () => void } {
@@ -35,12 +42,15 @@ export function startServer(options: ServerOptions): { url: string; close: () =>
   const codeWatch = options.watchCodeChanges(({ isMapChanged }) =>
     codeChanges.publish(isMapChanged ? CODE_CHANGE_EVENTS.mapChange : CODE_CHANGE_EVENTS.codeChange),
   );
+  const agentSearches = shareAgentSearches();
+  const searchWatch = options.watchAgentSearches(agentSearches.publish);
   const app = createRoutes({
     loadMap: () => loadStoredMap(options.repoPath, options.findTarget),
     loadMapStatus: options.loadMapStatus,
     updateMap: options.updateMap,
     reviewFeature: options.reviewFeature,
     codeChanges,
+    agentSearches,
     webFolder: existsSync(options.webFolder) ? options.webFolder : undefined,
   });
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: options.port });
@@ -49,7 +59,9 @@ export function startServer(options: ServerOptions): { url: string; close: () =>
     // The connections of the pages stay open: the server stops only after their end.
     close: () => {
       codeWatch.close();
+      searchWatch.close();
       codeChanges.end();
+      agentSearches.end();
       server.close();
     },
   };

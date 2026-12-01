@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -17,6 +18,7 @@ import {
   runMapUpdate,
   updateMap,
 } from '../src/update-code-map/index.ts';
+import { findAgentLogFolders, watchAgentSearches } from '../src/watch-agent-searches/index.ts';
 import { watchCodeChanges } from '../src/watch-code-changes/index.ts';
 
 const USAGE = [
@@ -149,6 +151,9 @@ const { url } = startServer({
       mapFile: MAP_FILE_PATH,
       onCodeChange,
     }),
+  // The session logs of Claude Code and Codex on this machine tell each search of the agents.
+  watchAgentSearches: (onAgentSearch) =>
+    watchAgentSearches(repoPath, { logFolders: findAgentLogFolders(process.env, homedir()), onAgentSearch }),
 });
 const targetText = target
   ? `${target.language.id}, ${target.entryFiles.length === 1 ? 'entry' : 'entries'} ${target.entryFiles.join(', ')}`

@@ -1,0 +1,52 @@
+import type { Agent, AgentSearchEvent } from '../code-map-contract/agent-search-event-schema.ts';
+import type { AgentLogReader } from './agent-log-reader.ts';
+import type { AgentLogFolder } from './find-agent-log-folders.ts';
+import { followLogLines } from './follow-log-lines.ts';
+import { readClaudeCodeSearches } from './read-claude-code-searches.ts';
+import { readCodexSearches } from './read-codex-searches.ts';
+import { trackAgentSearches } from './track-agent-searches.ts';
+
+// The observer of the searches of the agents (S31). A search reads the files and does not change
+// them: the observer of the code does not see it. The session logs of the agents tell each search.
+
+/** The reader of the log of each agent. */
+const LOG_READERS: Readonly<Record<Agent, AgentLogReader>> = {
+  'claude-code': readClaudeCodeSearches,
+  codex: readCodexSearches,
+};
+
+export interface AgentSearchWatchOptions {
+  /** The log folders of the agents (`findAgentLogFolders`). */
+  logFolders: readonly AgentLogFolder[];
+  onAgentSearch: (event: AgentSearchEvent) => void;
+  /** The time now, in milliseconds: a test gives a fake clock. Default: `Date.now`. */
+  now?: () => number;
+}
+
+export interface AgentSearchWatch {
+  /** Stops the observer: no event comes after it. */
+  close: () => void;
+}
+
+/**
+ * Watches the logs of the agents, and gives each search in the repo: its start, then its end with
+ * the files with a match. Only the searches after the start of the observer count.
+ */
+export function watchAgentSearches(repoPath: string, options: AgentSearchWatchOptions): AgentSearchWatch {
+  const onSearchStep = trackAgentSearches(repoPath, options.onAgentSearch, options.now ?? Date.now);
+  const follows = options.logFolders.map(({ agent, folder }) =>
+    followLogLines(folder, (line) => {
+      // A line that the reader does not expect must not stop the server.
+      try {
+        for (const step of LOG_READERS[agent](line)) onSearchStep(agent, step);
+      } catch (error) {
+        console.error(`antatlas-viz: cannot read a search of ${agent}: ${(error as Error).message}`);
+      }
+    }),
+  );
+  return {
+    close: () => {
+      for (const follow of follows) follow.close();
+    },
+  };
+}

@@ -1,11 +1,13 @@
 import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
-import { streamSSE } from 'hono/streaming';
+import { type SSEStreamingApi, streamSSE } from 'hono/streaming';
 import { z } from 'zod';
+import { AGENT_SEARCH_EVENT } from '../../code-map-contract/agent-search-event-schema.ts';
 import type { CodeMap } from '../../code-map-contract/code-map-schema.ts';
 import type { MapUpdateStatus } from '../../code-map-contract/map-update-status-schema.ts';
 import { hostGuard } from './host-guard.ts';
 import { originGuard } from './origin-guard.ts';
+import { type AgentSearchFeed, queueAgentSearches } from './share-agent-searches.ts';
 import { type CodeChangeFeed, queueCodeChanges } from './share-code-changes.ts';
 
 export interface RouteDependencies {
@@ -27,6 +29,8 @@ export interface RouteDependencies {
   reviewFeature: (request: FeatureReviewRequest) => ReviewResult | Promise<ReviewResult>;
   /** The changes of the code that the observer tells: `GET /api/map/events` gives them to each open page. */
   codeChanges: CodeChangeFeed;
+  /** The searches of the agents in the repo: `GET /api/agent-searches/events` gives them to each open page (S31). */
+  agentSearches: AgentSearchFeed;
   /** The built page (dist/web). Absent in dev, where Vite serves the page. */
   webFolder?: string;
 }
@@ -73,21 +77,24 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
   // The page gets each change of the code at once (server-sent events), and checks the stored map.
   // The server does not start the update itself: the page decides (S22).
   app.get('/api/map/events', (context) =>
-    streamSSE(context, async (stream) => {
-      let unsubscribe = (): void => {};
-      await new Promise<void>((resolve) => {
-        // The page disconnects: the page closes, reloads, or loses the network.
-        stream.onAbort(resolve);
-        // A comment line: the page gets the headers at once, and its `open` event tells that it listens.
-        void stream.write(': connected\n\n');
-        unsubscribe = dependencies.codeChanges.subscribe({
-          onCodeChange: queueCodeChanges((event) => stream.writeSSE({ event, data: '' })),
-          // The server stops: the stream ends at once, also when the page does not read.
-          onEnd: () => stream.abort(),
-        });
-      });
-      unsubscribe();
-    }),
+    streamEvents(context, (stream) =>
+      dependencies.codeChanges.subscribe({
+        onCodeChange: queueCodeChanges((event) => stream.writeSSE({ event, data: '' })),
+        // The server stops: the stream ends at once, also when the page does not read.
+        onEnd: () => stream.abort(),
+      }),
+    ),
+  );
+  // The page gets each search of an agent in the repo at once: its start, then its end (S31).
+  app.get('/api/agent-searches/events', (context) =>
+    streamEvents(context, (stream) =>
+      dependencies.agentSearches.subscribe({
+        onAgentSearch: queueAgentSearches((event) =>
+          stream.writeSSE({ event: AGENT_SEARCH_EVENT, data: JSON.stringify(event) }),
+        ),
+        onEnd: () => stream.abort(),
+      }),
+    ),
   );
   // The «Viewed» button of the page: the review writes `.antatlas/map.json` into the repo.
   app.post('/api/features/review', originGuard, (context) =>
@@ -104,6 +111,25 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
     app.use('/*', serveStatic({ root: dependencies.webFolder }));
   }
   return app;
+}
+
+/**
+ * A stream of server-sent events for one page. `subscribe` connects the page to a feed and gives the
+ * function that disconnects it. The stream stays open until the page disconnects, or until the feed
+ * ends it.
+ */
+function streamEvents(context: Context, subscribe: (stream: SSEStreamingApi) => () => void): Response {
+  return streamSSE(context, async (stream) => {
+    let unsubscribe = (): void => {};
+    await new Promise<void>((resolve) => {
+      // The page disconnects: the page closes, reloads, or loses the network.
+      stream.onAbort(resolve);
+      // A comment line: the page gets the headers at once, and its `open` event tells that it listens.
+      void stream.write(': connected\n\n');
+      unsubscribe = subscribe(stream);
+    });
+    unsubscribe();
+  });
 }
 
 /**

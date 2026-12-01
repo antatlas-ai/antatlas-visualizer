@@ -30,8 +30,8 @@ feature imports only the `index.ts` of a feature.
 - `bin/antatlas-viz.ts` — the CLI: `--repo`, `--entry` (from the repo root: the map then has only
   this entry file), `--branch` (the target branch, default `main`), `--port`; selects the language
   and the entry files, then starts the server.
-  It gives the functions of `update-code-map` and the observer of `watch-code-changes` to the
-  server: the server does not import these features. Without the entry file in the working tree,
+  It gives the functions of `update-code-map`, the observer of `watch-code-changes` and the
+  observer of `watch-agent-searches` to the server: the server does not import these features. Without the entry file in the working tree,
   the server still starts when the repo has a stored map. The server finds the entry file again for
   each status and each update: a commit can rename or remove it (`tests/antatlas-viz.test.ts`
   starts the CLI). The command `name` runs the namer instead; the command `build` stores the map.
@@ -98,15 +98,33 @@ feature imports only the `index.ts` of a feature.
   `find-git-folders.ts` (the git folder and the common git folder: a repo in a folder of a git
   repo and a linked worktree work too). Only the modules of Node: the entry point gives the project
   files (`canChangeMap` and the feature file; without the entry file, each file) and the stored map.
+- `src/watch-agent-searches/` — ◆ watches the searches of the agents in the repo, live (S31a). A
+  search reads the files and does not change them: the session logs of the agents tell it.
+  `index.ts` (`watchAgentSearches(repoPath, { logFolders, onAgentSearch }) → { close }`,
+  `findAgentLogFolders`: `$CLAUDE_CONFIG_DIR/projects` and `$CODEX_HOME/sessions`, by default in
+  the home folder), `follow-log-lines.ts` (`fs.watch` with `recursive`: the new full lines of each
+  `.jsonl` file after the start; a new file from its first byte), `agent-log-reader.ts` (the
+  contract of a reader: a step `start` or `end` of a search), `read-claude-code-searches.ts` (the
+  tool call `Grep`, `Glob`, or `Bash` with a search, and its result: the times of the two records),
+  `read-codex-searches.ts` (`item_completed` of a `CommandExecution`: `started_at_ms` and
+  `completed_at_ms`), `find-search-commands.ts` (the search programs of a shell command: `grep`,
+  `rg`, `git grep`, `ag`, `ack`, `find`, `fd`; the quotes, the escapes, the redirections, the
+  here-documents and each `cd`; a filter of a pipe without a path and a folder with a variable are
+  not searches), `find-searched-files.ts` (a path starts from the folder of the command; only a file
+  or a folder that is really inside the repo), `track-agent-searches.ts` (the events of one repo; a
+  start older than 2 minutes is history). The format of a log is not a contract of the agent: one
+  reader for each agent, with the tests on its lines (`tests/support/agent-log-lines.ts`).
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
-  it starts the observer that the entry point gives, and its `close` stops the observer and the
+  it starts the observers that the entry point gives, and its `close` stops the observers and the
   streams of the pages).
   - `http-server/` — Hono: `create-routes.ts` (routes: `GET /api/map`, `GET /api/map/status`,
     `POST /api/map/build`, `POST /api/features/review`, `GET /api/map/events` (server-sent events:
-    the changes of the code), the static page), `share-code-changes.ts` (one observer for all of
-    the open pages; `queueCodeChanges`: one write at a time for each page, and one event for the
-    changes during a write), `host-guard.ts` (refuses a Host that is not local),
+    the changes of the code), `GET /api/agent-searches/events` (server-sent events
+    `agent-search`: the searches of the agents, S31a), the static page), `share-code-changes.ts`
+    (one observer for all of the open pages; `queueCodeChanges`: one write at a time for each page,
+    and one event for the changes during a write), `share-agent-searches.ts` (each search to each
+    page, in its order; at most 100 events wait for a page that does not read), `host-guard.ts` (refuses a Host that is not local),
     `origin-guard.ts` (accepts a POST only from the page of its own Host; the proxy of Vite keeps
     the Host: `changeOrigin: false`).
   - `web-page/` — React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes the
@@ -191,7 +209,9 @@ feature imports only the `index.ts` of a feature.
   (the reasons for an update, what stops it now, `isUpdating`: the server runs an update, and
   `changedFiles`: the project files with uncommitted changes).
   `code-change-events.ts`: the names of the events of `GET /api/map/events` (`map-change`,
-  `code-change`). `mark-stale-features.ts` (`markStaleFeatures`:
+  `code-change`). `agent-search-event-schema.ts`: an event of `GET /api/agent-searches/events`
+  (`id`, `agent`, `phase`, `startedAt`, `endedAt`, `summary`, `files`, `folders`; no output of a
+  command). `mark-stale-features.ts` (`markStaleFeatures`:
   `isStale` on a feature whose description is older than its code; `build` and the namer use it.
   `findFeatureAnchors`: the anchor of a feature from one build to the next: the file and the name
   of its node, and the line when another node has the same file and name. `matchEarlierFeatures`:

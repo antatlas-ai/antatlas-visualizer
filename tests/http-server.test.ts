@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
+import { type AgentSearchEvent, AgentSearchEventSchema } from '../src/code-map-contract/agent-search-event-schema.ts';
 import { type CodeMap, CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
 import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
 import { createRoutes, type RouteDependencies } from '../src/show-code-map/http-server/create-routes.ts';
 import { parseHostName } from '../src/show-code-map/http-server/host-guard.ts';
+import { shareAgentSearches } from '../src/show-code-map/http-server/share-agent-searches.ts';
 import { type CodeChangeSubscriber, shareCodeChanges } from '../src/show-code-map/http-server/share-code-changes.ts';
 
 const MAP: CodeMap = {
@@ -34,6 +36,7 @@ function createTestRoutes(dependencies: Partial<RouteDependencies> = {}) {
     updateMap: async () => ({ isUpdated: true, map: { ...MAP, branch: 'main', commit: 'b2' } }),
     reviewFeature: () => ({ isReviewed: true }),
     codeChanges: { subscribe: () => () => {} },
+    agentSearches: { subscribe: () => () => {} },
     ...dependencies,
   });
 }
@@ -367,5 +370,70 @@ describe('parseHostName', () => {
     [undefined, ''],
   ])('%s → %s', (header, expected) => {
     expect(parseHostName(header)).toBe(expected);
+  });
+});
+
+describe('GET /api/agent-searches/events', () => {
+  const START: AgentSearchEvent = {
+    id: 'claude-code:call-1',
+    agent: 'claude-code',
+    phase: 'start',
+    startedAt: 1_796_100_000_000,
+    summary: 'rg findFeature',
+    files: [],
+    folders: ['src/store'],
+  };
+  const END: AgentSearchEvent = {
+    ...START,
+    phase: 'end',
+    endedAt: 1_796_100_000_840,
+    files: ['src/store/save.ts'],
+    folders: [],
+  };
+
+  async function readText(reader: ReadableStreamDefaultReader<Uint8Array>, part: string): Promise<string> {
+    const decoder = new TextDecoder();
+    let text = '';
+    while (!text.includes(part)) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+    return text;
+  }
+
+  it('gives each search to the page as a server-sent event with the data of the search', async () => {
+    const feed = shareAgentSearches();
+    const response = await createTestRoutes({ agentSearches: feed }).request('/api/agent-searches/events', LOCAL);
+    expect(response.headers.get('content-type')).toBe('text/event-stream');
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('no body');
+    await readText(reader, ': connected');
+    feed.publish(START);
+    feed.publish(END);
+    const text = await readText(reader, '"phase":"end"');
+    const events = [...text.matchAll(/event: agent-search\ndata: (.*)\n\n/g)].map((match) =>
+      AgentSearchEventSchema.parse(JSON.parse(match[1] as string)),
+    );
+    expect(events).toEqual([START, END]);
+    await reader.cancel();
+  });
+
+  it('ends the stream when the server stops', async () => {
+    const feed = shareAgentSearches();
+    const response = await createTestRoutes({ agentSearches: feed }).request('/api/agent-searches/events', LOCAL);
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('no body');
+    await readText(reader, ': connected');
+    feed.end();
+    await readText(reader, 'never in the stream');
+    expect(await reader.read()).toEqual({ done: true, value: undefined });
+  });
+
+  it('refuses a host that is not local', async () => {
+    const response = await createTestRoutes().request('/api/agent-searches/events', {
+      headers: { host: 'evil.example:4747' },
+    });
+    expect(response.status).toBe(403);
   });
 });

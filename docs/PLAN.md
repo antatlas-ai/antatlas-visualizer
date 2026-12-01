@@ -106,6 +106,12 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > типа идет там изменение. То есть фича, в которой идет изменение. Которая Cloud Code что-то делает.
 > Также я хочу этот функционал включать и выключать по тоглеру.»
 
+> «Хорошо, теперь я хочу видеть не только live изменения, над которыми работается, но и когда
+> агент, к примеру, в нашем случае Cloud Code или Codex, начинают грепать, или серчить по коду, я
+> хочу это видеть, в каком модуле он серчит. Live. Я хочу видеть типа в реал-тайме. Что это
+> значит? Я хочу, чтобы ты выбрал другую подсветку для серча. И показывать файлы, в которых он
+> просерчил. Подсвечивать их, когда он серчит в этих файлах.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -143,6 +149,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S29a | The page is clear to a non-technical person: the legend, the words of the marks, the keyboard, the header, the panel | Claude proposes | done |
 | S29b | The second theme «Feature tree»: a tree of the features that a vibe coder and a non-technical person understand | Claude proposes | done |
 | S30 | A live tracker of the changes: the features with uncommitted changes pulse in yellow-orange, and a switch turns it on and off | — | done |
+| S31a | A live view of the searches of an agent — the server: the observer of the agent logs and the stream of the searches | — | done |
+| S31b | A live view of the searches of an agent — the page: the files where Claude Code or Codex searches light up in violet | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -279,6 +287,19 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   pulses.
 - S30: the owner also asks «in which module». The panel lists the edited files (S23b). A pulse on
   the boxes of the edited modules of a branch is not in the stage.
+- S31: a search reads the files and does not change them. `fs.watch` tells only the writes, thus
+  the observer of S23a does not see a search. The session logs of the agents tell each search:
+  Claude Code `~/.claude/projects/**/*.jsonl`, Codex `~/.codex/sessions/**/*.jsonl`.
+- S31: these log formats are not public contracts. A new version of an agent can change them, and
+  the violet light then stops without an error. Keep one reader for each agent, with tests on real
+  lines of its log.
+- S31: on this machine, Claude Code searches mostly with `grep` and `rg` in `Bash`, not with its
+  tools `Grep` and `Glob`. Codex runs only shell commands. The reader of a shell command is the
+  main part of the stage.
+- S31: a search without a path (`rg foo`) reads all of the repo. Light up the files with a match
+  and the files that the command names. Else each search lights up the full map.
+- S31: the logs hold the full sessions: the prompts and the code. The server reads them only on
+  this machine, keeps only the paths of the files of the repo, and sends nothing out.
 
 ## Stages
 
@@ -1555,6 +1576,92 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - a commit in the copy removed the pulse after 0.48 s, and «Store» and «Report» got «● Changed»;
   - `scripts/gate.sh` passed.
 
+### S31a — A live view of the searches of an agent — the server: the observer of the agent logs and the stream of the searches
+
+- Details: the owner's words are in the quote at the top.
+  - The page shows, live, when an agent (Claude Code or Codex) searches the code (`grep` or
+    another search).
+  - The page shows the module where the agent searches.
+  - The search has a highlight of its own, different from the highlight of the changes (S30).
+  - The page highlights the files of the search while the agent searches in them.
+  - The owner asked: «можно ли передавать плюс-минус то же время или абсолютно то же время которое
+    тратится на search определенного файла». The logs tell the start and the end of each search
+    command, not the time of each file. Thus the light follows the real time of the command.
+- The card that the owner accepted («go», with the 10 findings of the Codex review of the card):
+  - A new feature `src/watch-agent-searches/` with a rule in `tests/architecture.test.ts`:
+    `watchAgentSearches(repoPath, { logFolders, onAgentSearch }) → { close }`.
+  - `follow-log-lines.ts`: `fs.watch` with `recursive` on each log folder, only the `.jsonl` files.
+    The sizes at the start skip the old lines. A new file is read from byte 0. A partial line
+    waits for the next write. A missing folder is skipped.
+  - `find-agent-log-folders.ts`: `$CLAUDE_CONFIG_DIR/projects` (default `~/.claude/projects`) and
+    `$CODEX_HOME/sessions` (default `~/.codex/sessions`).
+  - `read-claude-code-searches.ts`: a `tool_use` of `Grep`, `Glob`, or `Bash` with a search command
+    is the start; its `tool_result` is the end. The times are the times of the two records.
+  - `read-codex-searches.ts`: an `item_completed` of a `CommandExecution` gives the start and the end
+    from `started_at_ms` and `completed_at_ms`.
+  - `find-search-commands.ts`: the search commands of a shell command (`grep`, `egrep`, `fgrep`,
+    `rg`, `git grep`, `ag`, `ack`, `find`, `fd`, also after `xargs`). The separators count only
+    outside the quotes and the escapes. A `cd` changes the folder of the next parts.
+  - `find-searched-files.ts`: a path starts from the folder of the record (`cwd`) and each `cd`.
+    Only a file or a folder that is really inside the repo counts. The start gives the named files
+    and folders (not the repo root). The end gives the files with a match and the named files.
+  - The contract `src/code-map-contract/agent-search-event-schema.ts`:
+    `{ id, agent, phase, startedAt, endedAt?, summary, files, folders }`. `summary` is the tool and
+    the pattern, 80 characters or fewer. The output of the command does not go to the page.
+  - The server: `GET /api/agent-searches/events` (server-sent events `agent-search`) and
+    `share-agent-searches.ts`. `close` of `startServer` stops the observer and ends the streams.
+    `bin/antatlas-viz.ts` gives the observer to the server.
+  - The tests use log lines that the test writes, with the real structure and without the ids and
+    the paths of the owner.
+- Done when:
+  - Claude Code runs `rg X src/watch-code-changes/` in the repo: `curl -N` on
+    `/api/agent-searches/events` shows a `start` event with the folder, then an `end` event with
+    the files with a match and the times of the log.
+  - A search of Codex gives a `start` event and an `end` event with the times of its log.
+  - A search in another repo gives no event. `scripts/gate.sh` passes.
+- Result: the feature `src/watch-agent-searches/`, the contract `agent-search-event-schema.ts`,
+  the route `GET /api/agent-searches/events` and `share-agent-searches.ts`. A Codex review of the
+  card gave 10 findings; the owner took all of them. 43 new tests. A probe showed that Claude Code
+  writes the record of a tool call before the tool runs: the start is live. A real run on this repo
+  (port 4851, `curl -N` on the stream):
+  - Claude Code ran `rg -n watchFolder src/watch-code-changes/` at …225.94 s. The `start` event with
+    the folder came at …226.05 s. The `end` event with `watch-code-changes.ts` came at …226.76 s:
+    0.42 s after the end of the command;
+  - `codex exec` ran `rg -n 'shareAgentSearches' src/show-code-map`. The `start` and the `end`
+    came together, with the folder, the two files with a match and `started_at_ms` and
+    `completed_at_ms` of its log. Codex wrote its record 3 s after the command;
+  - the run found two false searches, and the stage fixed them. `cat out.txt | grep -v x` filters
+    a text: it is not a search now. `cd "$other" && rg x src` searched another folder, but
+    `repo/$other/src` was inside the repo: a folder with a variable is not known now;
+  - after the fixes, a search of the same paths in another folder gave no event, and
+    `grep -rln AGENT_SEARCH_EVENT src` gave the folder `src`, then the two files;
+  - `scripts/gate.sh` passed.
+
+### S31b — A live view of the searches of an agent — the page: the files where Claude Code or Codex searches light up in violet
+
+- Details: the details of S31a.
+- The card that the owner accepted («go», with the findings of the Codex review of the card):
+  - Violet: it is not amber (edited), orange (selected), green (new) or blue (changed).
+  - Two states. «Searching now»: a bright violet pulse from the real start to the real end of the
+    command (Codex: for its real time, after the end). «Searched»: a trace that fades in 10 s.
+  - The start lights the named files and folders. The end lights the files with a match.
+  - «Classic»: the class `tree-node--searched` on the box of each searched file, and on the box of
+    its feature. A collapsed node lights the box of its feature. A file without a node is only in
+    the count of the header. «Feature tree»: the card of the feature. The narrow list: its line.
+  - The header: «🔍 Claude Code: `rg findFeature` → 3 files · 0.84 s», and «searching…» during the
+    search.
+  - The switch «Live changes» turns this layer on and off too. The legend tells the violet sign.
+  - With `prefers-reduced-motion`, a violet outline without the pulse. The text has a contrast of
+    4.5:1 or more in the two themes and the two color schemes.
+  - `listen-to-agent-searches.ts`, `use-agent-searches.ts` (the clock behind an interface for the
+    tests) and `markSearchedFeatures`, as `markEditedFeatures`.
+- Done when:
+  - Claude Code runs `rg X src/watch-code-changes/`: the boxes of the folder pulse in violet for
+    the real time of the command, then the files with a match keep a trace that fades in 10 s.
+  - A search of Codex gives the same light, after the end of the command.
+  - The header names the agent, the search and its real time. «Live changes» off hides the violet
+    layer. `scripts/gate.sh` passes.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -1902,6 +2009,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S30** — off removes the marks from the boxes of «Classic» at once (`hideEditedMarks`): the
   next layout of ELK comes 0.1–0.2 s later on a map of 500 nodes. The positions of the boxes stay
   until then. Off also hides the signs of the uncommitted changes in the legend (qa of S30).
+- **S31a** — the searches come from the session logs of the agents, not from the hooks of the
+  agents: no setup in the analysed repo, and Codex has no hook for a search. The formats of the
+  logs are not contracts: one reader for each agent. Revisit if an agent gives a stable API of its
+  events.
+- **S31a** — a search is a search program (`grep`, `rg`, `git grep`, `ag`, `ack`, `find`, `fd`) or
+  the tools `Grep` and `Glob` of Claude Code. The read of a file is not a search (the owner's words:
+  «грепать, или серчить»).
 
 ## Later
 
@@ -1987,3 +2101,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S29: «Feature tree» can show the relations between the features that use the same files, for
   example as dashed lines, without the files that each feature uses.
 - S29: one theme for all of the ports of the tool: a setting that the server keeps.
+- S31: the read of a file by an agent (`Read`, `cat`, `sed -n`) is not a search. The page can show
+  it too, in a light of its own.
+- S31a: Codex writes the record of a command about 3 s after its end (the real run). Thus the
+  light of a search of Codex comes later than the light of a search of Claude Code.
+- S31a: the reader does not know the value of a variable or of `~` in a shell command. A search in
+  `$dir` or after `cd "$dir"` gives no light, also when it is in the repo.
+- S31: the logs tell the time of a search command, not the time of each file. Only a trace of the
+  system (`fs_usage` on macOS, with `sudo`) tells when a process reads each file.

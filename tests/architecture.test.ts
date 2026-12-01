@@ -61,6 +61,12 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
   // ◆ Watch the changes of the code, live (S23). Only the modules of Node: the entry point gives it
   // the project files and the stored map, and gives the observer to the server.
   'watch-code-changes': { imports: [], isPackageAllowed: (name) => isBuiltin(name) },
+  // ◆ Watch the searches of the agents, live (S31): it reads the session logs of the agents, and the
+  // paths of the repo through `repo-files`. The entry point gives the observer to the server.
+  'watch-agent-searches': {
+    imports: ['code-map-contract', 'repo-files'],
+    isPackageAllowed: (name) => isBuiltin(name) || name === 'zod',
+  },
   // The page of `show-code-map`. A module of Node (`node:fs` or `fs`) does not work in the browser.
   'web-page': { imports: ['code-map-contract'], isPackageAllowed: (name) => !isBuiltin(name) },
 };
@@ -188,6 +194,10 @@ describe('the module boundaries of src/', () => {
     ['src/watch-code-changes/watch-code-changes.ts', '../analysed-repo/map-file.ts'],
     ['src/watch-code-changes/watch-code-changes.ts', '../code-map-contract/code-change-events.ts'],
     ['src/watch-code-changes/watch-code-changes.ts', 'chokidar'],
+    ['src/show-code-map/index.ts', '../watch-agent-searches/index.ts'],
+    ['src/watch-agent-searches/watch-agent-searches.ts', '../analysed-repo/feature-file.ts'],
+    ['src/watch-agent-searches/watch-agent-searches.ts', '../watch-code-changes/index.ts'],
+    ['src/watch-agent-searches/watch-agent-searches.ts', 'chokidar'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -210,6 +220,9 @@ describe('the module boundaries of src/', () => {
     ['src/review-feature-changes/mark-feature-reviewed.ts', '../analysed-repo/map-file.ts'],
     ['src/watch-code-changes/watch-code-changes.ts', 'node:fs'],
     ['src/watch-code-changes/watch-code-changes.ts', './find-git-folders.ts'],
+    ['src/watch-agent-searches/find-searched-files.ts', '../analysed-repo/repo-files.ts'],
+    ['src/watch-agent-searches/track-agent-searches.ts', '../code-map-contract/agent-search-event-schema.ts'],
+    ['src/watch-agent-searches/read-codex-searches.ts', 'zod'],
     [
       'src/show-code-map/web-page/map-view/listen-to-code-changes.ts',
       '../../../code-map-contract/code-change-events.ts',
