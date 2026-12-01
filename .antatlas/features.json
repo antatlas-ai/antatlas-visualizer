@@ -17,7 +17,7 @@
     },
     {
       "name": "Feature naming with AI",
-      "description": "This feature gives names to guessed features and new descriptions to features without a current description. It uses Claude Code as the language model. It also asks the model to split large features into sub-features, and it writes all texts into the feature file. It builds the map again in rounds with the Code map engine and can show a split check without the model.",
+      "description": "This feature gives names and descriptions to the features of a repository with Claude Code, and writes them into the feature file. It also splits large features into sub-features. It works in rounds and builds the map again after each write. A check command shows the features that need a split, without the model.",
       "file": "src/name-and-describe-features/index.ts"
     },
     {
@@ -28,13 +28,13 @@
     },
     {
       "name": "Find groups without descriptions",
-      "description": "This feature finds the groups of the map that need texts. A group is a feature at the top with all features below it. The feature keeps a group when one of its features has no description or has an old description. The namer sends one model request for each of these groups.",
+      "description": "This step divides the features into groups: a top feature with the features in its branch. It keeps the groups that have a feature without a description or with an old description. The namer sends one request to the model for each of these groups.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "findGroupsToName"
     },
     {
       "name": "Ask the model for texts",
-      "description": "This feature sends all requests of one round to the language model and collects the results. It prepares the product context: the names of the top features and the feature path of each node. Then it makes one request for each group that needs texts and one request for each large feature to split.",
+      "description": "This step sends the requests of one round to the model: one request for each group without current descriptions, and one for each large feature. It adds the names of the top features and the feature path of each node to the prompts. It gives the results of all of the requests. It uses Claude Code as the language model.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "nameFeatures"
     },
@@ -46,7 +46,7 @@
     },
     {
       "name": "Merge new texts with entries",
-      "description": "This feature adds the new texts to the entries of the feature file at the time of the write. A text from a person stays: an entry gets a description only when it has none or still has the old text. A feature without an entry and a new sub-feature get a new entry. It drops new sub-features when another person or namer split the feature during the request.",
+      "description": "This step adds the new texts to the entries of the feature file at the time of the write. A feature with an entry keeps its name and gets a description only when the entry has none or still has the old text. Other features and new sub-features get new entries at the end. A feature that someone split after the read gets no new sub-features.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "addTextsToNamedFeatures"
     },
@@ -58,7 +58,7 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature starts a local web server that shows the code map of a repository. It gives the map and its status to the page, starts map updates, and removes the marks of reviewed features. It sends live code changes and agent searches to each open page. It uses Stored map file, Code map engine, Stored map updates and Feature change review.",
+      "description": "This feature starts a local web server on the address 127.0.0.1 that shows the code map of the repository in a page. It gives the map and its status, and it starts map updates and feature reviews from the page. It sends live code changes and agent searches to each open page. It refuses requests from other hosts and changes from other pages.",
       "file": "src/show-code-map/index.ts"
     },
     {
@@ -68,18 +68,20 @@
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map at the last commit of the target branch. It checks the stored map against git and the working tree, and it builds and writes a new map. The user gets the counts of features, new features, changed features and old descriptions, or the reasons and the blockers. It uses Code map engine, Stored map file and Feature naming with AI.",
+      "description": "This feature builds the code map and keeps it in the map file of the repository at the last commit of the target branch. It uses git to check that HEAD is at that commit and that the project files have no uncommitted changes. It marks new features, changed features and old descriptions. It can run Feature naming with AI and gives a short result or the reasons that stop the update.",
       "file": "src/update-code-map/index.ts"
     },
     {
       "name": "Check if the map is current",
       "description": "This feature compares the stored map with the target branch and the working tree, and gives the reasons for an update. It uses Git to read the branch commit, the HEAD commit and the uncommitted changes. It also checks the entry files and the time of the feature file. It gives blockers when HEAD is not at the branch commit, or when project files have uncommitted changes.",
-      "file": "src/update-code-map/check-map-update.ts"
+      "file": "src/update-code-map/check-map-update.ts",
+      "function": "checkMapUpdate"
     },
     {
       "name": "Build and keep a new map",
       "description": "This feature builds the map from the working tree and writes it with the last commit of the target branch. It writes only when HEAD is at that commit and no project file has uncommitted changes. It uses git to mark old descriptions and new or changed features. Then the namer of Feature naming with AI gives the missing texts, and the map is stored again.",
-      "file": "src/update-code-map/update-map.ts"
+      "file": "src/update-code-map/update-map.ts",
+      "function": "updateMap"
     },
     {
       "name": "Feature change review",
@@ -112,7 +114,7 @@
     },
     {
       "name": "Naming rules and text limits",
-      "description": "This part keeps the fixed rules of the namer. It has the instructions for the model about names and descriptions in Simplified Technical English. It sets the limits: 80 characters for a name, 600 characters for a description, 200 000 characters of code in a request, and 2 to 8 sub-features in a split.",
+      "description": "This part keeps the rules that the model gets: the style of the names and the Simplified Technical English rules for the descriptions. It sets the limits of the answers: a name has at most 80 characters, and a description has at most 600 characters. A split gives 2 to 8 sub-features. A request has at most 200 000 characters of code.",
       "file": "src/name-and-describe-features/name-features.ts"
     },
     {
@@ -158,7 +160,7 @@
     },
     {
       "name": "Find large features to split",
-      "description": "This feature finds the large features that the namer splits into sub-features. A feature is large when it has 10 or more functions of its own, without the functions of the features below it. It keeps a feature only when the model can choose two start nodes that are not on one path. Thus a request does not fail again on each map update.",
+      "description": "This step finds the features with 10 or more functions of their own, without the code of the features below them. It keeps a feature only when two possible start nodes for sub-features are not on one path. The namer sends one split request for each of these features. The check command uses the same rule.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "findGroupsToSplit"
     },
@@ -212,12 +214,12 @@
     },
     {
       "name": "Prepare the sub-feature check",
-      "description": "This part loads the rules for the sub-feature check. The check uses the same split rules as the namer and does not ask the model. It gives each feature one of three states: a split is necessary, the feature is large but has no two separate start nodes, or a split is not necessary.",
+      "description": "This part keeps the rules of the split check, which are the same rules that the namer uses. A feature needs a split, or it is large but has no two separate start nodes, or it is small. A feature on a module load without code gets the main call where the namer moves it. The check does not use the model.",
       "file": "src/name-and-describe-features/check-sub-features.ts"
     },
     {
       "name": "Report the split need of each feature",
-      "description": "This feature checks each feature of the stored map, in the order of the feature tree. For each feature, it gives the level, the number of its own functions, and the split status. It uses the split rules of the namer and does not ask the model.",
+      "description": "This step makes the split check for each feature of the stored map, in the order of the tree of the features. For each feature, it gives the level, the number of its own functions and the split need. It also tells which features are on a module load without code.",
       "file": "src/name-and-describe-features/check-sub-features.ts",
       "function": "checkSubFeatures"
     },
@@ -247,25 +249,25 @@
     },
     {
       "name": "Copy old-description marks from the stored map",
-      "description": "This feature reads the stored map of the repository and copies its marks of old descriptions to the new map. The namer then writes a new description for these features. A feature that an earlier round of the same run described gets no mark. When the stored map is absent or cannot be read, the namer continues without the marks.",
+      "description": "This step reads the stored map and copies its marks of old descriptions to the new map. A feature that an earlier round of this run described gets no mark. When the stored map is absent or cannot be read, the namer works without the marks.",
       "file": "src/name-and-describe-features/index.ts",
       "function": "copyStaleMarks"
     },
     {
       "name": "Build the map again for each round",
-      "description": "This step builds a new map of the code from the call graph and the entries of the feature file. It finds the guessed features and the named features, and it makes the list of the features. The namer uses this map at the start of each round. It uses the map construction of Code map engine.",
+      "description": "This step builds the code map again from the code and the entries of the feature file. It makes the tree of the calls, finds the guessed and named features, and makes the list of the features. It checks the map against the map rules and gives it to the round. It uses Code map engine.",
       "file": "src/build-code-map/build-map.ts",
       "function": "buildMap"
     },
     {
       "name": "Show the progress of each group",
-      "description": "This feature writes one progress line after each group request. A failed request shows a cross, the group name and the error. A good request shows the number of new names and descriptions, or the number of new sub-features for a split. It also names the files that were too large to show.",
+      "description": "This step makes one progress line for each group after its request. A success line tells the number of new names and descriptions, or the number of new sub-features. It also tells the files that were too large to show. A failure line tells the error.",
       "file": "src/name-and-describe-features/index.ts",
       "function": "formatGroupProgress"
     },
     {
       "name": "Show the split status of a feature",
-      "description": "This feature writes one line of the split check for a feature. The line has an indent and a number for the level, the feature name, and the number of its own functions. It adds a note when the feature needs a split, or when it is large but has no two separate start nodes.",
+      "description": "This step makes one line of the check output for a feature. The line is indented by the level and tells the level, the name and the number of own functions. It adds a note when the feature needs a split, or when it is large but has no two separate start nodes. It also tells a module load without code and its main call.",
       "file": "src/name-and-describe-features/index.ts",
       "function": "formatSplitCheck"
     },
@@ -307,7 +309,7 @@
     },
     {
       "name": "Load the map for the page",
-      "description": "This feature gives the map that the page shows. It reads the stored map file of the repository. When no stored map can be read, it builds the map of the working files in memory. It uses the Stored map file, the Code map engine and the file of the feature names.",
+      "description": "This feature gives the map that the page shows. It reads the stored map file of the repository, and the entry file is not necessary for this. If no stored map is available or the file cannot be read, it builds the map of the working tree in memory with the Code map engine. For this map, it also uses the feature names and descriptions in the feature file.",
       "file": "src/show-code-map/index.ts",
       "function": "loadStoredMap"
     },
@@ -337,7 +339,7 @@
     },
     {
       "name": "Run AI naming after the build",
-      "description": "This feature starts the AI naming after the first write of the map. The naming gives names and descriptions to features with Claude Code. This feature gives the list of the described features. When a feature gets no text or the naming fails, it gives a warning that tells the user to run the name command. The map stays stored.",
+      "description": "This feature starts Feature naming with AI after the tool keeps the new map. The naming uses Claude Code to write names and descriptions. This feature gives the list of the features that got a new text. When a feature gets no text or the naming stops with an error, it gives a warning that tells the user to run the name command.",
       "file": "src/update-code-map/update-map.ts",
       "function": "runFeatureNamer"
     },
@@ -355,7 +357,7 @@
     },
     {
       "name": "Count own functions of each feature",
-      "description": "This feature counts the functions with code in the branch of each feature. It does not count the branches of the features below it, the loads of files, the repeated calls and the functions without code. A feature with 10 or more of its own functions is large. The namer asks the model to split it.",
+      "description": "This step counts the functions with code in the branch of each feature, without the branches of the features below it. Module loads, repeated calls and functions without code do not count. It gives the features with 10 or more of these functions.",
       "file": "src/code-map-contract/find-features-to-split.ts",
       "function": "findFeaturesToSplit"
     },
@@ -379,19 +381,19 @@
     },
     {
       "name": "Request names and descriptions for a group",
-      "description": "This feature sends one request to the model for a group of features. The prompt has the product lines, the call tree outline, the ids that need texts, and the code of the group files. A guessed feature gets a name and a description. A named feature gets only a description. A failed request gives an error and no texts.",
+      "description": "This step asks the model for a name and a description for each guessed feature of a group, and for a description only for the other features. The prompt has the product, the call tree outline and the code of the group files. The answer must agree with a fixed shape. A failed request gives an error and no texts.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "nameGroup"
     },
     {
       "name": "Request sub-features for a large feature",
-      "description": "This feature asks the model to choose 2 to 8 sub-features for a large feature. The model chooses start nodes from a list of possible nodes and gives a name and a description for each. It checks that each node comes one time and that no chosen node is below another. When the feature has smaller features, the new sub-features come only from the rest of its code.",
+      "description": "This step asks the model to choose 2 to 8 sub-features of a large feature, each with a name and a description. The model can choose only possible start nodes, and one chosen node cannot be below another. The prompt tells the number of own functions and the current smaller features. A failed request gives an error.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "splitFeature"
     },
     {
       "name": "Send requests four at a time",
-      "description": "This feature runs the model requests of a round with at most four requests at the same time. Each worker takes the next request from the list until no request stays. The results keep the order of the requests. After each request, the namer shows the progress of that group.",
+      "description": "This step sends the requests of the round to the model, at most four at the same time. When a request is complete, it starts the next request and tells the result for the progress. It keeps the results in the order of the requests.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "sendNextRequests"
     },
@@ -571,19 +573,19 @@
     },
     {
       "name": "Load the earlier stored map",
-      "description": "This feature reads the stored map from the repository before the new map replaces it. It reads the map after the build, so a review during the build stays. A map file that is missing or that it cannot read counts as no map. Then each description counts as old. It uses the map file reader of Stored map file.",
+      "description": "This feature reads the stored map from the map file before the new map is written. It uses Stored map file. When the file is not there or the tool cannot read it, the feature gives no earlier map. Then each description of the new map counts as old.",
       "file": "src/update-code-map/update-map.ts",
       "function": "readEarlierMap"
     },
     {
       "name": "Decide if AI naming is necessary",
-      "description": "This feature checks the new stored map and decides if the AI naming must run. The naming runs when a feature has no current description. It also runs when a large feature has much code outside its smaller features and needs a split. It uses the description checks and the split checks of Feature naming with AI.",
+      "description": "This feature checks the new stored map and decides if the AI naming must run. The naming runs when a feature has no current description or when a large feature needs smaller features. It also runs when a feature on a load without code can move to the main call of its module. It uses the checks of Feature naming with AI.",
       "file": "src/update-code-map/update-map.ts",
       "function": "hasNamerWork"
     },
     {
       "name": "Confirm the code stays at the commit",
-      "description": "This feature checks that the code stays at the commit of the stored map while the AI naming works. It checks the map status again. The result is true only when no blocker exists and the target branch is at the same commit. The naming writes no text when the code changed. It uses the check from Check if the map is current.",
+      "description": "This feature gives the AI naming a check that it can use before it writes texts. The check confirms that HEAD and the project files are still at the commit of the stored map. It also confirms that the project files have no uncommitted changes. When the code is different, the naming writes no text, because the texts are for other code.",
       "file": "src/update-code-map/update-map.ts",
       "function": "isCodeUnchanged"
     },
@@ -619,19 +621,19 @@
     },
     {
       "name": "Find the nodes of the named features",
-      "description": "This step keeps an index of all of the nodes of the tree by their id. It finds the node of each entry of the feature file by the file, the function name and the line. A node with a mark for recursion or repeat is not a match.",
+      "description": "This step makes an index of the nodes of the tree by their ids. It finds the node of each entry of the feature file by the file, the function name and the line. A marked node does not count as a match.",
       "file": "src/build-code-map/find-features.ts",
       "function": "indexTree"
     },
     {
       "name": "Guess features from the code names",
-      "description": "This step finds groups of 3 or more calls in 3 or more files that share a first or last word in their names. Each member becomes a feature, and its name is the words that the group does not share. It also finds groups of actions below each feature. Each other entry point becomes one feature with its actions.",
+      "description": "This step guesses the features from the names of the code. Three or more calls in three or more files with a shared first or last word become features. Two or more calls in a feature with a shared word become actions. With more than one entry file, each other entry file is one feature. A module load without code is not a feature.",
       "file": "src/build-code-map/find-features.ts",
       "function": "markEntryFeatures"
     },
     {
       "name": "Add the module calls to each feature",
-      "description": "This step looks at each feature that sits on the load of a module. It adds the calls of the parent into that module as parts of the feature. A call that has its own feature does not become a part.",
+      "description": "This step gives each feature on a module load its parts. A part is a call of the node above into the functions of that module. A call that has a feature of its own is not a part. The step goes through all of the tree.",
       "file": "src/build-code-map/find-features.ts",
       "function": "addFeatureParts"
     },
@@ -643,13 +645,13 @@
     },
     {
       "name": "Collect the code of the group files",
-      "description": "This feature reads the files of a group in the order of the tree and joins their text for the prompt. It skips a file that it cannot read. When the total code becomes larger than 200 000 characters, it omits the next files and gives their list. The prompt then tells the model which files are too large to show.",
+      "description": "This step reads the files of a group in the order of the tree and joins their text for the prompt. It does not use a file that it cannot read. When the total is more than 200 000 characters, it omits the next files and gives their names.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "collectGroupCode"
     },
     {
       "name": "Describe the product in the prompt",
-      "description": "This feature writes the first lines of each prompt. It tells the name of the repository, its language, and its entry files. It also gives the names of the features at the top of the product, so that the model sees the full product.",
+      "description": "This step writes the first lines of a prompt. They tell the repository name, the programming language, the entry files and the names of the features at the top of the product. A guessed name has a mark.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "formatProductLines"
     },
@@ -661,7 +663,7 @@
     },
     {
       "name": "Match answers to tree nodes",
-      "description": "This feature makes an index of all nodes of a group by their id. The index holds the node of the top feature, its parts, and all nodes below them. The namer uses it to connect each answer of the model to the correct node of the tree.",
+      "description": "This step makes an index of the nodes of a group by their ids: the node of the top feature, its parts and all of the nodes below them. The namer uses the index to find the node of each feature in the answer of the model.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "indexGroupNodes"
     },
@@ -832,6 +834,42 @@
       "description": "This feature shows the \"Live changes\" switch in the header. It shows the current state, and a click sends the opposite state to the page. When the switch is on, features with uncommitted files pulse in amber.",
       "file": "src/show-code-map/web-page/map-view/LiveChangesSwitch.tsx",
       "function": "LiveChangesSwitch"
+    },
+    {
+      "name": "Connect to the Claude Code model",
+      "description": "This feature prepares the language model that writes the names and the descriptions. It runs the local Claude Code command with the login of the user, so it needs no key. It sends the prompt without tools, settings or a saved session. It checks the shape of the answer and gives a clear error when the command is not installed or fails.",
+      "file": "src/name-and-describe-features/claude-code-language-model.ts",
+      "function": "ClaudeCodeLanguageModel.constructor"
+    },
+    {
+      "name": "Find features without own code",
+      "description": "This feature finds each feature on the load of a module that has no functions of its own. For each such feature, it looks in the code of the feature above. It finds the call into that module with the largest branch. The split check and the move of the feature entries use this result.",
+      "file": "src/code-map-contract/find-empty-load-features.ts",
+      "function": "findEmptyLoadFeatures"
+    },
+    {
+      "name": "Move entries to the main call",
+      "description": "This feature changes each entry of the feature file that points to a module load without own code. The entry then points to the main call into that module, and the name and the description stay. It adds a line number when another node has the same file and name. It gives the list of the moved entries for the progress messages.",
+      "file": "src/name-and-describe-features/move-empty-load-entries.ts",
+      "function": "moveEmptyLoadEntries"
+    },
+    {
+      "name": "Group code parts by shared name words",
+      "description": "This step splits each name into words and puts the parts that share a first word or a last word in one group. A group needs enough members and enough files. It gives each member a name from the words that the group does not share. It skips marked parts and parts without code.",
+      "file": "src/build-code-map/find-features.ts",
+      "function": "findGuessedFeatures"
+    },
+    {
+      "name": "Remove module loads without code",
+      "description": "This step removes each module load that has no function with code below it. A load stays when the parent calls functions in that module or in the files that it loads. The nearest load gets each call. Thus a feature always holds some code of its own.",
+      "file": "src/build-code-map/find-features.ts",
+      "function": "findChildrenWithCode"
+    },
+    {
+      "name": "Find the actions of a feature",
+      "description": "This step looks at the children of a feature and of its calls into the same module. It finds groups of two or more children that share a first word or a last word. Each member of a group becomes an action of the feature, with a guessed name.",
+      "file": "src/build-code-map/find-features.ts",
+      "function": "markActions"
     }
   ]
 }
