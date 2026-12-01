@@ -111,7 +111,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This feature shows the code map in the browser, as a tree of code steps or as a tree of feature cards. It loads the stored map, updates an old map, and marks new, changed and edited features. The user finds a feature, reads its details and marks it as viewed. It uses Stored map updates, Live code changes and Feature change review.",
+      "description": "This feature shows the stored code map in the browser as a tree of the code or as a tree of feature cards. The user finds features, opens branches and marks new or changed features as viewed with Feature change review. It reads the map from the server and starts Stored map updates when the map is old. It shows uncommitted changes and the file searches of Claude Code or Codex.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
