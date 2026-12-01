@@ -119,6 +119,14 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > «impplement button "viewed all" in order to marked all changes and new feat like viewed in one
 > click»
 
+> «Запусти контрольную проверку по всем фичам. на наличие подфич. Сейчас я вижу только 2 уровня
+> вложенности. Но их может быть и 3, и больше. В зависимости от функционала. Я хочу, чтобы ты
+> построил пайплайн, который будет это проверять время от времени. Я смотрю, stored map файл
+> вообще типа там нет подфич. Для меня это очень странно. Есть подфич на 2-м уровне, которые,
+> возможно, имеют 3-й вложенность или 4-ю. Но мы этого не проверяли. Нам нужно сделать так, чтобы
+> мы не ограничивались 2 или 3 вложенностями. Нам нужно типа настолько глубоко, насколько это
+> возможно. Показывать пользователю.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -160,6 +168,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S31b | A live view of the searches of an agent — the page: the files where Claude Code or Codex searches light up in violet | — | done |
 | S32 | The sub-features of a large feature: find them, name them and describe them; describe the features that have no description | — | done |
 | S33 | A button «viewed all»: one click marks all of the new and changed features as viewed | — | done |
+| S34 | Sub-features at each depth: a check of all of the features, and a split as deep as the code allows | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -315,6 +324,21 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   removes.
 - S33: «✎ edited» is a live mark of the uncommitted files, not a mark of the stored map. The button
   does not remove it.
+- S34: the check of the stored map at `193fe3b` found 4 causes of the 2 levels:
+  1. The rule of S32 splits a feature only with 15 modules or more. Each feature of level 2 has
+     12 modules or fewer. A count of the modules is a weak measure: «Find a feature in the list»
+     has 26 functions in 3 modules.
+  2. The rule splits only a feature with no feature below it. After a split, the rest of the
+     feature does not split again: «Interactive map page» keeps 83 functions outside its 8
+     sub-features, and «Feature naming with AI» keeps 40.
+  3. A new sub-feature becomes a feature only after the next build of the map. Thus each level
+     waits for one more commit.
+  4. Some entries of the feature file have only a file. The feature is then the load of the file,
+     and its functions are `repeat` nodes of another feature. «Build and keep a new map» (12
+     modules) and «Check if the map is current» have no function of their own. No split can find
+     a node in them.
+- S34: the code changes only with a commit. The update of the map runs at each new commit of the
+  target branch (the page and `build`). A timer between the commits finds nothing new.
 
 ## Stages
 
@@ -1808,6 +1832,59 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     `entries` (400);
   - `scripts/gate.sh` passed.
 
+### S34 — Sub-features at each depth: a check of all of the features, and a split as deep as the code allows
+
+- Details: the owner's words are in the quote at the top. The causes of the 2 levels are in
+  `## Review`. The owner said «go» for the card with the 7 findings of the Codex review:
+  - `findFeaturesToSplit(map)` (`src/code-map-contract/find-features-to-split.ts`): a feature with
+    10 functions of its own or more (`MIN_FUNCTIONS_TO_SPLIT`). A function of its own is a node of
+    its branch without the branches of the features below it: not the load of a file, no mark
+    (`repeat`, `recursion`), not `isAbstract`. The rule has no limit of depth.
+  - A feature that has sub-features is in the rule too, when the rest of its code is large. The
+    model then chooses new sub-features only in the rest: not in the branch of a smaller feature,
+    and not on a node above a smaller feature. The guard of the write lets them in when the entries
+    below the feature are the same as at the read.
+  - `runNamer` works in rounds: it builds the map again after each write and splits the new large
+    features. A round continues only when the new map has new features. When the work stays and a
+    round gives no new feature, the namer stops with `isComplete: false`. The anchors of the
+    described features of all of the rounds go to the update of the map.
+  - The prompt of a split tells the number of the functions, and the smaller features of a feature
+    that has them.
+  - `updateMap` gives the map to `findFeaturesToSplit`. The namer and `check` also need 2 separate
+    start nodes (`hasSeparateNodes`).
+  - `antatlas-viz check --repo <path>`: reads `.antatlas/map.json` without the model. It shows the
+    branch and the commit of the map, a warning when the map is not current, and the tree of the
+    features with the level, the functions and «needs a split». The exit code is 1 when a feature
+    needs a split, and 2 without a stored map.
+  - The update of the map at each new commit of the target branch is the periodic check. A split
+    that stays incomplete waits for the next commit: `check` shows it, and `antatlas-viz name`
+    runs it again.
+  - The features on the load of a file without functions of their own (cause 4) go to `## Later`.
+- Done when:
+  - `antatlas-viz check --repo .` on the new stored map finds no feature that needs a split, and
+    the tree has level 3 or deeper.
+  - «Feature tree» and the list show the features of level 3 and deeper, with a name and a
+    description, below their parent feature.
+  - `scripts/gate.sh` passes.
+- Result: `findFeaturesToSplit(map)` counts the functions of its own of each feature
+  (`countOwnFunctions`, `MIN_FUNCTIONS_TO_SPLIT = 10`), at each depth and also in the rest of a
+  feature with sub-features. `findSubFeatureNodes` skips the branches of the smaller features and
+  the nodes above them. `runNamer` works in rounds. The command `antatlas-viz check`
+  (`checkSubFeatures`, `runSubFeatureCheck`) shows the tree without the model. A Codex review of the
+  card gave 8 findings: 7 were true, and the owner took all of them. 16 new tests; they replace the
+  3 tests of the rule of the modules. A real run in a copy of the repo with the code in a commit:
+  - before: `check` found 37 features, 2 levels and 11 features that need a split;
+  - `build` with `claude-opus-5-5` ran 4 rounds: 56, 30, 8 and 8 new sub-features, and new texts for
+    the 10 features whose code changed. No old entry lost its name or its text;
+  - after: 141 features, 4 levels, and `check` found no feature that needs a split (exit code 0).
+    Level 4: «Feature naming with AI › Ask the model for texts › Request names and descriptions for
+    a group › Collect the code of the group files»;
+  - the page at port 4848: «Feature tree» showed the cards of the 4 levels in 4 columns (13, 80, 42
+    and 4 cards). The list at 600 px showed the 4 levels with their indents;
+  - the rest of «Interactive map page» gave 32 more sub-features in rounds 1 to 4. The page now has
+    40 sub-features, and about one half of them has 1 function (`## Later`);
+  - `scripts/gate.sh` passed.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2174,11 +2251,36 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   components of a page) without a model.
 - **S32** — a feature to split has no feature below it and 15 modules or more
   (`MIN_MODULES_TO_SPLIT`). Now only «Interactive map page» (35 modules) is such a feature. A
-  large sub-feature gets a split in a later run of the namer.
+  large sub-feature gets a split in a later run of the namer. S34 replaces this rule.
+- **S34** — a feature to split has 10 functions of its own or more (`MIN_FUNCTIONS_TO_SPLIT`),
+  at each depth, also when it has features below it: then only the rest of its code counts. A
+  count of the modules was a weak measure: «Find a feature in the list» has 26 functions in 3
+  modules. Revisit if the rest of a feature gives sub-features that are only small helpers.
+- **S34** — the namer works in rounds in one run, not one level for each commit. A round starts only
+  when the earlier round gave a new feature. No limit of depth and no limit of rounds: each split
+  takes 2 functions or more from the rest, thus the rounds stop.
+- **S34** — the periodic check is the update of the map at each new commit of the target branch,
+  not a timer: the code changes only with a commit. `antatlas-viz check` shows the result without
+  the model.
 
 ## Later
 
 
+- S34: some entries of the feature file have only a file. The feature is then the load of the
+  file, and its functions are `repeat` nodes of another feature: «Build and keep a new map» (12
+  modules) and «Check if the map is current» have no function of their own, thus no split. Let
+  such a feature hold the functions of its module, or move the entry to the main function.
+- S34: the rest of a large feature gives many small sub-features. «Interactive map page» has 40
+  sub-features after S34, and about one half of them has 1 function («Make the map title», «Close
+  the panel with Escape»). A rule for the size of a sub-feature (for example 3 functions or more)
+  can stop them.
+- S34: `index.ts` of the namer loads `check-sub-features.ts` before `name-features.ts`. The engine
+  guessed a feature on the load of `check-sub-features.ts` («Prepare the sub-feature check»), and
+  «Naming rules and text limits» (the load of `name-features.ts`) is now below it. A feature on the
+  load of a module without functions of its own can skip the guess.
+- S34: a split that fails waits for the next commit: the status has no reason «a feature needs a
+  split», thus the page does not start the update. `antatlas-viz check` shows it, and
+  `antatlas-viz name` runs it again. The page can show it and start the namer.
 - The entry calls the commands through names of different forms (`runNamer`, `startServer`), and
   it calls `findTarget` of the engine itself. Thus the top of the map mixes the engine and the
   commands. Give the commands one form of name (for example `serveCommand`, `nameCommand`).

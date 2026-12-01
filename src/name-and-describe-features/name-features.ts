@@ -2,7 +2,8 @@ import { z } from 'zod';
 import type { NamedFeature } from '../analysed-repo/feature-file-schema.ts';
 import { findNamedFeatureNode } from '../analysed-repo/find-named-feature-node.ts';
 import { type CodeMap, type Feature, listMapEntries, type TreeNode } from '../code-map-contract/code-map-schema.ts';
-import { findFeaturesToSplit } from '../code-map-contract/find-features-to-split.ts';
+import { indexNodes } from '../code-map-contract/find-feature-branch.ts';
+import { countOwnFunctions, findFeaturesToSplit } from '../code-map-contract/find-features-to-split.ts';
 import { hasCurrentDescription } from '../code-map-contract/mark-stale-features.ts';
 import {
   type FeatureGroup,
@@ -24,9 +25,10 @@ import type { LanguageModel } from './language-model.ts';
 // group and the code of its files, because the names of the code (`user`, `login`) do not tell
 // what a feature does.
 //
-// A large feature without smaller features (`findFeaturesToSplit`, S32) gets a request of its own:
-// the model chooses its sub-features in the tree of its calls, with a name and a description. Each
-// sub-feature becomes a new entry of the feature file, and the engine makes a feature from it.
+// A large feature (`findFeaturesToSplit`, S32) gets a request of its own: the model chooses its
+// sub-features in the tree of its calls, with a name and a description. Each sub-feature becomes a
+// new entry of the feature file, and the engine makes a feature from it. A feature that has
+// sub-features gets new ones in the rest of its code when that rest is large (S34).
 
 export interface NamerDependencies {
   languageModel: LanguageModel;
@@ -155,13 +157,13 @@ export function findGroupsToName(map: FeatureMap): FeatureGroup[] {
 }
 
 /**
- * The group of each large feature without smaller features (`findFeaturesToSplit`): the namer asks
- * the model to choose its sub-features. A feature is not in the list when the model cannot choose 2
- * sub-features in it (`hasSeparateNodes`): its modules can be shared code. Then each update of the map
+ * The group of each large feature (`findFeaturesToSplit`): the namer asks the model to choose its
+ * sub-features. A feature is not in the list when the model cannot choose 2 sub-features in it
+ * (`hasSeparateNodes`), for example when its functions are on one path. Then each update of the map
  * would send a request that fails.
  */
 export function findGroupsToSplit(map: FeatureMap): FeatureGroup[] {
-  return findGroupsOfFeatures(map, findFeaturesToSplit(map.features)).filter((group) =>
+  return findGroupsOfFeatures(map, findFeaturesToSplit(map)).filter((group) =>
     hasSeparateNodes(findSubFeatureNodes(map.root, group)),
   );
 }
@@ -264,7 +266,8 @@ async function nameGroup(
 /**
  * The request of a split: the model chooses 2 to 8 sub-features of the top feature of the group, in
  * the nodes of `findSubFeatureNodes`, with a name and a description. One chosen node is not in the
- * branch of another: each sub-feature is then directly below the feature.
+ * branch of another: each sub-feature is then directly below the feature. When the feature has
+ * smaller features, the prompt names them: the new sub-features are in the rest of its code (S34).
  */
 async function splitFeature(
   map: CodeMap,
@@ -294,14 +297,22 @@ async function splitFeature(
       { message: 'Choose each node one time, and do not choose a node below another chosen node.' },
     );
   const topFeature = group.topFeature;
+  const functionCount = countOwnFunctions(indexNodes(map.root), map.features, topFeature);
+  const smallerFeatures = group.features.filter((feature) => feature.parent === topFeature.id);
+  const sizeLine =
+    smallerFeatures.length === 0
+      ? `The feature: ${formatTopLabel(group)}. It has ${functionCount} functions and no smaller features. A person cannot read it as one part.`
+      : `The feature: ${formatTopLabel(group)}. It has these smaller features: ${smallerFeatures.map(formatModelLabel).join(', ')}. ${functionCount} functions of the feature are not in them. A person cannot read these functions as one part.`;
   const prompt = [
     ...formatProductLines(map, product),
-    `The feature: ${formatTopLabel(group)}. It has ${topFeature.modules.length} modules and no smaller features. A person cannot read it as one part.`,
+    sizeLine,
     '',
-    'The tree of the calls of the feature. You can choose a line that has the id of its node in brackets.',
+    smallerFeatures.length === 0
+      ? 'The tree of the calls of the feature. You can choose a line that has the id of its node in brackets.'
+      : 'The tree of the calls of the feature. You can choose a line that has the id of its node in brackets and no name: the other lines with an id are the features that the feature has now.',
     formatGroupOutline(group, product.featurePaths, new Set(nodeById.keys())),
     '',
-    `Choose ${MIN_SUB_FEATURES} to ${MAX_SUB_FEATURES} sub-features of this feature. A sub-feature is a part of the product that the user sees or uses, or a large step of the work. Examples: a search, a panel, the load of the data.`,
+    `Choose ${MIN_SUB_FEATURES} to ${MAX_SUB_FEATURES} ${smallerFeatures.length === 0 ? '' : 'new '}sub-features of this feature. A sub-feature is a part of the product that the user sees or uses, or a large step of the work. Examples: a search, a panel, the load of the data.`,
     '- A sub-feature starts at one node of the tree: give the id of that node. It holds that node and all of the nodes below it.',
     '- Choose the node that holds the work of the part, not a small helper function.',
     '- Do not choose a node that holds all of the work of the feature.',
@@ -369,8 +380,9 @@ function collectGroupCode(
  *   in `findFeatures`;
  * - a feature without an entry, and a new sub-feature (S32), get a new entry at the end;
  * - the sub-features of a large feature do not go in when an entry finds a node below the large
- *   feature: a person or another namer split it while the model worked. Two dev servers on one
- *   repo start a namer after each commit.
+ *   feature that was not a feature at the time of the read: a person or another namer split it
+ *   while the model worked. Two dev servers on one repo start a namer after each commit. The
+ *   smaller features that the large feature had at the read do not stop the write (S34).
  * A new entry has `line` only when another node of the tree has the same file and the same name: a
  * line changes when the code above it changes.
  */
@@ -386,11 +398,17 @@ export function addTextsToNamedFeatures(
     if (node) ownerIndexByNode.set(node, index);
   });
   const sameNameNodes = findSameNameNodesInFile(root);
-  const isNamedBelow = (node: TreeNode): boolean =>
-    node.children.some((child) => ownerIndexByNode.has(child) || isNamedBelow(child));
+  const isSplitAfterRead = (group: FeatureGroup): boolean => {
+    const featureIdsAtRead = new Set(group.features.map((feature) => feature.id));
+    const hasNewNamedNodeBelow = (node: TreeNode): boolean =>
+      node.children.some(
+        (child) => (ownerIndexByNode.has(child) && !featureIdsAtRead.has(child.id)) || hasNewNamedNodeBelow(child),
+      );
+    return [group.top, ...group.parts].some(hasNewNamedNodeBelow);
+  };
   for (const text of texts) {
     const { feature, node, description } = text;
-    if (text.feature === undefined && [text.group.top, ...text.group.parts].some(isNamedBelow)) continue;
+    if (text.feature === undefined && isSplitAfterRead(text.group)) continue;
     const ownerIndex = ownerIndexByNode.get(node);
     const owner = ownerIndex === undefined ? undefined : updatedFeatures[ownerIndex];
     if (ownerIndex !== undefined && owner) {

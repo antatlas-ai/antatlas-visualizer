@@ -18,6 +18,9 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 - Format: `npm run format`
 - Name and describe the features with Claude Code (`claude -p`, Opus; writes into
   `.antatlas/features.json` of the repo): `node bin/antatlas-viz.ts name --repo <path> [--entry <file>]`
+- Check the sub-features of the stored map, without the model (the tree of the features with the
+  level and the functions of each feature; exit code 1 when a feature needs a split, 2 without a
+  stored map): `node bin/antatlas-viz.ts check --repo <path> [--branch <name>]`
 - Build (the page only, Vite → `dist/web/`): `npm run build`
 - Gate (all checks; git's pre-commit hook runs it before every commit): `scripts/gate.sh`
 
@@ -34,7 +37,8 @@ feature imports only the `index.ts` of a feature.
   observer of `watch-agent-searches` to the server: the server does not import these features. Without the entry file in the working tree,
   the server still starts when the repo has a stored map. The server finds the entry file again for
   each status and each update: a commit can rename or remove it (`tests/antatlas-viz.test.ts`
-  starts the CLI). The command `name` runs the namer instead; the command `build` stores the map.
+  starts the CLI). The command `name` runs the namer instead; the command `build` stores the map; the command
+  `check` reads the stored map, also without the entry file.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`). `build-map.ts`: the call graph → the walk → the features → the list
   of the features → `CodeMapSchema.parse`; the caller gives the named features. The steps:
@@ -60,7 +64,10 @@ feature imports only the `index.ts` of a feature.
     through the parts.
 - `src/name-and-describe-features/` — ◆ gives correct names to the guessed features, and a
   description to each feature without one, with a language model. `index.ts` (the `name` command:
-  `runNamer`), `language-model.ts` (the small `LanguageModel` interface; tests use a fake),
+  `runNamer`, in rounds: after each write it builds the map again and splits the large new
+  sub-features, until no feature needs a split or a round gives no new feature, S34; the `check`
+  command: `runSubFeatureCheck`), `check-sub-features.ts` (`checkSubFeatures`: the level, the
+  functions of its own and the need of a split of each feature, S34), `language-model.ts` (the small `LanguageModel` interface; tests use a fake),
   `claude-code-language-model.ts` (the adapter on `claude -p`: the login of Claude Code, no API
   key), `find-feature-groups.ts` (a feature at the top with the features of its branch, the
   outline of its calls and relations, its files; `findGroupsOfFeatures`: the group of a feature
@@ -68,10 +75,13 @@ feature imports only the `index.ts` of a feature.
   `name-features.ts` (one request for each group, 4 at a time; the entries of the feature file;
   `findGroupsToSplit` and the request of a split, S32: the model chooses 2 to 8 sub-features of a
   large feature, each one a new entry of the feature file; only a feature with 2 nodes that are
-  not one below the other; no sub-feature goes in when an entry of the feature file finds a node
-  below the large feature at the time of the write: another namer split it),
+  not one below the other; a feature with sub-features gets new ones in the rest of its code, and
+  the prompt names its sub-features, S34; no sub-feature goes in when an entry of the feature file
+  finds a node below the large feature that was not a feature at the time of the read: another
+  namer split it),
   `find-sub-feature-nodes.ts` (the nodes where a sub-feature can start: no mark, not
-  `isAbstract`, not a file, and found by an entry; `hasNodeBelowAnother`, `hasSeparateNodes`),
+  `isAbstract`, not a file, found by an entry, not in the branch of a smaller feature and not above
+  one; `hasNodeBelowAnother`, `hasSeparateNodes`),
   `find-long-sentences.ts` (finds a sentence of more than 25 words: the descriptions are in
   ASD-STE100). A name or a description that is in the feature file stays; a description with
   `isStale` in the stored map gets a new text, unless a person changed it during the run.
@@ -90,7 +100,7 @@ feature imports only the `index.ts` of a feature.
   the file (`mark-changed-features.ts`: `change` `new` or `changed` on a feature until the user
   reviews it, S21; a marked feature gets `changedModules`, its changed files, S24, and
   `newModules`, the part of them that git added, S25); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
-  has no current description or a large feature has no smaller features (S32), and writes the
+  has no current description or a feature needs a split (`findFeaturesToSplit(map)`, S32, S34), and writes the
   file again at the same commit; the namer writes no
   text when the code changed (`isCodeUnchanged`); a failure of the namer or of the second write is
   only `namingProblem`). `build` and the automatic update of the page run the namer.
@@ -240,8 +250,10 @@ feature imports only the `index.ts` of a feature.
   of its node, and the line when another node has the same file and name. `matchEarlierFeatures`:
   the feature of the earlier map, by the anchor or by the file, the name and the nearest line;
   `findNodeAnchors`: the same anchor for a node without a feature).
-  `find-features-to-split.ts` (`findFeaturesToSplit`, S32: a feature with no feature below it and
-  15 modules or more; the namer splits it, and `updateMap` runs the namer for it).
+  `find-features-to-split.ts` (`findFeaturesToSplit`, S32, S34: a feature with 10 functions of its
+  own or more (`countOwnFunctions`: the functions with code of its branch without the branches of
+  the features below it; no load of a file, no mark, no `isAbstract`), at each depth; the namer
+  splits it, and `updateMap` runs the namer for it).
 - `src/analysed-repo/` — shared: the files of the analysed repo and its feature file.
   `repo-files.ts` is the only code that reads and writes the files of the repo (`isFileInRepo`,
   `readRepoFile`, `writeRepoFile`, `readModifiedTime`, `listRepoFiles`: only a regular file that is really inside the

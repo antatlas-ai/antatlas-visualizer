@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -108,6 +108,42 @@ describe('antatlas-viz: the server', () => {
       git(repo, 'commit', '--quiet', '-m', 'remove the entry file');
       const removed = await readStatus(url);
       expect(removed.blockers).toEqual([expect.stringMatching(/^The working tree has no entry file: /)]);
+    },
+    START_TIMEOUT,
+  );
+});
+
+/** Runs a command of the CLI to its end and gives its exit code and its output. */
+function runCommand(...args: string[]): { exitCode: number | null; stdout: string; stderr: string } {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, ...args], {
+    encoding: 'utf8',
+    env: ENVIRONMENT_WITHOUT_GIT,
+  });
+  return { exitCode: status, stdout, stderr };
+}
+
+describe('antatlas-viz check (S34)', () => {
+  it(
+    'checks the sub-features of the stored map, also without the entry file, and needs a stored map',
+    async () => {
+      const repo = makeGitRepo();
+      expect(runCommand('check', '--repo', repo)).toMatchObject({
+        exitCode: 2,
+        stderr: expect.stringContaining('the repo has no stored map'),
+      });
+      await updateMap(findTarget(repo), 'main');
+      const current = runCommand('check', '--repo', repo);
+      expect(current.exitCode).toBe(0);
+      expect(current.stdout).toMatch(/^antatlas-viz: the stored map of antatlas-cli-\S+ at main [0-9a-f]{7}: /);
+      expect(current.stdout).toContain('antatlas-viz: no feature needs a split.');
+      expect(current.stderr).toBe('');
+
+      git(repo, 'rm', '--quiet', 'src/index.ts');
+      git(repo, 'commit', '--quiet', '-m', 'remove the entry file');
+      const withoutEntry = runCommand('check', '--repo', repo);
+      expect(withoutEntry.exitCode).toBe(0);
+      expect(withoutEntry.stderr).toContain('The check reads the stored map.');
+      expect(withoutEntry.stderr).toContain('the stored map is not current');
     },
     START_TIMEOUT,
   );

@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH } from '../src/analysed-repo/map-file.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
-import { runNamer } from '../src/name-and-describe-features/index.ts';
+import { runNamer, runSubFeatureCheck } from '../src/name-and-describe-features/index.ts';
 import { markAllFeaturesReviewed, markFeatureReviewed } from '../src/review-feature-changes/index.ts';
 import { startServer } from '../src/show-code-map/index.ts';
 import {
@@ -25,6 +25,7 @@ const USAGE = [
   'Usage: antatlas-viz [--repo <path>] [--entry <file>] [--branch <name>] [--port <number>]',
   '       antatlas-viz build [--repo <path>] [--entry <file>] [--branch <name>]',
   '       antatlas-viz name [--repo <path>] [--entry <file>] [--branch <name>]',
+  '       antatlas-viz check [--repo <path>] [--entry <file>] [--branch <name>]',
   '',
   '  build  build the map and store it in .antatlas/map.json of the repo, at the last commit of the',
   '         target branch (--branch, default main); HEAD must be at that commit, and the files of',
@@ -35,6 +36,9 @@ const USAGE = [
   '         or with an old one, with Claude Code (`claude -p`); write them into',
   '         .antatlas/features.json of the repo, then store the map again; a name that is in the',
   '         file stays',
+  '  check  check the sub-features of the stored map, without the model: show the tree of the',
+  '         features with the level and the functions of each feature, and the features that the',
+  '         namer splits; the exit code is 1 when a feature needs a split, 2 without a stored map',
 ].join('\n');
 
 function exitWithUsage(message: string): never {
@@ -59,21 +63,27 @@ if (values.help) {
 }
 
 const [command, ...extraArguments] = positionals;
-if ((command !== undefined && command !== 'name' && command !== 'build') || extraArguments.length > 0)
+const COMMANDS = ['name', 'build', 'check'];
+if ((command !== undefined && !COMMANDS.includes(command)) || extraArguments.length > 0)
   exitWithUsage(`unknown command: ${positionals.join(' ')}`);
 
 const repoPath = resolve(values.repo);
 if (!statSync(repoPath, { throwIfNoEntry: false })?.isDirectory()) exitWithUsage(`not a directory: ${repoPath}`);
 
 let target: Target | undefined;
+/** Why the working tree has no target: the status of the stored map tells it. */
+let targetProblem = '';
 try {
   target = findTarget(repoPath, values.entry);
 } catch (error) {
   if (!(error instanceof EngineError)) throw error;
-  // The server can show the stored map without the entry file of the working tree: for example,
-  // HEAD is on a branch without it. The page then tells why the map cannot be updated.
-  if (command !== undefined || !hasStoredMap(repoPath)) exitWithUsage(error.message);
-  console.error(`antatlas-viz: ${error.message}. The server shows the stored map.`);
+  // The server and `check` can read the stored map without the entry file of the working tree: for
+  // example, HEAD is on a branch without it. The page then tells why the map cannot be updated.
+  const canReadStoredMap = command === undefined || command === 'check';
+  if (!canReadStoredMap || !hasStoredMap(repoPath)) exitWithUsage(error.message);
+  targetProblem = error.message;
+  const reader = command === 'check' ? 'The check reads' : 'The server shows';
+  console.error(`antatlas-viz: ${error.message}. ${reader} the stored map.`);
 }
 
 /** The output of the commands and of the namer of the server. */
@@ -101,6 +111,18 @@ if (command === 'name') {
   } catch (error) {
     console.error(`antatlas-viz: ${(error as Error).message}`);
     process.exit(1);
+  }
+}
+
+if (command === 'check') {
+  try {
+    const mapStatus = target
+      ? checkMapUpdate(target, values.branch)
+      : checkStoredMapWithoutEntry(repoPath, values.branch, targetProblem);
+    process.exit(runSubFeatureCheck(repoPath, mapStatus, consoleOutput));
+  } catch (error) {
+    console.error(`antatlas-viz: ${(error as Error).message}`);
+    process.exit(2);
   }
 }
 

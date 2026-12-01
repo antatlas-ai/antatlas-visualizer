@@ -728,7 +728,7 @@ describe('the namer after the update of the map (S20)', () => {
 describe('the split of a large feature after the update of the map (S32)', () => {
   const silentOutput = { info: () => undefined, error: () => undefined };
 
-  /** A git repo with one commit on `main`: `runApp` is one feature with 17 modules. */
+  /** A git repo with one commit on `main`: `runApp` is one feature with 11 functions. */
   function makeLargeFeatureRepo(): string {
     const repo = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-update-')));
     folders.push(repo);
