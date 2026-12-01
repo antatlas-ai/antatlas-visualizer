@@ -116,6 +116,9 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > Но ты не писал ее саб-фичи. Узнай почему. Пофикси. И опиши. Затем опиши остальные фичи, которые
 > ты не описал. Существующие, не переделывай. Если в этом нет нужды.»
 
+> «impplement button "viewed all" in order to marked all changes and new feat like viewed in one
+> click»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -156,6 +159,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S31a | A live view of the searches of an agent — the server: the observer of the agent logs and the stream of the searches | — | done |
 | S31b | A live view of the searches of an agent — the page: the files where Claude Code or Codex searches light up in violet | — | done |
 | S32 | The sub-features of a large feature: find them, name them and describe them; describe the features that have no description | — | done |
+| S33 | A button «viewed all»: one click marks all of the new and changed features as viewed | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -305,6 +309,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   and the files that the command names. Else each search lights up the full map.
 - S31: the logs hold the full sessions: the prompts and the code. The server reads them only on
   this machine, keeps only the paths of the files of the repo, and sends nothing out.
+- S33: `## Later` has this button since S21. When S33 is done, remove the button from `## Later`.
+- S33: git does not keep the stored map, thus the tool cannot return the marks after a click.
+  The owner asks for one click: no confirmation. The counts of the header show what the click
+  removes.
+- S33: «✎ edited» is a live mark of the uncommitted files, not a mark of the stored map. The button
+  does not remove it.
 
 ## Stages
 
@@ -1764,6 +1774,38 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     old and the namer gave them new texts in the copy, as after each stage;
   - `scripts/gate.sh` passed.
 
+### S33 — A button «viewed all»: one click marks all of the new and changed features as viewed
+
+- Details: the owner's words are in the quote at the top. The owner said «go» for the card:
+  - Commit the earlier text of the namer in `.antatlas/features.json` first (`chore:`).
+  - `markAllFeaturesReviewed` in `src/review-feature-changes/mark-feature-reviewed.ts`: one write
+    removes `change`, `changedModules` and `newModules` of each feature. The same check of the
+    commit and of the entry files as `markFeatureReviewed`. No write when no feature has a mark.
+  - The route `POST /api/features/review-all` (`{ commit, entries }`), behind `originGuard`.
+  - The page: the button «✓ Mark all as viewed» next to the counts of the header, only when a
+    feature is `new` or `changed`. «✎ edited» stays: it is a live mark, not a mark of the map.
+  - No confirmation: the owner asks for one click.
+- Done when:
+  - With «● 1 new · ● 1 changed» in the header, one click on «Mark all as viewed» removes the
+    counts, the marks of the boxes and the button. «✎ edited» stays.
+  - `map.json` has no `change`. After a reload of the page, the marks do not return.
+  - `scripts/gate.sh` passes.
+- Result: `markAllFeaturesReviewed` in `src/review-feature-changes/mark-feature-reviewed.ts` uses
+  the same check of the map and the same write as `markFeatureReviewed` (`storeReview`). The route
+  `POST /api/features/review-all`, `requestAllFeaturesReview` and the button «✓ Mark all as
+  viewed» of `FeatureMarkButtons.tsx`. `App.tsx` has one function for the two reviews
+  (`startReview`). A problem shows in a line below the header. 7 new tests. A real run on a git copy
+  of `sample-app` at port 4851:
+  - the header showed «● 1 new», «● 1 changed», «✎ 2 edited» and the button. One click removed
+    the two counts, the marks of the cards and the button. «✎ 2 edited» stayed;
+  - `map.json` had no `change`, at the same commit, and the file kept the time of the build. After
+    a reload, the marks did not return;
+  - one more commit gave «● 1 changed» in «Classic». One click removed the mark and the blue code,
+    and the view stayed at the same place;
+  - the real server refused an old commit (409), a page of another site (403) and a body without
+    `entries` (400);
+  - `scripts/gate.sh` passed.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2190,8 +2232,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - A new feature with a description in the feature file gets `isStale` when its file is new in the
   commit (S21 run: «Audit»). The rule of S19b keeps a new description current only for a feature
   of the earlier map.
-- The marks `change` of S21: a button that marks all of the features as reviewed, and a box of a
-  collapsed branch that tells the number of the marks below it.
+- The marks `change` of S21: a box of a collapsed branch that tells the number of the marks below
+  it. (S33 made the button that marks all of the features as reviewed.)
 - S24: the panel of a `changed` feature can list its `changedModules`, as it lists the edited
   files of S23b.
 - qa of S25: a feature that starts to run a file that a commit after its last review added, but
@@ -2244,6 +2286,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   «Find large features to split»: the next namer gave it a new text.
 - S32: the sub-features of a split are «● new» until the user marks them as viewed, also when
   their code did not change (the rule of S21 for a feature that the earlier map does not have).
+- The remark of the owner during S33: «Фиолетовым подсвечивается просто все фичи, хотя это не так».
+  The cause: a search with a named folder (`grep -rn foo tests/ src/ bin/`) pulses each file of the
+  folder while it runs (S31b). Thus all of the features pulse for about 1 s. A search without a path
+  (`rg foo`) reads the same files and gives no pulse. The proposal: a named folder gives no pulse;
+  only the named files pulse, and the files with a match keep the trace.
 - qa of S32: a large feature that the model cannot split (its modules are shared code) stays in
   `findFeaturesToSplit`. Thus each update of the map starts the namer for it. The namer sends no
   request, but the update builds the map two more times. The rule of `findGroupsToSplit` is in the

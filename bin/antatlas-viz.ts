@@ -8,7 +8,7 @@ import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH } from '../src/analysed-repo/map-file.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
 import { runNamer } from '../src/name-and-describe-features/index.ts';
-import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
+import { markAllFeaturesReviewed, markFeatureReviewed } from '../src/review-feature-changes/index.ts';
 import { startServer } from '../src/show-code-map/index.ts';
 import {
   checkMapUpdate,
@@ -144,6 +144,7 @@ const { url } = startServer({
   },
   updateMap: () => updateMap(findServerTarget(), branch, { featureNamer: nameFeatures }),
   reviewFeature: (review) => markFeatureReviewed(repoPath, review),
+  reviewAllFeatures: (review) => markAllFeaturesReviewed(repoPath, review),
   // Without the entry file at the start, the language is not known: each file can be a change.
   watchCodeChanges: (onCodeChange) =>
     watchCodeChanges(repoPath, {

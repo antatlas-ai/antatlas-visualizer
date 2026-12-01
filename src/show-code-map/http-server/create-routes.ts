@@ -27,6 +27,11 @@ export interface RouteDependencies {
    * `entries` tell the map that the page shows. `problem` tells why the mark stays.
    */
   reviewFeature: (request: FeatureReviewRequest) => ReviewResult | Promise<ReviewResult>;
+  /**
+   * Removes the mark `change` of each feature from the stored map in one write: the user reviewed
+   * all of them (S33). `commit` and `entries` tell the map that the page shows.
+   */
+  reviewAllFeatures: (request: ShownMapRequest) => ReviewResult | Promise<ReviewResult>;
   /** The changes of the code that the observer tells: `GET /api/map/events` gives them to each open page. */
   codeChanges: CodeChangeFeed;
   /** The searches of the agents in the repo: `GET /api/agent-searches/events` gives them to each open page (S31). */
@@ -35,12 +40,14 @@ export interface RouteDependencies {
   webFolder?: string;
 }
 
-/** The body of `POST /api/features/review`: the feature that the user reviewed, in the map of this commit and entry files. */
-const FeatureReviewRequestSchema = z.object({
+/** The map that the page shows: its commit and its entry files. The body of `POST /api/features/review-all`. */
+const ShownMapRequestSchema = z.object({
   commit: z.string().min(1),
   entries: z.array(z.string().min(1)).min(1),
-  featureId: z.string().min(1),
 });
+export type ShownMapRequest = z.infer<typeof ShownMapRequestSchema>;
+/** The body of `POST /api/features/review`: the feature that the user reviewed, in the map of this commit and entry files. */
+const FeatureReviewRequestSchema = ShownMapRequestSchema.extend({ featureId: z.string().min(1) });
 export type FeatureReviewRequest = z.infer<typeof FeatureReviewRequestSchema>;
 type ReviewResult = { isReviewed: true } | { isReviewed: false; problem: string };
 
@@ -103,6 +110,17 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
       const request = FeatureReviewRequestSchema.safeParse(body);
       if (!request.success) return context.json({ error: 'Give "commit", "entries" and "featureId".' }, 400);
       const result = await dependencies.reviewFeature(request.data);
+      if (result.isReviewed) return { isReviewed: true };
+      return context.json({ error: result.problem }, 409);
+    }),
+  );
+  // The «Mark all as viewed» button of the page (S33): one write of `.antatlas/map.json`.
+  app.post('/api/features/review-all', originGuard, (context) =>
+    respond(context, 'cannot mark the features as reviewed', async () => {
+      const body: unknown = await context.req.json().catch(() => undefined);
+      const request = ShownMapRequestSchema.safeParse(body);
+      if (!request.success) return context.json({ error: 'Give "commit" and "entries".' }, 400);
+      const result = await dependencies.reviewAllFeatures(request.data);
       if (result.isReviewed) return { isReviewed: true };
       return context.json({ error: result.problem }, 409);
     }),

@@ -44,7 +44,12 @@ import { MapLegend } from './map-view/MapLegend.tsx';
 import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
-import { requestFeatureReview } from './map-view/request-feature-review.ts';
+import {
+  type ReviewRequest,
+  requestAllFeaturesReview,
+  requestFeatureReview,
+  type ShownMap,
+} from './map-view/request-feature-review.ts';
 import { readLiveChangesChoice, storeLiveChangesChoice } from './map-view/store-live-changes-choice.ts';
 import { findBrowserStorage, type MapTheme, readThemeChoice, storeThemeChoice } from './map-view/store-theme-choice.ts';
 import { ThemeSwitch } from './map-view/ThemeSwitch.tsx';
@@ -114,8 +119,10 @@ export function App() {
 
   // The map on the page, as the server gave it. Absent until the page shows a map.
   const shownMap = useRef<CodeMap | undefined>(undefined);
-  const [isReviewing, setIsReviewing] = useState(false);
+  const [reviewRequest, setReviewRequest] = useState<ReviewRequest | undefined>();
+  // The problem of a review of one feature shows in the panel, of all of the features below the header.
   const [reviewError, setReviewError] = useState<string | undefined>();
+  const [allReviewError, setAllReviewError] = useState<string | undefined>();
   // The last click on a count of the header: the search opens with these features (S29a).
   const [markRequest, setMarkRequest] = useState<MarkRequest | undefined>();
 
@@ -417,35 +424,58 @@ export function App() {
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [selected]);
 
-  // The «Mark as viewed» button: the server removes the mark from the stored map, then the page removes it
-  // from its features. The selected feature, the collapsed nodes and the view stay.
-  const onFeatureReview = (feature: FeatureListItem): void => {
+  // A review: the server removes the marks from the stored map, then the page removes them from its
+  // features. The selected feature, the collapsed nodes and the view stay: the box or the card of
+  // `anchorId` stays at the same place on the screen.
+  const startReview = ({ request, sendReview, reviewedIds, anchorId, onReviewError }: FeatureReviewStart): void => {
     if (state.kind !== 'ready' || state.commit === undefined) return;
-    setIsReviewing(true);
+    setReviewRequest(request);
     setReviewError(undefined);
+    setAllReviewError(undefined);
     const reviewedMap = { commit: state.commit, entries: state.entries };
-    requestFeatureReview({ ...reviewedMap, featureId: feature.id })
+    sendReview(reviewedMap)
       .then(() => {
         // An update showed another map during the review: the ids of its nodes can be for other code.
         const isSameMap =
           shownMap.current?.commit === reviewedMap.commit &&
           isSameFileList(listMapEntries(shownMap.current), reviewedMap.entries);
         if (!isSameMap) return;
-        // The server removes the marks of the features below the reviewed feature too (qa of S25).
-        const reviewedIds = new Set([feature.id, ...findFeaturesBelow(state.features, feature.id)]);
         setState((previous) =>
           previous.kind === 'ready'
             ? { ...previous, features: previous.features.map((item) => removeChangeMark(item, reviewedIds)) }
             : previous,
         );
         setSelected((previous) => previous && removeChangeMark(previous, reviewedIds));
-        setCollapse((previous) => ({ ...previous, anchor: feature.id, fit: undefined }));
-        setTreeState((previous) => ({ expandedIds: previous.expandedIds, anchor: feature.id }));
+        setCollapse((previous) => ({ ...previous, anchor: anchorId ?? previous.anchor, fit: undefined }));
+        setTreeState((previous) => ({ expandedIds: previous.expandedIds, anchor: anchorId ?? previous.anchor }));
       })
-      .catch((error: unknown) =>
-        setReviewError(`The mark stays: ${error instanceof Error ? error.message : String(error)}`),
-      )
-      .finally(() => setIsReviewing(false));
+      .catch((error: unknown) => onReviewError(error instanceof Error ? error.message : String(error)))
+      .finally(() => setReviewRequest(undefined));
+  };
+
+  // The «Mark as viewed» button of the panel. The server removes the marks of the features below
+  // the reviewed feature too (qa of S25).
+  const onFeatureReview = (feature: FeatureListItem): void => {
+    if (state.kind !== 'ready') return;
+    startReview({
+      request: 'feature',
+      sendReview: (reviewedMap) => requestFeatureReview({ ...reviewedMap, featureId: feature.id }),
+      reviewedIds: new Set([feature.id, ...findFeaturesBelow(state.features, feature.id)]),
+      anchorId: feature.id,
+      onReviewError: (message) => setReviewError(`The mark stays: ${message}`),
+    });
+  };
+
+  // The «Mark all as viewed» button of the header (S33): one click removes each mark «new» and «changed».
+  const onAllFeaturesReview = (): void => {
+    if (state.kind !== 'ready') return;
+    startReview({
+      request: 'all',
+      sendReview: requestAllFeaturesReview,
+      reviewedIds: new Set(state.features.map((feature) => feature.id)),
+      anchorId: selected?.id,
+      onReviewError: (message) => setAllReviewError(`The marks stay: ${message}`),
+    });
   };
 
   // «Expand all» and «Collapse all» act on the boxes of «Classic» or on the groups of «Feature tree».
@@ -476,6 +506,8 @@ export function App() {
             <FeatureMarkButtons
               features={features ?? state.features}
               onMarkSelect={(mark) => setMarkRequest((previous) => ({ key: (previous?.key ?? 0) + 1, mark }))}
+              onAllFeaturesReview={onAllFeaturesReview}
+              reviewRequest={reviewRequest}
             />
             <div className="app-tools">
               <ThemeSwitch theme={theme} onThemeChange={onThemeChange} />
@@ -496,6 +528,11 @@ export function App() {
           </>
         )}
       </header>
+      {allReviewError !== undefined && (
+        <p className="review-all-error" role="alert">
+          {allReviewError}
+        </p>
+      )}
       <MapUpdateBar progress={updateProgress} />
       <main className="app-body" ref={mapArea}>
         {state.kind === 'loading' && <p className="status">Loading the map…</p>}
@@ -543,7 +580,7 @@ export function App() {
             onReview={() => onFeatureReview(selected)}
             onClose={() => onFeatureSelect(undefined)}
             onShowCode={theme === 'feature-tree' ? () => onShowCode(selected) : undefined}
-            isReviewing={isReviewing}
+            isReviewing={reviewRequest !== undefined}
             reviewError={reviewError}
           />
         )}
@@ -572,6 +609,15 @@ function findOpenedNodes(map: CodeMap, root: TreeNode): Set<string> {
 }
 
 /** The item without its mark `change` and its lists of files when it is a reviewed feature. */
+/** A review that the page starts: what it sends, the features that it reviews, and where its problem shows. */
+interface FeatureReviewStart {
+  request: ReviewRequest;
+  sendReview: (reviewedMap: ShownMap) => Promise<void>;
+  reviewedIds: ReadonlySet<string>;
+  anchorId: string | undefined;
+  onReviewError: (message: string) => void;
+}
+
 function removeChangeMark(item: FeatureListItem, reviewedIds: ReadonlySet<string>): FeatureListItem {
   if (!reviewedIds.has(item.id)) return item;
   const {

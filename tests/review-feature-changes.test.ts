@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MAP_FILE_PATH, readMapFile, type StoredCodeMap, writeMapFile } from '../src/analysed-repo/map-file.ts';
 import type { Feature, TreeNode } from '../src/code-map-contract/code-map-schema.ts';
-import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
+import { markAllFeaturesReviewed, markFeatureReviewed } from '../src/review-feature-changes/index.ts';
 
 const folders: string[] = [];
 
@@ -172,5 +172,53 @@ describe('the review of a new or changed feature', () => {
       isReviewed: false,
       problem: MAP_CHANGED,
     });
+  });
+});
+
+describe('the review of all of the new and changed features (S33)', () => {
+  it('removes the marks and the lists of files of each feature in one write, at the same commit', () => {
+    const repo = makeRepoWithMap();
+    expect(markAllFeaturesReviewed(repo, { commit: COMMIT, entries: ['index.ts'] })).toEqual({ isReviewed: true });
+    const map = readMapFile(repo);
+    expect(map?.commit).toBe(COMMIT);
+    expect(readChanges(repo)).toEqual([
+      ['Login', undefined],
+      ['Report', undefined],
+    ]);
+    for (const feature of map?.features ?? []) {
+      expect(feature).not.toHaveProperty('changedModules');
+      expect(feature).not.toHaveProperty('newModules');
+    }
+    // The other fields of the features and the tree stay.
+    expect(map?.features.map(({ id, name, nodes, modules }) => ({ id, name, nodes, modules }))).toEqual(
+      MAP.features.map(({ id, name, nodes, modules }) => ({ id, name, nodes, modules })),
+    );
+    expect(map?.root).toEqual(MAP.root);
+  });
+
+  it('keeps the modified time of the map file, and does not write a map without marks', () => {
+    const repo = makeRepoWithMap();
+    const path = join(repo, MAP_FILE_PATH);
+    const buildTime = new Date('2026-01-02T03:04:05.678Z');
+    utimesSync(path, buildTime, buildTime);
+    markAllFeaturesReviewed(repo, { commit: COMMIT, entries: ['index.ts'] });
+    expect(statSync(path).mtimeMs).toBe(buildTime.getTime());
+    const text = readFileSync(path, 'utf8');
+    expect(markAllFeaturesReviewed(repo, { commit: COMMIT, entries: ['index.ts'] })).toEqual({ isReviewed: true });
+    expect(readFileSync(path, 'utf8')).toBe(text);
+  });
+
+  it('refuses the map of another commit or of other entry files, and a repo without a stored map', () => {
+    const repo = makeRepoWithMap();
+    const refusal = { isReviewed: false, problem: MAP_CHANGED };
+    expect(markAllFeaturesReviewed(repo, { commit: 'b'.repeat(40), entries: ['index.ts'] })).toEqual(refusal);
+    expect(markAllFeaturesReviewed(repo, { commit: COMMIT, entries: ['index.ts', 'web/main.tsx'] })).toEqual(refusal);
+    expect(readChanges(repo)).toEqual([
+      ['Login', 'new'],
+      ['Report', 'changed'],
+    ]);
+    const emptyRepo = mkdtempSync(join(tmpdir(), 'antatlas-review-'));
+    folders.push(emptyRepo);
+    expect(markAllFeaturesReviewed(emptyRepo, { commit: COMMIT, entries: ['index.ts'] })).toEqual(refusal);
   });
 });

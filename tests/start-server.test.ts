@@ -30,6 +30,7 @@ describe('startServer', () => {
       },
       updateMap: () => Promise.reject(new Error('no update')),
       reviewFeature: () => ({ isReviewed: false, problem: 'no review' }),
+      reviewAllFeatures: () => ({ isReviewed: false, problem: 'no review' }),
       watchCodeChanges: () => ({ close: () => {} }),
       watchAgentSearches: (onSearch) => {
         onAgentSearch = onSearch;

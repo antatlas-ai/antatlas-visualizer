@@ -500,6 +500,15 @@ body {
   color: var(--lit);
 }
 
+/* The problem of «Mark all as viewed» (S33): a line below the header, until the next review. */
+.review-all-error {
+  margin: 0;
+  padding: 6px 16px;
+  border-bottom: 1px solid var(--node-border);
+  color: var(--lit);
+  font-size: 13px;
+}
+
 .feature-panel__description--none,
 .feature-panel__node {
   color: var(--muted);

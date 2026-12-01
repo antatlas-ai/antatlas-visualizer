@@ -1,4 +1,4 @@
-import { readMapFile, writeMapFile } from '../analysed-repo/map-file.ts';
+import { readMapFile, type StoredCodeMap, writeMapFile } from '../analysed-repo/map-file.ts';
 import { type Feature, isSameFileList, listMapEntries } from '../code-map-contract/code-map-schema.ts';
 import { findFeaturesBelow } from '../code-map-contract/find-feature-branch.ts';
 
@@ -7,10 +7,14 @@ export type FeatureReviewResult = { isReviewed: true } | { isReviewed: false; pr
 
 const MAP_CHANGED = 'The stored map changed after the page loaded it. Reload the page.';
 
-/** The feature that the user reviewed, in the map that the page shows: its commit and its entry files. */
-export interface FeatureReview {
+/** The map that the page shows: its commit and its entry files. The ids of the nodes come from them. */
+export interface ReviewedMap {
   commit: string;
   entries: readonly string[];
+}
+
+/** The feature that the user reviewed, in the map that the page shows. */
+export interface FeatureReview extends ReviewedMap {
   featureId: string;
 }
 
@@ -23,21 +27,42 @@ export interface FeatureReview {
  */
 export function markFeatureReviewed(
   repoPath: string,
-  { commit, entries, featureId }: FeatureReview,
+  { featureId, ...reviewedMap }: FeatureReview,
 ): FeatureReviewResult {
   const map = readMapFile(repoPath);
-  if (!map || map.commit !== commit || !isSameFileList(listMapEntries(map), entries)) {
-    return { isReviewed: false, problem: MAP_CHANGED };
-  }
+  if (!isReviewedMap(map, reviewedMap)) return { isReviewed: false, problem: MAP_CHANGED };
   const feature = map.features.find((candidate) => candidate.id === featureId);
   if (!feature) return { isReviewed: false, problem: `The stored map has no feature with the id ${featureId}.` };
   const reviewedIds = new Set([featureId, ...findFeaturesBelow(map.features, featureId)]);
-  if (!map.features.some((candidate) => reviewedIds.has(candidate.id) && candidate.change !== undefined)) {
+  return storeReview(repoPath, map, (candidate) => reviewedIds.has(candidate.id));
+}
+
+/**
+ * Removes the mark `change` and its lists of files of each feature from the stored map in one write:
+ * the button «Mark all as viewed» of the page (S33). The same rules as `markFeatureReviewed`: the
+ * same commit, the time of the build, and no write when no feature has a mark.
+ */
+export function markAllFeaturesReviewed(repoPath: string, reviewedMap: ReviewedMap): FeatureReviewResult {
+  const map = readMapFile(repoPath);
+  if (!isReviewedMap(map, reviewedMap)) return { isReviewed: false, problem: MAP_CHANGED };
+  return storeReview(repoPath, map, () => true);
+}
+
+/** Tells whether the stored map is the map that the page shows. */
+function isReviewedMap(map: StoredCodeMap | undefined, { commit, entries }: ReviewedMap): map is StoredCodeMap {
+  return map !== undefined && map.commit === commit && isSameFileList(listMapEntries(map), entries);
+}
+
+/** Writes the map without the marks of the reviewed features. No write when they have no mark. */
+function storeReview(
+  repoPath: string,
+  map: StoredCodeMap,
+  isReviewedFeature: (feature: Feature) => boolean,
+): FeatureReviewResult {
+  if (!map.features.some((feature) => isReviewedFeature(feature) && feature.change !== undefined)) {
     return { isReviewed: true };
   }
-  const features = map.features.map((candidate) =>
-    reviewedIds.has(candidate.id) ? removeChangeMark(candidate) : candidate,
-  );
+  const features = map.features.map((feature) => (isReviewedFeature(feature) ? removeChangeMark(feature) : feature));
   writeMapFile(repoPath, { ...map, features }, { shouldKeepModifiedTime: true });
   return { isReviewed: true };
 }
