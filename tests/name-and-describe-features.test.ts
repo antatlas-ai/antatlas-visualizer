@@ -726,10 +726,31 @@ describe('the split of a large feature (S32)', () => {
     expect(results.map((result) => [result.request, result.group.top, result.error])).toEqual([
       ['split', nodes.root, undefined],
     ]);
+    const group = results[0]?.group;
     expect(results[0]?.texts).toEqual([
-      { node: nodes.search, name: `Use ${nodes.search.id}`, description: `Uses ${nodes.search.id}.` },
-      { node: nodes.panel, name: `Use ${nodes.panel.id}`, description: `Uses ${nodes.panel.id}.` },
+      { group, node: nodes.search, name: `Use ${nodes.search.id}`, description: `Uses ${nodes.search.id}.` },
+      { group, node: nodes.panel, name: `Use ${nodes.panel.id}`, description: `Uses ${nodes.panel.id}.` },
     ]);
+  });
+
+  it('asks no split when the model cannot choose 2 sub-features: one node, or each node below the node before it', async () => {
+    // `App` loads 14 modules: the page has 16 modules and is large, but its modules are not functions.
+    const loads = () => Array.from({ length: 14 }, (_, index) => node(`load-${index}.ts`, `load-${index}.ts`, 1));
+    const pageWith = (app: FeatureTreeNode) => {
+      const root = node('main.tsx', 'main.tsx', 1, [node('App.tsx', 'App.tsx', 1), app], named('Page', 'Shows it.'));
+      return { repo: 'app', language: 'typescript', entry: 'main.tsx', root, features: collectTestFeatures(root) };
+    };
+    const oneNode = pageWith(node('App', 'App.tsx', 1, loads()));
+    const onePath = pageWith(
+      node('App', 'App.tsx', 1, [node('render', 'App.tsx', 5, [node('draw', 'App.tsx', 9, loads())])]),
+    );
+    for (const map of [oneNode, onePath]) {
+      expect(map.features[0]?.modules.length).toBeGreaterThanOrEqual(15);
+      expect(findGroupsToSplit(map)).toEqual([]);
+      const languageModel = new SubFeatureLanguageModel();
+      expect(await nameFeatures(map, { languageModel, readFile: readCode })).toEqual([]);
+      expect(languageModel.requests).toEqual([]);
+    }
   });
 
   it('writes an entry for each sub-feature: the engine makes features directly below the large feature', async () => {
@@ -752,6 +773,18 @@ describe('the split of a large feature (S32)', () => {
       [`Use ${nodes.panel.id}`, nodes.root.id],
     ]);
     expect(findGroupsToSplit({ root: map.root, features })).toEqual([]);
+  });
+
+  it('adds no sub-feature when an entry finds a node below the large feature: another namer split it while the model worked', async () => {
+    const { map, results } = await requestPageSplit();
+    const otherSplit = [
+      PAGE_ENTRY,
+      { name: 'Do step 0', description: 'Does step 0.', file: 'step-0.ts', function: 'step0' },
+      { name: 'Do step 1', description: 'Does step 1.', file: 'step-1.ts', function: 'step1' },
+    ];
+    expect(addTextsToNamedFeatures(map.root, otherSplit, results[0]?.texts ?? [])).toEqual(otherSplit);
+    // An entry on the node of the large feature is not below it: the sub-features go in.
+    expect(addTextsToNamedFeatures(map.root, [PAGE_ENTRY], results[0]?.texts ?? [])).toHaveLength(3);
   });
 
   it('keeps the request of a split when a request of the names fails', async () => {

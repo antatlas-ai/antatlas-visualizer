@@ -2244,3 +2244,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   «Find large features to split»: the next namer gave it a new text.
 - S32: the sub-features of a split are «● new» until the user marks them as viewed, also when
   their code did not change (the rule of S21 for a feature that the earlier map does not have).
+- qa of S32: a large feature that the model cannot split (its modules are shared code) stays in
+  `findFeaturesToSplit`. Thus each update of the map starts the namer for it. The namer sends no
+  request, but the update builds the map two more times. The rule of `findGroupsToSplit` is in the
+  namer, and `update-code-map` cannot import it.

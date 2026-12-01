@@ -67,9 +67,11 @@ feature imports only the `index.ts` of a feature.
   to split),
   `name-features.ts` (one request for each group, 4 at a time; the entries of the feature file;
   `findGroupsToSplit` and the request of a split, S32: the model chooses 2 to 8 sub-features of a
-  large feature, each one a new entry of the feature file),
+  large feature, each one a new entry of the feature file; only a feature with 2 nodes that are
+  not one below the other; no sub-feature goes in when an entry of the feature file finds a node
+  below the large feature at the time of the write: another namer split it),
   `find-sub-feature-nodes.ts` (the nodes where a sub-feature can start: no mark, not
-  `isAbstract`, not a file, and found by an entry; `hasNodeBelowAnother`),
+  `isAbstract`, not a file, and found by an entry; `hasNodeBelowAnother`, `hasSeparateNodes`),
   `find-long-sentences.ts` (finds a sentence of more than 25 words: the descriptions are in
   ASD-STE100). A name or a description that is in the feature file stays; a description with
   `isStale` in the stored map gets a new text, unless a person changed it during the run.

@@ -41,3 +41,12 @@ export function hasNodeBelowAnother(nodes: readonly TreeNode[]): boolean {
   const isBelow = (node: TreeNode): boolean => node.children.some((child) => ids.has(child.id) || isBelow(child));
   return nodes.some(isBelow);
 }
+
+/**
+ * True when two of the nodes are not in the branch of each other: the model can then choose 2
+ * sub-features from them. The nodes are in the order of the tree. Thus, when each node is below the
+ * node before it, all of the nodes are on one path, and the check of these pairs is sufficient.
+ */
+export function hasSeparateNodes(nodes: readonly TreeNode[]): boolean {
+  return nodes.some((node, index) => index > 0 && !hasNodeBelowAnother([nodes[index - 1] as TreeNode, node]));
+}

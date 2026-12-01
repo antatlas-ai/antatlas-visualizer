@@ -14,7 +14,7 @@ import {
   formatModelLabel,
 } from './find-feature-groups.ts';
 import { MAX_SENTENCE_WORDS } from './find-long-sentences.ts';
-import { findSubFeatureNodes, hasNodeBelowAnother } from './find-sub-feature-nodes.ts';
+import { findSubFeatureNodes, hasNodeBelowAnother, hasSeparateNodes } from './find-sub-feature-nodes.ts';
 import type { LanguageModel } from './language-model.ts';
 
 // The namer gives a correct name and a description to each feature that the engine guessed. A
@@ -51,6 +51,8 @@ interface MapFeatureText {
 /** A new sub-feature: the map has no feature on its node yet. */
 interface SubFeatureText {
   feature?: undefined;
+  /** The group of the large feature that the model split. */
+  group: FeatureGroup;
   /** The node where the sub-feature starts: its file and its name go into a new entry of the feature file. */
   node: TreeNode;
   name: string;
@@ -154,10 +156,14 @@ export function findGroupsToName(map: FeatureMap): FeatureGroup[] {
 
 /**
  * The group of each large feature without smaller features (`findFeaturesToSplit`): the namer asks
- * the model to choose its sub-features.
+ * the model to choose its sub-features. A feature is not in the list when the model cannot choose 2
+ * sub-features in it (`hasSeparateNodes`): its modules can be shared code. Then each update of the map
+ * would send a request that fails.
  */
 export function findGroupsToSplit(map: FeatureMap): FeatureGroup[] {
-  return findGroupsOfFeatures(map, findFeaturesToSplit(map.features));
+  return findGroupsOfFeatures(map, findFeaturesToSplit(map.features)).filter((group) =>
+    hasSeparateNodes(findSubFeatureNodes(map.root, group)),
+  );
 }
 
 /**
@@ -311,7 +317,9 @@ async function splitFeature(
     const answer = await dependencies.languageModel.ask({ system: SYSTEM_PROMPT, prompt, schema });
     const order = new Map(choosableNodes.map((node, index) => [node.id, index]));
     const texts = answer.subFeatures
-      .map(({ id, name, description }): FeatureText => ({ node: nodeById.get(id) as TreeNode, name, description }))
+      .map(
+        ({ id, name, description }): FeatureText => ({ group, node: nodeById.get(id) as TreeNode, name, description }),
+      )
       .sort((first, second) => (order.get(first.node.id) ?? 0) - (order.get(second.node.id) ?? 0));
     return { request: 'split', group, texts, omitted };
   } catch (error) {
@@ -359,7 +367,10 @@ function collectGroupCode(
  *   or when the description is older than the code (`isStale`) and the entry still has the old text
  *   that the model got. Its entry is the last entry that points to its node, because that entry wins
  *   in `findFeatures`;
- * - a feature without an entry, and a new sub-feature (S32), get a new entry at the end.
+ * - a feature without an entry, and a new sub-feature (S32), get a new entry at the end;
+ * - the sub-features of a large feature do not go in when an entry finds a node below the large
+ *   feature: a person or another namer split it while the model worked. Two dev servers on one
+ *   repo start a namer after each commit.
  * A new entry has `line` only when another node of the tree has the same file and the same name: a
  * line changes when the code above it changes.
  */
@@ -375,13 +386,15 @@ export function addTextsToNamedFeatures(
     if (node) ownerIndexByNode.set(node, index);
   });
   const sameNameNodes = findSameNameNodesInFile(root);
+  const isNamedBelow = (node: TreeNode): boolean =>
+    node.children.some((child) => ownerIndexByNode.has(child) || isNamedBelow(child));
   for (const text of texts) {
     const { feature, node, description } = text;
+    if (text.feature === undefined && [text.group.top, ...text.group.parts].some(isNamedBelow)) continue;
     const ownerIndex = ownerIndexByNode.get(node);
     const owner = ownerIndex === undefined ? undefined : updatedFeatures[ownerIndex];
     if (ownerIndex !== undefined && owner) {
-      // A person can write a new description while the model works: that text stays. A person can
-      // also write an entry for the node of a new sub-feature: its name stays.
+      // A person can write a new description while the model works: that text stays.
       const isOldDescription = feature?.isStale === true && owner.description === feature.description;
       if (owner.description === undefined || isOldDescription) {
         // The old description is not in `rest`: it must not replace the new one.
