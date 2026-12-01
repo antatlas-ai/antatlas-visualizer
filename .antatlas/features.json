@@ -212,12 +212,12 @@
     },
     {
       "name": "Prepare the sub-feature check",
-      "description": "This part holds the rules of the check of the sub-features. It uses the same rules as the namer to find the features that need a split. It does not ask the language model.",
+      "description": "This part loads the rules for the check of the sub-features. It does not ask the language model. It gives three results for a feature: the namer splits it, the feature is large but has no two separate start nodes, or the feature is small. It uses the rules of Naming rules and text limits.",
       "file": "src/name-and-describe-features/check-sub-features.ts"
     },
     {
       "name": "Report the split need of each feature",
-      "description": "The user runs the check command. This action reads the stored map and lists each feature in the order of the tree, with its level and its own functions. It tells if the namer splits the feature, or if the feature is large but has no two separate nodes. It does not ask the language model.",
+      "description": "This feature makes the result of the check command for each feature of the stored map. It follows the tree of the features from the top and gives the level of each feature. It counts the own functions of the feature. It tells if the namer splits the feature, or if the feature is large but cannot be split.",
       "file": "src/name-and-describe-features/check-sub-features.ts",
       "function": "checkSubFeatures"
     },
@@ -247,7 +247,7 @@
     },
     {
       "name": "Copy old-description marks from the stored map",
-      "description": "This step reads the stored map of the repository. It compares the features of the new map with the features of the stored map. It marks a feature when its code changed after its description. The namer then gives a new description to the marked features. When the stored map cannot be read, the namer continues without the marks.",
+      "description": "This feature reads the stored map of the repository and copies its marks of old descriptions to the new map. It matches each feature to the earlier map and keeps the mark when the description is the same. The namer then gives a new description to the marked features. When the stored map cannot be read, the namer works without the marks.",
       "file": "src/name-and-describe-features/index.ts",
       "function": "copyStaleMarks"
     },
@@ -259,13 +259,13 @@
     },
     {
       "name": "Show the progress of each group",
-      "description": "This step makes one progress line when the model completes the request of a group. The line shows the group name, the number of new names and descriptions, or the number of new sub-features. It also shows an error, or the files that are too large to send.",
+      "description": "This feature writes one progress line when the request of a group is complete. A failed request shows a cross, the group name and the error. A good request shows a check mark with the count of new names, descriptions or sub-features. It also shows the files that were too large to send.",
       "file": "src/name-and-describe-features/index.ts",
       "function": "formatGroupProgress"
     },
     {
       "name": "Show the split status of a feature",
-      "description": "This step makes one line of the check output for a feature. The line shows the level of the feature, its name and the number of its own functions. It also tells if the feature needs a split, or if it is large but has no two separate start points.",
+      "description": "This feature writes one line of the check result for a feature. The line has an indent and a number for the level, the feature name and the count of its own functions. A note tells that the feature needs a split. Another note tells that the feature is large but has no two separate nodes for sub-features.",
       "file": "src/name-and-describe-features/index.ts",
       "function": "formatSplitCheck"
     },
@@ -337,7 +337,7 @@
     },
     {
       "name": "Run AI naming after the build",
-      "description": "This feature starts the naming step of Feature naming with AI after the map is stored. It gives the list of the features that got new texts. When a feature gets no name or description, or the naming step fails, it gives a warning, and the stored map stays.",
+      "description": "This feature starts the AI naming after the first write of the map. The naming gives names and descriptions to features with Claude Code. This feature gives the list of the described features. When a feature gets no text or the naming fails, it gives a warning that tells the user to run the name command. The map stays stored.",
       "file": "src/update-code-map/update-map.ts",
       "function": "runFeatureNamer"
     },
@@ -355,19 +355,19 @@
     },
     {
       "name": "Count own functions of each feature",
-      "description": "This step counts the functions with code in the branch of each feature. It does not count the code of the features below it, a file load, a repeated function or a function without code. A feature with 10 or more of its own functions is large and needs a split.",
+      "description": "This feature counts the functions with code in the branch of each feature. It does not count the branches of the features below it, the loads of files, the repeated calls and the functions without code. A feature with 10 or more of its own functions is large. The namer asks the model to split it.",
       "file": "src/code-map-contract/find-features-to-split.ts",
       "function": "findFeaturesToSplit"
     },
     {
       "name": "Check for two separate start nodes",
-      "description": "This step checks that at least two possible start nodes are not in the branch of each other. When all of the nodes are on one path, the language model cannot choose two sub-features. Then the feature is not in the list, and no request fails again at each map update.",
+      "description": "This feature checks that two of the possible start nodes are not in the branch of each other. When all of the nodes are on one path, the model cannot choose two sub-features. Then the namer does not send a split request for the feature, because that request always fails.",
       "file": "src/name-and-describe-features/find-sub-feature-nodes.ts",
       "function": "hasSeparateNodes"
     },
     {
       "name": "Find nodes that can start sub-features",
-      "description": "This step finds the nodes below a large feature where a new sub-feature can start. It does not use repeated nodes, functions without code, file loads or the code of smaller features. It also checks that an entry of the feature file can find each node again.",
+      "description": "This feature finds the nodes below a large feature and its parts where a new sub-feature can start. It skips repeated calls, functions without code and loads of files. It also skips the nodes of smaller features and the nodes above them. A node stays only when a new entry of the feature file can find it again.",
       "file": "src/name-and-describe-features/find-sub-feature-nodes.ts",
       "function": "findSubFeatureNodes"
     },
@@ -379,19 +379,19 @@
     },
     {
       "name": "Request names and descriptions for a group",
-      "description": "This step sends one group to the language model with the product context, the call tree and the code of the group files. It asks for a name and a description for a feature with a guessed name, and only a new description for the other features. It checks the answer against a strict form and gives the new texts, or the error.",
+      "description": "This feature sends one request to Claude for a group of features. The prompt has the product, the call tree, the code and the ids that need a name, a description or a new description. The answer must agree with a strict shape. The feature gives the new texts with their tree nodes, or the error of the request.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "nameGroup"
     },
     {
       "name": "Request sub-features for a large feature",
-      "description": "This step asks the language model to choose 2 to 8 sub-features in the call tree of a large feature. Each choice has a node, a name and a description. It rejects a node that is chosen two times or that is below another chosen node. It gives the new sub-features in the order of the tree.",
+      "description": "This feature asks Claude to choose 2 to 8 sub-features of a large feature. The prompt gives the call tree with the nodes that the model can choose, the function count and the smaller features. The answer must not choose a node two times or below another chosen node. The new sub-features come back in the order of the tree.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "splitFeature"
     },
     {
       "name": "Send requests four at a time",
-      "description": "This step sends the queued naming requests and split requests to the language model, with four requests at the same time. It keeps each result in its original place. After each request, it tells the command so that the user sees the progress.",
+      "description": "This feature sends the requests for names and the requests for splits to the language model. Four requests run at the same time. When a request is complete, the result goes into its place in the list. The feature then tells the progress of that group to the user.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "sendNextRequests"
     },
@@ -571,19 +571,19 @@
     },
     {
       "name": "Load the earlier stored map",
-      "description": "This feature reads the stored map before the new map replaces it. The new map uses it to find new, changed and old features. When the earlier map cannot be read, this feature gives no map, and each description then counts as old.",
+      "description": "This feature reads the stored map from the repository before the new map replaces it. It reads the map after the build, so a review during the build stays. A map file that is missing or that it cannot read counts as no map. Then each description counts as old. It uses the map file reader of Stored map file.",
       "file": "src/update-code-map/update-map.ts",
       "function": "readEarlierMap"
     },
     {
       "name": "Decide if AI naming is necessary",
-      "description": "This feature checks the new map after the build. It finds features without a current description and large features that need smaller features. When it finds one, the AI naming starts. It uses the checks of Feature naming with AI.",
+      "description": "This feature checks the new stored map and decides if the AI naming must run. The naming runs when a feature has no current description. It also runs when a large feature has much code outside its smaller features and needs a split. It uses the description checks and the split checks of Feature naming with AI.",
       "file": "src/update-code-map/update-map.ts",
       "function": "hasNamerWork"
     },
     {
       "name": "Confirm the code stays at the commit",
-      "description": "This feature checks again that HEAD is at the last commit of the target branch and that the project files have no uncommitted changes. The AI naming uses this check before it writes texts. Thus, the texts always agree with the code of the stored commit.",
+      "description": "This feature checks that the code stays at the commit of the stored map while the AI naming works. It checks the map status again. The result is true only when no blocker exists and the target branch is at the same commit. The naming writes no text when the code changed. It uses the check from Check if the map is current.",
       "file": "src/update-code-map/update-map.ts",
       "function": "isCodeUnchanged"
     },
@@ -643,13 +643,13 @@
     },
     {
       "name": "Collect the code of the group files",
-      "description": "This step reads the text of each file of the group, in the order of the tree. It adds the files until the code reaches a limit of about 200 000 characters. It gives the code text and a list of the files that are too large to show.",
+      "description": "This feature reads the files of a group in their order and joins their text for the prompt. It stops at a limit of 200,000 characters. It skips a file that it cannot read. It gives the list of the files after the limit, and the namer tells the model that these files are too large to show.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "collectGroupCode"
     },
     {
       "name": "Describe the product in the prompt",
-      "description": "This step writes the first lines of the request. It gives the name and the language of the repository, its entry files, and the names of the features at the top of the product. It reads the entry files from the stored map.",
+      "description": "This feature writes the first lines of each prompt. They give the name of the repository, its language and its entry files. They also give the names of the features at the top of the product. A guessed name gets a mark, so the model does not copy it into a description.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "formatProductLines"
     },
@@ -661,7 +661,7 @@
     },
     {
       "name": "Match answers to tree nodes",
-      "description": "This step makes an index of all of the nodes of the group by their ids. It uses the index to connect each name and description from the language model to its node. The node gives the file and the function for a new entry of the feature file.",
+      "description": "This feature makes an index of the nodes of a group by their ids. It includes the node of the top feature, its parts and all of the nodes below them. The namer uses the index to attach each text from the model to the correct node of the tree.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "indexGroupNodes"
     },
