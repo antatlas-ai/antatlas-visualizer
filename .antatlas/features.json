@@ -2,22 +2,22 @@
   "features": [
     {
       "name": "Code map engine",
-      "description": "This feature reads the code of a TypeScript or JavaScript repository and makes a map of the calls between its files and functions. It finds the language and the entry files, then it gives the tree of the calls with its features. Other features use it to make the Stored map file and to show the map.",
+      "description": "This feature makes a map of the calls in a repo, from its entry files to the functions that they call. It finds the language and the entry files of the repo. It reads TypeScript or JavaScript code with the TypeScript checker. It adds the guessed and named features, and it checks the map against the format of the Stored map file.",
       "file": "src/build-code-map/index.ts"
     },
     {
       "name": "Build the map of calls",
-      "description": "This feature opens the TypeScript checker from the entry files and follows each call, import and component tag to the code of the repository. It makes a tree of the calls, finds the features, and adds the names from the feature file. It checks the result against the rules of the Stored map file and gives the map.",
+      "description": "This feature makes the map from the repo, its language, its entry files and the feature names from the feature file. It reads the calls with the TypeScript checker and makes a tree from each entry file. It finds the features and makes their list. It checks the map against the format of the Stored map file and gives the map.",
       "file": "src/build-code-map/build-map.ts"
     },
     {
       "name": "Select the language and entry file",
-      "description": "This feature finds the language and the entry files of a repository. The user can give one entry file. Otherwise, it reads the program file of the package file, the usual main files, and the module scripts of each web page file. It checks that each file is a source file inside the repository, and it gives an error when no language agrees.",
+      "description": "This feature finds the language and the entry files of a repo. The user can give one entry file. The file must be in the repo and must be TypeScript or JavaScript code. If the user gives no file, the main program comes from the package file or from a usual file name. The module scripts of each web page are other entry files.",
       "file": "src/build-code-map/read-call-graph/find-target.ts"
     },
     {
       "name": "Feature naming with AI",
-      "description": "This feature gives names to guessed features and new descriptions to features without a current description. It builds the code map and copies the marks of old descriptions from the stored map. It sends the groups of features to Claude Code. It writes the texts into the feature file only when the code did not change during the work.",
+      "description": "This feature gives names to guessed features and new descriptions to features without a current description. It makes the map from the code and copies the marks of old descriptions from the Stored map file. It asks Claude Code for the texts and writes them into the feature file only when the code did not change. It shows the results and warns about long sentences.",
       "file": "src/name-and-describe-features/index.ts"
     },
     {
@@ -34,7 +34,7 @@
     },
     {
       "name": "Ask the model for texts",
-      "description": "This feature sends one request for each group to Claude Code, with four requests at the same time. The request has the product context, the call tree of the group and the code of its files. The model gives a name and a description for a guessed feature, and only a description for the other features. A failed group gets an error message.",
+      "description": "This feature sends one request to the language model for each group that has a feature without a current description. Four requests run at the same time. Each request has the tree of the calls, the top features of the product and the code of the files, to a limit of 200000 characters. A guessed feature gets a name and a description, and the other features get only a description.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "nameFeatures"
     },
@@ -58,32 +58,32 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature starts a local web server that shows the code map of the repo in a browser page. It gives the stored map from Stored map file, or a map from Code map engine, and the map status. The page can start a map update and mark a reviewed feature. It sends code changes from Live code changes to each open page and refuses requests from other sites.",
+      "description": "This feature starts a local web server that shows the code map of the repository. It gives the stored map, or a map from Code map engine when no stored map is available. It starts map updates with Stored map updates, keeps reviews with Feature change review, and sends events from Live code changes to all open pages. It refuses requests from other hosts and sites.",
       "file": "src/show-code-map/index.ts"
     },
     {
       "name": "Stored map file",
-      "description": "This feature reads and writes the stored map of a repo in the file .antatlas/map.json. It checks the map against the map rules: unique node ids, correct marks, entry files, feature nodes and no cycles of parent features. A stored map must tell its target branch and its commit. A write replaces the old file in one step and can keep the time of the last build.",
+      "description": "This feature reads and writes the stored map in the .antatlas/map.json file of the analysed repo. It checks that the file is valid JSON and obeys the map rules, for example unique node ids, correct entry files and feature parents without a cycle. A stored map must tell its branch and commit. A write replaces the old file in one step and can keep the time of the last build.",
       "file": "src/analysed-repo/map-file.ts"
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map file at the last commit of the target branch. The build command makes a new map, stores it and shows the counts of new features, changed features and old descriptions. When the update cannot start, it shows the reasons and the blockers. It uses Code map engine and Feature naming with AI, and it reads the repo state with git.",
+      "description": "This feature keeps the stored map file of the repo at the last commit of the target branch. It builds the map again, marks new, changed and old features, and then can run the namer with AI. It shows the result, the number of new and changed features, or the reasons why the map cannot be stored. It uses Code map engine and Stored map file.",
       "file": "src/update-code-map/index.ts"
     },
     {
       "name": "Check if the map is current",
-      "description": "This feature compares the stored map with the target branch and the working tree, and gives the reasons for an update and the blockers. A reason is a missing map, an older commit, another branch, other entry files, or a later change of the feature file. Blockers are a HEAD at another commit, uncommitted changes in project files, or no entry file. It reads the commits and changes with git.",
+      "description": "This feature compares the stored map with the target branch and the working tree, and gives the reasons for an update. It uses Git to read the branch commit, the HEAD commit and the uncommitted changes. It also checks the entry files and the time of the feature file. It gives blockers when HEAD is not at the branch commit, or when project files have uncommitted changes.",
       "file": "src/update-code-map/check-map-update.ts"
     },
     {
       "name": "Build and keep a new map",
-      "description": "This feature builds the map from the working tree and writes it with the branch and the last commit. It checks the repo before and after the build, and stops when the code changed. It compares the earlier map with git and marks new features, changed features and old descriptions. Then Feature naming with AI writes the missing texts, and the map is stored again at the same commit.",
+      "description": "This feature builds the map from the working tree and writes it with the last commit of the target branch. It checks the status before and after the build, and stops when the code changed. It marks features with old descriptions, and new or changed features. Then the namer with AI gives the missing texts, and the feature writes the map again at the same commit.",
       "file": "src/update-code-map/update-map.ts"
     },
     {
       "name": "Feature change review",
-      "description": "The user marks a changed feature as reviewed on the map page. This feature removes the change mark and the lists of changed and new files from that feature and from all features below it. It first checks that the stored map has the same commit and entry files as the page. It reads and writes the map file of Stored map file and keeps the time of the build.",
+      "description": "This feature removes the change marks from a reviewed feature and from all of the features below it in the stored map. The user sends the commit, the entry files and the feature from the map page. It checks that the stored map has the same commit and entry files, or it tells the user to reload the page. It writes the map again with the same build time, through Stored map file.",
       "file": "src/review-feature-changes/index.ts"
     },
     {
@@ -106,8 +106,13 @@
     },
     {
       "name": "Naming rules and text limits",
-      "description": "This part keeps the rules that the model gets for names and descriptions in Simplified Technical English. It sets the limits: 80 characters for a name and 600 characters for a description. It also sets the largest quantity of code in one request. The other parts of this feature use these rules for each request and each answer.",
+      "description": "This part keeps the rules that the model gets for names and descriptions, in Simplified Technical English. It sets the limits: a name has at most 80 characters, and a description has at most 600 characters. It checks the shape of each answer. It adds the new texts to the feature file and keeps a name or a newer description from a person.",
       "file": "src/name-and-describe-features/name-features.ts"
+    },
+    {
+      "name": "Interactive map page",
+      "description": "This page loads the stored code map from the local server and shows it as a tree with one box for each feature. The user collapses branches, finds a feature and reads its panel. New code is green, and changed code is blue. The page uses Stored map updates, Live code changes and Feature change review to keep the map current and to remove the review marks.",
+      "file": "src/show-code-map/web-page/main.tsx"
     }
   ]
 }
