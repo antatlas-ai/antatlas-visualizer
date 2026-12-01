@@ -114,7 +114,9 @@ feature imports only the `index.ts` of a feature.
     «Feature tree» (only the features; `data-theme="feature-tree"` on `<html>` gives it its colors).
     `map-view/`: `store-theme-choice.ts` (`readThemeChoice`, `storeThemeChoice`: the choice in
     `localStorage`, one for each browser, host and port; «Classic» when the storage fails),
-    `ThemeSwitch.tsx` (the radio group «Theme» of the header), `layout-feature-tree.ts`
+    `ThemeSwitch.tsx` (the radio group «Theme» of the header), `store-live-changes-choice.ts` and
+    `LiveChangesSwitch.tsx` (the switch «Live changes» of the header, S30: on by default, the choice
+    in `localStorage`; off hides each «✎ edited» and the amber pulse), `layout-feature-tree.ts`
     (`layoutFeatureTree`: the app, the features and the open groups from the left to the right, one
     column for each level, without ELK; `findFirstExpandedGroups`: each group of a small map, and
     the groups above a mark of a map with 40 features or more; `listFeatureTags`: the marks of a
@@ -157,7 +159,9 @@ feature imports only the `index.ts` of a feature.
     a map with the same tree and another commit, other texts or other marks of the features keeps
     the view and the selected feature), `find-edited-features.ts` (`findEditedFeatures`: the features whose
     `modules` have a file of `changedFiles` of the status; the box, the search, the panel and the
-    header show «✎ edited»; the map does not change, S23b), `find-changed-branches.ts`
+    header show «✎ edited»; the map does not change, S23b; `markEditedFeatures`: the marks only
+    while «Live changes» is on, S30; an amber glow pulses around the box, the card and the line of
+    the list, and stays without the pulse with `prefers-reduced-motion`), `find-changed-branches.ts`
     (`findChangedBranches`: the green nodes of new code, the blue nodes of changed code that
     existed, and the branches that the page opens, S24, S25: the nodes of the `changedModules` of a
     marked feature, in its own branch (without the branches of the features below it, which have

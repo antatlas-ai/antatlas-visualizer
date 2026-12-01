@@ -12,8 +12,11 @@
   --changed: #1d4ed8;
   --changed-bg: #dbeafe;
   --progress: #1d4ed8;
+  /* The live changes (S30): an amber background and glow, a yellow text. The text stays apart
+     from the orange of the selection and of an old description. */
   --edited: #a16207;
-  --edited-bg: #fef9c3;
+  --edited-bg: #fef3c7;
+  --edited-glow: #f59e0b;
   /* The marks on the background of the active line: 4.5:1 or more (S29a). */
   --new-on-lit: #166534;
   --edited-on-lit: #854d0e;
@@ -36,7 +39,8 @@
     --changed-bg: #172a4f;
     --progress: #60a5fa;
     --edited: #facc15;
-    --edited-bg: #3a3212;
+    --edited-bg: #3d2a08;
+    --edited-glow: #f59e0b;
     --new-on-lit: var(--new);
     --edited-on-lit: var(--edited);
     color-scheme: dark;
@@ -565,9 +569,54 @@ body {
   background: var(--changed-bg);
 }
 
-/* A feature whose modules have uncommitted changes (S23b): the map shows them after the commit. */
+/* A feature whose modules have uncommitted changes (S23b): the map shows them after the commit.
+   An amber glow pulses around its box, its card and its line of the narrow list (S30). */
 .react-flow__node.tree-node--edited {
   background: var(--edited-bg);
+}
+
+.react-flow__node.tree-node--edited::after,
+.feature-card-node--edited::after,
+.feature-list__button--edited::after,
+.map-legend__sign--edited::after,
+.map-legend__sign--tag-edited::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 7px;
+  box-shadow:
+    0 0 0 3px var(--edited-glow),
+    0 0 14px 4px var(--edited-glow);
+  pointer-events: none;
+  animation: live-change-pulse 2s ease-in-out infinite;
+}
+
+.feature-card-node--edited::after,
+.feature-list__button--edited::after {
+  border-radius: 16px;
+}
+
+@keyframes live-change-pulse {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+
+  50% {
+    opacity: 0.75;
+  }
+}
+
+/* No motion: the amber glow stays and does not pulse. */
+@media (prefers-reduced-motion: reduce) {
+  .react-flow__node.tree-node--edited::after,
+  .feature-card-node--edited::after,
+  .feature-list__button--edited::after,
+  .map-legend__sign--edited::after,
+  .map-legend__sign--tag-edited::after {
+    animation: none;
+    opacity: 0.6;
+  }
 }
 
 .change-mark--edited {
@@ -839,8 +888,17 @@ body {
   background: var(--changed-bg);
 }
 
-.map-legend__sign--edited {
+.map-legend__sign--edited,
+.map-legend__sign--tag-edited {
+  position: relative;
+  margin: 6px;
   background: var(--edited-bg);
+}
+
+.map-legend__sign--tag-edited {
+  border-color: currentColor;
+  border-radius: 999px;
+  color: var(--edited);
 }
 
 .map-legend__sign--repeat {
@@ -921,6 +979,51 @@ body {
   outline-offset: 1px;
 }
 
+/* The switch «Live changes» of the header (S30): a track and a thumb, amber when it is on. */
+.live-changes-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.live-changes-switch__track {
+  position: relative;
+  flex: none;
+  width: 26px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--muted);
+  transition: background-color 150ms;
+}
+
+.live-changes-switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--node-bg);
+  transition: transform 150ms;
+}
+
+.live-changes-switch--on .live-changes-switch__track {
+  background: var(--edited);
+}
+
+.live-changes-switch--on .live-changes-switch__thumb {
+  transform: translateX(12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-changes-switch__track,
+  .live-changes-switch__thumb {
+    transition: none;
+  }
+}
+
 /* The canvas of «Feature tree»: no dot grid, curved lines, cards with round corners. */
 .react-flow.feature-tree {
   --xy-edge-stroke-default: var(--edge);
@@ -971,6 +1074,11 @@ body {
 .feature-card-node--selected .feature-card {
   outline: 2px solid var(--lit);
   outline-offset: 2px;
+}
+
+/* A card with uncommitted changes is amber; its glow pulses (S30). */
+.feature-card-node--edited .feature-card {
+  background: var(--edited-bg);
 }
 
 .feature-card__name {
@@ -1092,6 +1200,7 @@ body {
 }
 
 .feature-list__button {
+  position: relative;
   display: flex;
   box-sizing: border-box;
   flex-direction: column;
@@ -1116,6 +1225,10 @@ body {
 .feature-list__button--selected {
   outline: 2px solid var(--lit);
   outline-offset: 2px;
+}
+
+.feature-list__button--edited {
+  background: var(--edited-bg);
 }
 
 .feature-list__button:focus-visible {

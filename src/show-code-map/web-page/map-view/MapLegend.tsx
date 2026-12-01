@@ -75,13 +75,15 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
   {
     kind: 'edited',
     sample: '✎ edited',
-    meaning: 'A file of this feature has changes that are not in a commit yet.',
+    meaning:
+      'A file of this feature has changes that are not in a commit yet. The box pulses in amber while «Live changes» is on.',
     themes: CLASSIC,
   },
   {
     kind: 'tag-edited',
     sample: '✎ Edited',
-    meaning: 'A file of this feature has changes that are not in a commit yet.',
+    meaning:
+      'A file of this feature has changes that are not in a commit yet. The card pulses in amber while «Live changes» is on.',
     themes: FEATURE_TREE,
   },
   {

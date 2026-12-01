@@ -99,6 +99,13 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >
 > «бери все замечания, на решения — твои рекомендации»
 
+> «Окей, теперь сделаем live tracker. Изменений. Первое, я хочу видеть, что Cloud Code делает в
+> каком модуле на фиче 3 на наших схемах. Как я это вижу? Первое, мы должны показывать
+> незакоммиченные изменения. которые идут в прогрессе. Давай мы будем подсвечивать те фичи, в
+> которых идет изменение. Желтым цветом. Оранжевым. Пусть оно типа, не знаю, подмигивает немного,
+> типа идет там изменение. То есть фича, в которой идет изменение. Которая Cloud Code что-то делает.
+> Также я хочу этот функционал включать и выключать по тоглеру.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -135,6 +142,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S28b | The map has more than one entry: the code of the page is in the map, and the page highlights its changes | — | done |
 | S29a | The page is clear to a non-technical person: the legend, the words of the marks, the keyboard, the header, the panel | Claude proposes | done |
 | S29b | The second theme «Feature tree»: a tree of the features that a vibe coder and a non-technical person understand | Claude proposes | done |
+| S30 | A live tracker of the changes: the features with uncommitted changes pulse in yellow-orange, and a switch turns it on and off | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -263,6 +271,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   inside `show-code-map`, because no call goes from the server to the page.
 - S28: after the commit of S28b, the update runs the namer (`claude -p`) for the new feature of
   the page.
+- S30: the page already marks a feature with uncommitted files as «✎ edited», with a pale yellow
+  background (S23b). S30 makes this mark stronger and adds a switch. The server does not change.
+- S30: the selected feature is already orange in the two themes (`--lit`). An orange pulse next to
+  an orange ring is not clear. Use amber, between yellow and orange: the pulse tells it apart too.
+- S30: the page sees the uncommitted files, not the author of a change. A change by a person also
+  pulses.
+- S30: the owner also asks «in which module». The panel lists the edited files (S23b). A pulse on
+  the boxes of the edited modules of a branch is not in the stage.
 
 ## Stages
 
@@ -1491,6 +1507,53 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     the panel, 15 × Tab and Enter on «Show the code» open «Classic» with it; no horizontal scroll;
   - `scripts/gate.sh` passed.
 
+### S30 — A live tracker of the changes: the features with uncommitted changes pulse in yellow-orange, and a switch turns it on and off
+
+- Details: the owner's words are in the quote at the top.
+  - The page shows the uncommitted changes in progress.
+  - The page highlights each feature with a change in progress in yellow-orange.
+  - The highlight pulses a little: a change occurs there now.
+  - A switch turns this function on and off.
+- The card that the owner accepted («go»):
+  - Amber, between yellow and orange, replaces the pale yellow of «✎ edited» in the two themes and
+    the two color schemes. The text has a contrast of 4.5:1 or more. The orange ring of the
+    selected feature (`--lit`) does not change.
+  - A soft amber glow pulses around the box of «Classic», the card of «Feature tree» and the line
+    of the narrow list, in a cycle of about 2 s. With `prefers-reduced-motion`, the outline is
+    amber and does not pulse.
+  - A switch «Live changes» in the header, next to «Theme» (`map-view/LiveChangesSwitch.tsx`,
+    `role="switch"`). It is on by default. The page keeps the choice in `localStorage` (the key
+    `antatlas-viz.live-changes`, `map-view/store-live-changes-choice.ts`). When the storage fails,
+    the switch is on.
+  - Off removes the full layer of the uncommitted changes: the amber, the pulse, and «✎ edited» on
+    the boxes, the cards, the search, the panel and the count of the header. The marks «● new» and
+    «● changed» and the automatic update of the map do not change.
+  - The legend tells the amber pulse in the two themes.
+- Done when:
+  - A save of a file of a feature makes its box («Classic») and its card («Feature tree») pulse in
+    amber after about 1 s, without a click. The selected feature keeps its orange ring.
+  - «Live changes» off removes the pulse and each «✎ edited» at once; on shows them again; a reload
+    keeps the choice. A commit stops the pulse.
+  - With `prefers-reduced-motion`, the feature is amber without the pulse. `scripts/gate.sh`
+    passes.
+- Result: the switch «Live changes» (`LiveChangesSwitch.tsx`, `store-live-changes-choice.ts`),
+  `markEditedFeatures` (no mark while the switch is off), and an amber glow that pulses around the
+  box, the card and the line of the narrow list (`live-change-pulse`, 2 s). The background is
+  amber. The text of «✎ edited» stays yellow (`#a16207`): an amber text was too near to the orange
+  of «⚠ Old description». The legend tells the pulse. 6 new tests. A real run on a git copy of
+  `sample-app` with «Count down», «Store» and «Report» (port 4850; a fake `claude` in `PATH`, thus
+  the namer wrote no text):
+  - a save of `src/log.ts` showed «✎ 2 edited» and the amber cards «Store» and «Report» after
+    0.56 s, without a click. The opacity of the glow went 0.15 → 0.75 → 0.15 in 2 s. The selected
+    «Store» had the orange ring inside the amber glow. «Classic» showed the two amber boxes;
+  - «Live changes» off: no amber box, no «✎ edited» in the header and the panel, and the key
+    `antatlas-viz.live-changes` was `off`. A reload kept the switch off. Space on the switch turned
+    it on again;
+  - the dark scheme with `prefers-reduced-motion`: the glow had no animation and an opacity of 0.6;
+  - at 375 px, the two lines of the list pulsed, and the page had no horizontal scroll;
+  - a commit in the copy removed the pulse after 0.48 s, and «Store» and «Report» got «● Changed»;
+  - `scripts/gate.sh` passed.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -1832,6 +1895,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   tag is not cut (qa of S29b).
 - **S29** — «Viewed» does the same thing in the two themes — a non-technical person reviews a
   feature by its name and its description; a step through «Classic» is not necessary.
+- **S30** — the switch «Live changes» is a choice of the page in `localStorage`, as the theme. The
+  server still sends `changedFiles`: the page hides them. Off hides the full layer of the
+  uncommitted changes, not only the pulse.
 
 ## Later
 

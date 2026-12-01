@@ -19,9 +19,10 @@ import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch, type MarkRequest } from './map-view/FeatureSearch.tsx';
 import { FeatureTreeView } from './map-view/FeatureTreeView.tsx';
 import { findChangedBranches, findNewlyMarkedFeatures } from './map-view/find-changed-branches.ts';
-import { findEditedFeatures } from './map-view/find-edited-features.ts';
+import { markEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
 import { findAncestorIds } from './map-view/group-features.ts';
+import { LiveChangesSwitch } from './map-view/LiveChangesSwitch.tsx';
 import {
   APP_CARD_ID,
   findFirstExpandedGroups,
@@ -36,6 +37,7 @@ import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
 import { requestFeatureReview } from './map-view/request-feature-review.ts';
+import { readLiveChangesChoice, storeLiveChangesChoice } from './map-view/store-live-changes-choice.ts';
 import { findBrowserStorage, type MapTheme, readThemeChoice, storeThemeChoice } from './map-view/store-theme-choice.ts';
 import { ThemeSwitch } from './map-view/ThemeSwitch.tsx';
 import { useStoredMap } from './map-view/use-stored-map.ts';
@@ -90,6 +92,8 @@ export function App() {
   const mapArea = useRef<HTMLElement>(null);
   const [state, setState] = useState<PageState>({ kind: 'loading' });
   const [theme, setTheme] = useState<MapTheme>(() => readThemeChoice(findBrowserStorage()));
+  // The switch «Live changes» (S30): the features with uncommitted files pulse in amber.
+  const [isLiveChangesOn, setIsLiveChangesOn] = useState(() => readLiveChangesChoice(findBrowserStorage()));
   const [collapse, setCollapse] = useState<CollapseState>({ collapsed: new Set() });
   const [layout, setLayout] = useState<(TreeLayout & Omit<CollapseState, 'collapsed'>) | undefined>();
   const [treeState, setTreeState] = useState<FeatureTreeState>({ expandedIds: new Set() });
@@ -185,16 +189,12 @@ export function App() {
   const mapRoot = state.kind === 'ready' ? state.mapRoot : undefined;
   const mapFeatures = state.kind === 'ready' ? state.features : undefined;
   const repoName = state.kind === 'ready' ? state.title.name : undefined;
-  // The features with the marks «✎ edited now»: the same items when no module of a feature changed.
-  const features = useMemo(() => {
-    if (!mapFeatures) return undefined;
-    const editedFilesById = findEditedFeatures(mapFeatures, changedFiles);
-    if (editedFilesById.size === 0) return mapFeatures;
-    return mapFeatures.map((feature) => {
-      const editedFiles = editedFilesById.get(feature.id);
-      return editedFiles ? { ...feature, editedFiles } : feature;
-    });
-  }, [mapFeatures, changedFiles]);
+  // The features with the marks «✎ edited now»: the same items when no module of a feature changed,
+  // and when the switch «Live changes» is off (S30).
+  const features = useMemo(
+    () => mapFeatures && markEditedFeatures(mapFeatures, changedFiles, isLiveChangesOn),
+    [mapFeatures, changedFiles, isLiveChangesOn],
+  );
   const shownSelected = selected && (features?.find((feature) => feature.id === selected.id) ?? selected);
 
   const mapIndex = useMemo(() => (mapRoot ? indexNodes(mapRoot) : undefined), [mapRoot]);
@@ -354,6 +354,11 @@ export function App() {
     }
   };
 
+  const onLiveChangesToggle = (isOn: boolean): void => {
+    setIsLiveChangesOn(isOn);
+    storeLiveChangesChoice(findBrowserStorage(), isOn);
+  };
+
   // «Show the code» of the panel: «Classic» opens the branch of the same feature, and the box of the
   // feature gets the keyboard focus: the button of the panel is not in «Classic». A new map opens it
   // after the first measure of the full tree.
@@ -448,6 +453,7 @@ export function App() {
             />
             <div className="app-tools">
               <ThemeSwitch theme={theme} onThemeChange={onThemeChange} />
+              <LiveChangesSwitch isOn={isLiveChangesOn} onLiveChangesToggle={onLiveChangesToggle} />
               <button type="button" className="page-button" onClick={onExpandAll}>
                 Expand all
               </button>

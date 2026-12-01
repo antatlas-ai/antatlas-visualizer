@@ -24,3 +24,20 @@ export function findEditedFeatures(
   }
   return editedFilesById;
 }
+
+/**
+ * The features of the page with their «✎ edited» marks: the same items when no module changed.
+ * With the switch «Live changes» off, no feature has a mark (S30).
+ */
+export function markEditedFeatures<Item extends Feature & FeatureEdits>(
+  features: readonly Item[],
+  changedFiles: readonly string[],
+  isLiveChangesOn: boolean,
+): readonly Item[] {
+  const editedFilesById = findEditedFeatures(features, isLiveChangesOn ? changedFiles : []);
+  if (editedFilesById.size === 0) return features;
+  return features.map((feature) => {
+    const editedFiles = editedFilesById.get(feature.id);
+    return editedFiles ? { ...feature, editedFiles } : feature;
+  });
+}

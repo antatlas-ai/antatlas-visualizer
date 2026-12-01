@@ -144,7 +144,7 @@ function FeatureTreeSync({
       layout.nodes.map((card) => ({
         ...card,
         measured: measuredSizeById.get(card.id),
-        className: card.id === selectedId ? 'feature-card-node--selected' : undefined,
+        className: formatCardClassName(card.id === selectedId, card.data.feature?.editedFiles !== undefined),
         ariaLabel: formatCardAriaLabel(card.data),
         ...(card.data.actionCount > 0 && card.data.kind === 'feature'
           ? { domAttributes: { 'aria-expanded': card.data.isExpanded } }
@@ -254,7 +254,7 @@ function FeatureTreeList({ features, repoName, expandedIds, selectedId, fit, onC
             >
               <button
                 type="button"
-                className={`feature-list__button${feature.id === selectedId ? ' feature-list__button--selected' : ''}`}
+                className={`feature-list__button${feature.id === selectedId ? ' feature-list__button--selected' : ''}${feature.editedFiles ? ' feature-list__button--edited' : ''}`}
                 aria-expanded={actionCount > 0 ? isExpanded : undefined}
                 aria-current={feature.id === selectedId ? 'true' : undefined}
                 onClick={() => onCardSelect(feature.id)}
@@ -282,6 +282,14 @@ function FeatureTreeList({ features, repoName, expandedIds, selectedId, fit, onC
       </ul>
     </div>
   );
+}
+
+/** The classes of a card node: the orange ring of the selection, the amber pulse of the live changes (S30). */
+function formatCardClassName(isSelected: boolean, isEdited: boolean): string | undefined {
+  const classes = [isSelected && 'feature-card-node--selected', isEdited && 'feature-card-node--edited'].filter(
+    Boolean,
+  );
+  return classes.length > 0 ? classes.join(' ') : undefined;
 }
 
 /** The text of a card for a screen reader: its name, its marks, and the state of its actions. */
