@@ -36,6 +36,11 @@ export interface NamerDependencies {
   readFile: (file: string) => string | undefined;
   /** Called when the request of a group is complete: for the progress of a long run. */
   onGroupDone?: (result: GroupResult) => void;
+  /**
+   * Tells whether the namer asks the model for a group in this round (S36): a group that had all of
+   * its attempts gets no more requests. Without it, the namer asks each group.
+   */
+  canAskGroup?: (request: GroupResult['request'], group: FeatureGroup) => boolean;
 }
 
 /** The new text of a feature of the map, or of a new sub-feature that the model chose (S32). */
@@ -127,16 +132,22 @@ Rules for all of the text:
 /**
  * The new texts of the features of the map that have no description or an old one (`isStale`), one
  * result for each group that has such a feature. Then the new sub-features of each large feature
- * (`findGroupsToSplit`), one result for each. The requests run 4 at a time.
+ * (`findGroupsToSplit`), one result for each. The requests run 4 at a time. `canAskGroup` can
+ * leave a group out.
  */
 export async function nameFeatures(map: CodeMap, dependencies: NamerDependencies): Promise<GroupResult[]> {
   const product: ProductContext = {
     topLabels: findFeatureGroups(map).map(formatTopLabel),
     featurePaths: findFeaturePaths(map),
   };
+  const canAskGroup = dependencies.canAskGroup ?? (() => true);
   const requests = [
-    ...findGroupsToName(map).map((group) => () => nameGroup(map, group, product, dependencies)),
-    ...findGroupsToSplit(map).map((group) => () => splitFeature(map, group, product, dependencies)),
+    ...findGroupsToName(map)
+      .filter((group) => canAskGroup('name', group))
+      .map((group) => () => nameGroup(map, group, product, dependencies)),
+    ...findGroupsToSplit(map)
+      .filter((group) => canAskGroup('split', group))
+      .map((group) => () => splitFeature(map, group, product, dependencies)),
   ];
   const results: GroupResult[] = new Array(requests.length);
   let next = 0;

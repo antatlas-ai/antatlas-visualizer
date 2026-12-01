@@ -20,6 +20,8 @@ export interface StoredMapState {
   updateProgress: MapUpdateProgress;
   /** The project files with uncommitted changes, from the last status. */
   changedFiles: readonly string[];
+  /** The features of the stored map that wait for a split, from the last status (S36). */
+  waitingSplitCount: number;
 }
 
 /** The time that the page shows the message of a good update, in milliseconds. */
@@ -53,6 +55,7 @@ export function useStoredMap(display: MapDisplay): StoredMapState {
   const mapRequestCount = useRef(0);
   // The project files with uncommitted changes, from the last status: the marks «✎ edited now».
   const [changedFiles, setChangedFiles] = useState<readonly string[]>([]);
+  const [waitingSplitCount, setWaitingSplitCount] = useState(0);
   // Counts the requests of the status: the answer of an older request does not replace the files.
   const statusRequestCount = useRef(0);
 
@@ -72,7 +75,8 @@ export function useStoredMap(display: MapDisplay): StoredMapState {
     if (request === mapRequestCount.current) await giveMap(map);
   }, [giveMap]);
 
-  // Reads the status of the stored map, and keeps its changed files when no newer request started.
+  // Reads the status of the stored map, and keeps its changed files and the number of the features
+  // that wait for a split when no newer request started.
   const readMapStatus = useCallback(async (): Promise<MapUpdateStatus> => {
     const request = ++statusRequestCount.current;
     const status = await fetchMapStatus();
@@ -82,6 +86,7 @@ export function useStoredMap(display: MapDisplay): StoredMapState {
       const isSameList = (previous: readonly string[]): boolean =>
         previous.length === files.length && previous.every((file, index) => file === files[index]);
       setChangedFiles((previous) => (isSameList(previous) ? previous : files));
+      setWaitingSplitCount(status.waitingSplitCount ?? 0);
     }
     return status;
   }, []);
@@ -218,7 +223,7 @@ export function useStoredMap(display: MapDisplay): StoredMapState {
     return () => clearTimeout(timer);
   }, [updateProgress]);
 
-  return { updateProgress, changedFiles };
+  return { updateProgress, changedFiles, waitingSplitCount };
 }
 
 /** The bar of a blocker. On a current map, the blocker tells that HEAD is not at the commit of the map. */

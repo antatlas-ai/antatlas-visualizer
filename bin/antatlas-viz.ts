@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH } from '../src/analysed-repo/map-file.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
-import { runNamer, runSubFeatureCheck } from '../src/name-and-describe-features/index.ts';
+import { countWaitingSplits, runNamer, runSubFeatureCheck } from '../src/name-and-describe-features/index.ts';
 import { markAllFeaturesReviewed, markFeatureReviewed } from '../src/review-feature-changes/index.ts';
 import { startServer } from '../src/show-code-map/index.ts';
 import {
@@ -165,14 +165,15 @@ const { url } = startServer({
   findTarget: findServerTarget,
   port,
   webFolder,
+  // The status counts the features that wait for a split with the rule of the namer (S36).
   loadMapStatus: () => {
     try {
-      return checkMapUpdate(findServerTarget(), branch);
+      return checkMapUpdate(findServerTarget(), branch, countWaitingSplits);
     } catch (error) {
       // Without the entry file, the page shows the stored map: the status tells why the update
       // waits, and the edited files of the features of the map.
       if (!(error instanceof EngineError)) throw error;
-      return checkStoredMapWithoutEntry(repoPath, branch, error.message);
+      return checkStoredMapWithoutEntry(repoPath, branch, error.message, countWaitingSplits);
     }
   },
   updateMap: () => updateMap(findServerTarget(), branch, { featureNamer: nameFeatures }),

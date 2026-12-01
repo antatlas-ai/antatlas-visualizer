@@ -172,7 +172,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S33 | A button «viewed all»: one click marks all of the new and changed features as viewed | — | done |
 | S34 | Sub-features at each depth: a check of all of the features, and a split as deep as the code allows | — | done |
 | S35 | A feature on the load of a module holds the code of the module | — | done |
-| S36 | A request of the namer that fails gets more attempts, and the page tells the features that wait for a split | — | todo |
+| S36 | A request of the namer that fails gets more attempts, and the page tells the features that wait for a split | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -1963,6 +1963,20 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - A real run: a stored map with a feature that waits for a split shows «⚠ 1 feature waits for a
     split» in the title of the page.
   - `scripts/gate.sh` passes.
+- Result: `runNamer` keeps the number of the requests of each group (`findGroupKey`: the kind of
+  the request and the top feature). A round starts when the last round gave a new feature, or when
+  a failed group has an attempt left; each group gets at most 3 requests in one run
+  (`MAX_GROUP_ATTEMPTS`, the dependency `canAskGroup` of `nameFeatures`). The status gets
+  `waitingSplitCount` from `countWaitingSplits` of the namer, through the entry point
+  (`WaitingSplitCounter` of `check-map-update.ts`). The title of the page shows «⚠ N features wait
+  for a split» with a tooltip that tells `antatlas-viz name`. 2 new tests; the test of the stop of
+  S34 now expects 3 requests. A real run on a git copy of the large feature of the tests, with the
+  map stored without the namer:
+  - `check` showed «Run the app — 11 functions ← needs a split» (exit code 1);
+  - `GET /api/map/status` at port 4861 gave `"reasons":[]` and `"waitingSplitCount":1`;
+  - the page showed «antatlas-visualizer · src/index.ts · main e7be80a · ⚠ 1 old description · ⚠ 1
+    feature waits for a split», with the tooltip. The page did not start an update;
+  - `scripts/gate.sh` passed.
 
 ## Decisions
 

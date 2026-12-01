@@ -195,7 +195,7 @@ export function App() {
   );
 
   // The requests of the map and of its status (S26). The page shows each map that the hook gives.
-  const { updateProgress, changedFiles } = useStoredMap({
+  const { updateProgress, changedFiles, waitingSplitCount } = useStoredMap({
     showMap: showChangedMap,
     onLoadError: (message) =>
       setState((previous) => (previous.kind === 'ready' ? previous : { kind: 'error', message })),
@@ -503,7 +503,16 @@ export function App() {
       <header className="app-header">
         <div className="app-title">
           <span className="app-title__name">{state.kind === 'ready' ? state.title.name : 'antatlas-visualizer'}</span>
-          {state.kind === 'ready' && <span className="app-title__details">{state.title.details}</span>}
+          {state.kind === 'ready' && (
+            <span className="app-title__details">
+              {state.title.details}
+              {waitingSplitCount > 0 && (
+                <span title="These features are large, and the namer did not split them. Run `antatlas-viz name` to split them now; the next commit runs the namer too.">
+                  {` · ⚠ ${waitingSplitCount} ${waitingSplitCount === 1 ? 'feature waits' : 'features wait'} for a split`}
+                </span>
+              )}
+            </span>
+          )}
         </div>
         {state.kind === 'ready' && (
           <>

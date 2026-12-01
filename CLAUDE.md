@@ -35,7 +35,9 @@ feature imports only the `index.ts` of a feature.
   this entry file), `--branch` (the target branch, default `main`), `--port`; selects the language
   and the entry files, then starts the server.
   It gives the functions of `update-code-map`, the observer of `watch-code-changes` and the
-  observer of `watch-agent-searches` to the server: the server does not import these features. Without the entry file in the working tree,
+  observer of `watch-agent-searches` to the server: the server does not import these features. The
+  status of the server counts the features that wait for a split with `countWaitingSplits` of the
+  namer (S36). Without the entry file in the working tree,
   the server still starts when the repo has a stored map. The server finds the entry file again for
   each status and each update: a commit can rename or remove it (`tests/antatlas-viz.test.ts`
   starts the CLI). The command `name` runs the namer instead; the command `build` stores the map; the command
@@ -67,9 +69,11 @@ feature imports only the `index.ts` of a feature.
 - `src/name-and-describe-features/` — ◆ gives correct names to the guessed features, and a
   description to each feature without one, with a language model. `index.ts` (the `name` command:
   `runNamer`, in rounds: after each write it builds the map again and splits the large new
-  sub-features, until no feature needs a split or a round gives no new feature, S34; before the
-  rounds, without the model, it moves the entry of each feature on a load without code to the main
-  call into its module, S35; the `check` command: `runSubFeatureCheck`), `check-sub-features.ts`
+  sub-features, until no feature needs a split or a round gives no new feature, S34; a request
+  that failed goes again in the next round, at most 3 requests of each group in one run, S36; before
+  the rounds, without the model, it moves the entry of each feature on a load without code to the
+  main call into its module, S35; `countWaitingSplits`: the features that the namer splits, S36; the
+  `check` command: `runSubFeatureCheck`), `check-sub-features.ts`
   (`checkSubFeatures`: the level, the functions of its own and the need of a split of each feature,
   S34, and the main call of a feature on a load without code, S35), `move-empty-load-entries.ts`
   (`moveEmptyLoadEntries`: the entry gets `function`, and `line` when another node has the same
@@ -101,7 +105,8 @@ feature imports only the `index.ts` of a feature.
   changed and the added files between two commits), `check-map-update.ts` (why
   the map needs an update, what stops the update now, and the changed project files `changedFiles`;
   `checkStoredMapWithoutEntry`: the status of the stored map when the working tree has no entry
-  file: the update waits, and the changed files are the ones of the modules of the map), `update-map.ts` (builds the map, checks again, marks the old
+  file: the update waits, and the changed files are the ones of the modules of the map;
+  `waitingSplitCount` with the rule that the entry point gives, `WaitingSplitCounter`, S36), `update-map.ts` (builds the map, checks again, marks the old
   descriptions from `git diff` between the commit of the earlier map and the new commit, writes
   the file (`mark-changed-features.ts`: `change` `new` or `changed` on a feature until the user
   reviews it, S21; a marked feature gets `changedModules`, its changed files, S24, and
@@ -205,7 +210,9 @@ feature imports only the `index.ts` of a feature.
     viewed» of the header),
     `use-stored-map.ts` (`useStoredMap`, S26: the requests of the map and of its status for `App.tsx`:
     the first load, the update of an old map, the events of the server and the return of the user;
-    it gives each map to the page in the correct order, and `App.tsx` keeps only the view),
+    it gives each map to the page in the correct order, and `App.tsx` keeps only the view; the
+    number of the features that wait for a split: the title shows «⚠ N features wait for a split»,
+    S36),
     `listen-to-code-changes.ts` (`EventSource` on `GET /api/map/events`: on each change, and when
     the connection opens, the page checks the map at once; on `map-change`, and when the
     connection opens again, it reads the map again; during an update, it reads the status in a
@@ -248,8 +255,9 @@ feature imports only the `index.ts` of a feature.
   nodes of the features below it; the modules that it touches; the features below a feature). The
   page highlights the branch with it, and the build of the map counts the `modules`. No `node:`
   modules: the page uses this folder. `map-update-status-schema.ts`: the status of the stored map
-  (the reasons for an update, what stops it now, `isUpdating`: the server runs an update, and
-  `changedFiles`: the project files with uncommitted changes).
+  (the reasons for an update, what stops it now, `isUpdating`: the server runs an update,
+  `changedFiles`: the project files with uncommitted changes, and `waitingSplitCount`: the features
+  that wait for a split; it is not a reason for an update, S36).
   `code-change-events.ts`: the names of the events of `GET /api/map/events` (`map-change`,
   `code-change`). `agent-search-event-schema.ts`: an event of `GET /api/agent-searches/events`
   (`id`, `agent`, `phase`, `startedAt`, `endedAt`, `summary`, `files`, `folders`; no output of a

@@ -10,6 +10,7 @@ import type { MapUpdateStatus } from '../code-map-contract/map-update-status-sch
 import { findNodeAnchors, markStaleFeatures } from '../code-map-contract/mark-stale-features.ts';
 import { checkSubFeatures, type FeatureSplitCheck } from './check-sub-features.ts';
 import { ClaudeCodeLanguageModel } from './claude-code-language-model.ts';
+import type { FeatureGroup, FeatureMap } from './find-feature-groups.ts';
 import { findLongSentences, MAX_SENTENCE_WORDS } from './find-long-sentences.ts';
 import type { LanguageModel } from './language-model.ts';
 import { moveEmptyLoadEntries } from './move-empty-load-entries.ts';
@@ -18,6 +19,7 @@ import {
   findGroupsToName,
   findGroupsToSplit,
   type GroupResult,
+  type NamerDependencies,
   nameFeatures,
 } from './name-features.ts';
 
@@ -54,8 +56,10 @@ export interface NamerOptions {
  *
  * The namer works in rounds (S34): after each write, it builds the map again, and a large new
  * sub-feature gets its sub-features in the next round. Thus one run splits the features as deep as
- * the code allows. A round starts only when the earlier round gave a new feature: a request that
- * fails again does not start the rounds without an end.
+ * the code allows. A round starts when the earlier round gave a new feature, or when a request of
+ * the earlier round failed and its group has an attempt left (S36): `claude -p` can fail for a short
+ * time. Each group gets at most `MAX_GROUP_ATTEMPTS` requests in one run: a request that always
+ * fails does not start the rounds without an end.
  */
 export async function runNamer(
   target: Target,
@@ -65,38 +69,67 @@ export async function runNamer(
   const describedFeatures = new Set<string>();
   const buildRoundMap = async (): Promise<CodeMap> =>
     copyStaleMarks(await buildMap(target, readFeatureFile(target.repoPath)), target.repoPath, describedFeatures);
+  const attemptsByGroup = new Map<string, number>();
+  let failedGroups = new Set<string>();
   let earlierFeatureIds: ReadonlySet<string> | undefined;
   for (let round = 1; ; round++) {
     let map = await buildRoundMap();
     // Before the first round, without the model: a feature on a load without code moves to the main
     // call into its module (S35). Then the rounds name, describe and split it where it is now.
     if (round === 1 && moveEntriesOfEmptyLoads(map, target.repoPath, output)) map = await buildRoundMap();
-    const groupCount = findGroupsToName(map).length + findGroupsToSplit(map).length;
-    if (groupCount === 0) {
+    const groupKeys = [
+      ...findGroupsToName(map).map((group) => findGroupKey('name', group)),
+      ...findGroupsToSplit(map).map((group) => findGroupKey('split', group)),
+    ];
+    if (groupKeys.length === 0) {
       if (round === 1)
         output.info(
           'antatlas-viz: all of the features have a name and a current description in the feature file. Nothing to do.',
         );
       return { isComplete: true, describedFeatures };
     }
-    if (earlierFeatureIds !== undefined && map.features.every((feature) => earlierFeatureIds?.has(feature.id))) {
+    const askedGroups = new Set(groupKeys.filter((key) => (attemptsByGroup.get(key) ?? 0) < MAX_GROUP_ATTEMPTS));
+    const hasNewFeature =
+      earlierFeatureIds === undefined || map.features.some((feature) => !earlierFeatureIds?.has(feature.id));
+    const hasGroupToAskAgain = [...askedGroups].some((key) => failedGroups.has(key));
+    if (askedGroups.size === 0 || (!hasNewFeature && !hasGroupToAskAgain)) {
+      const cause =
+        askedGroups.size === 0
+          ? `each of them got ${MAX_GROUP_ATTEMPTS} requests`
+          : 'the last round gave no new feature';
       output.error(
-        `antatlas-viz: ${groupCount} groups still need texts or sub-features, but the last round gave no new feature. Run the command again.`,
+        `antatlas-viz: ${groupKeys.length} groups still need texts or sub-features, but ${cause}. Run the command again.`,
       );
       return { isComplete: false, describedFeatures };
     }
     earlierFeatureIds = new Set(map.features.map((feature) => feature.id));
+    for (const key of askedGroups) attemptsByGroup.set(key, (attemptsByGroup.get(key) ?? 0) + 1);
     const roundNote = round === 1 ? '' : `round ${round}: `;
     output.error(
-      `antatlas-viz: ${roundNote}describes ${groupCount} groups of features of ${map.repo} with ${languageModel.modelName} — about a minute`,
+      `antatlas-viz: ${roundNote}describes ${askedGroups.size} groups of features of ${map.repo} with ${languageModel.modelName} — about a minute`,
     );
-    const isWritten = await nameFeaturesOfRound(map, target, output, {
+    const results = await nameFeaturesOfRound(map, target, output, {
       languageModel,
       isCodeUnchanged,
       describedFeatures,
+      canAskGroup: (request, group) => askedGroups.has(findGroupKey(request, group)),
     });
-    if (!isWritten) return { isComplete: false, describedFeatures };
+    if (!results) return { isComplete: false, describedFeatures };
+    failedGroups = new Set(
+      results.filter((result) => result.error !== undefined).map(({ request, group }) => findGroupKey(request, group)),
+    );
   }
+}
+
+/** The most requests of one group in one run of the namer (S36): a short failure gets 2 more attempts. */
+const MAX_GROUP_ATTEMPTS = 3;
+
+/**
+ * The key of the request of a group in one run: the kind of the request and the node of its top
+ * feature. The ids of the nodes stay from one round to the next: the code does not change in a run.
+ */
+function findGroupKey(request: GroupResult['request'], group: FeatureGroup): string {
+  return `${request}\n${group.topFeature.id}`;
 }
 
 /**
@@ -121,27 +154,34 @@ function moveEntriesOfEmptyLoads(map: CodeMap, repoPath: string, output: Command
 }
 
 /**
- * One round of the namer: the requests of the groups of the map, then one write of the feature file.
- * Adds the anchors of the described features to `describedFeatures`. False when the code changed
- * while the model worked: then the round writes no text.
+ * One round of the namer: the requests of the groups of the map that `canAskGroup` lets in, then one
+ * write of the feature file. Adds the anchors of the described features to `describedFeatures`.
+ * Gives the result of each request, or `undefined` when the code changed while the model worked:
+ * then the round writes no text.
  */
 async function nameFeaturesOfRound(
   map: CodeMap,
   target: Target,
   output: CommandOutput,
-  round: { languageModel: LanguageModel; isCodeUnchanged: () => boolean; describedFeatures: Set<string> },
-): Promise<boolean> {
+  round: {
+    languageModel: LanguageModel;
+    isCodeUnchanged: () => boolean;
+    describedFeatures: Set<string>;
+    canAskGroup: NamerDependencies['canAskGroup'];
+  },
+): Promise<GroupResult[] | undefined> {
   // A file that cannot be read (for example, no permission) gives `undefined`: the request goes without it.
   const readFile = (file: string): string | undefined => readRepoFile(target.repoPath, file);
   const results = await nameFeatures(map, {
     languageModel: round.languageModel,
     readFile,
     onGroupDone: (result) => output.error(formatGroupProgress(result)),
+    canAskGroup: round.canAskGroup,
   });
   const texts = results.flatMap((result) => result.texts);
   if (texts.length > 0 && !round.isCodeUnchanged()) {
     output.error('antatlas-viz: the code changed while the model worked. The new texts are not written.');
-    return false;
+    return undefined;
   }
   if (texts.length > 0)
     updateFeatureFile(target.repoPath, (namedFeatures) => addTextsToNamedFeatures(map.root, namedFeatures, texts));
@@ -187,9 +227,19 @@ async function nameFeaturesOfRound(
     );
   }
   if (failedResults.length > 0) {
-    output.error(`antatlas-viz: ${failedResults.length} groups got no texts. Run the command again for them.`);
+    output.error(
+      `antatlas-viz: ${failedResults.length} groups got no texts. The next round asks them again: at most ${MAX_GROUP_ATTEMPTS} requests in one run.`,
+    );
   }
-  return true;
+  return results;
+}
+
+/**
+ * The number of the features of a map that the namer splits (S36): the status of the stored map
+ * tells it, and the page shows that they wait for a split.
+ */
+export function countWaitingSplits(map: FeatureMap): number {
+  return findGroupsToSplit(map).length;
 }
 
 /**

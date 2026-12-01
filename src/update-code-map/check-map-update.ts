@@ -18,12 +18,20 @@ const NAMED_FILE_COUNT = 5;
  * has uncommitted changes. The update can start only when HEAD is at the last commit of the branch
  * and these files have no uncommitted changes: then the commit in the map tells the truth.
  */
-export function checkMapUpdate(target: Target, branch: string): MapUpdateStatus {
-  return checkStoredMap(target.repoPath, branch, {
-    entryFiles: target.entryFiles,
-    canChangeMap: target.language.canChangeMap,
-  });
+export function checkMapUpdate(
+  target: Target,
+  branch: string,
+  countWaitingSplits?: WaitingSplitCounter,
+): MapUpdateStatus {
+  const workingTree = { entryFiles: target.entryFiles, canChangeMap: target.language.canChangeMap };
+  return checkStoredMap(target.repoPath, branch, workingTree, countWaitingSplits);
 }
+
+/**
+ * The number of the features of the stored map that the namer splits (S36). The entry point gives
+ * the rule of the namer: this feature does not import the namer.
+ */
+export type WaitingSplitCounter = (map: StoredCodeMap) => number;
 
 /**
  * The status of the stored map when the working tree has no entry file: the server shows the stored
@@ -31,8 +39,13 @@ export function checkMapUpdate(target: Target, branch: string): MapUpdateStatus 
  * entry file is there. The changed files are the changed files of the modules of the stored map:
  * without the language, the tool knows no other project files.
  */
-export function checkStoredMapWithoutEntry(repoPath: string, branch: string, problem: string): MapUpdateStatus {
-  return checkStoredMap(repoPath, branch, { problem });
+export function checkStoredMapWithoutEntry(
+  repoPath: string,
+  branch: string,
+  problem: string,
+  countWaitingSplits?: WaitingSplitCounter,
+): MapUpdateStatus {
+  return checkStoredMap(repoPath, branch, { problem }, countWaitingSplits);
 }
 
 /** The working tree of the check: its entry files and its project files, or why it has no entry file. */
@@ -40,7 +53,12 @@ type CheckedWorkingTree =
   | { entryFiles: readonly string[]; canChangeMap: (file: string) => boolean }
   | { problem: string };
 
-function checkStoredMap(repoPath: string, branch: string, workingTree: CheckedWorkingTree): MapUpdateStatus {
+function checkStoredMap(
+  repoPath: string,
+  branch: string,
+  workingTree: CheckedWorkingTree,
+  countWaitingSplits: WaitingSplitCounter | undefined,
+): MapUpdateStatus {
   const reasons: string[] = [];
   const blockers: string[] = [];
   let storedMap: ReturnType<typeof readMapFile>;
@@ -99,6 +117,7 @@ function checkStoredMap(repoPath: string, branch: string, workingTree: CheckedWo
     reasons,
     blockers,
     ...(changedFiles.length > 0 && { changedFiles }),
+    ...(storedMap && countWaitingSplits && { waitingSplitCount: countWaitingSplits(storedMap) }),
   };
 }
 

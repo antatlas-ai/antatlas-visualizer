@@ -24,6 +24,12 @@ export const MapUpdateStatusSchema = z.object({
    * namer): the page waits for the result of the update.
    */
   isUpdating: z.boolean().optional(),
+  /**
+   * The features of the stored map that the namer splits (S36): a split that failed waits for the
+   * next run of the namer. The page tells it, and does not start the namer for it. Absent: the
+   * server does not count them.
+   */
+  waitingSplitCount: z.number().int().min(0).optional(),
 });
 
 export type MapUpdateStatus = z.infer<typeof MapUpdateStatusSchema>;

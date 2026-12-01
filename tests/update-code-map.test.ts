@@ -8,7 +8,7 @@ import { MAP_FILE_PATH, readMapFile, writeMapFile } from '../src/analysed-repo/m
 import { findTarget, type Target } from '../src/build-code-map/index.ts';
 import { listMapEntries, type TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 import { findFeatureAnchors, hasCurrentDescription } from '../src/code-map-contract/mark-stale-features.ts';
-import { runNamer } from '../src/name-and-describe-features/index.ts';
+import { countWaitingSplits, runNamer } from '../src/name-and-describe-features/index.ts';
 import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
 import { decideMapUpdate } from '../src/show-code-map/web-page/map-view/decide-map-update.ts';
 import { checkMapUpdate, checkStoredMapWithoutEntry, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
@@ -784,6 +784,19 @@ describe('the split of a large feature after the update of the map (S32)', () =>
     // The large feature has its sub-features now: the next update does not run the namer.
     await updateMap(target, 'main', { featureNamer });
     expect(featureNamer).toHaveBeenCalledOnce();
+  });
+
+  it('the status counts the features that wait for a split with the rule that the entry point gives (S36)', async () => {
+    const repo = makeLargeFeatureRepo();
+    const target = findTarget(repo);
+    await updateMap(target, 'main');
+    expect(checkMapUpdate(target, 'main')).not.toHaveProperty('waitingSplitCount');
+    const status = checkMapUpdate(target, 'main', countWaitingSplits);
+    expect(status.waitingSplitCount).toBe(1);
+    // A split that waits is not a reason for an update: the page does not start the namer for it.
+    expect(status.reasons).toEqual([]);
+    expect(decideMapUpdate(status)).toBe('none');
+    expect(checkStoredMapWithoutEntry(repo, 'main', 'no entry file', countWaitingSplits).waitingSplitCount).toBe(1);
   });
 
   it('name: the descriptions of the new sub-features are current without an earlier map', async () => {

@@ -1061,7 +1061,7 @@ describe('the name command', () => {
     expect(splitModel.requests).toHaveLength(2);
   });
 
-  it('stops when a round gives no new feature, and tells that the work is not complete', async () => {
+  it('asks a group that fails again, at most 3 times in one run, and tells that the work is not complete (S36)', async () => {
     const repo = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-namer-')));
     folders.push(repo);
     writeLargeFeatureRepo(repo);
@@ -1072,11 +1072,33 @@ describe('the name command', () => {
     const output = { info: () => undefined, error: (text: string) => messages.push(text) };
     const result = await runNamer(findTarget(repo), output, { languageModel });
     expect(result).toEqual({ isComplete: false, describedFeatures: new Set() });
-    expect(languageModel.requests).toHaveLength(1);
+    expect(languageModel.requests).toHaveLength(3);
     expect(messages.at(-1)).toBe(
-      'antatlas-viz: 1 groups still need texts or sub-features, but the last round gave no new feature. Run the command again.',
+      'antatlas-viz: 1 groups still need texts or sub-features, but each of them got 3 requests. Run the command again.',
     );
     expect(readFeatureFile(repo)).toEqual([LARGE_FEATURE_ENTRY]);
+  });
+
+  it('asks a failed split again in the next round: a short failure of the model does not stop the split (S36)', async () => {
+    const repo = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-namer-')));
+    folders.push(repo);
+    writeLargeFeatureRepo(repo);
+    // The first answer has no sub-feature: the schema refuses it. The second answer is good.
+    const languageModel = new SubFeatureLanguageModel();
+    let answerCount = 0;
+    languageModel.choose = (choosableIds) => (++answerCount === 1 ? [] : choosableIds.slice(0, 2));
+    const messages: string[] = [];
+    const output = { info: () => undefined, error: (text: string) => messages.push(text) };
+    const result = await runNamer(findTarget(repo), output, { languageModel });
+    expect(result).toEqual({
+      isComplete: true,
+      describedFeatures: new Set(['src/alpha.ts\nalpha', 'src/bravo.ts\nbravo']),
+    });
+    expect(languageModel.requests).toHaveLength(2);
+    expect(readFeatureFile(repo)).toHaveLength(3);
+    expect(messages).toContain(
+      'antatlas-viz: 1 groups got no texts. The next round asks them again: at most 3 requests in one run.',
+    );
   });
 
   it('writes no text when the code changed while the model worked', async () => {
