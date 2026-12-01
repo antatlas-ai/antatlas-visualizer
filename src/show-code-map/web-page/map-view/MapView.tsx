@@ -11,7 +11,6 @@ import {
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import type { FeatureBranch } from '../../../code-map-contract/find-feature-branch.ts';
-import type { ChangedBranches } from './find-changed-branches.ts';
 import { type MapNodeData, MIN_READABLE_ZOOM } from './layout-tree.ts';
 
 /** A request to move the view to nodes after the next layout. Each request has a new `key`. */
@@ -30,14 +29,18 @@ interface Props {
   fit?: FitRequest | undefined;
   /** The branch of the selected feature (see `findFeatureBranch`): the page highlights it. */
   featureBranch?: FeatureBranch | undefined;
-  /** The code that the user did not review (`findChangedBranches`): new code is green, changed code is blue. */
-  changedCode?: Pick<ChangedBranches, 'newNodes' | 'changedNodes'> | undefined;
   /** A click on a node with children, or Enter or Space on it: collapse it or expand it. */
   onNodeToggle: (nodeId: string) => void;
 }
 
+/** What a screen reader tells about a box of the map: the user cannot move or remove a box. */
+const ARIA_LABELS = {
+  'node.a11yDescription.default': 'Press Enter or Space to open or close the steps below a box.',
+  'node.a11yDescription.keyboardDisabled': 'Press Enter or Space to open or close the steps below a box.',
+};
+
 // The first node is the root of the tree (see `flattenTree`).
-export function MapView({ nodes, edges, anchor, fit, featureBranch, changedCode, onNodeToggle }: Props) {
+export function MapView({ nodes, edges, anchor, fit, featureBranch, onNodeToggle }: Props) {
   // React Flow lets the user move to a node with Tab. Enter or Space on a branch collapses or expands it.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -53,6 +56,12 @@ export function MapView({ nodes, edges, anchor, fit, featureBranch, changedCode,
       defaultNodes={nodes}
       defaultEdges={edges}
       nodesConnectable={false}
+      // The tree is a picture of the code: the user cannot move a box out of it or remove it, and
+      // Tab goes from box to box, not to each line (S29a).
+      nodesDraggable={false}
+      deleteKeyCode={null}
+      edgesFocusable={false}
+      ariaLabelConfig={ARIA_LABELS}
       minZoom={0.05}
       onNodeClick={(_event, node: Node<MapNodeData>) => {
         if (node.data.isBranch) onNodeToggle(node.id);
@@ -62,14 +71,7 @@ export function MapView({ nodes, edges, anchor, fit, featureBranch, changedCode,
       <Background />
       <Controls showInteractive={false} />
       <InitialView rootId={nodes[0]?.id} />
-      <TreeViewSync
-        nodes={nodes}
-        edges={edges}
-        anchor={anchor}
-        fit={fit}
-        featureBranch={featureBranch}
-        changedCode={changedCode}
-      />
+      <TreeViewSync nodes={nodes} edges={edges} anchor={anchor} fit={fit} featureBranch={featureBranch} />
     </ReactFlow>
   );
 }
@@ -106,11 +108,10 @@ function InitialView({ rootId }: { rootId: string | undefined }) {
 // Gives a new layout to React Flow:
 // - the anchor node stays at the same place on the screen;
 // - the nodes and the links of the selected feature are highlighted, the others are dimmed;
-// - the nodes of new code are green, and the nodes of changed code are blue;
 // - a new fit request moves the view to its nodes: for example, to a selected feature and the nodes
 //   below it. The tree is too wide to show the entry point and a deep feature together at a
 //   readable zoom.
-function TreeViewSync({ nodes, edges, anchor, fit, featureBranch, changedCode }: Omit<Props, 'onNodeToggle'>) {
+function TreeViewSync({ nodes, edges, anchor, fit, featureBranch }: Omit<Props, 'onNodeToggle'>) {
   const flow = useReactFlow<Node<MapNodeData>>();
   const lastFitKey = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -130,17 +131,13 @@ function TreeViewSync({ nodes, edges, anchor, fit, featureBranch, changedCode }:
       if (featureBranch.highlighted.has(id)) return ' tree-node--lit';
       return featureBranch.sharedNodes.has(id) ? ' tree-node--shared' : ' tree-node--dim';
     };
-    const formatChangeClass = (id: string): string => {
-      if (changedCode?.changedNodes.has(id)) return ' tree-node--changed-code';
-      return changedCode?.newNodes.has(id) ? ' tree-node--new-code' : '';
-    };
     // Keep the measured size of a node: React Flow does not show a node until it knows its size.
     const measuredSizeById = new Map(flow.getNodes().map((node) => [node.id, node.measured]));
     flow.setNodes(
       nodes.map((node) => ({
         ...node,
         measured: measuredSizeById.get(node.id),
-        className: `${node.data.baseClassName}${formatChangeClass(node.id)}${formatHighlightClass(node.id)}`,
+        className: `${node.data.baseClassName}${formatHighlightClass(node.id)}`,
       })),
     );
     flow.setEdges(
@@ -155,6 +152,6 @@ function TreeViewSync({ nodes, edges, anchor, fit, featureBranch, changedCode }:
       lastFitKey.current = fit.key;
       void flow.fitView({ nodes: fit.nodes?.map((id) => ({ id })), duration: 400, maxZoom: 1 });
     }
-  }, [nodes, edges, anchor, fit, featureBranch, changedCode, flow]);
+  }, [nodes, edges, anchor, fit, featureBranch, flow]);
   return null;
 }

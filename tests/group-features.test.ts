@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countMarks,
   type FeatureRow,
   findAncestorIds,
   groupFeatures,
@@ -118,6 +119,37 @@ describe('the grouped feature list', () => {
       '▾ Chat messages (1) [context]',
       '    Send a message',
     ]);
+  });
+
+  it('shows only the features with a mark and the groups above them, also below a group that matches the query', () => {
+    const items = featureItems().map((item) => {
+      if (item.name === 'Log out') return { ...item, change: 'changed' as const };
+      if (item.name === 'Sign in with Google') return { ...item, change: 'new' as const, editedFiles: ['a.js'] };
+      if (item.name === 'Reports') return { ...item, change: 'changed' as const };
+      return item;
+    });
+    expect(describeRows(groupFeatures(items, '', new Set(), 'changed'))).toEqual([
+      '▾ Account (3) [context]',
+      '    Log out',
+      '  Reports',
+    ]);
+    expect(describeRows(groupFeatures(items, '', new Set(), 'edited'))).toEqual([
+      '▾ Account (3) [context]',
+      '  ▾ Log in (1) [context]',
+      '      Sign in with Google',
+    ]);
+    expect(describeRows(groupFeatures(items, 'account', new Set(), 'changed'))).toEqual([
+      '▾ Account (3) [context]',
+      '    Log out',
+    ]);
+    expect(groupFeatures(items, 'chat', new Set(), 'new')).toEqual([]);
+  });
+
+  it('counts the features with each mark, and gives nothing without a mark', () => {
+    const items = featureItems();
+    expect(countMarks(items)).toBeUndefined();
+    const marked = items.map((item) => (item.name === 'Log in' ? { ...item, change: 'new' as const } : item));
+    expect(countMarks(marked)).toEqual({ new: 1, changed: 0, edited: 0 });
   });
 
   it('shows no line when nothing matches', () => {

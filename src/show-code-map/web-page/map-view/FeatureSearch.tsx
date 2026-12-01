@@ -8,20 +8,37 @@ import {
   useRef,
   useState,
 } from 'react';
-import { type FeatureRow, findAncestorIds, groupFeatures, type MarksBelow } from './group-features.ts';
+import {
+  type FeatureMark,
+  type FeatureRow,
+  findAncestorIds,
+  groupFeatures,
+  type MarksBelow,
+} from './group-features.ts';
 import { type FeatureListItem, findMatchRange, formatFeaturePath } from './list-features.ts';
+
+/** A request to open the list with only the features with a mark. Each request has a new `key`. */
+export interface MarkRequest {
+  key: number;
+  mark: FeatureMark;
+}
 
 interface Props {
   features: readonly FeatureListItem[];
   selected: FeatureListItem | undefined;
   onSelect: (feature: FeatureListItem | undefined) => void;
+  /** The last click on a count of the header (S29a). */
+  markRequest?: MarkRequest | undefined;
 }
 
 // A search field with a dropdown tree of the features (S27). A feature at the top is the header of
 // a group. Without a query, the groups are collapsed, and `→`/`←` open and close them. With a
-// query, each group with a match is open. The user selects a feature with the mouse or with the
-// arrow keys and Enter. Escape closes the list. A panel at the bottom tells the active feature.
-export function FeatureSearch({ features, selected, onSelect }: Props) {
+// query, each group with a match is open. A count of the header opens the list with only the
+// features with its mark, until the list closes (S29a). The user selects a feature with the mouse
+// or with the arrow keys and Enter. Escape closes the list. A panel at the bottom tells the active
+// feature. When the panel of the selected feature closes with the focus in it, the field gets the
+// focus back, and the list stays closed.
+export function FeatureSearch({ features, selected, onSelect, markRequest }: Props) {
   const treeId = useId();
   // The text that the user typed. `undefined`: the user did not type after the last selection,
   // and the field shows the path of the selected feature. The filter is then empty.
@@ -29,12 +46,18 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeId, setActiveId] = useState<string | undefined>();
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
+  // The mark of the last count that the user clicked: the list shows only these features.
+  const [mark, setMark] = useState<FeatureMark | undefined>();
+  const field = useRef<HTMLInputElement>(null);
+  // The next focus of the field gives the focus back: it does not open the list.
+  const isFocusReturned = useRef(false);
   // A click into the field focuses it and then puts the cursor on `mouseup`. Keep the selection
   // of all of the text that the focus made.
   const isFocusedByMouse = useRef(false);
   const query = typedQuery ?? '';
-  const hasQuery = query.trim() !== '';
-  const rows = useMemo(() => groupFeatures(features, query, expandedIds), [features, query, expandedIds]);
+  // With a query or a mark, each group with a match is open.
+  const isFiltered = query.trim() !== '' || mark !== undefined;
+  const rows = useMemo(() => groupFeatures(features, query, expandedIds, mark), [features, query, expandedIds, mark]);
   const activeIndex = findActiveIndex(rows, activeId);
   const activeRow = rows[activeIndex];
   const optionId = (featureId: string): string => `${treeId}-${featureId}`;
@@ -45,15 +68,44 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
     if (activeOptionId) document.getElementById(activeOptionId)?.scrollIntoView({ block: 'nearest' });
   }, [activeOptionId]);
 
+  // A click on a count of the header: the list opens with only the features with its mark.
+  const lastMarkKey = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!markRequest || markRequest.key === lastMarkKey.current) return;
+    lastMarkKey.current = markRequest.key;
+    setMark(markRequest.mark);
+    setTypedQuery('');
+    setActiveId(undefined);
+    setIsOpen(true);
+    field.current?.focus();
+  }, [markRequest]);
+
+  // The selected feature is cleared, and its panel or the clear button had the focus: the focus is
+  // now on the page body. Give it back to the field.
+  const hasSelected = selected !== undefined;
+  const hadSelected = useRef(hasSelected);
+  useEffect(() => {
+    const isCleared = hadSelected.current && !hasSelected;
+    hadSelected.current = hasSelected;
+    if (!isCleared || document.activeElement !== document.body) return;
+    isFocusReturned.current = true;
+    field.current?.focus();
+  }, [hasSelected]);
+
   if (features.length === 0) {
     return <input className="feature-search__input" disabled placeholder="No features found" aria-label="Features" />;
   }
 
+  // The mark of a count applies only until the list closes.
+  const closeList = (): void => {
+    setIsOpen(false);
+    setMark(undefined);
+  };
   const chooseFeature = (feature: FeatureListItem): void => {
     onSelect(feature);
     setTypedQuery(undefined);
     setActiveId(feature.id);
-    setIsOpen(false);
+    closeList();
   };
   const clearSelection = (): void => {
     onSelect(undefined);
@@ -83,12 +135,16 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
     }
   };
   const onFocus = (event: FocusEvent<HTMLInputElement>): void => {
+    if (isFocusReturned.current) {
+      isFocusReturned.current = false;
+      return;
+    }
     event.currentTarget.select();
     openList();
   };
   // `←` and `→` act on the tree only without a query. With a query, they move the cursor in the text.
   const moveInTree = (key: 'ArrowLeft' | 'ArrowRight'): boolean => {
-    if (!isOpen || hasQuery || !activeRow) return false;
+    if (!isOpen || isFiltered || !activeRow) return false;
     const { feature, featureCountBelow, isExpanded } = activeRow;
     if (key === 'ArrowRight' && featureCountBelow > 0) {
       if (isExpanded) moveActive(1);
@@ -108,14 +164,17 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
       if (moveInTree(event.key)) event.preventDefault();
     } else if (event.key === 'Enter') {
       if (isOpen && activeRow) chooseFeature(activeRow.feature);
-    } else if (event.key === 'Escape') {
-      setIsOpen(false);
+    } else if (event.key === 'Escape' && isOpen) {
+      // The page closes the panel of the feature on the next Escape, not on this one.
+      event.preventDefault();
+      closeList();
     }
   };
 
   return (
     <div className="feature-search">
       <input
+        ref={field}
         className="feature-search__input"
         role="combobox"
         aria-label="Find a feature"
@@ -123,7 +182,7 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
         aria-expanded={isOpen}
         aria-controls={treeId}
         aria-activedescendant={activeOptionId}
-        placeholder={`Find a feature (${features.length})…`}
+        placeholder={mark ? `Find a ${mark} feature…` : `Find a feature (${features.length})…`}
         value={typedQuery ?? (selected ? formatFeaturePath(selected) : '')}
         onChange={(event) => {
           setTypedQuery(event.target.value);
@@ -141,7 +200,7 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
           isFocusedByMouse.current = false;
         }}
         onFocus={onFocus}
-        onBlur={() => setIsOpen(false)}
+        onBlur={closeList}
         onKeyDown={onKeyDown}
       />
       {(selected || query !== '') && (
@@ -151,6 +210,7 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
       )}
       {isOpen && (
         <div className="feature-search__popup">
+          {mark && <div className="feature-search__filter">Only the {mark} features</div>}
           {rows.length === 0 ? (
             <div className="feature-search__empty">No match</div>
           ) : (
@@ -162,7 +222,7 @@ export function FeatureSearch({ features, selected, onSelect }: Props) {
                   row={row}
                   query={query}
                   isActive={row === activeRow}
-                  hasChevron={!hasQuery && row.featureCountBelow > 0}
+                  hasChevron={!isFiltered && row.featureCountBelow > 0}
                   onChoose={() => chooseFeature(row.feature)}
                   onActivate={() => setActiveId(row.feature.id)}
                   onToggle={() => setGroupExpanded(row.feature.id, !row.isExpanded)}
@@ -257,9 +317,9 @@ function FeatureLine({ id, row, query, isActive, hasChevron, onChoose, onActivat
 function MarksBelowLabel({ marks }: { marks: MarksBelow }) {
   return (
     <span className="feature-search__marks-below" title="The marks of the features in this group">
-      {marks.new > 0 && <span className="change-mark change-mark--new">● {marks.new}</span>}
-      {marks.changed > 0 && <span className="change-mark change-mark--changed">● {marks.changed}</span>}
-      {marks.edited > 0 && <span className="change-mark change-mark--edited">✎ {marks.edited}</span>}
+      {marks.new > 0 && <span className="change-mark change-mark--new">● {marks.new} new</span>}
+      {marks.changed > 0 && <span className="change-mark change-mark--changed">● {marks.changed} changed</span>}
+      {marks.edited > 0 && <span className="change-mark change-mark--edited">✎ {marks.edited} edited</span>}
     </span>
   );
 }

@@ -79,6 +79,31 @@ describe('the layout of the page', () => {
     expect(findNode('n2')?.className).not.toContain('tree-node--edited');
   });
 
+  it('tells the new and the changed code with a word next to its color, and a changed node is not new', async () => {
+    const root = node('n0', {
+      children: [node('n1', { mark: 'repeat' }), node('n2', { kind: 'file', name: 'b.js', file: 'b.js' }), node('n3')],
+    });
+    const changedCode = { newNodes: new Set(['n1', 'n2']), changedNodes: new Set(['n2']) };
+    const { nodes } = await layoutTree(root, [], new Map(), changedCode);
+    const findNode = (id: string) => nodes.find((item) => item.id === id);
+    expect(findNode('n1')?.data.label).toBe('n1\na.js:1 · repeat · new code');
+    expect(findNode('n1')?.className).toContain('tree-node--new-code');
+    expect(findNode('n2')?.data.label).toBe('b.js · changed code');
+    expect(findNode('n2')?.className).toContain('tree-node--changed-code');
+    expect(findNode('n2')?.className).not.toContain('tree-node--new-code');
+    expect(findNode('n3')?.data.label).toBe('n3\na.js:1');
+    expect(findNode('n3')?.className).not.toMatch(/-code\b/);
+  });
+
+  it('gives each box a text for a screen reader, and tells that Enter opens a branch', async () => {
+    const root = node('n0', { children: [node('n1')] });
+    const { nodes } = await layoutTree(root, []);
+    expect(nodes.find((item) => item.id === 'n0')?.ariaLabel).toBe(
+      'n0, a.js:1. Enter opens or closes the steps below.',
+    );
+    expect(nodes.find((item) => item.id === 'n1')?.ariaLabel).toBe('n1, a.js:1');
+  });
+
   it('keeps more space below a node whose long name takes two lines', async () => {
     // `◆ Suggest characters from saved interests` has 41 characters: it does not fit on one line.
     expect(await measureSpaceBelow('Suggest characters from saved interests')).toBeGreaterThan(

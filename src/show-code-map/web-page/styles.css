@@ -14,6 +14,9 @@
   --progress: #1d4ed8;
   --edited: #a16207;
   --edited-bg: #fef9c3;
+  /* The marks on the background of the active line: 4.5:1 or more (S29a). */
+  --new-on-lit: #166534;
+  --edited-on-lit: #854d0e;
   color-scheme: light;
 }
 
@@ -34,6 +37,8 @@
     --progress: #60a5fa;
     --edited: #facc15;
     --edited-bg: #3a3212;
+    --new-on-lit: var(--new);
+    --edited-on-lit: var(--edited);
     color-scheme: dark;
   }
 }
@@ -57,21 +62,66 @@ body {
   height: 100%;
 }
 
-/* The name of the repo on the left, the feature search on the right. */
+/* The name of the repo on the left, the counts of the marks, the tools and the feature search on
+   the right. The header keeps its height when the counts come: the title gets shorter (S29a). */
 .app-header {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  justify-content: space-between;
   gap: 8px 16px;
   padding: 8px 16px;
   border-bottom: 1px solid var(--node-border);
   font-size: 14px;
 }
 
-.app-header .repo {
+.app-title {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.app-title__name,
+.app-title__details {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-title__name {
+  font-weight: 600;
+}
+
+.app-title__details {
   color: var(--muted);
-  margin-left: 8px;
+  font-size: 12px;
+}
+
+.feature-marks {
+  display: flex;
+  flex: none;
+  gap: 6px;
+}
+
+/* A narrow screen: the title and the counts on the first line, the tools below them. */
+@media (max-width: 720px) {
+  .app-header {
+    flex-wrap: wrap;
+  }
+
+  /* The title gets shorter before the counts go to a new line. */
+  .app-header .app-title {
+    flex: 1 1 0;
+  }
+
+  .app-header .app-tools {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+
+  .app-header .feature-search {
+    flex: 1 1 220px;
+  }
 }
 
 /* The panel of the selected feature is in the corner of the map. */
@@ -84,6 +134,19 @@ body {
 .status {
   padding: 24px 16px;
   color: var(--muted);
+}
+
+.status--error {
+  color: var(--fg);
+}
+
+.status--error p {
+  margin: 0 0 12px;
+}
+
+.status__detail {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .react-flow {
@@ -149,6 +212,15 @@ body {
   color: var(--muted);
   font-size: 16px;
   cursor: pointer;
+}
+
+/* The mark of the count that opened the list (S29a). */
+.feature-search__filter {
+  flex: none;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--node-border);
+  color: var(--muted);
+  font-size: 12px;
 }
 
 /* The dropdown: the tree of the features, and the panel of the active feature at the bottom
@@ -326,6 +398,33 @@ body {
   font-size: 13px;
 }
 
+/* A narrow screen: the panel is at the bottom, and the selected box stays in the view (S29a). */
+@media (max-width: 640px) {
+  .feature-panel {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    max-width: none;
+    max-height: 50%;
+    border-left-width: 1px;
+    border-top: 4px solid var(--lit);
+    border-radius: 6px 6px 0 0;
+  }
+}
+
+.feature-panel__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+
+.feature-panel__close {
+  flex: none;
+}
+
 /* A long word, for example a URL, goes to the next line and stays in the panel. */
 .feature-panel__name,
 .feature-panel__description {
@@ -333,7 +432,7 @@ body {
 }
 
 .feature-panel__name {
-  margin: 0 0 6px;
+  margin: 0;
   font-size: 14px;
   font-weight: 600;
 }
@@ -450,6 +549,15 @@ body {
   color: var(--edited);
 }
 
+/* The marks on the background of the active line of the search (S29a). */
+.feature-search__item--active .change-mark--new {
+  color: var(--new-on-lit);
+}
+
+.feature-search__item--active .change-mark--edited {
+  color: var(--edited-on-lit);
+}
+
 .feature-panel__edited {
   margin: 0 0 6px;
 }
@@ -471,8 +579,9 @@ body {
   border-style: dashed;
 }
 
+/* The text of a dimmed box stays readable: the user can still click the box (S29a). */
 .react-flow__node.tree-node--dim {
-  opacity: 0.25;
+  opacity: 0.45;
 }
 
 .react-flow__edge.tree-edge--lit .react-flow__edge-path {
@@ -486,16 +595,19 @@ body {
 
 .app-tools {
   display: flex;
-  flex: 1 1 auto;
-  flex-wrap: wrap;
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
   justify-content: flex-end;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
-.app-tools > button {
-  padding: 6px 10px;
+/* A button of the page: the tools, the counts of the marks, the panel, the legend, the error. */
+.page-button {
+  box-sizing: border-box;
+  min-height: 28px;
+  padding: 4px 10px;
   border: 1px solid var(--node-border);
   border-radius: 6px;
   background: var(--node-bg);
@@ -503,6 +615,40 @@ body {
   font: inherit;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.page-button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+.page-button:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+/* A count of the marks has the color of its mark and its word. */
+.feature-marks__button.change-mark--new {
+  color: var(--new);
+}
+
+.feature-marks__button.change-mark--changed {
+  color: var(--changed);
+}
+
+.feature-marks__button.change-mark--edited {
+  color: var(--edited);
+}
+
+.app-tools .feature-search {
+  min-width: 180px;
+}
+
+/* A box of the map with the focus of the keyboard: a clear ring outside the box (S29a). */
+.react-flow .react-flow__node:focus-visible,
+.react-flow .react-flow__node.selectable:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 3px;
 }
 
 /* A node with children: a click collapses or expands it. */
@@ -570,4 +716,126 @@ body {
   .map-update__spinner {
     animation: none;
   }
+}
+
+/* The button «Legend» next to the zoom buttons of React Flow (15 px from the edge, 26 px wide). */
+.map-legend__open {
+  position: absolute;
+  z-index: 5;
+  bottom: 15px;
+  left: 52px;
+  font-size: 13px;
+}
+
+.map-legend {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 16px;
+  border: 1px solid var(--node-border);
+  border-radius: 8px;
+  background: var(--node-bg);
+  color: var(--fg);
+  font-size: 13px;
+}
+
+.map-legend::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+.map-legend__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+}
+
+.map-legend__title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.map-legend__list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.map-legend__item {
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.map-legend__item dd {
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* A small copy of a sign of the map, with the same colors and borders as the boxes. */
+.map-legend__sign {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: 100%;
+  padding: 3px 8px;
+  border: 1px solid var(--node-border);
+  border-radius: 3px;
+  background: var(--node-bg);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.map-legend__sign--feature {
+  border-left: 4px solid var(--lit);
+}
+
+.map-legend__sign--stale {
+  border-left: 4px dashed var(--lit);
+}
+
+.map-legend__sign--feature-new {
+  outline: 2px solid var(--new);
+  outline-offset: 2px;
+  color: var(--new);
+}
+
+.map-legend__sign--feature-changed {
+  outline: 2px solid var(--changed);
+  outline-offset: 2px;
+  color: var(--changed);
+}
+
+.map-legend__sign--new-code {
+  background: var(--new-bg);
+}
+
+.map-legend__sign--changed-code {
+  background: var(--changed-bg);
+}
+
+.map-legend__sign--edited {
+  background: var(--edited-bg);
+}
+
+.map-legend__sign--repeat {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.map-legend__sign--collapsed {
+  border-width: 2px;
+  box-shadow:
+    3px 3px 0 -1px var(--node-bg),
+    3px 3px 0 0 var(--node-border);
+}
+
+.map-legend__sign--selected {
+  border-color: var(--lit);
+  box-shadow: 0 0 0 1px var(--lit);
+}
+
+.map-legend__sign--shared {
+  border-color: var(--lit);
+  border-style: dashed;
 }

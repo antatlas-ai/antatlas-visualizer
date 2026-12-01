@@ -2,6 +2,7 @@ import type { Edge, Node } from '@xyflow/react';
 import ElkModule from 'elkjs/lib/elk.bundled.js';
 import type { ELK } from 'elkjs/lib/elk-api.js';
 import type { Feature, FeatureChange, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
+import type { ChangedBranches } from './find-changed-branches.ts';
 import type { FeatureEdits } from './find-edited-features.ts';
 
 /** Below this zoom, the text on a node is too small to read. */
@@ -15,6 +16,12 @@ const LINE_HEIGHT = 18;
 // CommonJS module object. The module object of `elk.bundled.js` keeps the class in `default` too.
 const ElkClass = ((ElkModule as unknown as { default?: unknown }).default ?? ElkModule) as new () => ELK;
 const elk = new ElkClass();
+
+/** The code that the user did not review (`findChangedBranches`): new code is green, changed code is blue. */
+export type ChangedCode = Pick<ChangedBranches, 'newNodes' | 'changedNodes'>;
+
+/** The state of the code of a node that the user did not review. A node in the two sets is changed (S25). */
+type CodeChange = 'new' | 'changed';
 
 /** The data of a node of the page. */
 export interface MapNodeData extends Record<string, unknown> {
@@ -51,18 +58,27 @@ export function flattenTree(root: TreeNode): { nodes: TreeNode[]; links: { sourc
 /**
  * ELK computes the positions of a top-down tree: the entry point is at the top. React Flow draws it.
  * `features` give the label `◆` to their nodes. `hiddenCounts` gives the number of the nodes below
- * each collapsed node (see `buildVisibleTree`).
+ * each collapsed node (see `buildVisibleTree`). `changedCode` gives the color and the word of the
+ * nodes of new and changed code: the color is never the only sign (S29a).
  */
 export async function layoutTree(
   root: TreeNode,
   features: readonly (Feature & FeatureEdits)[],
   hiddenCounts: ReadonlyMap<string, number> = new Map(),
+  changedCode?: ChangedCode,
 ): Promise<TreeLayout> {
   const { nodes, links } = flattenTree(root);
   // Only the node of a feature shows the feature. A part is a normal node below it (`nestFeatureParts`).
   const featureByNodeId = new Map(features.map((feature) => [feature.id, feature]));
+  const findCodeChange = (id: string): CodeChange | undefined => {
+    if (changedCode?.changedNodes.has(id)) return 'changed';
+    return changedCode?.newNodes.has(id) ? 'new' : undefined;
+  };
   const labelById = new Map(
-    nodes.map((node) => [node.id, formatNodeLabel(node, featureByNodeId.get(node.id), hiddenCounts.get(node.id))]),
+    nodes.map((node) => [
+      node.id,
+      formatNodeLabel(node, featureByNodeId.get(node.id), hiddenCounts.get(node.id), findCodeChange(node.id)),
+    ]),
   );
   const elkGraph = await elk.layout({
     id: 'root',
@@ -91,18 +107,21 @@ export async function layoutTree(
         isFeatureTop,
         isStale: feature?.isStale === true,
         change: feature?.change,
+        codeChange: findCodeChange(node.id),
         isEdited: feature?.editedFiles !== undefined,
         isBranch,
         isCollapsed,
       };
       const baseClassName = buildNodeClassName(node, nodeState);
+      const label = labelById.get(node.id) ?? node.name;
       return {
         id: node.id,
         position: positionById.get(node.id) ?? { x: 0, y: 0 },
-        data: { label: labelById.get(node.id) ?? node.name, baseClassName, isBranch },
+        data: { label, baseClassName, isBranch },
         className: baseClassName,
         style: { width: NODE_WIDTH },
-        // A screen reader tells if a branch is expanded.
+        // A screen reader reads the lines of the box, and tells if a branch is expanded.
+        ariaLabel: formatNodeAriaLabel(label, isBranch),
         ...(isBranch ? { domAttributes: { 'aria-expanded': !isCollapsed } } : {}),
       };
     }),
@@ -147,6 +166,8 @@ interface NodeState {
   isStale: boolean;
   /** The node of a feature that is new or changed, and that the user did not review. */
   change: FeatureChange | undefined;
+  /** The node of new or changed code that the user did not review. */
+  codeChange: CodeChange | undefined;
   /** The node of a feature whose modules have uncommitted changes. */
   isEdited: boolean;
   isBranch: boolean;
@@ -155,12 +176,13 @@ interface NodeState {
 
 function buildNodeClassName(
   node: TreeNode,
-  { isFeatureTop, isStale, change, isEdited, isBranch, isCollapsed }: NodeState,
+  { isFeatureTop, isStale, change, codeChange, isEdited, isBranch, isCollapsed }: NodeState,
 ): string {
   const classes = ['tree-node', node.mark ? `tree-node--${node.mark}` : `tree-node--${node.kind}`];
   if (isFeatureTop) classes.push('tree-node--feature');
   if (isStale) classes.push('tree-node--stale');
   if (change) classes.push(`tree-node--${change}`);
+  if (codeChange) classes.push(`tree-node--${codeChange}-code`);
   if (isEdited) classes.push('tree-node--edited');
   if (isBranch) classes.push('tree-node--branch');
   if (isCollapsed) classes.push('tree-node--collapsed');
@@ -173,16 +195,25 @@ function buildNodeClassName(
 // The node of a feature shows the name of the feature on the first line, with `⚠` when its
 // description is older than its code, with `● new` or `● changed` until the user reviews it, and
 // with `✎ edited` while its modules have uncommitted changes.
+// A node of new or changed code that the user did not review tells it after the mark: `· new code`.
 // A collapsed node shows the number of the nodes below it on the last line.
 function formatNodeLabel(
   node: TreeNode,
   feature: (Feature & FeatureEdits) | undefined,
   hiddenCount: number | undefined,
+  codeChange: CodeChange | undefined,
 ): string {
   const marks = `${feature?.isStale ? ' ⚠' : ''}${feature?.change ? ` ● ${feature.change}` : ''}${feature?.editedFiles ? ' ✎ edited' : ''}`;
   const featureLine = feature ? `◆ ${feature.name}${marks}\n` : '';
   const locationLine = node.kind === 'file' || node.kind === 'repo' ? '' : `\n${node.file}:${node.line}`;
-  const markNote = node.mark ? ` · ${node.mark}` : '';
+  const notes = [node.mark, codeChange && `${codeChange} code`].filter((note) => note !== undefined);
+  const noteText = notes.map((note) => ` · ${note}`).join('');
   const hiddenLine = hiddenCount === undefined ? '' : `\n▸ +${hiddenCount}`;
-  return `${featureLine}${node.name}${locationLine}${markNote}${hiddenLine}`;
+  return `${featureLine}${node.name}${locationLine}${noteText}${hiddenLine}`;
+}
+
+/** The text of a box for a screen reader: its lines, and what Enter does on a branch. */
+function formatNodeAriaLabel(label: string, isBranch: boolean): string {
+  const lines = label.split('\n').join(', ');
+  return isBranch ? `${lines}. Enter opens or closes the steps below.` : lines;
 }

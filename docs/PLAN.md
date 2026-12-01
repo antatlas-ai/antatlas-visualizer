@@ -92,6 +92,13 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >
 > «Да, запиши и возьми in progress»
 
+> «мне нужно продумать теперь чтобы мои схемы и даш борд показывались так чтобы любой вайбкодер и
+> нетехнический человек понимал что происходит, сделай анализ, затем предложи варианты; лично я
+> вижу что это должно выглядеть как дерево связей, humble и немного fancy ; визуализация
+> добавляется как тема: ткущую оставь как default, и добавь еще одну»
+>
+> «бери все замечания, на решения — твои рекомендации»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -126,6 +133,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S27 | Group the features under their parent features in the search list | — | done |
 | S28a | The engine reads JSX: a component in JSX is a branch | — | done |
 | S28b | The map has more than one entry: the code of the page is in the map, and the page highlights its changes | — | done |
+| S29a | The page is clear to a non-technical person: the legend, the words of the marks, the keyboard, the header, the panel | Claude proposes | done |
+| S29b | The second theme «Feature tree»: a tree of the features that a vibe coder and a non-technical person understand | Claude proposes | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -1371,6 +1380,95 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - the run had no `claude` in `PATH`: the namer gave only a problem, and the map was stored;
   - `scripts/gate.sh` passed.
 
+### S29a — The page is clear to a non-technical person: the legend, the words of the marks, the keyboard, the header, the panel
+
+- Details:
+
+  > «мне нужно продумать теперь чтобы мои схемы и даш борд показывались так чтобы любой вайбкодер
+  > и нетехнический человек понимал что происходит, сделай анализ, затем предложи варианты; лично
+  > я вижу что это должно выглядеть как дерево связей, humble и немного fancy ; визуализация
+  > добавляется как тема: ткущую оставь как default, и добавь еще одну»
+
+  - A vibe coder and a non-technical person understand the map and the page.
+  - Claude analyses the page first, then proposes the options.
+  - The new view is a tree of relations: humble, and a little fancy.
+  - The new view is a theme. The current view stays the default theme. Add one more theme.
+
+  > «бери все замечания, на решения — твои рекомендации»
+
+  - The `solo-designer` audit of the whole page gave 10 findings (`cc_api` and this repo, 1280 px
+    and 375 px, the light and the dark scheme). A Codex review of the proposal gave 10 remarks.
+    The owner took all of the remarks, and the recommendations of Claude for the open questions
+    (`## Decisions` → S29).
+  - The audit fixes, except the zoom of the first view (S06 stays): a legend; a word next to each
+    color of a mark; the keyboard and the mouse on the map (no focus on the links, no drag, no
+    delete, a visible focus); the counts of the header open the search with a filter; the panel
+    closes with «Close» and Escape; the error tells the next step; the contrast of the marks; the
+    button «Mark as viewed».
+  - The new theme «Feature tree»: the app, its features and their actions from `features[].parent`,
+    from the left to the right, without the code. A card shows the name and the first sentence of
+    the description.
+  - The work is more than 3 hours. The owner said «go» for the split: S29a has the audit fixes
+    of the current page, and S29b has the new theme. S29a is first: the new theme uses its legend,
+    the filter of the search and the panel.
+- Done when:
+  - On this repo and on `cc_api`, at 1280 px and 375 px, in the light and the dark scheme: the
+    button «Legend» opens the legend, and Escape closes it. Each colored node has a word. Tab
+    goes from the search to the boxes, and the focus is visible. A drag does not move a box, and
+    Backspace does not remove it.
+  - A click on «● 1 changed» in the header opens the search with only this feature and its
+    parents. Escape closes the list, and a second Escape closes the panel.
+  - `scripts/gate.sh` passes.
+- Result: the legend (`MapLegend.tsx`, a dialog of the browser with 13 signs), the words «new code»
+  and «changed code» on the boxes (`layoutTree` gives the color and the word from one state), the
+  words in the sums of the search, no drag, no delete and no focus on the links of the map, a
+  visible focus and a text for a screen reader on each box, the counts of the header as buttons
+  (`FeatureMarkButtons.tsx`, a mark filter in `groupFeatures`), «Close» and Escape on the panel
+  (the focus returns to the search field), the panel at the bottom below 640 px, «5 files», the
+  error with «Reload», darker marks on the active line, dimmed boxes at 0.45, and «Mark as
+  viewed». The zoom of the first view did not change (S06). A Codex review of the card gave 10
+  remarks; the owner took all of them. A real run (port 4849 with `cc_api`, the marks given in the
+  browser only; port 4848 with this repo and its uncommitted files), at 1280 px and 375 px, in the
+  light and the dark scheme:
+  - «Legend» opens the dialog, Escape closes it, and the focus returns to the button;
+  - Tab from the search: «Legend», then `index.js`, `routes/index.js`, «Account and sign-in»; the
+    focus ring is 2 px; Backspace and Delete keep 56 of 56 boxes; a drag does not move a box;
+  - «● 1 changed» opens the list with «Account and sign-in» (context) and «Log in with email and
+    password» only. Enter shows the panel with «5 files». A count opens the list again: Escape
+    closes the list, a second Escape closes the panel, and the focus is in the search field;
+  - the header is 47.5 px at 1280 px and 122 px at 375 px, with and without the counts; no
+    horizontal scroll at 375 px; the panel is at the bottom at 375 px;
+  - this repo: «✎ 1 edited» opens the feature «Interactive map page» with its edited files;
+  - a `500` of `/api/map` shows the new error text, and «Reload» loads the map;
+  - `scripts/gate.sh` passed.
+
+### S29b — The second theme «Feature tree»: a tree of the features that a vibe coder and a non-technical person understand
+
+- Details: the owner's words, the audit and the review are in S29a. The decisions are in
+  `## Decisions` → S29. The card that the owner accepted:
+  - A radio group «Theme» («Classic», «Feature tree») in the header, before «Expand all». The
+    page keeps the choice in `localStorage` (the key `antatlas-viz.theme`).
+  - `data-theme="feature-tree"` on `<html>`, with its own colors for the light and the dark scheme.
+    The colors of «Classic» do not change.
+  - `map-view/layout-feature-tree.ts` (ELK `mrtree`, the direction `RIGHT`, the tree from
+    `features[].parent`) and `map-view/FeatureTreeView.tsx` (a card: the name, the first sentence
+    of the description, «4 actions ▸», the marks as words).
+  - The theme uses the map data at once. `App.tsx` computes the layout of the code only for
+    «Classic».
+  - The zoom is 1, the features are in a column, and the user scrolls to the others. Below 640 px,
+    the tree is an indented list (`groupFeatures`).
+  - «Expand all» and «Collapse all» open and close the groups of the features. A selection in the
+    search opens a collapsed parent.
+  - The panel has «Show the code»: it opens «Classic» with the same feature.
+- Done when:
+  - `cc_api` in «Feature tree» at 1280 px shows the app card and 8 feature cards at the zoom 1,
+    with readable names and descriptions and no code. A reload keeps the theme. A new port opens
+    «Classic».
+  - At 375 px, the list has no horizontal scroll. With the keyboard only: select the theme, open
+    «Account and sign-in», read «Log in with email and password» in the panel, and open «Classic»
+    with the same feature through «Show the code».
+  - A search for a feature in a collapsed group opens the group, in the two color schemes.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -1684,6 +1782,21 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   files of pages wins only when no language finds a main entry file. Thus a TypeScript page does not
   replace the JavaScript program of a repo; the page of the other language is not in the map.
 
+- **S29** — «Classic» (the current view) is the default theme, and it keeps the S06 zoom rule. It
+  changes only by the audit fixes of S29 — the owner said «keep the current one as the default».
+- **S29** — the second theme «Feature tree» shows only the features: the app, the features and the
+  actions, without the nodes of the code. The button «Show the code» of the panel opens «Classic»
+  with the same feature — a non-technical person reads the names and the descriptions, and the code
+  stays one click away.
+- **S29** — «Feature tree» draws only the lines from a parent feature to its child features — a
+  file that each feature uses (`error/ApiError.js` of `cc_api`) gives lines that hide the tree.
+- **S29** — the names of the themes are «Classic» and «Feature tree».
+- **S29** — the page keeps the selected theme in `localStorage`: one choice for each browser, host
+  and port. Without a stored choice, the page shows «Classic» — the theme is a choice of the view,
+  not data of the repo.
+- **S29** — «Viewed» does the same thing in the two themes — a non-technical person reviews a
+  feature by its name and its description; a step through «Classic» is not necessary.
+
 ## Later
 
 
@@ -1765,3 +1878,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   guessed features: the calls `findOpenedNodes`, `findEditedFeatures`, `findMapDifference` and more
   in `App` share the word `find`. The rule of the groups can skip a group of the functions of one
   caller that share only a verb.
+- S29: «Feature tree» can show the relations between the features that use the same files, for
+  example as dashed lines, without the files that each feature uses.
+- S29: one theme for all of the ports of the tool: a setting that the server keeps.

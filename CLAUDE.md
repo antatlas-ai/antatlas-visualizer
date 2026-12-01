@@ -88,7 +88,7 @@ feature imports only the `index.ts` of a feature.
 - `src/review-feature-changes/` — ◆ removes the mark `change` (with `changedModules` and `newModules`) of a reviewed feature
   and of each feature below it (`findFeaturesBelow`) from
   `.antatlas/map.json`, at the same commit, without a build (`markFeatureReviewed`, S21). The entry
-  point gives it to the server: the button «Viewed» of the page.
+  point gives it to the server: the button «Mark as viewed» of the page.
 - `src/watch-code-changes/` — ◆ watches the changes of the code, live (S23a). `index.ts`
   (`watchCodeChanges(repoPath, { isProjectFile, mapFile, onCodeChange }) → { close }`),
   `watch-code-changes.ts` (`fs.watch` of Node with `recursive`: the project files and the stored
@@ -110,16 +110,23 @@ feature imports only the `index.ts` of a feature.
     `origin-guard.ts` (accepts a POST only from the page of its own Host; the proxy of Vite keeps
     the Host: `changeOrigin: false`).
   - `web-page/` — React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes the
-    layout. `map-view/`: `layout-tree.ts`, `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
+    layout. `map-view/`: `layout-tree.ts` (the boxes: the label, the classes, the text for a screen
+    reader, and the words «new code» and «changed code» next to their colors), `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
     feature list and its search), `nest-feature-parts.ts` (one box for each feature: the page
     moves the parts of a feature below its box; the map does not change; `findNestedFeatureBranch`:
     the code and the shared code of a feature come from the map, the path to it from the page), `collapse-branches.ts` (the
-    visible tree when the user collapses branches), `MapView.tsx`, `FeatureSearch.tsx` (the search field with the dropdown tree of the features:
-    the groups, the keys `→`/`←` without a query, the panel of the active feature), `group-features.ts`
+    visible tree when the user collapses branches), `MapView.tsx` (no drag, no delete and no focus
+    on the links: Tab goes from box to box, S29a), `FeatureSearch.tsx` (the search field with the dropdown tree of the features:
+    the groups, the keys `→`/`←` without a query, the panel of the active feature; `markRequest`:
+    a count of the header opens it with only the features with one mark), `group-features.ts`
     (`groupFeatures`: the visible lines of the tree by `parent`, S27; a query opens each group with
-    a match and shows the groups above a match as context; `filterFeatures` finds the path, the node
-    name and the file),
-    `FeaturePanel.tsx` (the name, the description and the modules of the selected feature),
+    a match and shows the groups above a match as context; a mark (`FeatureMark`: `new`,
+    `changed`, `edited`) shows only the marked features; `countMarks`; `filterFeatures` finds the
+    path, the node name and the file), `FeatureMarkButtons.tsx` (the counts of the marks in the
+    header: «● 1 new», «● 2 changed», «✎ 5 edited»), `MapLegend.tsx` (the button «Legend» and the
+    dialog that tells each sign of the map, S29a),
+    `FeaturePanel.tsx` (the name, the description and the files of the selected feature; «Close» and
+    Escape close it; at the bottom of a narrow screen),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
     when it opens and when the user returns to it; it waits when a blocker stops the update, or
     when HEAD is not at the commit of a current map; it shows a newer map that another page or
@@ -127,7 +134,7 @@ feature imports only the `index.ts` of a feature.
     `MapUpdateBar.tsx` (the progress of the update, its result, or why it waits; no button),
     `request-map-update.ts` (`GET /api/map/status`, `POST /api/map/build`; the server runs one
     update at a time, and a page that opens during it gets its result),
-    `request-feature-review.ts` (`POST /api/features/review`: the button «Viewed» of `FeaturePanel`),
+    `request-feature-review.ts` (`POST /api/features/review`: the button «Mark as viewed» of `FeaturePanel`),
     `use-stored-map.ts` (`useStoredMap`, S26: the requests of the map and of its status for `App.tsx`:
     the first load, the update of an old map, the events of the server and the return of the user;
     it gives each map to the page in the correct order, and `App.tsx` keeps only the view),

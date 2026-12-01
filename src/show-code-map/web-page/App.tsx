@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type CodeMap,
-  type Feature,
   isSameFileList,
   listMapEntries,
   type TreeNode,
@@ -15,13 +14,15 @@ import {
   removeIds,
   toggleId,
 } from './map-view/collapse-branches.ts';
+import { FeatureMarkButtons } from './map-view/FeatureMarkButtons.tsx';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
-import { FeatureSearch } from './map-view/FeatureSearch.tsx';
+import { FeatureSearch, type MarkRequest } from './map-view/FeatureSearch.tsx';
 import { findChangedBranches, findNewlyMarkedFeatures } from './map-view/find-changed-branches.ts';
-import { type FeatureEdits, findEditedFeatures } from './map-view/find-edited-features.ts';
+import { findEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
 import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout-tree.ts';
 import { type FeatureListItem, listFeatures } from './map-view/list-features.ts';
+import { MapLegend } from './map-view/MapLegend.tsx';
 import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
@@ -37,7 +38,7 @@ type PageState =
   | { kind: 'error'; message: string }
   | {
       kind: 'ready';
-      title: string;
+      title: MapTitle;
       commit: string | undefined;
       entries: string[];
       root: TreeNode;
@@ -69,6 +70,8 @@ export function App() {
   const shownMap = useRef<CodeMap | undefined>(undefined);
   const [isReviewing, setIsReviewing] = useState(false);
   const [reviewError, setReviewError] = useState<string | undefined>();
+  // The last click on a count of the header: the search opens with these features (S29a).
+  const [markRequest, setMarkRequest] = useState<MarkRequest | undefined>();
 
   // When the full tree is too large to read, the page opens with the features collapsed: the user
   // sees the parts of the app first. The branches of the new and the changed features stay open
@@ -164,12 +167,21 @@ export function App() {
   }, [mapFeatures, changedFiles]);
   const shownSelected = selected && (features?.find((feature) => feature.id === selected.id) ?? selected);
 
-  // ELK computes the layout of the visible tree again after each change of the collapsed nodes.
+  const mapIndex = useMemo(() => (mapRoot ? indexNodes(mapRoot) : undefined), [mapRoot]);
+  const nestedIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
+  // The code that the user did not review: the new code is green, the changed code is blue (S24, S25).
+  const changedCode = useMemo(() => {
+    if (!mapIndex || !nestedIndex || !mapFeatures) return undefined;
+    return findChangedBranches(mapIndex, nestedIndex, mapFeatures);
+  }, [mapIndex, nestedIndex, mapFeatures]);
+
+  // ELK computes the layout of the visible tree again after each change of the collapsed nodes. The
+  // words of the new and the changed code change the height of a node: a review computes it again.
   useEffect(() => {
     if (!root || !features) return;
     let isCurrent = true;
     const { root: visibleRoot, hiddenCounts } = buildVisibleTree(root, collapse.collapsed);
-    layoutTree(visibleRoot, features, hiddenCounts)
+    layoutTree(visibleRoot, features, hiddenCounts, changedCode)
       .then((nextLayout) => {
         if (isCurrent) setLayout({ ...nextLayout, anchor: collapse.anchor, fit: collapse.fit });
       })
@@ -180,21 +192,14 @@ export function App() {
     return () => {
       isCurrent = false;
     };
-  }, [root, features, collapse]);
+  }, [root, features, collapse, changedCode]);
 
-  const mapIndex = useMemo(() => (mapRoot ? indexNodes(mapRoot) : undefined), [mapRoot]);
-  const nestedIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
   const findBranch = useCallback(
     (feature: FeatureListItem) =>
       mapIndex && nestedIndex ? findNestedFeatureBranch(mapIndex, nestedIndex, feature) : undefined,
     [mapIndex, nestedIndex],
   );
   const featureBranch = useMemo(() => (selected ? findBranch(selected) : undefined), [findBranch, selected]);
-  // The code that the user did not review: the new code is green, the changed code is blue (S24, S25).
-  const changedCode = useMemo(() => {
-    if (!mapIndex || !nestedIndex || !mapFeatures) return undefined;
-    return findChangedBranches(mapIndex, nestedIndex, mapFeatures);
-  }, [mapIndex, nestedIndex, mapFeatures]);
 
   // A selected feature expands: the path to it, all of the nodes below it, and the paths to the code
   // that it shares with other branches. Then the view moves to the feature, also when the user selects
@@ -212,7 +217,21 @@ export function App() {
     }));
   };
 
-  // The «Viewed» button: the server removes the mark from the stored map, then the page removes it
+  // Escape closes the panel of the selected feature. The search and the legend use their own
+  // Escape first: the search prevents the default of its key, and the legend is a dialog.
+  useEffect(() => {
+    if (!selected) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.target instanceof Element && event.target.closest('dialog')) return;
+      setSelected(undefined);
+      setReviewError(undefined);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [selected]);
+
+  // The «Mark as viewed» button: the server removes the mark from the stored map, then the page removes it
   // from its features. The selected feature, the collapsed nodes and the view stay.
   const onFeatureReview = (feature: FeatureListItem): void => {
     if (state.kind !== 'ready' || state.commit === undefined) return;
@@ -244,38 +263,60 @@ export function App() {
 
   return (
     <div className="app">
+      {/* The name of the repo first; the entry files, the branch and the commit on a small line. The
+          header keeps its height when the counts of the marks come (S29a). */}
       <header className="app-header">
-        <span>
-          antatlas-visualizer
-          {state.kind === 'ready' && (
-            <span className="repo">
-              {state.title}
-              {formatChangeNote(features ?? state.features)}
-            </span>
-          )}
-        </span>
+        <div className="app-title">
+          <span className="app-title__name">{state.kind === 'ready' ? state.title.name : 'antatlas-visualizer'}</span>
+          {state.kind === 'ready' && <span className="app-title__details">{state.title.details}</span>}
+        </div>
         {state.kind === 'ready' && (
-          <div className="app-tools">
-            <button type="button" onClick={() => setCollapse({ collapsed: new Set(), anchor: state.root.id })}>
-              Expand all
-            </button>
-            <button
-              type="button"
-              // The root can be out of the view. Show all of the short tree that stays.
-              onClick={() =>
-                setCollapse({ collapsed: findBranchesBelowRoot(state.root), fit: { key: ++fitRequestCount.current } })
-              }
-            >
-              Collapse all
-            </button>
-            <FeatureSearch features={features ?? state.features} selected={shownSelected} onSelect={onFeatureSelect} />
-          </div>
+          <>
+            <FeatureMarkButtons
+              features={features ?? state.features}
+              onMarkSelect={(mark) => setMarkRequest((previous) => ({ key: (previous?.key ?? 0) + 1, mark }))}
+            />
+            <div className="app-tools">
+              <button
+                type="button"
+                className="page-button"
+                onClick={() => setCollapse({ collapsed: new Set(), anchor: state.root.id })}
+              >
+                Expand all
+              </button>
+              <button
+                type="button"
+                className="page-button"
+                // The root can be out of the view. Show all of the short tree that stays.
+                onClick={() =>
+                  setCollapse({ collapsed: findBranchesBelowRoot(state.root), fit: { key: ++fitRequestCount.current } })
+                }
+              >
+                Collapse all
+              </button>
+              <FeatureSearch
+                features={features ?? state.features}
+                selected={shownSelected}
+                onSelect={onFeatureSelect}
+                markRequest={markRequest}
+              />
+            </div>
+          </>
         )}
       </header>
       <MapUpdateBar progress={updateProgress} />
       <main className="app-body" ref={mapArea}>
         {state.kind === 'loading' && <p className="status">Loading the map…</p>}
-        {state.kind === 'error' && <p className="status">Cannot load the map: {state.message}</p>}
+        {state.kind === 'error' && (
+          <div className="status status--error" role="alert">
+            <p>The map did not load. Check that antatlas-viz runs, then reload the page.</p>
+            <button type="button" className="page-button" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+            <p className="status__detail">{state.message}</p>
+          </div>
+        )}
+        {state.kind === 'ready' && <MapLegend />}
         {state.kind === 'ready' && layout && (
           <MapView
             nodes={layout.nodes}
@@ -283,7 +324,6 @@ export function App() {
             anchor={layout.anchor}
             fit={layout.fit}
             featureBranch={featureBranch}
-            changedCode={changedCode}
             onNodeToggle={(id) =>
               setCollapse((previous) => ({ collapsed: toggleId(previous.collapsed, id), anchor: id }))
             }
@@ -293,6 +333,7 @@ export function App() {
           <FeaturePanel
             feature={shownSelected ?? selected}
             onReview={() => onFeatureReview(selected)}
+            onClose={() => onFeatureSelect(undefined)}
             isReviewing={isReviewing}
             reviewError={reviewError}
           />
@@ -302,26 +343,18 @@ export function App() {
   );
 }
 
-/** The repo, the entry files, the branch and the commit of a stored map, and the number of the old descriptions. */
-function formatMapTitle(map: CodeMap): string {
+/** The title of the header: the name of the repo, and a small line with the data of the map. */
+interface MapTitle {
+  name: string;
+  /** The tool, the entry files, the branch and the commit of a stored map, and the number of the old descriptions. */
+  details: string;
+}
+
+function formatMapTitle(map: CodeMap): MapTitle {
   const source = map.commit ? `${map.branch} ${map.commit.slice(0, 7)}` : 'not stored';
   const staleCount = map.features.filter((feature) => feature.isStale).length;
   const staleNote = staleCount > 0 ? ` · ⚠ ${staleCount} old ${staleCount === 1 ? 'description' : 'descriptions'}` : '';
-  return `${map.repo} · ${listMapEntries(map).join(', ')} · ${source}${staleNote}`;
-}
-
-/**
- * The number of the new and the changed features that the user did not review, and of the features
- * with uncommitted changes: ` · ● 1 new · 2 changed · ✎ 2 edited`.
- */
-function formatChangeNote(features: readonly (Feature & FeatureEdits)[]): string {
-  const newCount = features.filter((feature) => feature.change === 'new').length;
-  const changedCount = features.filter((feature) => feature.change === 'changed').length;
-  const editedCount = features.filter((feature) => feature.editedFiles !== undefined).length;
-  const counts = [newCount > 0 ? `${newCount} new` : '', changedCount > 0 ? `${changedCount} changed` : ''];
-  const note = counts.filter((count) => count !== '').join(' · ');
-  const editedNote = editedCount > 0 ? ` · ✎ ${editedCount} edited` : '';
-  return `${note === '' ? '' : ` · ● ${note}`}${editedNote}`;
+  return { name: map.repo, details: `antatlas-visualizer · ${listMapEntries(map).join(', ')} · ${source}${staleNote}` };
 }
 
 /** The nodes that the page opens for the marks of the map: `root` is the tree of the page (S24). */

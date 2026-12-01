@@ -3,10 +3,12 @@ import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 interface Props {
   /** The selected feature. `feature.modules` are the modules that it touches (from the map). */
   feature: FeatureListItem;
-  /** The «Viewed» button of a new or changed feature: the user reviewed it. */
+  /** The «Mark as viewed» button of a new or changed feature: the user reviewed it. */
   onReview: () => void;
+  /** The «Close» button: the page clears the selected feature. */
+  onClose: () => void;
   isReviewing: boolean;
-  /** Why the mark of the feature stays after a click on «Viewed». */
+  /** Why the mark of the feature stays after a click on «Mark as viewed». */
   reviewError?: string | undefined;
 }
 
@@ -15,22 +17,28 @@ const CHANGE_TEXTS = {
   changed: 'The code of this feature changed: a module of it changed in a new commit.',
 } as const;
 
-// The panel of the selected feature, in the corner of the map: its name, what it does, the number of
-// the modules that it touches, and the node at its top. A feature without a description tells the
-// command that writes one, and an old description tells it too. A click on the number shows the
-// list of the modules. A new or changed feature has the «Viewed» button: the user reviewed it. A
-// feature whose modules have uncommitted changes lists the edited files: the map does not show
-// these changes before the commit.
-export function FeaturePanel({ feature, onReview, isReviewing, reviewError }: Props) {
+// The panel of the selected feature, in the corner of the map (at the bottom on a narrow screen):
+// its name, what it does, the number of the files (the modules) that it touches, and the node at its
+// top. A feature without a description tells the command that writes one, and an old description
+// tells it too. A click on the number shows the list of the files. A new or changed feature has the
+// «Mark as viewed» button: the user reviewed it. A feature whose modules have uncommitted changes
+// lists the edited files: the map does not show these changes before the commit. «Close» and
+// Escape close the panel (S29a).
+export function FeaturePanel({ feature, onReview, onClose, isReviewing, reviewError }: Props) {
   const { modules } = feature;
   return (
     <section className="feature-panel" aria-label="The selected feature" aria-live="polite">
-      <h2 className="feature-panel__name">{formatFeaturePath(feature)}</h2>
+      <div className="feature-panel__header">
+        <h2 className="feature-panel__name">{formatFeaturePath(feature)}</h2>
+        <button type="button" className="page-button feature-panel__close" onClick={onClose}>
+          Close
+        </button>
+      </div>
       {feature.change && (
         <div className={`feature-panel__change change-mark--${feature.change}`}>
           <span>● {CHANGE_TEXTS[feature.change]}</span>
-          <button type="button" onClick={onReview} disabled={isReviewing}>
-            {isReviewing ? 'Saving…' : 'Viewed'}
+          <button type="button" className="page-button" onClick={onReview} disabled={isReviewing}>
+            {isReviewing ? 'Saving…' : 'Mark as viewed'}
           </button>
         </div>
       )}
@@ -60,7 +68,7 @@ export function FeaturePanel({ feature, onReview, isReviewing, reviewError }: Pr
       )}
       <details className="feature-panel__modules">
         <summary>
-          {modules.length} {modules.length === 1 ? 'module' : 'modules'}
+          {modules.length} {modules.length === 1 ? 'file' : 'files'}
         </summary>
         <ul>
           {modules.map((file) => (
