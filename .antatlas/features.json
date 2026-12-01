@@ -117,7 +117,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This feature is the web page that shows the stored code map of the repository. It gets the map from the local server and updates the map when the code changes. The user finds features and selects a feature to see its details. The page marks new, changed and edited features, and it shows the searches of coding agents.",
+      "description": "This feature is the web page that shows the code map of a repository in two themes: a tree of the code or a tree of the features. It loads the stored map from Stored map updates and shows marks for new, changed and edited features. The user can find features, expand or collapse groups, mark features as viewed and turn the live changes on or off.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -170,7 +170,7 @@
     },
     {
       "name": "Show agent searches as lights",
-      "description": "This part listens for the searches of Claude Code or Codex from the server while the live changes switch is on. It gives a violet pulse to the features whose files the agent searches. After the search, the light fades in 10 seconds. It also shows the last search, its file count and its time. It uses Live agent searches.",
+      "description": "This feature shows a violet light on the boxes and cards whose files an AI agent, for example Claude Code or Codex, searches now. It listens to the search events from Live agent searches only while the live changes switch is on. A light pulses for the real time of a search, then the files with a match fade in 10 seconds.",
       "file": "src/show-code-map/web-page/map-view/use-agent-searches.ts",
       "function": "useAgentSearches"
     },
@@ -188,13 +188,13 @@
     },
     {
       "name": "Show the code tree",
-      "description": "This part draws the Classic theme: a top-down tree of the code steps from the entry point. A click or Enter on a box opens or closes the steps below it. It highlights the branch of the selected feature and the code that the feature also runs. It colors new and changed code, and it moves the view to the requested boxes.",
+      "description": "This feature draws the code tree of the map from the entry point at the top, with a box for each step of the code. A click, Enter or Space on a box opens or closes the steps below it. The view highlights the branch of the selected feature, keeps the clicked box at its place and shows the violet search lights.",
       "file": "src/show-code-map/web-page/map-view/MapView.tsx",
       "function": "MapView"
     },
     {
       "name": "Show the feature tree",
-      "description": "This part draws the Feature tree theme: the app, its features and their actions as cards from left to right, without the code. A click on a card selects the feature and opens or closes its actions. Each card shows tags for new, changed, edited or old texts. On a narrow screen, it shows the same tree as an indented list.",
+      "description": "This feature draws the app, its features and their actions as cards from the left to the right, without the code. A click, Enter or Space on a card selects the feature and opens or closes its actions. The view highlights the path to the selected feature. On a narrow screen, it shows the same tree as an indented list.",
       "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
       "function": "FeatureTreeView"
     },
