@@ -19,8 +19,10 @@ export interface MovedEntry {
 /**
  * The entries with each entry of a feature on a load without code at the main call into its module:
  * the entry gets `function`, and `line` when another node has the same file and name. An entry with
- * `function`, an entry of a feature without a main call, and the other entries do not change.
- * `root` is the tree of the map of `emptyLoadFeatures`.
+ * `function`, an entry of a feature without a main call, and the other entries do not change. An
+ * entry also stays when its new fields find another node than the main call: for example, two
+ * functions with one name on one line (qa of S36). `root` is the tree of the map of
+ * `emptyLoadFeatures`.
  */
 export function moveEmptyLoadEntries(
   root: TreeNode,
@@ -37,11 +39,13 @@ export function moveEmptyLoadEntries(
     const load = findNamedFeatureNode(root, namedFeature);
     const mainCall = load && mainCallByLoadId.get(load.id);
     if (!mainCall) return namedFeature;
-    movedEntries.push({ name: namedFeature.name, file: namedFeature.file, mainCall });
     // A line of a load entry has no use: only the line of the call can select a node.
     const { line: _loadLine, ...entry } = namedFeature;
     const line = sameNameNodes.has(mainCall) ? { line: mainCall.line } : {};
-    return { ...entry, function: mainCall.name, ...line };
+    const movedFeature = { ...entry, function: mainCall.name, ...line };
+    if (findNamedFeatureNode(root, movedFeature) !== mainCall) return namedFeature;
+    movedEntries.push({ name: namedFeature.name, file: namedFeature.file, mainCall });
+    return movedFeature;
   });
   return { namedFeatures: movedFeatures, movedEntries };
 }

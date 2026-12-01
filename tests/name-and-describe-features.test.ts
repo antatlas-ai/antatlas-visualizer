@@ -1076,6 +1076,8 @@ describe('the name command', () => {
     expect(messages.at(-1)).toBe(
       'antatlas-viz: 1 groups still need texts or sub-features, but each of them got 3 requests. Run the command again.',
     );
+    // The third failure has no attempt left: no message tells about one more round (qa of S36).
+    expect(messages.filter((text) => text.includes('the next round asks'))).toHaveLength(2);
     expect(readFeatureFile(repo)).toEqual([LARGE_FEATURE_ENTRY]);
   });
 
@@ -1096,8 +1098,9 @@ describe('the name command', () => {
     });
     expect(languageModel.requests).toHaveLength(2);
     expect(readFeatureFile(repo)).toHaveLength(3);
+    expect(messages).toContain('antatlas-viz: 1 groups got no texts.');
     expect(messages).toContain(
-      'antatlas-viz: 1 groups got no texts. The next round asks them again: at most 3 requests in one run.',
+      'antatlas-viz: the next round asks 1 of them again: at most 3 requests of a group in one run.',
     );
   });
 

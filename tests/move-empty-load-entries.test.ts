@@ -71,6 +71,20 @@ describe('the move of an entry on a load without code (S35)', () => {
     expect(moved.movedEntries).toEqual([{ name: 'Update the map', file: 'update-map.ts', mainCall: firstCall }]);
   });
 
+  it('does not move an entry when its new fields find another node: two functions with one name on one line (qa of S36)', () => {
+    const load = node('update-map.ts', 'update-map.ts', 1);
+    const otherCall = node('updateMap', 'update-map.ts', 5);
+    const mainCall = node('updateMap', 'update-map.ts', 5, [node('storeMap', 'update-map.ts', 9)]);
+    const root = node('cli.ts', 'cli.ts', 1, [
+      load,
+      node('runCheck', 'index.ts', 8, [otherCall]),
+      node('runUpdate', 'index.ts', 3, [mainCall]),
+    ]);
+    const entries = [{ name: 'Update the map', file: 'update-map.ts' }];
+    const moved = moveEmptyLoadEntries(root, entries, [{ feature: feature(load, 'Update the map'), mainCall }]);
+    expect(moved).toEqual({ namedFeatures: entries, movedEntries: [] });
+  });
+
   it('does not move an entry with a function, or the entry of a feature without a main call', () => {
     const { root, load } = sameNameTree();
     const entries = [{ name: 'Update the map', file: 'update-map.ts' }];
@@ -105,5 +119,17 @@ describe('the move of an entry on a load without code (S35)', () => {
     messages.length = 0;
     await runNamer(target, output, { languageModel });
     expect(messages.some((text) => text.includes('moves from the load'))).toBe(false);
+  });
+
+  it('name: does not move an entry when the code changed during the build of the map (qa of S36)', async () => {
+    const repo = makeEmptyLoadRepo();
+    const messages: string[] = [];
+    const output = { info: () => undefined, error: (text: string) => messages.push(text) };
+    await runNamer(findTarget(repo), output, {
+      languageModel: new SubFeatureLanguageModel(),
+      isCodeUnchanged: () => false,
+    });
+    expect(readFeatureFile(repo)).toEqual(EMPTY_LOAD_ENTRIES);
+    expect(messages).toContain('antatlas-viz: the code changed during the build of the map. The entries do not move.');
   });
 });

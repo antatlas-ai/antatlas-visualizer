@@ -76,7 +76,9 @@ export async function runNamer(
     let map = await buildRoundMap();
     // Before the first round, without the model: a feature on a load without code moves to the main
     // call into its module (S35). Then the rounds name, describe and split it where it is now.
-    if (round === 1 && moveEntriesOfEmptyLoads(map, target.repoPath, output)) map = await buildRoundMap();
+    if (round === 1 && moveEntriesOfEmptyLoads(map, target.repoPath, output, isCodeUnchanged)) {
+      map = await buildRoundMap();
+    }
     const groupKeys = [
       ...findGroupsToName(map).map((group) => findGroupKey('name', group)),
       ...findGroupsToSplit(map).map((group) => findGroupKey('split', group)),
@@ -118,6 +120,13 @@ export async function runNamer(
     failedGroups = new Set(
       results.filter((result) => result.error !== undefined).map(({ request, group }) => findGroupKey(request, group)),
     );
+    // Only a group with an attempt left goes again (qa of S36).
+    const retryCount = [...failedGroups].filter((key) => (attemptsByGroup.get(key) ?? 0) < MAX_GROUP_ATTEMPTS).length;
+    if (retryCount > 0) {
+      output.error(
+        `antatlas-viz: the next round asks ${retryCount} of them again: at most ${MAX_GROUP_ATTEMPTS} requests of a group in one run.`,
+      );
+    }
   }
 }
 
@@ -134,13 +143,23 @@ function findGroupKey(request: GroupResult['request'], group: FeatureGroup): str
 
 /**
  * Moves the entry of each feature on a load without code to the main call into its module (S35), and
- * tells each move. True when an entry moved: the map is then old.
+ * tells each move. True when an entry moved: the map is then old. As the texts of the namer, the
+ * moves are not written when the code changed after the commit of the map (qa of S36).
  */
-function moveEntriesOfEmptyLoads(map: CodeMap, repoPath: string, output: CommandOutput): boolean {
+function moveEntriesOfEmptyLoads(
+  map: CodeMap,
+  repoPath: string,
+  output: CommandOutput,
+  isCodeUnchanged: () => boolean,
+): boolean {
   const emptyLoadFeatures = findEmptyLoadFeatures(map).filter(({ mainCall }) => mainCall !== undefined);
   if (emptyLoadFeatures.length === 0) return false;
   const { movedEntries } = moveEmptyLoadEntries(map.root, readFeatureFile(repoPath), emptyLoadFeatures);
   if (movedEntries.length === 0) return false;
+  if (!isCodeUnchanged()) {
+    output.error('antatlas-viz: the code changed during the build of the map. The entries do not move.');
+    return false;
+  }
   updateFeatureFile(
     repoPath,
     (namedFeatures) => moveEmptyLoadEntries(map.root, namedFeatures, emptyLoadFeatures).namedFeatures,
@@ -226,11 +245,7 @@ async function nameFeaturesOfRound(
       `antatlas-viz: ${longDescriptionCount} ${longDescriptionCount === 1 ? 'description has' : 'descriptions have'} a sentence of more than ${MAX_SENTENCE_WORDS} words. To get a new text, remove the \`description\` field of the entry and run the command again.`,
     );
   }
-  if (failedResults.length > 0) {
-    output.error(
-      `antatlas-viz: ${failedResults.length} groups got no texts. The next round asks them again: at most ${MAX_GROUP_ATTEMPTS} requests in one run.`,
-    );
-  }
+  if (failedResults.length > 0) output.error(`antatlas-viz: ${failedResults.length} groups got no texts.`);
   return results;
 }
 

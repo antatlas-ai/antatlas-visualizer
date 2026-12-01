@@ -212,7 +212,7 @@ feature imports only the `index.ts` of a feature.
     the first load, the update of an old map, the events of the server and the return of the user;
     it gives each map to the page in the correct order, and `App.tsx` keeps only the view; the
     number of the features that wait for a split: the title shows «⚠ N features wait for a split»,
-    S36),
+    S36; the warnings are at the start of the small line of the title, qa of S36),
     `listen-to-code-changes.ts` (`EventSource` on `GET /api/map/events`: on each change, and when
     the connection opens, the page checks the map at once; on `map-change`, and when the
     connection opens again, it reads the map again; during an update, it reads the status in a

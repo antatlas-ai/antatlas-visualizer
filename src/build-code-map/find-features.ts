@@ -232,7 +232,8 @@ function markActions(
 /**
  * The children of a node without the loads that hold no code: a load with no parts and no function
  * with code in its branch. Such a load holds only the loads of other modules: a guessed feature there
- * has no function of its own (S35). A load whose module the node calls has parts: it stays.
+ * has no function of its own (S35). A load whose module the node calls has parts: it stays. A call
+ * with an entry of the feature file is a feature of its own, not a part (qa of S36).
  */
 function findChildrenWithCode(node: TreeNode, tree: TreeIndex): TreeNode[] {
   const loadsWithoutFunctions = node.children.filter(
@@ -240,9 +241,9 @@ function findChildrenWithCode(node: TreeNode, tree: TreeIndex): TreeNode[] {
   );
   if (loadsWithoutFunctions.length === 0) return node.children;
   const moduleCalls = findModuleCalls(node, tree);
-  return node.children.filter(
-    (child) => !loadsWithoutFunctions.includes(child) || (moduleCalls.get(child)?.length ?? 0) > 0,
-  );
+  const hasParts = (load: TreeNode): boolean =>
+    (moduleCalls.get(load) ?? []).some((call) => !tree.namedFeatureByNode.has(call));
+  return node.children.filter((child) => !loadsWithoutFunctions.includes(child) || hasParts(child));
 }
 
 /** True when a function with code is below the node: the search goes through the loads, not through a mark. */

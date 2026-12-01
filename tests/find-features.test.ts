@@ -367,6 +367,20 @@ describe('the parts of a feature', () => {
     expect(listFeatureNames(cli.root)).toEqual([]);
   });
 
+  it('does not count a call with an entry of the feature file as a part of a load without code (qa of S36)', () => {
+    const cli = moduleCli();
+    // `runNamer` and `startServer` are features of their own: the loads of their modules get no parts.
+    markFeatures(cli.root, [
+      { name: 'Run the namer', file: 'src/namer/main.ts', function: 'runNamer' },
+      { name: 'Start the server', file: 'src/server/main.ts', function: 'startServer' },
+    ]);
+    expect([cli.engine, cli.namer, cli.server].map((load) => load.feature)).toEqual([undefined, undefined, undefined]);
+    expect([cli.runNamer, cli.startServer].map((call) => call.feature?.name)).toEqual([
+      'Run the namer',
+      'Start the server',
+    ]);
+  });
+
   it('does not guess an action on a load without code below a feature (S35)', () => {
     // The page module loads 3 modules, and only its functions call them: the loads get no parts.
     const page = file('src/page/index.ts', [

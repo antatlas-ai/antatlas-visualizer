@@ -504,13 +504,15 @@ export function App() {
         <div className="app-title">
           <span className="app-title__name">{state.kind === 'ready' ? state.title.name : 'antatlas-visualizer'}</span>
           {state.kind === 'ready' && (
+            // The warnings come first: a narrow title cuts the end of the line (qa of S36).
             <span className="app-title__details">
-              {state.title.details}
+              {state.title.oldDescriptionNote && `${state.title.oldDescriptionNote} · `}
               {waitingSplitCount > 0 && (
                 <span title="These features are large, and the namer did not split them. Run `antatlas-viz name` to split them now; the next commit runs the namer too.">
-                  {` · ⚠ ${waitingSplitCount} ${waitingSplitCount === 1 ? 'feature waits' : 'features wait'} for a split`}
+                  {`⚠ ${waitingSplitCount} ${waitingSplitCount === 1 ? 'feature waits' : 'features wait'} for a split · `}
                 </span>
               )}
+              {state.title.details}
             </span>
           )}
         </div>
@@ -605,15 +607,21 @@ export function App() {
 /** The title of the header: the name of the repo, and a small line with the data of the map. */
 interface MapTitle {
   name: string;
-  /** The tool, the entry files, the branch and the commit of a stored map, and the number of the old descriptions. */
+  /** The tool, the entry files, and the branch and the commit of a stored map. */
   details: string;
+  /** The number of the old descriptions, when the map has one: the page shows it before `details`. */
+  oldDescriptionNote?: string | undefined;
 }
 
 function formatMapTitle(map: CodeMap): MapTitle {
   const source = map.commit ? `${map.branch} ${map.commit.slice(0, 7)}` : 'not stored';
   const staleCount = map.features.filter((feature) => feature.isStale).length;
-  const staleNote = staleCount > 0 ? ` · ⚠ ${staleCount} old ${staleCount === 1 ? 'description' : 'descriptions'}` : '';
-  return { name: map.repo, details: `antatlas-visualizer · ${listMapEntries(map).join(', ')} · ${source}${staleNote}` };
+  return {
+    name: map.repo,
+    details: `antatlas-visualizer · ${listMapEntries(map).join(', ')} · ${source}`,
+    oldDescriptionNote:
+      staleCount > 0 ? `⚠ ${staleCount} old ${staleCount === 1 ? 'description' : 'descriptions'}` : undefined,
+  };
 }
 
 /** The nodes that the page opens for the marks of the map: `root` is the tree of the page (S24). */
