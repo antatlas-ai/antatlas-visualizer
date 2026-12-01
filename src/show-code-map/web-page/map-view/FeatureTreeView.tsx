@@ -18,7 +18,8 @@ import {
   type FeatureCardData,
   type FeatureTreeLayout,
   findFirstSentence,
-  hasFeatureTags,
+  formatActionCount,
+  listFeatureTags,
 } from './layout-feature-tree.ts';
 import type { FeatureListItem } from './list-features.ts';
 import type { FitRequest } from './MapView.tsx';
@@ -189,11 +190,12 @@ function FeatureCard({ data }: NodeProps<Node<FeatureCardData>>) {
 }
 
 function CardFooter({ data }: { data: FeatureCardData }) {
-  const tags = data.feature ? <FeatureTags feature={data.feature} /> : null;
-  if (data.actionCount === 0 && !hasFeatureTags(data.feature)) return null;
+  if (data.actionCount === 0 && listFeatureTags(data.feature).length === 0) return null;
   return (
     <span className="feature-card__footer">
-      <span className="feature-card__tags">{tags}</span>
+      <span className="feature-card__tags">
+        <FeatureTags feature={data.feature} />
+      </span>
       {data.actionCount > 0 && (
         <span className="feature-card__actions">
           {formatActionCount(data.actionCount)} {data.isExpanded ? '▾' : '▸'}
@@ -204,24 +206,36 @@ function CardFooter({ data }: { data: FeatureCardData }) {
 }
 
 /** The marks of a feature as words, each with its sign and its color. */
-function FeatureTags({ feature }: { feature: FeatureListItem }) {
+function FeatureTags({ feature }: { feature: FeatureListItem | undefined }) {
   return (
     <>
-      {feature.change === 'new' && <span className="feature-tag change-mark--new">● New</span>}
-      {feature.change === 'changed' && <span className="feature-tag change-mark--changed">● Changed</span>}
-      {feature.editedFiles && <span className="feature-tag change-mark--edited">✎ Edited</span>}
-      {feature.isStale && <span className="feature-tag feature-tag--stale">⚠ Old description</span>}
+      {listFeatureTags(feature).map((tag) => (
+        <span key={tag.word} className={`feature-tag ${tag.className}`}>
+          {tag.sign} {tag.word}
+        </span>
+      ))}
     </>
   );
 }
 
 // The tree as an indented list, for a narrow screen. Each line is a button: a click selects the
-// feature, and opens or closes its actions.
-function FeatureTreeList({ features, repoName, expandedIds, selectedId, onCardSelect }: Props) {
+// feature, and opens or closes its actions. A fit request scrolls the list to the line of its
+// feature: a search opens the groups above a feature (qa of S29b).
+function FeatureTreeList({ features, repoName, expandedIds, selectedId, fit, onCardSelect }: Props) {
   const rows = useMemo(() => groupFeatures(features, '', expandedIds), [features, expandedIds]);
   const topCount = rows.filter((row) => row.level === 1).length;
+  const listElement = useRef<HTMLDivElement>(null);
+  const lastFitKey = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    const featureId = fit?.nodes?.[0];
+    if (!fit || fit.key === lastFitKey.current || featureId === undefined) return;
+    lastFitKey.current = fit.key;
+    listElement.current
+      ?.querySelector(`[data-feature-id="${CSS.escape(featureId)}"]`)
+      ?.scrollIntoView({ block: 'center', behavior: isMotionReduced() ? 'auto' : 'smooth' });
+  }, [fit]);
   return (
-    <div className="feature-list">
+    <div className="feature-list" ref={listElement}>
       <p className="feature-list__app">
         <span className="feature-card__name">{repoName}</span>
         <span className="feature-card__summary">
@@ -234,6 +248,7 @@ function FeatureTreeList({ features, repoName, expandedIds, selectedId, onCardSe
           return (
             <li
               key={feature.id}
+              data-feature-id={feature.id}
               className={`feature-list__line${level > 1 ? ' feature-list__line--nested' : ''}`}
               style={{ marginLeft: `${(level - 1) * 20}px` }}
             >
@@ -248,7 +263,7 @@ function FeatureTreeList({ features, repoName, expandedIds, selectedId, onCardSe
                 <span className="feature-card__summary">
                   {feature.description ? findFirstSentence(feature.description) : 'No description yet.'}
                 </span>
-                {(actionCount > 0 || hasFeatureTags(feature)) && (
+                {(actionCount > 0 || listFeatureTags(feature).length > 0) && (
                   <span className="feature-card__footer">
                     <span className="feature-card__tags">
                       <FeatureTags feature={feature} />
@@ -269,19 +284,10 @@ function FeatureTreeList({ features, repoName, expandedIds, selectedId, onCardSe
   );
 }
 
-function formatActionCount(count: number): string {
-  return `${count} ${count === 1 ? 'action' : 'actions'}`;
-}
-
 /** The text of a card for a screen reader: its name, its marks, and the state of its actions. */
 function formatCardAriaLabel(data: FeatureCardData): string {
   if (data.kind === 'app') return `${data.name}, ${data.summary ?? ''}`;
-  const marks = [
-    data.feature?.change === 'new' && 'New',
-    data.feature?.change === 'changed' && 'Changed',
-    data.feature?.editedFiles && 'Edited',
-    data.feature?.isStale && 'Old description',
-  ].filter((mark): mark is string => typeof mark === 'string');
+  const marks = listFeatureTags(data.feature).map((tag) => tag.word);
   const actions =
     data.actionCount === 0
       ? 'no actions'

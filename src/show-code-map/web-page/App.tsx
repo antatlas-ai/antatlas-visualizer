@@ -149,11 +149,16 @@ export function App() {
       const root = nestFeatureParts(map.root, map.features);
       const features = listFeatures(root, map.features);
       // The full branch of each new mark opens, also a path that the user collapsed after an earlier
-      // mark. The user collapsed the other branches: they stay.
+      // mark. The user collapsed the other branches: they stay. «Classic» did not measure the map
+      // yet: its first collapse keeps the branch open too (qa of S29b).
       const newlyMarkedFeatures = findNewlyMarkedFeatures(previousMap?.features ?? [], map.features);
       if (newlyMarkedFeatures.length > 0) {
         const { openedNodes } = findChangedBranches(indexNodes(map.root), indexNodes(root), newlyMarkedFeatures);
-        setCollapse((previous) => ({ ...previous, collapsed: removeIds(previous.collapsed, openedNodes) }));
+        setCollapse((previous) => ({
+          ...previous,
+          collapsed: removeIds(previous.collapsed, openedNodes),
+          pendingCollapse: previous.pendingCollapse && removeIds(previous.pendingCollapse, openedNodes),
+        }));
         const newlyMarkedIds = new Set(newlyMarkedFeatures.map((feature) => feature.id));
         const groupsAbove = findGroupsAbove(features, (feature) => newlyMarkedIds.has(feature.id));
         setTreeState((previous) => ({ expandedIds: new Set([...previous.expandedIds, ...groupsAbove]) }));
@@ -207,18 +212,25 @@ export function App() {
   const featureBranch = useMemo(() => (selected ? findBranch(selected) : undefined), [findBranch, selected]);
 
   // A selected feature expands in «Classic»: the path to it, all of the nodes below it, and the paths
-  // to the code that it shares with other branches. Then the view moves to the feature.
+  // to the code that it shares with other branches. Then the view moves to the feature. After «Show
+  // the code», the box of the feature gets the keyboard focus.
   const findClassicReveal = useCallback(
-    (feature: FeatureListItem): ClassicReveal | undefined => {
+    (feature: FeatureListItem, isFocusMoved = false): ClassicReveal | undefined => {
       const branch = findBranch(feature);
       if (!root || !branch) return undefined;
       return {
         openedIds: [...branch.highlighted, ...findPathsTo(root, branch.sharedNodes)],
-        fit: { key: ++fitRequestCount.current, nodes: [...branch.featureNodes] },
+        fit: {
+          key: ++fitRequestCount.current,
+          nodes: [...branch.featureNodes],
+          focusId: isFocusMoved ? feature.id : undefined,
+        },
       };
     },
     [findBranch, root],
   );
+  // «Show the code» on a map that «Classic» did not measure yet: the first measure moves the focus.
+  const isFocusRequested = useRef(false);
 
   // «Classic» shows a new map the first time: it measures the full tree, and collapses the features
   // when the tree is too large to read. A feature that the user selected before opens.
@@ -235,7 +247,8 @@ export function App() {
         };
         const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
         const collapsed = isTooLarge ? pendingCollapse : new Set<string>();
-        const reveal = selectedRef.current && findClassicReveal(selectedRef.current);
+        const reveal = selectedRef.current && findClassicReveal(selectedRef.current, isFocusRequested.current);
+        isFocusRequested.current = false;
         setCollapse(reveal ? { collapsed: removeIds(collapsed, reveal.openedIds), fit: reveal.fit } : { collapsed });
       })
       .catch((error: unknown) => {
@@ -331,18 +344,27 @@ export function App() {
   const onThemeChange = (nextTheme: MapTheme): void => {
     setTheme(nextTheme);
     storeThemeChoice(findBrowserStorage(), nextTheme);
-    // An old fit request of «Classic» does not move its new view.
+    isFocusRequested.current = false;
+    // An old fit request of «Classic» does not move its new view: «Classic» opens again only with a
+    // new layout (qa of S29b).
     if (nextTheme === 'classic') setCollapse((previous) => ({ ...previous, anchor: undefined, fit: undefined }));
-    if (nextTheme === 'feature-tree' && selected) revealInFeatureTree(selected);
+    if (nextTheme === 'feature-tree') {
+      setLayout(undefined);
+      if (selected) revealInFeatureTree(selected);
+    }
   };
 
-  // «Show the code» of the panel: «Classic» opens the branch of the same feature. A new map opens it
+  // «Show the code» of the panel: «Classic» opens the branch of the same feature, and the box of the
+  // feature gets the keyboard focus: the button of the panel is not in «Classic». A new map opens it
   // after the first measure of the full tree.
   const onShowCode = (feature: FeatureListItem): void => {
     setTheme('classic');
     storeThemeChoice(findBrowserStorage(), 'classic');
-    if (collapse.pendingCollapse) return;
-    const reveal = findClassicReveal(feature);
+    if (collapse.pendingCollapse) {
+      isFocusRequested.current = true;
+      return;
+    }
+    const reveal = findClassicReveal(feature, true);
     setCollapse((previous) =>
       reveal
         ? { collapsed: removeIds(previous.collapsed, reveal.openedIds), fit: reveal.fit }

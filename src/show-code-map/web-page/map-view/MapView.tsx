@@ -6,6 +6,7 @@ import {
   ReactFlow,
   useNodesInitialized,
   useReactFlow,
+  useReactFlowStoreApi,
   useViewportStore,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
@@ -18,6 +19,8 @@ export interface FitRequest {
   key: number;
   /** The nodes to show. Without them, the view shows all of the tree. */
   nodes?: string[] | undefined;
+  /** The node that gets the keyboard focus after the move. */
+  focusId?: string | undefined;
 }
 
 interface Props {
@@ -115,6 +118,7 @@ function InitialView({ rootId, hasFitRequest }: { rootId: string | undefined; ha
 //   readable zoom.
 function TreeViewSync({ nodes, edges, anchor, fit, featureBranch }: Omit<Props, 'onNodeToggle'>) {
   const flow = useReactFlow<Node<MapNodeData>>();
+  const { optionsStore } = useReactFlowStoreApi();
   const lastFitKey = useRef<number | undefined>(undefined);
   useEffect(() => {
     const anchorBefore = anchor ? flow.getNode(anchor)?.position : undefined;
@@ -152,8 +156,15 @@ function TreeViewSync({ nodes, edges, anchor, fit, featureBranch }: Omit<Props, 
 
     if (fit && fit.key !== lastFitKey.current) {
       lastFitKey.current = fit.key;
-      void flow.fitView({ nodes: fit.nodes?.map((id) => ({ id })), duration: 400, maxZoom: 1 });
+      const { focusId } = fit;
+      void flow.fitView({ nodes: fit.nodes?.map((id) => ({ id })), duration: 400, maxZoom: 1 }).then(() => {
+        if (focusId === undefined || lastFitKey.current !== fit.key) return;
+        const nodeElement = optionsStore
+          .getState()
+          .domNode?.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(focusId)}"]`);
+        nodeElement?.focus({ preventScroll: true });
+      });
     }
-  }, [nodes, edges, anchor, fit, featureBranch, flow]);
+  }, [nodes, edges, anchor, fit, featureBranch, flow, optionsStore]);
   return null;
 }

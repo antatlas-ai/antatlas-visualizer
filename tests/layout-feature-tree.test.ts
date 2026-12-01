@@ -5,6 +5,7 @@ import {
   findFirstSentence,
   layoutFeatureTree,
   listFeatureGroups,
+  listFeatureTags,
 } from '../src/show-code-map/web-page/map-view/layout-feature-tree.ts';
 import { type FeatureListItem, listFeatures } from '../src/show-code-map/web-page/map-view/list-features.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
@@ -107,6 +108,24 @@ describe('the layout of the feature tree', () => {
     const chat = nodes.find((card) => card.data.name === 'Chat messages');
     expect(reports?.data.feature?.change).toBe('new');
     expect(Number(reports?.style?.height)).toBeGreaterThan(Number(chat?.style?.height));
+  });
+
+  it('gives a card a new line of tags when its tags and its actions do not fit on one line', () => {
+    const findHeight = (name: string, marks: Partial<FeatureListItem>): number => {
+      const items = featureItems().map((item) => (item.name === name ? { ...item, ...marks } : item));
+      const card = layoutFeatureTree(items, 'cc_api', new Set()).nodes.find((item) => item.data.name === name);
+      return Number(card?.style?.height);
+    };
+    const changed = { change: 'changed' as const };
+    const changedAndStale = { change: 'changed' as const, isStale: true };
+    // «Account» has 2 actions: «● Changed» and «⚠ Old description» need a second line.
+    expect(findHeight('Account', changedAndStale)).toBeGreaterThan(findHeight('Account', changed));
+    // «Reports» has no actions: the two tags fit on one line.
+    expect(findHeight('Reports', changedAndStale)).toBe(findHeight('Reports', changed));
+    expect(listFeatureTags({ ...featureItems()[0], ...changedAndStale } as FeatureListItem)).toEqual([
+      { sign: '●', word: 'Changed', className: 'change-mark--changed' },
+      { sign: '⚠', word: 'Old description', className: 'feature-tag--stale' },
+    ]);
   });
 
   it('finds the first sentence of a description', () => {

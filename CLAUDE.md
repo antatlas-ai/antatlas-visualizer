@@ -117,15 +117,17 @@ feature imports only the `index.ts` of a feature.
     `ThemeSwitch.tsx` (the radio group «Theme» of the header), `layout-feature-tree.ts`
     (`layoutFeatureTree`: the app, the features and the open groups from the left to the right, one
     column for each level, without ELK; `findFirstExpandedGroups`: each group of a small map, and
-    the groups above a mark of a map with 40 features or more), `FeatureTreeView.tsx` (the cards,
-    the curved lines and the path of the selected feature at the zoom 1; below 640 px an indented
-    list), `layout-tree.ts` (the boxes: the label, the classes, the text for a screen
+    the groups above a mark of a map with 40 features or more; `listFeatureTags`: the marks of a
+    card as words, also for the height of the card), `FeatureTreeView.tsx` (the cards, the curved
+    lines and the path of the selected feature at the zoom 1; below 640 px an indented list that
+    scrolls to the selected feature), `layout-tree.ts` (the boxes: the label, the classes, the text for a screen
     reader, and the words «new code» and «changed code» next to their colors), `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
     feature list and its search), `nest-feature-parts.ts` (one box for each feature: the page
     moves the parts of a feature below its box; the map does not change; `findNestedFeatureBranch`:
     the code and the shared code of a feature come from the map, the path to it from the page), `collapse-branches.ts` (the
     visible tree when the user collapses branches), `MapView.tsx` (no drag, no delete and no focus
-    on the links: Tab goes from box to box, S29a), `FeatureSearch.tsx` (the search field with the dropdown tree of the features:
+    on the links: Tab goes from box to box, S29a; after «Show the code», the box of the feature gets
+    the focus), `FeatureSearch.tsx` (the search field with the dropdown tree of the features:
     the groups, the keys `→`/`←` without a query, the panel of the active feature; `markRequest`:
     a count of the header opens it with only the features with one mark), `group-features.ts`
     (`groupFeatures`: the visible lines of the tree by `parent`, S27; a query opens each group with

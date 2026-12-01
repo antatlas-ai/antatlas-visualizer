@@ -14,6 +14,7 @@ const CARD_SPACE = 16;
 const COLUMN_SPACE = 64;
 // The text of a card is 212 px wide. A serif character of 15 px is about 7.5 px wide, and a sans
 // character of 13 px is about 6.2 px wide. The card shows 2 lines of each, at most.
+const TEXT_WIDTH = 212;
 const NAME_LINE_CHARACTERS = 27;
 const SUMMARY_LINE_CHARACTERS = 33;
 const NAME_LINE_HEIGHT = 20;
@@ -21,6 +22,15 @@ const SUMMARY_LINE_HEIGHT = 18;
 const FOOTER_HEIGHT = 26;
 const CARD_PADDING = 24;
 const TEXT_SPACE = 4;
+// The tags of the footer go to a new line when the line is full (qa of S29b). A character of a tag
+// (11 px) is about 6 px wide, and its padding and border are 14 px. A character of the actions
+// (12 px) is about 6.6 px wide. A new line of the tags is 20 px high, with a space of 4 px.
+const TAG_CHARACTER_WIDTH = 6;
+const TAG_EDGE_WIDTH = 14;
+const TAG_SPACE = 4;
+const ACTIONS_CHARACTER_WIDTH = 6.6;
+const ACTIONS_SPACE = 6;
+const TAG_LINE_HEIGHT = 24;
 
 /** The data of a card of the feature tree. */
 export interface FeatureCardData extends Record<string, unknown> {
@@ -180,12 +190,27 @@ export function findGroupsAbove(
   return ids;
 }
 
-/** The card of the feature shows its marks as tags: new, changed, edited, or an old description. */
-export function hasFeatureTags(feature: FeatureListItem | undefined): boolean {
-  return (
-    feature !== undefined &&
-    (feature.change !== undefined || feature.editedFiles !== undefined || feature.isStale === true)
-  );
+/** A mark of a feature as a word on its card: the sign, the word and the class of its color. */
+export interface FeatureTag {
+  sign: string;
+  word: string;
+  className: string;
+}
+
+/** The marks of a feature as tags on its card: new, changed, edited, and an old description. */
+export function listFeatureTags(feature: FeatureListItem | undefined): FeatureTag[] {
+  if (!feature) return [];
+  const tags: FeatureTag[] = [];
+  if (feature.change === 'new') tags.push({ sign: '●', word: 'New', className: 'change-mark--new' });
+  if (feature.change === 'changed') tags.push({ sign: '●', word: 'Changed', className: 'change-mark--changed' });
+  if (feature.editedFiles) tags.push({ sign: '✎', word: 'Edited', className: 'change-mark--edited' });
+  if (feature.isStale) tags.push({ sign: '⚠', word: 'Old description', className: 'feature-tag--stale' });
+  return tags;
+}
+
+/** The words of the actions of a card: «4 actions». */
+export function formatActionCount(count: number): string {
+  return `${count} ${count === 1 ? 'action' : 'actions'}`;
 }
 
 function createCard(id: string, data: FeatureCardData): Node<FeatureCardData> {
@@ -204,14 +229,35 @@ function computeCardHeight({ kind, name, summary, actionCount, feature }: Featur
   const summaryLines =
     summary === undefined ? 1 : Math.min(2, Math.max(1, Math.ceil(summary.length / SUMMARY_LINE_CHARACTERS)));
   // The card of the app tells the number of its features in its summary: it has no footer.
-  const hasFooter = kind === 'feature' && (actionCount > 0 || hasFeatureTags(feature));
+  const tags = listFeatureTags(feature);
+  const hasFooter = kind === 'feature' && (actionCount > 0 || tags.length > 0);
+  const footerHeight = FOOTER_HEIGHT + (countTagLines(tags, actionCount) - 1) * TAG_LINE_HEIGHT;
   return (
     CARD_PADDING +
     nameLines * NAME_LINE_HEIGHT +
     TEXT_SPACE +
     summaryLines * SUMMARY_LINE_HEIGHT +
-    (hasFooter ? TEXT_SPACE + FOOTER_HEIGHT : 0)
+    (hasFooter ? TEXT_SPACE + footerHeight : 0)
   );
+}
+
+/** The lines of the tags in the footer of a card. The actions are at the right of the first line. */
+function countTagLines(tags: readonly FeatureTag[], actionCount: number): number {
+  const actionsWidth =
+    actionCount > 0 ? `${formatActionCount(actionCount)} ▸`.length * ACTIONS_CHARACTER_WIDTH + ACTIONS_SPACE : 0;
+  const lineWidth = TEXT_WIDTH - actionsWidth;
+  let lines = 1;
+  let usedWidth = 0;
+  for (const tag of tags) {
+    const tagWidth = `${tag.sign} ${tag.word}`.length * TAG_CHARACTER_WIDTH + TAG_EDGE_WIDTH;
+    if (usedWidth > 0 && usedWidth + TAG_SPACE + tagWidth > lineWidth) {
+      lines += 1;
+      usedWidth = tagWidth;
+    } else {
+      usedWidth += (usedWidth > 0 ? TAG_SPACE : 0) + tagWidth;
+    }
+  }
+  return lines;
 }
 
 function formatLineId(link: { source: string; target: string }): string {

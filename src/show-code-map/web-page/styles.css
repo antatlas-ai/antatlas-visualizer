@@ -1010,8 +1010,10 @@ body {
   font-size: 12px;
 }
 
+/* The tags go to a new line when the line is full: `computeCardHeight` counts these lines. */
 .feature-card__tags {
   display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   min-width: 0;
   overflow: hidden;
@@ -1024,6 +1026,7 @@ body {
   border: 1px solid currentColor;
   border-radius: 999px;
   font-size: 11px;
+  line-height: 16px;
   white-space: nowrap;
 }
 

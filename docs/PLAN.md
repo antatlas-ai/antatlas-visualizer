@@ -1821,7 +1821,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   cards next to each other. Each feature has one parent, so the tree needs no graph layout.
 - **S29b** — a new map does not wait for the layout of all of the code: «Classic» measures the full
   tree when it shows the map the first time (`pendingCollapse`). Revisit if the first view of
-  «Classic» comes too late on a large repo.
+  «Classic» comes too late on a large repo. A new mark during the wait opens its branch in
+  `pendingCollapse` too (qa of S29b).
+- **S29b** — «Show the code» moves the keyboard focus to the box of the feature in «Classic»: the
+  button of the panel is not in «Classic» (qa of S29b). «Classic» opens again only with a new
+  layout: an old fit request does not move its view.
+- **S29b** — the tags of a card go to a new line when the line is full. The layout estimates the
+  width of the words, because it places the cards before the browser measures them. The estimate
+  of the actions is larger than their real width, thus a card can get an empty line (24 px), but a
+  tag is not cut (qa of S29b).
 - **S29** — «Viewed» does the same thing in the two themes — a non-technical person reviews a
   feature by its name and its description; a step through «Classic» is not necessary.
 
