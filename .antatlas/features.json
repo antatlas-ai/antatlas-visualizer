@@ -111,7 +111,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This page loads the map from the Stored map file and shows the features as a tree of code steps or as a tree of feature cards. The user finds features with a search, opens branches and reads a panel for each feature. The page uses Stored map updates and Live code changes to keep the map current. It uses Feature change review to remove a new or changed mark.",
+      "description": "This feature shows the stored code map in the browser as a tree of code steps or a tree of feature cards. It reads the map from the server and marks the new, changed and edited features. The user can search, expand branches, select a feature and mark it as viewed. It uses Stored map updates, Live code changes and Feature change review.",
       "file": "src/show-code-map/web-page/main.tsx"
     }
   ]
