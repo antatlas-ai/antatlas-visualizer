@@ -112,6 +112,10 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > значит? Я хочу, чтобы ты выбрал другую подсветку для серча. И показывать файлы, в которых он
 > просерчил. Подсвечивать их, когда он серчит в этих файлах.»
 
+> «Смотри, есть фичи, такие как Interactive Map Page. Она очень большая. Ебануться какая большая.
+> Но ты не писал ее саб-фичи. Узнай почему. Пофикси. И опиши. Затем опиши остальные фичи, которые
+> ты не описал. Существующие, не переделывай. Если в этом нет нужды.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -151,6 +155,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S30 | A live tracker of the changes: the features with uncommitted changes pulse in yellow-orange, and a switch turns it on and off | — | done |
 | S31a | A live view of the searches of an agent — the server: the observer of the agent logs and the stream of the searches | — | done |
 | S31b | A live view of the searches of an agent — the page: the files where Claude Code or Codex searches light up in violet | — | done |
+| S32 | The sub-features of a large feature: find them, name them and describe them; describe the features that have no description | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -1695,6 +1700,70 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - The qa of S31a and S31b: on a narrow screen, a long search made the result «→ 2 files · 3.31 s»
   invisible. Now only the search gets shorter, and the result stays.
 
+### S32 — The sub-features of a large feature: find them, name them and describe them; describe the features that have no description
+
+- Details: the owner's words are in the quote at the top. Claude found two causes:
+  1. The page is the second entry point. The rule of S28b finds its actions only in the direct
+     children of `main.tsx`: the load of `App.tsx` and `App`. The work is in the 49 calls of
+     `App`, and their names make no groups. The namer only names the features that the engine
+     finds. Thus «Interactive map page» holds all of its 35 modules.
+  2. The observer of the searches of the agents (`watchAgentSearches`, S31a) is in no feature:
+     `src/watch-agent-searches/index.ts` only exports, thus its load is not in the tree. It is the
+     same problem as `watchCodeChanges` of S23a.
+- The card that the owner accepted («go», with the 8 findings of the Codex review of the card):
+  - Commit the earlier text of the namer in `.antatlas/features.json` first (`chore:`).
+  - `src/code-map-contract/find-features-to-split.ts` (`findFeaturesToSplit`): a feature with no
+    feature below it and 15 modules or more. A large sub-feature gets a split in a later run of
+    the namer.
+  - The namer sends a request of a new kind for such a feature (`name-features.ts`). The model
+    gets the tree of the calls of the feature with the id of each node, and the code of its files.
+    It chooses 2 to 8 sub-features: the node where a part of the product starts, with a name and
+    a description in ASD-STE100.
+  - A sub-feature node has no `mark`, is not `isAbstract`, is not a file, is in the branch of the
+    feature and is not the feature node. One chosen node is not in the branch of another. The
+    entry of each sub-feature must find its node (`findNamedFeatureNode`). `zod` checks the answer.
+  - The sub-features are new entries of `.antatlas/features.json` (`addTextsToNamedFeatures`).
+    The engine makes a feature from each entry. The engine, the schema and the page do not change.
+  - `findGroupsToName` counts the features to split. Thus `runNamer` and `updateMap` run the namer
+    also when each feature has a current description. The anchors of the new sub-features go into
+    `describedFeatures`: their descriptions are current also without an earlier map.
+  - An entry of the feature file for `watchAgentSearches` («Live agent searches»), as for
+    `watchCodeChanges`. The namer gives its description.
+  - Tests: the rule of the split; the request of the split with a fake model; `runNamer` on a map
+    where each feature has a description; a first run without a stored map; `updateMap` runs the
+    namer for a split.
+  - The real run is in a copy of the repo with the code of the stage in a commit: `name`, then
+    `build`. The new entries of `.antatlas/features.json` go into the commit of the stage.
+- Done when:
+  - In `.antatlas/map.json`, «Interactive map page» has 2 to 8 sub-features with a name and a
+    description. The parent of each is the page. The page shows them in «Classic» and in «Feature
+    tree».
+  - The files of `src/watch-agent-searches/` that are in the tree are in a feature with a
+    description. Each feature of the map has a description. The old texts do not change.
+  - `scripts/gate.sh` passes.
+- Result: `findFeaturesToSplit` (`src/code-map-contract/find-features-to-split.ts`) finds a large
+  feature without smaller features. The namer sends a request of a split for it
+  (`findGroupsToSplit`, `splitFeature` in `name-features.ts`). The model chooses 2 to 8 nodes of
+  `findSubFeatureNodes`, and the schema refuses a node below another chosen node. The sub-features
+  are new entries of the feature file. `runNamer` counts the splits and gives the anchors of the
+  new sub-features (`findNodeAnchors`). `updateMap` runs the namer also for a split. The feature
+  file has the entry «Live agent searches» (`watchAgentSearches`). A Codex review of the card gave
+  8 findings; the owner took all of them. A real run in a copy of the repo with the code in a
+  commit:
+  - `name` with `claude-opus-5-5` gave 8 sub-features of «Interactive map page»: «Load and update
+    the stored map», «Show agent searches as lights», «Change the map theme», «Find a feature in
+    the list», «Show the code tree», «Show the feature tree», «Show the selected feature panel»,
+    «Mark a feature as viewed». It gave a description to «Live agent searches»;
+  - a second copy with the final feature file: `name` had nothing to do, and `build` stored the map
+    with 37 features. The parent of each sub-feature is the page, and no feature needs a split.
+    «Live agent searches» holds the 5 files of `src/watch-agent-searches/` that are in the tree.
+    Each feature has a description, and the commit of the stage changes no old text;
+  - the page at port 4850: «Feature tree» shows the page with its 8 sub-features, also in the list
+    at 600 px. «Classic» shows a box ◆ for each sub-feature and for «Live agent searches»;
+  - the code of the stage changed the modules of 8 features: `build` marked their descriptions as
+    old and the namer gave them new texts in the copy, as after each stage;
+  - `scripts/gate.sh` passed.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2054,6 +2123,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   changes the lights some times in a second.
 - **S31b** — the line of the last search is at the top of the map, not in the header: the header
   keeps its height (S29a).
+- **S32** — the model chooses the sub-features of a large feature, not the engine: the names of
+  the code do not show the parts of a React page, and the group `find*` of `App` gives false
+  features (S28b). Each sub-feature is an entry of the feature file, thus the engine, the schema
+  and the page do not change. Revisit if a language adapter can tell the parts (for example the
+  components of a page) without a model.
+- **S32** — a feature to split has no feature below it and 15 modules or more
+  (`MIN_MODULES_TO_SPLIT`). Now only «Interactive map page» (35 modules) is such a feature. A
+  large sub-feature gets a split in a later run of the namer.
 
 ## Later
 
@@ -2155,3 +2232,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S31b: at 375 px the line of the last search covers the first line of the list of «Feature tree».
 - S31: the logs tell the time of a search command, not the time of each file. Only a trace of the
   system (`fs_usage` on macOS, with `sudo`) tells when a process reads each file.
+- S32: a call through a table of functions (`LOG_READERS[agent](line)` in
+  `watch-agent-searches.ts`) is not in the tree. Thus `read-claude-code-searches.ts` and
+  `read-codex-searches.ts` are in no feature.
+- S32: two helper functions of one caller that share a verb are a group of guessed actions. The
+  first run of S32 had `formatGroupProgress` and a new `formatTextTitle` in `runNamer`: the namer
+  named them «Show progress of each group» and «Show title of a new text». S32 kept the title in
+  the loop and did not keep these two entries.
+- S32: a new feature with a description gets `isStale` when a file of its modules changed in the
+  commit of the update, also when the description is for the new code. The run of S32 saw it on
+  «Find large features to split»: the next namer gave it a new text.
+- S32: the sub-features of a split are «● new» until the user marks them as viewed, also when
+  their code did not change (the rule of S21 for a feature that the earlier map does not have).

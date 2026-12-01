@@ -105,6 +105,12 @@
       "function": "watchGitRefs"
     },
     {
+      "name": "Live agent searches",
+      "description": "This feature finds each search that an AI agent does in the repository. It reads the new lines of the session logs of Claude Code and Codex. It sends the start of a search with a short text and the files and folders that the search names. At the end, it sends the files with a match. It uses the log folders from Agent session log folders.",
+      "file": "src/watch-agent-searches/watch-agent-searches.ts",
+      "function": "watchAgentSearches"
+    },
+    {
       "name": "Naming rules and text limits",
       "description": "This part keeps the rules that the model gets for names and descriptions, in Simplified Technical English. It sets the limits: a name has at most 80 characters, and a description has at most 600 characters. It checks the shape of each answer. It adds the new texts to the feature file and keeps a name or a newer description from a person.",
       "file": "src/name-and-describe-features/name-features.ts"
@@ -149,6 +155,60 @@
       "description": "This feature finds the folders where Claude Code and Codex keep their session logs on this machine. It reads the configuration folder settings of each agent from the environment. If a setting is empty, it uses the default folder in the home folder. The watch of agent searches uses these folders, and a folder can be absent.",
       "file": "src/watch-agent-searches/find-agent-log-folders.ts",
       "function": "findAgentLogFolders"
+    },
+    {
+      "name": "Find large features to split",
+      "description": "This feature finds the features that have no smaller features and that touch 15 or more modules. It makes a group for each of them from the tree of calls. The namer then asks the language model to choose the sub-features of each group.",
+      "file": "src/name-and-describe-features/name-features.ts",
+      "function": "findGroupsToSplit"
+    },
+    {
+      "name": "Load and update the stored map",
+      "description": "This part loads the stored map from the server when the page opens. It reads the map status and starts a map update when the map is old. It then shows the progress in a bar. It listens for code changes and for a return of the user to the page, and it checks the map again at these times. It uses Stored map updates and Live code changes.",
+      "file": "src/show-code-map/web-page/map-view/use-stored-map.ts",
+      "function": "useStoredMap"
+    },
+    {
+      "name": "Show agent searches as lights",
+      "description": "This part listens for the searches of Claude Code or Codex from the server while the live changes switch is on. It gives a violet pulse to the features whose files the agent searches. After the search, the light fades in 10 seconds. It also shows the last search, its file count and its time. It uses Live agent searches.",
+      "file": "src/show-code-map/web-page/map-view/use-agent-searches.ts",
+      "function": "useAgentSearches"
+    },
+    {
+      "name": "Change the map theme",
+      "description": "The user selects the Classic theme or the Feature tree theme. This part keeps the choice in the browser storage, and the next visit uses it. It changes the colors of the page. When the user goes to the Feature tree theme, it opens the groups above the selected feature and moves the view to its card.",
+      "file": "src/show-code-map/web-page/App.tsx",
+      "function": "onThemeChange"
+    },
+    {
+      "name": "Find a feature in the list",
+      "description": "The user types text in a search field. This part shows a dropdown tree of the features that match the name, the node name or the file. The user can also open only the new, changed or edited features. The user moves with the arrow keys and selects a feature with Enter or a click. The page then opens and shows that feature.",
+      "file": "src/show-code-map/web-page/map-view/FeatureSearch.tsx",
+      "function": "FeatureSearch"
+    },
+    {
+      "name": "Show the code tree",
+      "description": "This part draws the Classic theme: a top-down tree of the code steps from the entry point. A click or Enter on a box opens or closes the steps below it. It highlights the branch of the selected feature and the code that the feature also runs. It colors new and changed code, and it moves the view to the requested boxes.",
+      "file": "src/show-code-map/web-page/map-view/MapView.tsx",
+      "function": "MapView"
+    },
+    {
+      "name": "Show the feature tree",
+      "description": "This part draws the Feature tree theme: the app, its features and their actions as cards from left to right, without the code. A click on a card selects the feature and opens or closes its actions. Each card shows tags for new, changed, edited or old texts. On a narrow screen, it shows the same tree as an indented list.",
+      "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
+      "function": "FeatureTreeView"
+    },
+    {
+      "name": "Show the selected feature panel",
+      "description": "This panel shows the selected feature: its full name path, its description and its marks. It lists the files of the feature and the edited files that are not in a commit. It tells the user to run the naming command when the description is absent or old. In the Feature tree theme, a button opens the same feature in the code tree.",
+      "file": "src/show-code-map/web-page/map-view/FeaturePanel.tsx",
+      "function": "FeaturePanel"
+    },
+    {
+      "name": "Mark a feature as viewed",
+      "description": "The user clicks the button on a new or changed feature. This part sends the feature, the map commit and the entry files to the server. The server removes the mark from the stored map. If the map on the page did not change, the page removes the mark from the feature and the features below it. If the request fails, the panel shows the error. It uses Feature change review.",
+      "file": "src/show-code-map/web-page/App.tsx",
+      "function": "onFeatureReview"
     }
   ]
 }

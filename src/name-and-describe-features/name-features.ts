@@ -2,16 +2,19 @@ import { z } from 'zod';
 import type { NamedFeature } from '../analysed-repo/feature-file-schema.ts';
 import { findNamedFeatureNode } from '../analysed-repo/find-named-feature-node.ts';
 import { type CodeMap, type Feature, listMapEntries, type TreeNode } from '../code-map-contract/code-map-schema.ts';
+import { findFeaturesToSplit } from '../code-map-contract/find-features-to-split.ts';
 import { hasCurrentDescription } from '../code-map-contract/mark-stale-features.ts';
 import {
   type FeatureGroup,
   type FeatureMap,
   findFeatureGroups,
   findFeaturePaths,
+  findGroupsOfFeatures,
   formatGroupOutline,
   formatModelLabel,
 } from './find-feature-groups.ts';
 import { MAX_SENTENCE_WORDS } from './find-long-sentences.ts';
+import { findSubFeatureNodes, hasNodeBelowAnother } from './find-sub-feature-nodes.ts';
 import type { LanguageModel } from './language-model.ts';
 
 // The namer gives a correct name and a description to each feature that the engine guessed. A
@@ -20,6 +23,10 @@ import type { LanguageModel } from './language-model.ts';
 // a new description. The model gets the tree of the calls of a
 // group and the code of its files, because the names of the code (`user`, `login`) do not tell
 // what a feature does.
+//
+// A large feature without smaller features (`findFeaturesToSplit`, S32) gets a request of its own:
+// the model chooses its sub-features in the tree of its calls, with a name and a description. Each
+// sub-feature becomes a new entry of the feature file, and the engine makes a feature from it.
 
 export interface NamerDependencies {
   languageModel: LanguageModel;
@@ -29,8 +36,10 @@ export interface NamerDependencies {
   onGroupDone?: (result: GroupResult) => void;
 }
 
-/** The new text of a feature. */
-export interface FeatureText {
+/** The new text of a feature of the map, or of a new sub-feature that the model chose (S32). */
+export type FeatureText = MapFeatureText | SubFeatureText;
+
+interface MapFeatureText {
   feature: Feature;
   /** The node of the feature: its file and its name go into a new entry of the feature file. */
   node: TreeNode;
@@ -39,7 +48,18 @@ export interface FeatureText {
   description: string;
 }
 
+/** A new sub-feature: the map has no feature on its node yet. */
+interface SubFeatureText {
+  feature?: undefined;
+  /** The node where the sub-feature starts: its file and its name go into a new entry of the feature file. */
+  node: TreeNode;
+  name: string;
+  description: string;
+}
+
 export interface GroupResult {
+  /** `name`: the texts of the features of the group. `split`: the new sub-features of its top feature. */
+  request: 'name' | 'split';
   group: FeatureGroup;
   /** The new texts, in the order of the tree. Empty when the request failed. */
   texts: FeatureText[];
@@ -48,6 +68,10 @@ export interface GroupResult {
   /** Why the request failed. */
   error?: string;
 }
+
+/** The fewest and the most sub-features of a split. */
+const MIN_SUB_FEATURES = 2;
+const MAX_SUB_FEATURES = 8;
 
 /** The most characters of code in one request (about 50 000 tokens). */
 export const MAX_CODE_CHARACTERS = 200_000;
@@ -98,28 +122,42 @@ Rules for all of the text:
 
 /**
  * The new texts of the features of the map that have no description or an old one (`isStale`), one
- * result for each group that has such a feature. The requests run 4 at a time.
+ * result for each group that has such a feature. Then the new sub-features of each large feature
+ * (`findGroupsToSplit`), one result for each. The requests run 4 at a time.
  */
 export async function nameFeatures(map: CodeMap, dependencies: NamerDependencies): Promise<GroupResult[]> {
-  const topLabels = findFeatureGroups(map).map(formatTopLabel);
-  const featurePaths = findFeaturePaths(map);
-  const groups = findGroupsToName(map);
-  const results: GroupResult[] = new Array(groups.length);
+  const product: ProductContext = {
+    topLabels: findFeatureGroups(map).map(formatTopLabel),
+    featurePaths: findFeaturePaths(map),
+  };
+  const requests = [
+    ...findGroupsToName(map).map((group) => () => nameGroup(map, group, product, dependencies)),
+    ...findGroupsToSplit(map).map((group) => () => splitFeature(map, group, product, dependencies)),
+  ];
+  const results: GroupResult[] = new Array(requests.length);
   let next = 0;
-  const nameNextGroups = async (): Promise<void> => {
-    for (let index = next++; index < groups.length; index = next++) {
-      const result = await nameGroup(map, groups[index] as FeatureGroup, { topLabels, featurePaths }, dependencies);
+  const sendNextRequests = async (): Promise<void> => {
+    for (let index = next++; index < requests.length; index = next++) {
+      const result = await (requests[index] as () => Promise<GroupResult>)();
       results[index] = result;
       dependencies.onGroupDone?.(result);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(PARALLEL_REQUESTS, groups.length) }, nameNextGroups));
+  await Promise.all(Array.from({ length: Math.min(PARALLEL_REQUESTS, requests.length) }, sendNextRequests));
   return results;
 }
 
 /** The groups that have a feature without a current description: the namer sends a request for each of them. */
 export function findGroupsToName(map: FeatureMap): FeatureGroup[] {
   return findFeatureGroups(map).filter((group) => findFeaturesToDescribe(group).length > 0);
+}
+
+/**
+ * The group of each large feature without smaller features (`findFeaturesToSplit`): the namer asks
+ * the model to choose its sub-features.
+ */
+export function findGroupsToSplit(map: FeatureMap): FeatureGroup[] {
+  return findGroupsOfFeatures(map, findFeaturesToSplit(map.features));
 }
 
 /**
@@ -144,6 +182,17 @@ function formatTopLabel(group: FeatureGroup): string {
   return formatModelLabel(group.topFeature);
 }
 
+/** The first lines of a prompt: the repository, its entry files and the features at the top. */
+function formatProductLines(map: CodeMap, product: ProductContext): string[] {
+  const entryFiles = listMapEntries(map).map((file) => `\`${file}\``);
+  const entryText =
+    entryFiles.length === 1 ? `The entry point is ${entryFiles[0]}.` : `The entry points are ${entryFiles.join(', ')}.`;
+  return [
+    `The product: the repository \`${map.repo}\` (${map.language}). ${entryText}`,
+    `The features at the top of the product: ${product.topLabels.join(', ')}.`,
+  ];
+}
+
 async function nameGroup(
   map: CodeMap,
   group: FeatureGroup,
@@ -164,12 +213,8 @@ async function nameGroup(
     ),
   );
   const joinIds = (features: readonly Feature[]): string => features.map((feature) => feature.id).join(', ');
-  const entryFiles = listMapEntries(map).map((file) => `\`${file}\``);
-  const entryText =
-    entryFiles.length === 1 ? `The entry point is ${entryFiles[0]}.` : `The entry points are ${entryFiles.join(', ')}.`;
   const prompt = [
-    `The product: the repository \`${map.repo}\` (${map.language}). ${entryText}`,
-    `The features at the top of the product: ${product.topLabels.join(', ')}.`,
+    ...formatProductLines(map, product),
     `The group: ${formatTopLabel(group)}.`,
     '',
     'The tree of the calls of the group. A feature line has the id of its node in brackets.',
@@ -204,9 +249,73 @@ async function nameGroup(
         ? { feature, node, name, description }
         : { feature, node, description };
     });
-    return { group, texts, omitted };
+    return { request: 'name', group, texts, omitted };
   } catch (error) {
-    return { group, texts: [], omitted, error: (error as Error).message };
+    return { request: 'name', group, texts: [], omitted, error: (error as Error).message };
+  }
+}
+
+/**
+ * The request of a split: the model chooses 2 to 8 sub-features of the top feature of the group, in
+ * the nodes of `findSubFeatureNodes`, with a name and a description. One chosen node is not in the
+ * branch of another: each sub-feature is then directly below the feature.
+ */
+async function splitFeature(
+  map: CodeMap,
+  group: FeatureGroup,
+  product: ProductContext,
+  dependencies: NamerDependencies,
+): Promise<GroupResult> {
+  const choosableNodes = findSubFeatureNodes(map.root, group);
+  const { code, omitted } = collectGroupCode(group.files, dependencies.readFile);
+  const [firstId, ...otherIds] = choosableNodes.map((node) => node.id);
+  if (firstId === undefined || otherIds.length + 1 < MIN_SUB_FEATURES) {
+    return { request: 'split', group, texts: [], omitted, error: 'The feature has too few nodes for sub-features.' };
+  }
+  const nodeById = new Map(choosableNodes.map((node) => [node.id, node]));
+  const SubFeatureSchema = z.object({
+    id: z.enum([firstId, ...otherIds]),
+    name: NameSchema,
+    description: DescriptionSchema,
+  });
+  const schema = z
+    .object({ subFeatures: z.array(SubFeatureSchema).min(MIN_SUB_FEATURES).max(MAX_SUB_FEATURES) })
+    .refine(
+      ({ subFeatures }) => {
+        const nodes = subFeatures.map((subFeature) => nodeById.get(subFeature.id) as TreeNode);
+        return new Set(nodes).size === nodes.length && !hasNodeBelowAnother(nodes);
+      },
+      { message: 'Choose each node one time, and do not choose a node below another chosen node.' },
+    );
+  const topFeature = group.topFeature;
+  const prompt = [
+    ...formatProductLines(map, product),
+    `The feature: ${formatTopLabel(group)}. It has ${topFeature.modules.length} modules and no smaller features. A person cannot read it as one part.`,
+    '',
+    'The tree of the calls of the feature. You can choose a line that has the id of its node in brackets.',
+    formatGroupOutline(group, product.featurePaths, new Set(nodeById.keys())),
+    '',
+    `Choose ${MIN_SUB_FEATURES} to ${MAX_SUB_FEATURES} sub-features of this feature. A sub-feature is a part of the product that the user sees or uses, or a large step of the work. Examples: a search, a panel, the load of the data.`,
+    '- A sub-feature starts at one node of the tree: give the id of that node. It holds that node and all of the nodes below it.',
+    '- Choose the node that holds the work of the part, not a small helper function.',
+    '- Do not choose a node that holds all of the work of the feature.',
+    '- Do not choose a node that is below another node that you choose. Choose each node one time.',
+    '- Give each sub-feature a name and a description. A sub-feature is an action: its name starts with a verb.',
+    '- Do not give a new name or a new description to the feature.',
+    omitted.length > 0 ? `These files of the feature are too large to show: ${omitted.join(', ')}.` : '',
+    '',
+    'The code of the files of the feature:',
+    code,
+  ].join('\n');
+  try {
+    const answer = await dependencies.languageModel.ask({ system: SYSTEM_PROMPT, prompt, schema });
+    const order = new Map(choosableNodes.map((node, index) => [node.id, index]));
+    const texts = answer.subFeatures
+      .map(({ id, name, description }): FeatureText => ({ node: nodeById.get(id) as TreeNode, name, description }))
+      .sort((first, second) => (order.get(first.node.id) ?? 0) - (order.get(second.node.id) ?? 0));
+    return { request: 'split', group, texts, omitted };
+  } catch (error) {
+    return { request: 'split', group, texts: [], omitted, error: (error as Error).message };
   }
 }
 
@@ -250,7 +359,7 @@ function collectGroupCode(
  *   or when the description is older than the code (`isStale`) and the entry still has the old text
  *   that the model got. Its entry is the last entry that points to its node, because that entry wins
  *   in `findFeatures`;
- * - a feature without an entry gets a new entry at the end.
+ * - a feature without an entry, and a new sub-feature (S32), get a new entry at the end.
  * A new entry has `line` only when another node of the tree has the same file and the same name: a
  * line changes when the code above it changes.
  */
@@ -266,12 +375,14 @@ export function addTextsToNamedFeatures(
     if (node) ownerIndexByNode.set(node, index);
   });
   const sameNameNodes = findSameNameNodesInFile(root);
-  for (const { feature, node, name, description } of texts) {
+  for (const text of texts) {
+    const { feature, node, description } = text;
     const ownerIndex = ownerIndexByNode.get(node);
     const owner = ownerIndex === undefined ? undefined : updatedFeatures[ownerIndex];
     if (ownerIndex !== undefined && owner) {
-      // A person can write a new description while the model works: that text stays.
-      const isOldDescription = feature.isStale === true && owner.description === feature.description;
+      // A person can write a new description while the model works: that text stays. A person can
+      // also write an entry for the node of a new sub-feature: its name stays.
+      const isOldDescription = feature?.isStale === true && owner.description === feature.description;
       if (owner.description === undefined || isOldDescription) {
         // The old description is not in `rest`: it must not replace the new one.
         const { name: keptName, file, description: _oldDescription, ...rest } = owner;
@@ -279,7 +390,8 @@ export function addTextsToNamedFeatures(
       }
       continue;
     }
-    const newFeature = { name: name ?? feature.name, description, file: node.file };
+    const name = text.feature === undefined ? text.name : (text.name ?? text.feature.name);
+    const newFeature = { name, description, file: node.file };
     if (node.kind === 'file') updatedFeatures.push(newFeature);
     else if (sameNameNodes.has(node)) updatedFeatures.push({ ...newFeature, function: node.name, line: node.line });
     else updatedFeatures.push({ ...newFeature, function: node.name });

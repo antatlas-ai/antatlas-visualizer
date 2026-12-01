@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import { readFeatureFile, updateFeatureFile } from '../src/analysed-repo/feature-file.ts';
 import type { NamedFeature } from '../src/analysed-repo/feature-file-schema.ts';
+import { collectFeatures } from '../src/build-code-map/collect-features.ts';
 import { findFeatures, type NodeFeature } from '../src/build-code-map/find-features.ts';
 import { buildMap, findTarget } from '../src/build-code-map/index.ts';
 import type { CodeMap, Feature, TreeNode } from '../src/code-map-contract/code-map-schema.ts';
@@ -21,10 +22,17 @@ import type { LanguageModel, LanguageModelRequest } from '../src/name-and-descri
 import {
   addTextsToNamedFeatures,
   type FeatureText,
+  findGroupsToSplit,
   MAX_CODE_CHARACTERS,
   nameFeatures,
 } from '../src/name-and-describe-features/name-features.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
+import {
+  LARGE_FEATURE_ENTRY,
+  listChoosableIds,
+  SubFeatureLanguageModel,
+  writeLargeFeatureRepo,
+} from './support/large-feature-repo.ts';
 
 let count = 0;
 function node(
@@ -636,6 +644,135 @@ describe('the namer and an old description (S19b)', () => {
   });
 });
 
+describe('the split of a large feature (S32)', () => {
+  const PAGE_ENTRY = { name: 'Page', description: 'Shows the page.', file: 'main.tsx' };
+
+  /**
+   * A page as in React: `main.tsx` (a feature with a description) loads `App.tsx` and calls `App`.
+   * `App` calls the work of the page in 18 files. Only the page is a feature.
+   */
+  function largePageMap() {
+    const helper = node('findMatches', 'find-matches.ts', 3);
+    const search = node('Search', 'Search.tsx', 1, [helper]);
+    const panel = node('Panel', 'Panel.tsx', 1);
+    const abstractCall: FeatureTreeNode = { ...node('Store.save', 'store.ts', 2), isAbstract: true };
+    const repeat = node('findMatches', 'find-matches.ts', 3, [], { mark: 'repeat', ref: helper.id });
+    const load = node('use-data.ts', 'use-data.ts', 1);
+    const steps = Array.from({ length: 13 }, (_, index) => node(`step${index}`, `step-${index}.ts`, 1));
+    const app = node('App', 'App.tsx', 1, [search, panel, abstractCall, repeat, load, ...steps]);
+    const root = node(
+      'main.tsx',
+      'main.tsx',
+      1,
+      [node('App.tsx', 'App.tsx', 1), app],
+      named('Page', 'Shows the page.'),
+    );
+    const map = { repo: 'app', language: 'typescript', entry: 'main.tsx', root, features: collectTestFeatures(root) };
+    return { map, nodes: { root, app, search, helper, panel, abstractCall, repeat, load, steps } };
+  }
+
+  /** The request of the split of the sample page, with the ids that the model can choose. */
+  async function requestPageSplit() {
+    const { map, nodes } = largePageMap();
+    const languageModel = new SubFeatureLanguageModel();
+    languageModel.choose = () => [nodes.search.id, nodes.panel.id];
+    const results = await nameFeatures(map, { languageModel, readFile: readCode });
+    const request = languageModel.requests[0] as LanguageModelRequest<unknown>;
+    return { map, nodes, results, request };
+  }
+
+  it('asks the model to choose the sub-features of a large feature without smaller features', async () => {
+    const { map, nodes, request } = await requestPageSplit();
+    expect(findGroupsToSplit(map).map((group) => group.top)).toEqual([nodes.root]);
+    const moduleCount = map.features[0]?.modules.length;
+    expect(moduleCount).toBeGreaterThanOrEqual(15);
+    expect(request.prompt).toContain(
+      `The feature: Page. It has ${moduleCount} modules and no smaller features. A person cannot read it as one part.`,
+    );
+    expect(request.prompt).toContain(`- [${nodes.search.id}] Search (function, Search.tsx:1)`);
+    expect(request.prompt).toContain('- findMatches (function, find-matches.ts:3) — expanded in another branch');
+    expect(request.prompt).toContain('=== Search.tsx ===');
+    // Not the feature node, not the load of a file, not a node with a mark, not a function without code.
+    expect(listChoosableIds(request)).toEqual([
+      nodes.app.id,
+      nodes.search.id,
+      nodes.helper.id,
+      nodes.panel.id,
+      ...nodes.steps.map((step) => step.id),
+    ]);
+  });
+
+  it('refuses a node below another chosen node, a node two times, and fewer than 2 or more than 8 sub-features', async () => {
+    const { nodes, request } = await requestPageSplit();
+    const answer = (...ids: string[]) => ({
+      subFeatures: ids.map((id) => ({ id, name: 'Do it', description: 'Does it.' })),
+    });
+    const isValid = (...ids: string[]) => request.schema.safeParse(answer(...ids)).success;
+    expect(isValid(nodes.search.id, nodes.panel.id)).toBe(true);
+    expect(isValid(nodes.search.id, nodes.helper.id)).toBe(false);
+    expect(isValid(nodes.app.id, nodes.panel.id)).toBe(false);
+    expect(isValid(nodes.search.id, nodes.search.id)).toBe(false);
+    for (const id of [nodes.root.id, nodes.repeat.id, nodes.abstractCall.id, nodes.load.id, 'n-unknown']) {
+      expect(isValid(nodes.search.id, id)).toBe(false);
+    }
+    expect(isValid(nodes.search.id)).toBe(false);
+    const stepIds = nodes.steps.map((step) => step.id);
+    expect(isValid(...stepIds.slice(0, 8))).toBe(true);
+    expect(isValid(...stepIds.slice(0, 9))).toBe(false);
+  });
+
+  it('gives the new sub-features in the order of the tree, without a feature of the map', async () => {
+    const { nodes, results } = await requestPageSplit();
+    expect(results.map((result) => [result.request, result.group.top, result.error])).toEqual([
+      ['split', nodes.root, undefined],
+    ]);
+    expect(results[0]?.texts).toEqual([
+      { node: nodes.search, name: `Use ${nodes.search.id}`, description: `Uses ${nodes.search.id}.` },
+      { node: nodes.panel, name: `Use ${nodes.panel.id}`, description: `Uses ${nodes.panel.id}.` },
+    ]);
+  });
+
+  it('writes an entry for each sub-feature: the engine makes features directly below the large feature', async () => {
+    const { map, nodes, results } = await requestPageSplit();
+    const entries = addTextsToNamedFeatures(map.root, [PAGE_ENTRY], results[0]?.texts ?? []);
+    expect(entries).toEqual([
+      PAGE_ENTRY,
+      {
+        name: `Use ${nodes.search.id}`,
+        description: `Uses ${nodes.search.id}.`,
+        file: 'Search.tsx',
+        function: 'Search',
+      },
+      { name: `Use ${nodes.panel.id}`, description: `Uses ${nodes.panel.id}.`, file: 'Panel.tsx', function: 'Panel' },
+    ]);
+    const features = collectFeatures(map.root, findFeatures(map.root, entries));
+    expect(features.map(({ name, parent }) => [name, parent])).toEqual([
+      ['Page', undefined],
+      [`Use ${nodes.search.id}`, nodes.root.id],
+      [`Use ${nodes.panel.id}`, nodes.root.id],
+    ]);
+    expect(findGroupsToSplit({ root: map.root, features })).toEqual([]);
+  });
+
+  it('keeps the request of a split when a request of the names fails', async () => {
+    const { map, nodes } = largePageMap();
+    // A guessed feature with no description in another branch: one request of the names, one split.
+    const guessedFeature = node('LikeController.add', 'like.js', 3, [], guessed('add'));
+    const root = node('repo', '.', 1, [map.root, guessedFeature]);
+    root.kind = 'repo';
+    const languageModel = new SubFeatureLanguageModel();
+    languageModel.choose = () => [nodes.search.id, nodes.panel.id];
+    const results = await nameFeatures(
+      { ...map, root, features: collectTestFeatures(root) },
+      { languageModel, readFile: readCode },
+    );
+    expect(results.map((result) => [result.request, result.error, result.texts.length])).toEqual([
+      ['name', 'not a split', 0],
+      ['split', undefined, 2],
+    ]);
+  });
+});
+
 describe('the name command', () => {
   const SAMPLE_APP = fileURLToPath(new URL('./fixtures/sample-app', import.meta.url));
   const folders: string[] = [];
@@ -666,6 +803,34 @@ describe('the name command', () => {
       describedFeatures: new Set([findFeatureAnchors(map).get(countdown?.id ?? '')]),
     });
     expect(readFeatureFile(repo)).toEqual([{ ...COUNTDOWN_ENTRY, description: expect.any(String) }]);
+  });
+
+  it('splits a large feature also when each feature has a current description, and gives the anchors of the sub-features (S32)', async () => {
+    const repo = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-namer-')));
+    folders.push(repo);
+    writeLargeFeatureRepo(repo);
+    const target = findTarget(repo);
+    const languageModel = new SubFeatureLanguageModel();
+    const result = await runNamer(target, silentOutput, { languageModel });
+    expect(result).toEqual({
+      isComplete: true,
+      describedFeatures: new Set(['src/alpha.ts\nalpha', 'src/bravo.ts\nbravo']),
+    });
+    const entries = readFeatureFile(repo);
+    expect(entries).toEqual([
+      LARGE_FEATURE_ENTRY,
+      { name: expect.any(String), description: expect.any(String), file: 'src/alpha.ts', function: 'alpha' },
+      { name: expect.any(String), description: expect.any(String), file: 'src/bravo.ts', function: 'bravo' },
+    ]);
+    const map = await buildMap(target, entries);
+    const largeFeature = map.features.find((feature) => feature.name === LARGE_FEATURE_ENTRY.name);
+    expect(map.features.filter((feature) => feature.parent === largeFeature?.id)).toHaveLength(2);
+    // The large feature has its sub-features now: the next run has nothing to do.
+    expect(await runNamer(target, silentOutput, { languageModel })).toEqual({
+      isComplete: true,
+      describedFeatures: new Set(),
+    });
+    expect(languageModel.requests).toHaveLength(1);
   });
 
   it('writes no text when the code changed while the model worked', async () => {

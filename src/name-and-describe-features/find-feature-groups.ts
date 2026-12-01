@@ -42,6 +42,24 @@ export function findFeatureGroups(map: FeatureMap): FeatureGroup[] {
   return groups;
 }
 
+/**
+ * The group of each of these features, in the order of the tree: the feature is at the top of its
+ * group, also when a feature is above it. The namer splits a large feature with it (S32): the
+ * model then sees only the branch of that feature.
+ */
+export function findGroupsOfFeatures(map: FeatureMap, features: readonly Feature[]): FeatureGroup[] {
+  const featureById = indexFeatures(map.features);
+  const requestedIds = new Set(features.map((feature) => feature.id));
+  const groups: FeatureGroup[] = [];
+  const visit = (node: TreeNode, parent: TreeNode | undefined): void => {
+    const feature = featureById.get(node.id);
+    if (feature && requestedIds.has(node.id)) groups.push(buildFeatureGroup(feature, node, parent, featureById));
+    for (const child of node.children) visit(child, node);
+  };
+  visit(map.root, undefined);
+  return groups;
+}
+
 function buildFeatureGroup(
   topFeature: Feature,
   top: TreeNode,
@@ -125,8 +143,14 @@ const MAX_OUTLINE_LINES = 400;
  * A feature line has the id of its node in brackets and its current name: the model needs it for
  * each id, thus the limit of the lines does not remove it. A repeated function tells
  * the feature that expands it (from `findFeaturePaths`): the feature uses the code of that feature.
+ * A line of `choosableNodeIds` has the id of its node too: the model can choose it as a sub-feature
+ * (S32).
  */
-export function formatGroupOutline(group: FeatureGroup, featurePaths: ReadonlyMap<string, string> = new Map()): string {
+export function formatGroupOutline(
+  group: FeatureGroup,
+  featurePaths: ReadonlyMap<string, string> = new Map(),
+  choosableNodeIds: ReadonlySet<string> = new Set(),
+): string {
   const featureById = indexFeatures(group.features);
   const lines: string[] = [];
   let hiddenCount = 0;
@@ -137,7 +161,7 @@ export function formatGroupOutline(group: FeatureGroup, featurePaths: ReadonlyMa
       hiddenCount++;
     } else {
       if (feature) featureLineCount++;
-      const idLabel = feature ? `[${node.id}] ` : '';
+      const idLabel = feature || choosableNodeIds.has(node.id) ? `[${node.id}] ` : '';
       const location = node.kind === 'file' ? `file ${node.file}` : `${node.kind}, ${node.file}:${node.line}`;
       const nameNote = feature ? ` — ${feature.source === 'file' ? 'name' : 'guessed name'}: ${feature.name}` : '';
       const markNote =

@@ -63,13 +63,19 @@ feature imports only the `index.ts` of a feature.
   `runNamer`), `language-model.ts` (the small `LanguageModel` interface; tests use a fake),
   `claude-code-language-model.ts` (the adapter on `claude -p`: the login of Claude Code, no API
   key), `find-feature-groups.ts` (a feature at the top with the features of its branch, the
-  outline of its calls and relations, its files),
-  `name-features.ts` (one request for each group, 4 at a time; the entries of the feature file),
+  outline of its calls and relations, its files; `findGroupsOfFeatures`: the group of a feature
+  to split),
+  `name-features.ts` (one request for each group, 4 at a time; the entries of the feature file;
+  `findGroupsToSplit` and the request of a split, S32: the model chooses 2 to 8 sub-features of a
+  large feature, each one a new entry of the feature file),
+  `find-sub-feature-nodes.ts` (the nodes where a sub-feature can start: no mark, not
+  `isAbstract`, not a file, and found by an entry; `hasNodeBelowAnother`),
   `find-long-sentences.ts` (finds a sentence of more than 25 words: the descriptions are in
   ASD-STE100). A name or a description that is in the feature file stays; a description with
   `isStale` in the stored map gets a new text, unless a person changed it during the run.
-  `runNamer` gives the anchors of the described features (`NamingResult`): the next write of the
-  map removes their marks. After the namer, `name` stores the map again.
+  `runNamer` gives the anchors of the described features and of the new sub-features
+  (`NamingResult`): the next write of the map removes their marks. After the namer, `name` stores
+  the map again.
 - `src/update-code-map/` — ◆ stores the map in `.antatlas/map.json` at the last commit of the
   target branch (S19). `index.ts` (`checkMapUpdate`, `updateMap`, the `build` command:
   `runMapUpdate`), `read-git-state.ts` (git with a list of arguments, no shell: the last commit of
@@ -82,7 +88,8 @@ feature imports only the `index.ts` of a feature.
   the file (`mark-changed-features.ts`: `change` `new` or `changed` on a feature until the user
   reviews it, S21; a marked feature gets `changedModules`, its changed files, S24, and
   `newModules`, the part of them that git added, S25); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
-  has no current description, and writes the file again at the same commit; the namer writes no
+  has no current description or a large feature has no smaller features (S32), and writes the
+  file again at the same commit; the namer writes no
   text when the code changed (`isCodeUnchanged`); a failure of the namer or of the second write is
   only `namingProblem`). `build` and the automatic update of the page run the namer.
 - `src/review-feature-changes/` — ◆ removes the mark `change` (with `changedModules` and `newModules`) of a reviewed feature
@@ -224,7 +231,10 @@ feature imports only the `index.ts` of a feature.
   `isStale` on a feature whose description is older than its code; `build` and the namer use it.
   `findFeatureAnchors`: the anchor of a feature from one build to the next: the file and the name
   of its node, and the line when another node has the same file and name. `matchEarlierFeatures`:
-  the feature of the earlier map, by the anchor or by the file, the name and the nearest line).
+  the feature of the earlier map, by the anchor or by the file, the name and the nearest line;
+  `findNodeAnchors`: the same anchor for a node without a feature).
+  `find-features-to-split.ts` (`findFeaturesToSplit`, S32: a feature with no feature below it and
+  15 modules or more; the namer splits it, and `updateMap` runs the namer for it).
 - `src/analysed-repo/` — shared: the files of the analysed repo and its feature file.
   `repo-files.ts` is the only code that reads and writes the files of the repo (`isFileInRepo`,
   `readRepoFile`, `writeRepoFile`, `readModifiedTime`, `listRepoFiles`: only a regular file that is really inside the

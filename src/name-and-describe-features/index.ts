@@ -5,11 +5,17 @@ import { readMapFile } from '../analysed-repo/map-file.ts';
 import { readRepoFile } from '../analysed-repo/repo-files.ts';
 import { buildMap, type Target } from '../build-code-map/index.ts';
 import type { CodeMap } from '../code-map-contract/code-map-schema.ts';
-import { findFeatureAnchors, markStaleFeatures } from '../code-map-contract/mark-stale-features.ts';
+import { findNodeAnchors, markStaleFeatures } from '../code-map-contract/mark-stale-features.ts';
 import { ClaudeCodeLanguageModel } from './claude-code-language-model.ts';
 import { findLongSentences, MAX_SENTENCE_WORDS } from './find-long-sentences.ts';
 import type { LanguageModel } from './language-model.ts';
-import { addTextsToNamedFeatures, findGroupsToName, type GroupResult, nameFeatures } from './name-features.ts';
+import {
+  addTextsToNamedFeatures,
+  findGroupsToName,
+  findGroupsToSplit,
+  type GroupResult,
+  nameFeatures,
+} from './name-features.ts';
 
 /** The output of the command: the progress and the result go to stderr and stdout. */
 export interface CommandOutput {
@@ -19,7 +25,8 @@ export interface CommandOutput {
 
 /**
  * What the namer did. `describedFeatures`: the anchors (`findFeatureAnchors`) of the features that
- * got a new text. The update of the map removes their marks of old descriptions with it.
+ * got a new text, also of the new sub-features. The update of the map removes their marks of old
+ * descriptions with it: a new text is for the code of now, also without an earlier map.
  */
 export interface NamingResult {
   /** False when a feature got no text: the exit code of `name` is then 1. */
@@ -38,7 +45,8 @@ export interface NamerOptions {
 
 /**
  * `antatlas-viz name`: gives new names to the guessed features of a repo, and a description to each
- * feature that has none or an old one. Writes them into the feature file of the repo.
+ * feature that has none or an old one. A large feature without smaller features gets its
+ * sub-features (S32). Writes them into the feature file of the repo.
  */
 export async function runNamer(
   target: Target,
@@ -48,7 +56,7 @@ export async function runNamer(
   const map = copyStaleMarks(await buildMap(target, readFeatureFile(target.repoPath)), target.repoPath);
   // A file that cannot be read (for example, no permission) gives `undefined`: the request goes without it.
   const readFile = (file: string): string | undefined => readRepoFile(target.repoPath, file);
-  const groupCount = findGroupsToName(map).length;
+  const groupCount = findGroupsToName(map).length + findGroupsToSplit(map).length;
   if (groupCount === 0) {
     output.info(
       'antatlas-viz: all of the features have a name and a current description in the feature file. Nothing to do.',
@@ -70,13 +78,22 @@ export async function runNamer(
   }
   if (texts.length > 0)
     updateFeatureFile(target.repoPath, (namedFeatures) => addTextsToNamedFeatures(map.root, namedFeatures, texts));
-  const anchorById = findFeatureAnchors(map);
-  const describedFeatures = new Set(texts.flatMap(({ feature }) => anchorById.get(feature.id) ?? []));
+  // The id of a feature is the id of its node: one anchor function serves the features and the new sub-features.
+  const anchorByNodeId = findNodeAnchors(map.root, new Set(texts.map(({ node }) => node.id)));
+  const describedFeatures = new Set(texts.flatMap(({ node }) => anchorByNodeId.get(node.id) ?? []));
   let longDescriptionCount = 0;
   for (const result of results) {
-    for (const { feature, node, name, description } of result.texts) {
+    for (const text of result.texts) {
+      const { node, description } = text;
       const indent = node === result.group.top ? '' : '  ';
-      output.info(`${indent}${name === undefined ? feature.name : `${name}  ← ${feature.name} (${node.name})`}`);
+      // The new name and the old one, or the name that stays.
+      const title =
+        text.feature === undefined
+          ? `${text.name}  ← a new sub-feature (${node.name})`
+          : text.name === undefined
+            ? text.feature.name
+            : `${text.name}  ← ${text.feature.name} (${node.name})`;
+      output.info(`${indent}${title}`);
       output.info(`${indent}    ${description}`);
       // The text stays: a sentence that is a little too long is not a reason to lose it (see S08).
       const longSentences = findLongSentences(description);
@@ -89,8 +106,10 @@ export async function runNamer(
   const failedResults = results.filter((result) => result.error !== undefined);
   const featureFilePath = join(target.repoPath, FEATURE_FILE_PATH);
   const nameCount = texts.filter((text) => text.name !== undefined).length;
+  const subFeatureCount = texts.filter((text) => text.feature === undefined).length;
+  const subFeatureNote = subFeatureCount > 0 ? ` (${subFeatureCount} new sub-features)` : '';
   output.info(
-    `antatlas-viz: ${texts.length > 0 ? `${nameCount} new names and ${texts.length} new descriptions in ${featureFilePath}` : `no new texts; ${featureFilePath} is not changed`}`,
+    `antatlas-viz: ${texts.length > 0 ? `${nameCount} new names${subFeatureNote} and ${texts.length} new descriptions in ${featureFilePath}` : `no new texts; ${featureFilePath} is not changed`}`,
   );
   if (longDescriptionCount > 0) {
     output.error(
@@ -120,8 +139,10 @@ function copyStaleMarks(map: CodeMap, repoPath: string): CodeMap {
 
 function formatGroupProgress(result: GroupResult): string {
   const groupName = result.group.topFeature.name;
-  if (result.error !== undefined) return `✗ ${groupName}: ${result.error}`;
-  const nameCount = result.texts.filter((text) => text.name !== undefined).length;
+  const requestNote = result.request === 'split' ? ' (split)' : '';
+  if (result.error !== undefined) return `✗ ${groupName}${requestNote}: ${result.error}`;
   const omittedNote = result.omitted.length > 0 ? ` (too large to show: ${result.omitted.join(', ')})` : '';
+  if (result.request === 'split') return `✓ ${groupName}: ${result.texts.length} new sub-features${omittedNote}`;
+  const nameCount = result.texts.filter((text) => text.name !== undefined).length;
   return `✓ ${groupName}: ${nameCount} names, ${result.texts.length} descriptions${omittedNote}`;
 }

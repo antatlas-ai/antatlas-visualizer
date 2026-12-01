@@ -68,7 +68,15 @@ export function hasChangedModule(
  * can change: then the file is in the changed files of git, and the description gets the mark.
  */
 export function findFeatureAnchors(map: CodeMap): Map<string, string> {
-  return new Map([...findFeatureNodeKeys(map)].map(([id, keys]) => [id, keys.anchor]));
+  return findNodeAnchors(map.root, new Set(map.features.map((feature) => feature.id)));
+}
+
+/**
+ * The anchor of each of these nodes, by the id of the node, as `findFeatureAnchors` gives it for a
+ * feature on the node. The namer uses it for a new sub-feature (S32): the map does not have it yet.
+ */
+export function findNodeAnchors(root: TreeNode, nodeIds: ReadonlySet<string>): Map<string, string> {
+  return new Map([...findNodeKeys(root, nodeIds)].map(([id, keys]) => [id, keys.anchor]));
 }
 
 /**
@@ -110,20 +118,30 @@ export function matchEarlierFeatures(map: CodeMap, earlierMap: CodeMap): Map<str
 }
 
 /** The keys of the node of each feature, by the id of the feature: its anchor, its file and name, its line. */
-function findFeatureNodeKeys(map: CodeMap): Map<string, { anchor: string; nameKey: string; line: number }> {
-  const featureIds = new Set(map.features.map((feature) => feature.id));
+function findFeatureNodeKeys(map: CodeMap): Map<string, NodeKeys> {
+  return findNodeKeys(map.root, new Set(map.features.map((feature) => feature.id)));
+}
+
+interface NodeKeys {
+  anchor: string;
+  nameKey: string;
+  line: number;
+}
+
+/** The keys of each of these nodes, by the id of the node. */
+function findNodeKeys(root: TreeNode, nodeIds: ReadonlySet<string>): Map<string, NodeKeys> {
   const findNameKey = (node: TreeNode): string => `${node.file}\n${node.kind === 'file' ? '' : node.name}`;
   const nodeCountByNameKey = new Map<string, number>();
-  const featureNodes: TreeNode[] = [];
+  const keyedNodes: TreeNode[] = [];
   const visit = (node: TreeNode): void => {
     // A node with a mark is one more node of a function that the tree already has.
     if (!node.mark) nodeCountByNameKey.set(findNameKey(node), (nodeCountByNameKey.get(findNameKey(node)) ?? 0) + 1);
-    if (featureIds.has(node.id)) featureNodes.push(node);
+    if (nodeIds.has(node.id)) keyedNodes.push(node);
     node.children.forEach(visit);
   };
-  visit(map.root);
+  visit(root);
   return new Map(
-    featureNodes.map((node) => {
+    keyedNodes.map((node) => {
       const nameKey = findNameKey(node);
       const anchor = (nodeCountByNameKey.get(nameKey) ?? 0) > 1 ? `${nameKey}\n${node.line}` : nameKey;
       return [node.id, { anchor, nameKey, line: node.line }];

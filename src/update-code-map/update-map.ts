@@ -1,6 +1,8 @@
 import { readFeatureFile } from '../analysed-repo/feature-file.ts';
 import { readMapFile, type StoredCodeMap, writeMapFile } from '../analysed-repo/map-file.ts';
 import { buildMap, type Target } from '../build-code-map/index.ts';
+import type { Feature } from '../code-map-contract/code-map-schema.ts';
+import { findFeaturesToSplit } from '../code-map-contract/find-features-to-split.ts';
 import type { MapUpdateStatus } from '../code-map-contract/map-update-status-schema.ts';
 import { hasCurrentDescription, markStaleFeatures } from '../code-map-contract/mark-stale-features.ts';
 import { checkMapUpdate } from './check-map-update.ts';
@@ -46,8 +48,9 @@ const NAMED_MAP_NOT_STORED = 'The map with the new names cannot be stored:';
 
 /**
  * Builds the map from the working tree and stores it at the last commit of the target branch
- * (`storeMap`). When a feature has no current description, the namer gives the texts, and the map
- * is stored again with them, at the same commit. A failure of the namer or of the second write does
+ * (`storeMap`). When a feature has no current description, or a large feature has no smaller
+ * features (`findFeaturesToSplit`, S32), the namer gives the texts, and the map is stored again with
+ * them, at the same commit. A failure of the namer or of the second write does
  * not remove the stored map.
  */
 export async function updateMap(
@@ -57,7 +60,7 @@ export async function updateMap(
 ): Promise<MapUpdateResult> {
   const { featureNamer } = naming;
   const result = await storeMap(target, branch, { describedFeatures: naming.describedFeatures });
-  if (!result.isUpdated || !featureNamer || result.map.features.every(hasCurrentDescription)) return result;
+  if (!result.isUpdated || !featureNamer || !hasNamerWork(result.map.features)) return result;
   const { commit } = result.map;
   const isCodeUnchanged = (): boolean => isCodeAtCommit(target, branch, commit);
   const namerRun = await runFeatureNamer(featureNamer, target, isCodeUnchanged);
@@ -76,6 +79,11 @@ export async function updateMap(
     return { ...result, namingProblem: `${NAMED_MAP_NOT_STORED} ${blockers}` };
   }
   return namerRun.problem === undefined ? namedResult : { ...namedResult, namingProblem: namerRun.problem };
+}
+
+/** True when a feature has no current description, or when a large feature needs its sub-features. */
+function hasNamerWork(features: readonly Feature[]): boolean {
+  return !features.every(hasCurrentDescription) || findFeaturesToSplit(features).length > 0;
 }
 
 /**

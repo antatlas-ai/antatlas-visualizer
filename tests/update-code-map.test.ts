@@ -5,13 +5,15 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAP_FILE_PATH, readMapFile, writeMapFile } from '../src/analysed-repo/map-file.ts';
-import { findTarget } from '../src/build-code-map/index.ts';
+import { findTarget, type Target } from '../src/build-code-map/index.ts';
 import { listMapEntries } from '../src/code-map-contract/code-map-schema.ts';
-import { findFeatureAnchors } from '../src/code-map-contract/mark-stale-features.ts';
+import { findFeatureAnchors, hasCurrentDescription } from '../src/code-map-contract/mark-stale-features.ts';
+import { runNamer } from '../src/name-and-describe-features/index.ts';
 import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
 import { decideMapUpdate } from '../src/show-code-map/web-page/map-view/decide-map-update.ts';
 import { checkMapUpdate, checkStoredMapWithoutEntry, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
 import { readChangedFilesBetween } from '../src/update-code-map/read-git-state.ts';
+import { LARGE_FEATURE_ENTRY, SubFeatureLanguageModel, writeLargeFeatureRepo } from './support/large-feature-repo.ts';
 
 // The tests use real git in temporary repos: the feature reads the state of a repo with git.
 
@@ -720,5 +722,76 @@ describe('the namer after the update of the map (S20)', () => {
       map: expect.objectContaining({ commit: git(repo, 'rev-parse', 'main') }),
       namingProblem: expect.stringMatching(/^The map with the new names cannot be stored: .+/),
     });
+  });
+});
+
+describe('the split of a large feature after the update of the map (S32)', () => {
+  const silentOutput = { info: () => undefined, error: () => undefined };
+
+  /** A git repo with one commit on `main`: `runApp` is one feature with 17 modules. */
+  function makeLargeFeatureRepo(): string {
+    const repo = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-update-')));
+    folders.push(repo);
+    writeLargeFeatureRepo(repo);
+    git(repo, 'init', '--quiet', '--initial-branch=main');
+    writeFileSync(join(repo, '.gitignore'), '.antatlas/\n');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '--quiet', '-m', 'first');
+    return repo;
+  }
+
+  function writeLargeFeatureDescription(repo: string, description: string): void {
+    writeFileSync(
+      join(repo, '.antatlas/features.json'),
+      JSON.stringify({ features: [{ ...LARGE_FEATURE_ENTRY, description }] }),
+    );
+  }
+
+  /** The features of the stored map below the large feature. */
+  function readSubFeatures(repo: string) {
+    const map = readMapFile(repo);
+    const largeFeature = map?.features.find((feature) => feature.name === LARGE_FEATURE_ENTRY.name);
+    return map?.features.filter((feature) => feature.parent === largeFeature?.id) ?? [];
+  }
+
+  it('runs the namer for a large feature without smaller features, also when each description is current', async () => {
+    const repo = makeLargeFeatureRepo();
+    const target = findTarget(repo);
+    // The first map marks the description as old: no earlier map. A new description removes the mark.
+    await updateMap(target, 'main');
+    writeLargeFeatureDescription(repo, 'Runs the steps of the app.');
+    await updateMap(target, 'main');
+    expect(readMapFile(repo)?.features.every(hasCurrentDescription)).toBe(true);
+
+    const languageModel = new SubFeatureLanguageModel();
+    const featureNamer = vi.fn((namerTarget: Target, isCodeUnchanged: () => boolean) =>
+      runNamer(namerTarget, silentOutput, { languageModel, isCodeUnchanged }),
+    );
+    const result = await updateMap(target, 'main', { featureNamer });
+    expect(featureNamer).toHaveBeenCalledOnce();
+    expect(result.isUpdated && result.namingProblem).toBeUndefined();
+    expect(readSubFeatures(repo).map(({ description, isStale }) => [description, isStale])).toEqual([
+      [expect.stringMatching(/^Uses n\d+\.$/), undefined],
+      [expect.stringMatching(/^Uses n\d+\.$/), undefined],
+    ]);
+
+    // The large feature has its sub-features now: the next update does not run the namer.
+    await updateMap(target, 'main', { featureNamer });
+    expect(featureNamer).toHaveBeenCalledOnce();
+  });
+
+  it('name: the descriptions of the new sub-features are current without an earlier map', async () => {
+    const repo = makeLargeFeatureRepo();
+    const target = findTarget(repo);
+    // The `name` command runs the namer first; then the update gets the anchors of its texts.
+    const { describedFeatures } = await runNamer(target, silentOutput, {
+      languageModel: new SubFeatureLanguageModel(),
+    });
+    await updateMap(target, 'main', { describedFeatures });
+    expect(readSubFeatures(repo).map((feature) => feature.isStale)).toEqual([undefined, undefined]);
+    // Without the anchors, a description without an earlier map is old.
+    rmSync(join(repo, MAP_FILE_PATH));
+    await updateMap(target, 'main');
+    expect(readSubFeatures(repo).map((feature) => feature.isStale)).toEqual([true, true]);
   });
 });
