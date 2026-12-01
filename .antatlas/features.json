@@ -58,7 +58,7 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature starts a local web server that shows the code map of the repository. It gives the stored map, or a map from Code map engine when no stored map is available. It starts map updates with Stored map updates, keeps reviews with Feature change review, and sends events from Live code changes to all open pages. It refuses requests from other hosts and sites.",
+      "description": "This feature starts a local web server that shows the code map of the repo to the browser page. It gives the stored map, its update status, and a map update on request. It records a reviewed feature and sends live code changes and agent searches to each open page. It refuses requests from other hosts and other sites. It uses Stored map file and Code map engine.",
       "file": "src/show-code-map/index.ts"
     },
     {
@@ -113,6 +113,42 @@
       "name": "Interactive map page",
       "description": "This feature shows the stored code map in the browser as a tree of code steps or a tree of feature cards. It reads the map, starts an update of an old map, and marks the features with uncommitted edits. The user finds features, opens their details, and marks a new or changed feature as viewed. It uses Stored map updates, Live code changes and Feature change review.",
       "file": "src/show-code-map/web-page/main.tsx"
+    },
+    {
+      "name": "Send code changes to open pages",
+      "description": "This feature gives each change of the code to all of the open map pages at once. It uses one code observer for all of the pages. It tells a page when the stored map changes too, so the page reads the map again. A slow page keeps at most one waiting event. When the server stops, it closes the connection of each page.",
+      "file": "src/show-code-map/http-server/share-code-changes.ts",
+      "function": "shareCodeChanges"
+    },
+    {
+      "name": "Send agent searches to open pages",
+      "description": "This feature gives each search of an AI agent in the repo to all of the open map pages, in order. The searches come from the session logs of Claude Code and Codex. Each search gives a start event and an end event. A slow page keeps the last 100 events. When the server stops, it closes the connection of each page.",
+      "file": "src/show-code-map/http-server/share-agent-searches.ts",
+      "function": "shareAgentSearches"
+    },
+    {
+      "name": "Repository target detection",
+      "description": "This feature finds the programming language and the entry files of a repository, so that a code map can be made. The user can give one entry file, and this feature checks that the file is in the repository and that a supported language reads it. Without an entry file, it asks each language for a main program first, then for other entry files. If it finds nothing, it gives an error.",
+      "file": "src/build-code-map/read-call-graph/find-target.ts",
+      "function": "findTarget"
+    },
+    {
+      "name": "Command project target",
+      "description": "This feature gives the project target to the build command and to the name command. The target holds the language and the entry files that the program finds at the start. If the program found no target, it stops the command with an error. Code map engine finds the target. Feature naming with AI and Stored map updates then use it.",
+      "file": "bin/antatlas-viz.ts",
+      "function": "findTargetOfCommand"
+    },
+    {
+      "name": "Live project target search",
+      "description": "This feature finds the project language and the entry files again each time that the map viewer needs them. The working tree can change while the viewer runs, and a commit can rename or remove the entry file. It uses the project search of Target. The viewer uses the result to check the map status and to update the stored map.",
+      "file": "bin/antatlas-viz.ts",
+      "function": "findServerTarget"
+    },
+    {
+      "name": "Agent session log folders",
+      "description": "This feature finds the folders where Claude Code and Codex keep their session logs on this machine. It reads the configuration folder settings of each agent from the environment. If a setting is empty, it uses the default folder in the home folder. The watch of agent searches uses these folders, and a folder can be absent.",
+      "file": "src/watch-agent-searches/find-agent-log-folders.ts",
+      "function": "findAgentLogFolders"
     }
   ]
 }
