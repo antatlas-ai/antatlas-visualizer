@@ -116,3 +116,42 @@ export class SubFeatureLanguageModel implements LanguageModel {
     return request.schema.parse({ subFeatures });
   }
 }
+
+/** The entries of the feature file of the repo of `writeEmptyLoadRepo`. */
+export const EMPTY_LOAD_ENTRIES = [
+  { name: 'Updates', description: 'Updates the map.', file: 'src/update/index.ts' },
+  { name: 'Update the map', description: 'Builds and stores the map.', file: 'src/update/update-map.ts' },
+];
+
+/**
+ * A small TypeScript repo in the shape of `update-code-map` (S35): the entry loads `map-file.ts` and
+ * `src/update/index.ts`, and calls `runUpdate` of the index. The index loads `update-map.ts`, and only
+ * `runUpdate` calls `updateMap` of it. `update-map.ts` loads `map-file.ts` again: its load holds only
+ * a `repeat` node, no code. The feature file puts «Update the map» on that load.
+ */
+export function writeEmptyLoadRepo(folder: string): void {
+  mkdirSync(join(folder, 'src/update'), { recursive: true });
+  mkdirSync(join(folder, '.antatlas'), { recursive: true });
+  const compilerOptions = { target: 'esnext', module: 'nodenext', strict: true, noEmit: true };
+  writeFileSync(
+    join(folder, 'tsconfig.json'),
+    JSON.stringify({ compilerOptions: { ...compilerOptions, allowImportingTsExtensions: true }, include: ['src'] }),
+  );
+  writeFileSync(
+    join(folder, 'src/update/map-file.ts'),
+    "export const MAP_FILE_PATH = joinPath('.antatlas', 'map.json');\n\nfunction joinPath(folder: string, file: string): string {\n  return [folder, file].join('/');\n}\n",
+  );
+  writeFileSync(
+    join(folder, 'src/index.ts'),
+    "import { MAP_FILE_PATH } from './update/map-file.ts';\nimport { runUpdate } from './update/index.ts';\n\nconsole.log(MAP_FILE_PATH, runUpdate());\n",
+  );
+  writeFileSync(
+    join(folder, 'src/update/index.ts'),
+    "import { updateMap } from './update-map.ts';\n\nexport function runUpdate(): number {\n  return updateMap();\n}\n",
+  );
+  writeFileSync(
+    join(folder, 'src/update/update-map.ts'),
+    "import { MAP_FILE_PATH } from './map-file.ts';\n\nexport function updateMap(): number {\n  return storeMap() + MAP_FILE_PATH.length;\n}\n\nfunction storeMap(): number {\n  return 2;\n}\n",
+  );
+  writeFileSync(join(folder, '.antatlas/features.json'), JSON.stringify({ features: EMPTY_LOAD_ENTRIES }));
+}

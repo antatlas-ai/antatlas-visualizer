@@ -5,12 +5,14 @@ import { readMapFile } from '../analysed-repo/map-file.ts';
 import { readRepoFile } from '../analysed-repo/repo-files.ts';
 import { buildMap, type Target } from '../build-code-map/index.ts';
 import type { CodeMap } from '../code-map-contract/code-map-schema.ts';
+import { findEmptyLoadFeatures } from '../code-map-contract/find-empty-load-features.ts';
 import type { MapUpdateStatus } from '../code-map-contract/map-update-status-schema.ts';
 import { findNodeAnchors, markStaleFeatures } from '../code-map-contract/mark-stale-features.ts';
 import { checkSubFeatures, type FeatureSplitCheck } from './check-sub-features.ts';
 import { ClaudeCodeLanguageModel } from './claude-code-language-model.ts';
 import { findLongSentences, MAX_SENTENCE_WORDS } from './find-long-sentences.ts';
 import type { LanguageModel } from './language-model.ts';
+import { moveEmptyLoadEntries } from './move-empty-load-entries.ts';
 import {
   addTextsToNamedFeatures,
   findGroupsToName,
@@ -61,10 +63,14 @@ export async function runNamer(
   { languageModel = new ClaudeCodeLanguageModel(), isCodeUnchanged = () => true }: NamerOptions = {},
 ): Promise<NamingResult> {
   const describedFeatures = new Set<string>();
+  const buildRoundMap = async (): Promise<CodeMap> =>
+    copyStaleMarks(await buildMap(target, readFeatureFile(target.repoPath)), target.repoPath, describedFeatures);
   let earlierFeatureIds: ReadonlySet<string> | undefined;
   for (let round = 1; ; round++) {
-    const builtMap = await buildMap(target, readFeatureFile(target.repoPath));
-    const map = copyStaleMarks(builtMap, target.repoPath, describedFeatures);
+    let map = await buildRoundMap();
+    // Before the first round, without the model: a feature on a load without code moves to the main
+    // call into its module (S35). Then the rounds name, describe and split it where it is now.
+    if (round === 1 && moveEntriesOfEmptyLoads(map, target.repoPath, output)) map = await buildRoundMap();
     const groupCount = findGroupsToName(map).length + findGroupsToSplit(map).length;
     if (groupCount === 0) {
       if (round === 1)
@@ -91,6 +97,27 @@ export async function runNamer(
     });
     if (!isWritten) return { isComplete: false, describedFeatures };
   }
+}
+
+/**
+ * Moves the entry of each feature on a load without code to the main call into its module (S35), and
+ * tells each move. True when an entry moved: the map is then old.
+ */
+function moveEntriesOfEmptyLoads(map: CodeMap, repoPath: string, output: CommandOutput): boolean {
+  const emptyLoadFeatures = findEmptyLoadFeatures(map).filter(({ mainCall }) => mainCall !== undefined);
+  if (emptyLoadFeatures.length === 0) return false;
+  const { movedEntries } = moveEmptyLoadEntries(map.root, readFeatureFile(repoPath), emptyLoadFeatures);
+  if (movedEntries.length === 0) return false;
+  updateFeatureFile(
+    repoPath,
+    (namedFeatures) => moveEmptyLoadEntries(map.root, namedFeatures, emptyLoadFeatures).namedFeatures,
+  );
+  for (const { name, file, mainCall } of movedEntries) {
+    output.info(
+      `antatlas-viz: the feature «${name}» moves from the load of ${file} to ${mainCall.name}: the load has no code of its own.`,
+    );
+  }
+  return true;
 }
 
 /**
@@ -204,7 +231,7 @@ export function runSubFeatureCheck(
   return 1;
 }
 
-function formatSplitCheck({ feature, level, ownFunctionCount, split }: FeatureSplitCheck): string {
+function formatSplitCheck({ feature, level, ownFunctionCount, split, emptyLoad }: FeatureSplitCheck): string {
   const functionText = `${ownFunctionCount} ${ownFunctionCount === 1 ? 'function' : 'functions'}`;
   const splitNote =
     split === 'needed'
@@ -212,7 +239,13 @@ function formatSplitCheck({ feature, level, ownFunctionCount, split }: FeatureSp
       : split === 'no-separate-nodes'
         ? '  (large, but no 2 separate nodes for sub-features)'
         : '';
-  return `${'  '.repeat(level - 1)}[${level}] ${feature.name} — ${functionText}${splitNote}`;
+  const emptyLoadNote =
+    emptyLoad === undefined
+      ? ''
+      : emptyLoad.mainCallName === undefined
+        ? '  (no code of its own)'
+        : `  (no code of its own: the namer moves it to ${emptyLoad.mainCallName})`;
+  return `${'  '.repeat(level - 1)}[${level}] ${feature.name} — ${functionText}${splitNote}${emptyLoadNote}`;
 }
 
 /**

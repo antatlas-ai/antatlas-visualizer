@@ -17,15 +17,19 @@ export const MIN_FUNCTIONS_TO_SPLIT = 10;
  * code (`isAbstract`).
  */
 export function countOwnFunctions(index: NodeIndex, features: readonly Feature[], feature: Feature): number {
+  return [...findOwnFeatureNodes(index, features, feature)].filter((id) => {
+    const node = index.nodeById.get(id);
+    return node !== undefined && isFunctionWithCode(node);
+  }).length;
+}
+
+/** The ids of the nodes of the branch of a feature, without the branches of the features below it. */
+export function findOwnFeatureNodes(index: NodeIndex, features: readonly Feature[], feature: Feature): Set<string> {
   const featureById = new Map(features.map((other) => [other.id, other]));
   const nodesBelow = new Set(
     [...findFeaturesBelow(features, feature.id)].flatMap((id) => featureById.get(id)?.nodes ?? []),
   );
-  const { featureNodes } = findFeatureBranch(index, feature, nodesBelow);
-  return [...featureNodes].filter((id) => {
-    const node = index.nodeById.get(id);
-    return node !== undefined && isFunctionWithCode(node);
-  }).length;
+  return findFeatureBranch(index, feature, nodesBelow).featureNodes;
 }
 
 /**
@@ -39,6 +43,7 @@ export function findFeaturesToSplit(map: Pick<CodeMap, 'root' | 'features'>): Fe
   return map.features.filter((feature) => countOwnFunctions(index, map.features, feature) >= MIN_FUNCTIONS_TO_SPLIT);
 }
 
-function isFunctionWithCode(node: TreeNode): boolean {
+/** A function or a method with code: no mark (another node expands a marked one) and not `isAbstract`. */
+export function isFunctionWithCode(node: TreeNode): boolean {
   return (node.kind === 'function' || node.kind === 'method') && node.mark === undefined && !node.isAbstract;
 }

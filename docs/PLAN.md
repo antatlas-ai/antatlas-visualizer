@@ -127,6 +127,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > мы не ограничивались 2 или 3 вложенностями. Нам нужно типа настолько глубоко, насколько это
 > возможно. Показывать пользователю.»
 
+> «Хорошо, построю детальный план и возьми его в разработку.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -169,6 +171,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S32 | The sub-features of a large feature: find them, name them and describe them; describe the features that have no description | — | done |
 | S33 | A button «viewed all»: one click marks all of the new and changed features as viewed | — | done |
 | S34 | Sub-features at each depth: a check of all of the features, and a split as deep as the code allows | — | done |
+| S35 | A feature on the load of a module holds the code of the module | — | done |
+| S36 | A request of the namer that fails gets more attempts, and the page tells the features that wait for a split | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -1885,6 +1889,81 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     40 sub-features, and about one half of them has 1 function (`## Later`);
   - `scripts/gate.sh` passed.
 
+### S35 — A feature on the load of a module holds the code of the module
+
+- Details: the owner's words are in the quote at the top. The owner asked Claude for a detailed
+  plan of the items 4 and 5 of the qa after S34, and for the work on it. Both items were in
+  `## Later` from S34. This stage is item 5:
+  - The cause. An entry of the feature file with only `file` finds the load of the module. The
+    load holds only the top-level code of the module. At the top of the tree, the parts give the
+    work to the feature: the entry file calls the module. Deeper, a function of the parent module
+    calls the module (`runMapUpdate` → `updateMap`). Thus the load gets no parts and no function.
+  - The stored map has 6 such features of 141: «Build and keep a new map», «Check if the map is
+    current», «Build the map of calls», «Naming rules and text limits», «Prepare the sub-feature
+    check» and «Code map engine». The rule of the size cannot split them, and their code is in
+    other features.
+  - The engine does not guess a feature or an action on a load without code: a load with no parts
+    and no function with code in its branch.
+  - `findEmptyLoadFeatures(map)` in `src/code-map-contract/`: each feature on a load with no parts
+    and no function of its own, with the main call into its module. The main call is a call of a
+    function of the file from another file, in the branch of the feature above. It is not a
+    feature. The call with the largest branch is the main call.
+  - The namer moves the entry of each such feature to its main call, before the rounds and without
+    the model. It adds `function` to the entry, and `line` when another node has the same file and
+    name. The name and the description stay.
+  - `updateMap` runs the namer when a feature can move (`hasNamerWork`).
+  - A feature without a main call stays on the load. `antatlas-viz check` marks it «(no code of its
+    own)».
+  - On this repo: «Build and keep a new map» moves to `updateMap`, and «Check if the map is
+    current» moves to `checkMapUpdate`, below it. The other 4 features stay: each function of
+    their modules is a feature already.
+  - A moved feature gets a new anchor. Thus it is «● new» until the user marks it as viewed.
+- Done when:
+  - `antatlas-viz check --repo .` on the new stored map shows «Build and keep a new map» with its
+    functions (`updateMap`, `storeMap`, …) and «Check if the map is current» below it.
+  - `check` marks the features without code «(no code of its own)».
+  - `scripts/gate.sh` passes.
+- Result: the engine does not guess a feature or an action on a load without code
+  (`findChildrenWithCode` in `find-features.ts`). `findEmptyLoadFeatures` in
+  `src/code-map-contract/find-empty-load-features.ts` finds each feature on a load without code and
+  the main call into its module. `moveEmptyLoadEntries`
+  (`src/name-and-describe-features/move-empty-load-entries.ts`) moves the entries before the rounds
+  of the namer, and `hasNamerWork` runs the namer for a move. `check` marks «(no code of its own)».
+  12 new tests; 3 tests of the guess got files with code. A real run in a copy of the repo with the
+  code in a commit:
+  - `build` moved «Check if the map is current» to `checkMapUpdate` and «Build and keep a new map»
+    to `updateMap`, before the rounds and without the model. The entries got only `function`. Then
+    the namer gave 7 new sub-features and 36 descriptions with `claude-opus-5-5`;
+  - `check`: 148 features, 4 levels, and no feature needs a split. «Stored map updates › Build and
+    keep a new map» (2 functions) › «Check if the map is current» (4 functions) › 3 features of
+    level 4. The other 4 features have «(no code of its own)»;
+  - `scripts/gate.sh` passed.
+
+### S36 — A request of the namer that fails gets more attempts, and the page tells the features that wait for a split
+
+- Details: the item 4 of the same request of the owner (S35):
+  - The cause. The adapter of `claude -p` sends a request one time. `runNamer` stops when a round
+    gives no new feature, also after a short failure of `claude -p` (an error or the time limit).
+    The status of the map has no reason for a split. Thus the page does not start the namer, and
+    the split waits for the next commit.
+  - `runNamer`: a group whose request failed gets the request again in the next round. Each group
+    gets at most 3 attempts in one run. A round starts when the last round gave a new feature, or
+    when a failed group has an attempt left.
+  - The status of the map gets `waitingSplitCount`: the number of the features of the stored map
+    that the namer splits (`findGroupsToSplit`). The entry point gives the count to the server, as
+    it gives the namer: `update-code-map` cannot import the rule of the namer.
+  - The page shows «⚠ N features wait for a split» in the details of the title, next to «⚠ N old
+    descriptions». The tooltip tells the command `antatlas-viz name`.
+  - The page does not start the namer for a split that waits. When a split always fails, each
+    open of the page starts minutes of the work of the model. The next commit runs the namer
+    again, as now.
+- Done when:
+  - A test: a fake model fails the first request of a split, and one run of the namer splits the
+    feature.
+  - A real run: a stored map with a feature that waits for a split shows «⚠ 1 feature waits for a
+    split» in the title of the page.
+  - `scripts/gate.sh` passes.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2262,25 +2341,22 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S34** — the periodic check is the update of the map at each new commit of the target branch,
   not a timer: the code changes only with a commit. `antatlas-viz check` shows the result without
   the model.
+- **S35** — the namer moves an entry with only `file` on a load without code to the main call into
+  its module: it adds `function` to the entry of the user — the engine keeps one simple rule for an
+  entry (a file is the load), and the feature file tells where the feature is. Revisit if a person
+  wants a feature on the load of a module that has no code.
 
 ## Later
 
 
-- S34: some entries of the feature file have only a file. The feature is then the load of the
-  file, and its functions are `repeat` nodes of another feature: «Build and keep a new map» (12
-  modules) and «Check if the map is current» have no function of their own, thus no split. Let
-  such a feature hold the functions of its module, or move the entry to the main function.
+- S35: 4 features stay on a load without code: each function of their modules is a feature already
+  («Build the map of calls», «Naming rules and text limits», «Prepare the sub-feature check») or the
+  module has no function («Code map engine»). `check` marks them. A rule can remove such an entry,
+  or put the features of its module below it.
 - S34: the rest of a large feature gives many small sub-features. «Interactive map page» has 40
   sub-features after S34, and about one half of them has 1 function («Make the map title», «Close
   the panel with Escape»). A rule for the size of a sub-feature (for example 3 functions or more)
   can stop them.
-- S34: `index.ts` of the namer loads `check-sub-features.ts` before `name-features.ts`. The engine
-  guessed a feature on the load of `check-sub-features.ts` («Prepare the sub-feature check»), and
-  «Naming rules and text limits» (the load of `name-features.ts`) is now below it. A feature on the
-  load of a module without functions of its own can skip the guess.
-- S34: a split that fails waits for the next commit: the status has no reason «a feature needs a
-  split», thus the page does not start the update. `antatlas-viz check` shows it, and
-  `antatlas-viz name` runs it again. The page can show it and start the namer.
 - The entry calls the commands through names of different forms (`runNamer`, `startServer`), and
   it calls `findTarget` of the engine itself. Thus the top of the map mixes the engine and the
   commands. Give the commands one form of name (for example `serveCommand`, `nameCommand`).

@@ -2,6 +2,7 @@ import { readFeatureFile } from '../analysed-repo/feature-file.ts';
 import { readMapFile, type StoredCodeMap, writeMapFile } from '../analysed-repo/map-file.ts';
 import { buildMap, type Target } from '../build-code-map/index.ts';
 import type { CodeMap } from '../code-map-contract/code-map-schema.ts';
+import { findEmptyLoadFeatures } from '../code-map-contract/find-empty-load-features.ts';
 import { findFeaturesToSplit } from '../code-map-contract/find-features-to-split.ts';
 import type { MapUpdateStatus } from '../code-map-contract/map-update-status-schema.ts';
 import { hasCurrentDescription, markStaleFeatures } from '../code-map-contract/mark-stale-features.ts';
@@ -82,12 +83,17 @@ export async function updateMap(
 }
 
 /**
- * True when a feature has no current description, or when a large feature needs its sub-features.
- * The namer also checks that the model can choose 2 sub-features: for a feature where it cannot, the
- * namer builds the map again and sends no request.
+ * True when a feature has no current description, when a large feature needs its sub-features, or
+ * when a feature on a load without code can move to the main call into its module (S35). The namer
+ * also checks that the model can choose 2 sub-features: for a feature where it cannot, the namer
+ * builds the map again and sends no request.
  */
 function hasNamerWork(map: CodeMap): boolean {
-  return !map.features.every(hasCurrentDescription) || findFeaturesToSplit(map).length > 0;
+  return (
+    !map.features.every(hasCurrentDescription) ||
+    findFeaturesToSplit(map).length > 0 ||
+    findEmptyLoadFeatures(map).some(({ mainCall }) => mainCall !== undefined)
+  );
 }
 
 /**

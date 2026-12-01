@@ -51,6 +51,34 @@ describe('the check of the sub-features (S34)', () => {
   });
 });
 
+describe('the check of the features on a load without code (S35)', () => {
+  it('marks a feature on a load without code, with the main call where the namer moves it', () => {
+    // The entry loads `update-map.ts` (a feature without code), and `runUpdate` calls `updateMap` of it.
+    const load: FeatureTreeNode = {
+      ...node('update-map'),
+      name: 'src/update-map.ts',
+      kind: 'file',
+      feature: { name: 'Update the map', source: 'file' },
+    };
+    const updateMap = { ...node('updateMap', [node('storeMap')]), file: 'src/update-map.ts' };
+    const root: FeatureTreeNode = { ...node('main.ts', [load, node('runUpdate', [updateMap])]), kind: 'file' };
+    const map = { repo: 'sample', language: 'typescript', entry: 'main.ts', root, features: collectTestFeatures(root) };
+    expect(checkSubFeatures(map).map(({ feature, emptyLoad }) => [feature.name, emptyLoad])).toEqual([
+      ['Update the map', { mainCallName: 'updateMap' }],
+    ]);
+    // Without the call, the feature stays on the load: the check marks it without a main call.
+    root.children = [load];
+    const loadOnlyMap = { ...map, features: collectTestFeatures(root) };
+    expect(checkSubFeatures(loadOnlyMap).map(({ emptyLoad }) => emptyLoad)).toEqual([{ mainCallName: undefined }]);
+    expect(checkSubFeatures(sampleMap()).map(({ emptyLoad }) => emptyLoad)).toEqual([
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+});
+
 describe('the check command (S34)', () => {
   const folders: string[] = [];
 

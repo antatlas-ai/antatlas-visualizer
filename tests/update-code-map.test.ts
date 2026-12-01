@@ -6,14 +6,20 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAP_FILE_PATH, readMapFile, writeMapFile } from '../src/analysed-repo/map-file.ts';
 import { findTarget, type Target } from '../src/build-code-map/index.ts';
-import { listMapEntries } from '../src/code-map-contract/code-map-schema.ts';
+import { listMapEntries, type TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 import { findFeatureAnchors, hasCurrentDescription } from '../src/code-map-contract/mark-stale-features.ts';
 import { runNamer } from '../src/name-and-describe-features/index.ts';
 import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
 import { decideMapUpdate } from '../src/show-code-map/web-page/map-view/decide-map-update.ts';
 import { checkMapUpdate, checkStoredMapWithoutEntry, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
 import { readChangedFilesBetween } from '../src/update-code-map/read-git-state.ts';
-import { LARGE_FEATURE_ENTRY, SubFeatureLanguageModel, writeLargeFeatureRepo } from './support/large-feature-repo.ts';
+import {
+  EMPTY_LOAD_ENTRIES,
+  LARGE_FEATURE_ENTRY,
+  SubFeatureLanguageModel,
+  writeEmptyLoadRepo,
+  writeLargeFeatureRepo,
+} from './support/large-feature-repo.ts';
 
 // The tests use real git in temporary repos: the feature reads the state of a repo with git.
 
@@ -793,5 +799,45 @@ describe('the split of a large feature after the update of the map (S32)', () =>
     rmSync(join(repo, MAP_FILE_PATH));
     await updateMap(target, 'main');
     expect(readSubFeatures(repo).map((feature) => feature.isStale)).toEqual([true, true]);
+  });
+});
+
+describe('the move of a feature on a load without code after the update of the map (S35)', () => {
+  const silentOutput = { info: () => undefined, error: () => undefined };
+
+  it('runs the namer when a feature can move to the main call into its module, and stores the moved feature', async () => {
+    const repo = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-update-')));
+    folders.push(repo);
+    writeEmptyLoadRepo(repo);
+    git(repo, 'init', '--quiet', '--initial-branch=main');
+    writeFileSync(join(repo, '.gitignore'), '.antatlas/\n');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '--quiet', '-m', 'first');
+    const target = findTarget(repo);
+    // The first map marks the descriptions as old: no earlier map. New descriptions remove the marks.
+    await updateMap(target, 'main');
+    const newEntries = EMPTY_LOAD_ENTRIES.map((entry) => ({ ...entry, description: `${entry.description} Now.` }));
+    writeFileSync(join(repo, '.antatlas/features.json'), JSON.stringify({ features: newEntries }));
+    await updateMap(target, 'main');
+    expect(readMapFile(repo)?.features.every(hasCurrentDescription)).toBe(true);
+
+    const featureNamer = vi.fn((namerTarget: Target, isCodeUnchanged: () => boolean) =>
+      runNamer(namerTarget, silentOutput, { languageModel: new SubFeatureLanguageModel(), isCodeUnchanged }),
+    );
+    const result = await updateMap(target, 'main', { featureNamer });
+    expect(featureNamer).toHaveBeenCalledOnce();
+    expect(result.isUpdated && result.namingProblem).toBeUndefined();
+    const map = readMapFile(repo);
+    const updateTheMap = map?.features.find((feature) => feature.name === 'Update the map');
+    const findNodeName = (id: string | undefined): string | undefined => {
+      const visit = (node: TreeNode): TreeNode | undefined =>
+        node.id === id ? node : node.children.map(visit).find((found) => found !== undefined);
+      return map && visit(map.root)?.name;
+    };
+    expect(findNodeName(updateTheMap?.id)).toBe('updateMap');
+
+    // The feature moved: the next update does not run the namer.
+    await updateMap(target, 'main', { featureNamer });
+    expect(featureNamer).toHaveBeenCalledOnce();
   });
 });

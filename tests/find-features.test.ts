@@ -15,6 +15,8 @@ const node = (name: string, extra: Partial<FeatureTreeNode> = {}): FeatureTreeNo
 });
 const file = (path: string, children: FeatureTreeNode[] = []): FeatureTreeNode =>
   node(path, { kind: 'file', file: path, children });
+/** The load of a module whose top-level code calls one of its functions: the load holds code (S35). */
+const codeFile = (path: string): FeatureTreeNode => file(path, [node('register', { file: path })]);
 /** `isAbstract`: a call through an interface, without code. */
 const method = (name: string, path: string, children: FeatureTreeNode[] = [], isAbstract = false): FeatureTreeNode =>
   node(name, { kind: 'method', file: path, children, ...(isAbstract ? { isAbstract } : {}) });
@@ -109,8 +111,8 @@ describe('the features of a tree', () => {
 
   it('keeps the end of the name of an action', () => {
     const root = file('routes/index.js', [
-      file('routes/userRouter.js'),
-      file('routes/reportRouter.js'),
+      codeFile('routes/userRouter.js'),
+      codeFile('routes/reportRouter.js'),
       file('routes/passwordRouter.js', [
         method('PasswordController.checkOldPassword', 'controllers/passController.js'),
         method('PasswordController.changePassword', 'controllers/passController.js'),
@@ -124,12 +126,12 @@ describe('the features of a tree', () => {
 
   it('finds each group of features below one dispatch node', () => {
     const root = file('index.js', [
-      file('routes/userRouter.js'),
-      file('commands/build.js'),
-      file('routes/profileRouter.js'),
-      file('commands/serve.js'),
-      file('routes/messageRouter.js'),
-      file('commands/test.js'),
+      codeFile('routes/userRouter.js'),
+      codeFile('commands/build.js'),
+      codeFile('routes/profileRouter.js'),
+      codeFile('commands/serve.js'),
+      codeFile('routes/messageRouter.js'),
+      codeFile('commands/test.js'),
     ]);
     markFeatures(root);
     expect(listFeatureNames(root).map((line) => line.split(' ←')[0])).toEqual([
@@ -180,8 +182,8 @@ describe('the features of a tree', () => {
 
   it('does not make an action of a call through an interface', () => {
     const root = file('routes/index.js', [
-      file('routes/userRouter.js'),
-      file('routes/reportRouter.js'),
+      codeFile('routes/userRouter.js'),
+      codeFile('routes/reportRouter.js'),
       file('routes/namerRouter.js', [
         method('CommandOutput.info', 'commands/output.js', [], true),
         method('CommandOutput.error', 'commands/output.js', [], true),
@@ -354,6 +356,32 @@ describe('the parts of a feature', () => {
     const cli = moduleCli();
     markFeatures(cli.root);
     expect(cli.routes.map((route) => route.feature)).toEqual([undefined, undefined, undefined]);
+  });
+
+  it('does not guess a feature on a load without code: no parts and no function below it (S35)', () => {
+    const cli = moduleCli();
+    // Without the calls of the entry file, the loads of `namer/main` and `server/main` hold only a
+    // load of another module: 1 of the 3 loads holds code, thus no group.
+    cli.root.children = [cli.engine, cli.namer, cli.server];
+    markFeatures(cli.root);
+    expect(listFeatureNames(cli.root)).toEqual([]);
+  });
+
+  it('does not guess an action on a load without code below a feature (S35)', () => {
+    // The page module loads 3 modules, and only its functions call them: the loads get no parts.
+    const page = file('src/page/index.ts', [
+      file('src/page/update-map.ts'),
+      file('src/page/check-map.ts'),
+      node('startPage', { file: 'src/page/index.ts' }),
+    ]);
+    const root = file('bin/cli.ts', [
+      page,
+      codeFile('src/server/index.ts'),
+      codeFile('src/namer/index.ts'),
+      node('startPage', { file: 'src/page/index.ts' }),
+    ]);
+    markFeatures(root);
+    expect(listFeatureNames(root).map((line) => line.split(' ←')[0])).toEqual(['page', 'server', 'namer']);
   });
 
   it('gives no parts when the parent does not call into the module of the feature', () => {

@@ -15,6 +15,8 @@ import type { FeatureSource, TreeNode } from '../code-map-contract/code-map-sche
 //   (`UserController.login`, `UserController.logout` → `login`, `logout`). An action keeps the end
 //   of its name: the end of a method name is a part of the action (`checkOldPassword`).
 // Deeper, the same rule finds false features (calls of one helper class), so the search stops there.
+// The load of a module without code is not a guessed feature or action: no parts and no function
+// below it (S35). It holds only the loads of other modules, and its feature has no function.
 //
 // The parts of a feature. In an ES module, the load of a module and the calls of its functions are
 // different children: the entry loads `src/name-and-describe-features/index.ts`, then it calls
@@ -183,7 +185,7 @@ function findLoadedFileDepths(load: TreeNode, nodeById: ReadonlyMap<string, Tree
 }
 
 function markGuessedFeatures(node: TreeNode, tree: TreeIndex, featureByNodeId: Map<string, NodeFeature>): void {
-  const guessedFeatures = findGuessedFeatures(node.children, FEATURE_GROUP_RULE);
+  const guessedFeatures = findGuessedFeatures(findChildrenWithCode(node, tree), FEATURE_GROUP_RULE);
   for (const { node: featureNode, name } of guessedFeatures)
     featureByNodeId.set(featureNode.id, { name, source: 'guessed' });
   // A node of the feature file is a feature too: the search finds its parts and its actions.
@@ -197,7 +199,7 @@ function markGuessedFeatures(node: TreeNode, tree: TreeIndex, featureByNodeId: M
   for (const featureNode of featureNodes) {
     const parts = (moduleCalls.get(featureNode) ?? []).filter((call) => !featureNodes.has(call));
     for (const part of parts) nodesInFeatures.add(part);
-    markActions(featureNode, parts, featureByNodeId);
+    markActions(featureNode, parts, tree, featureByNodeId);
   }
   for (const child of node.children) if (!nodesInFeatures.has(child)) markGuessedFeatures(child, tree, featureByNodeId);
 }
@@ -211,7 +213,7 @@ function markEntryFeatures(root: TreeNode, tree: TreeIndex, featureByNodeId: Map
   if (mainEntry) markGuessedFeatures(mainEntry, tree, featureByNodeId);
   for (const entry of otherEntries) {
     featureByNodeId.set(entry.id, { name: entry.name, source: 'guessed' });
-    markActions(entry, [], featureByNodeId);
+    markActions(entry, [], tree, featureByNodeId);
   }
 }
 
@@ -219,11 +221,35 @@ function markEntryFeatures(root: TreeNode, tree: TreeIndex, featureByNodeId: Map
 function markActions(
   featureNode: TreeNode,
   parts: readonly TreeNode[],
+  tree: TreeIndex,
   featureByNodeId: Map<string, NodeFeature>,
 ): void {
-  const actionCandidates = [featureNode, ...parts].flatMap((top) => top.children);
+  const actionCandidates = [featureNode, ...parts].flatMap((top) => findChildrenWithCode(top, tree));
   for (const action of findGuessedFeatures(actionCandidates, ACTION_GROUP_RULE))
     featureByNodeId.set(action.node.id, { name: action.name, source: 'guessed' });
+}
+
+/**
+ * The children of a node without the loads that hold no code: a load with no parts and no function
+ * with code in its branch. Such a load holds only the loads of other modules: a guessed feature there
+ * has no function of its own (S35). A load whose module the node calls has parts: it stays.
+ */
+function findChildrenWithCode(node: TreeNode, tree: TreeIndex): TreeNode[] {
+  const loadsWithoutFunctions = node.children.filter(
+    (child) => child.kind === 'file' && !child.mark && !hasFunctionWithCode(child),
+  );
+  if (loadsWithoutFunctions.length === 0) return node.children;
+  const moduleCalls = findModuleCalls(node, tree);
+  return node.children.filter(
+    (child) => !loadsWithoutFunctions.includes(child) || (moduleCalls.get(child)?.length ?? 0) > 0,
+  );
+}
+
+/** True when a function with code is below the node: the search goes through the loads, not through a mark. */
+function hasFunctionWithCode(node: TreeNode): boolean {
+  return node.children.some(
+    (child) => !child.mark && (child.kind === 'file' ? hasFunctionWithCode(child) : !child.isAbstract),
+  );
 }
 
 /** Gives each feature on the load of a module its parts. A call with a feature of its own is not a part. */

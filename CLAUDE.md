@@ -19,8 +19,9 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 - Name and describe the features with Claude Code (`claude -p`, Opus; writes into
   `.antatlas/features.json` of the repo): `node bin/antatlas-viz.ts name --repo <path> [--entry <file>]`
 - Check the sub-features of the stored map, without the model (the tree of the features with the
-  level and the functions of each feature; exit code 1 when a feature needs a split, 2 without a
-  stored map): `node bin/antatlas-viz.ts check --repo <path> [--branch <name>]`
+  level and the functions of each feature, and «(no code of its own)» on a feature on a load without
+  code; exit code 1 when a feature needs a split, 2 without a stored map):
+  `node bin/antatlas-viz.ts check --repo <path> [--branch <name>]`
 - Build (the page only, Vite → `dist/web/`): `npm run build`
 - Gate (all checks; git's pre-commit hook runs it before every commit): `scripts/gate.sh`
 
@@ -57,17 +58,22 @@ feature imports only the `index.ts` of a feature.
     function. With more than one entry point, the root is a node `repo` (S28b). It does not depend
     on the language.
   - `find-features.ts` — finds the features in the tree, for each language, and does not change
-    the tree; a feature on the load of a module gets its parts; an entry of the feature file wins;
-    the search in the tree of the main entry point is the same as with one entry point, and each
-    other entry point is one feature with its actions, also a `repeat` one (S28b).
+    the tree; a feature on the load of a module gets its parts; a load without code (no parts and
+    no function below it) is not a guessed feature or action (S35); an entry of the feature file
+    wins; the search in the tree of the main entry point is the same as with one entry point, and
+    each other entry point is one feature with its actions, also a `repeat` one (S28b).
   - `collect-features.ts` — the list `features` of the map, with the parent of each feature, also
     through the parts.
 - `src/name-and-describe-features/` — ◆ gives correct names to the guessed features, and a
   description to each feature without one, with a language model. `index.ts` (the `name` command:
   `runNamer`, in rounds: after each write it builds the map again and splits the large new
-  sub-features, until no feature needs a split or a round gives no new feature, S34; the `check`
-  command: `runSubFeatureCheck`), `check-sub-features.ts` (`checkSubFeatures`: the level, the
-  functions of its own and the need of a split of each feature, S34), `language-model.ts` (the small `LanguageModel` interface; tests use a fake),
+  sub-features, until no feature needs a split or a round gives no new feature, S34; before the
+  rounds, without the model, it moves the entry of each feature on a load without code to the main
+  call into its module, S35; the `check` command: `runSubFeatureCheck`), `check-sub-features.ts`
+  (`checkSubFeatures`: the level, the functions of its own and the need of a split of each feature,
+  S34, and the main call of a feature on a load without code, S35), `move-empty-load-entries.ts`
+  (`moveEmptyLoadEntries`: the entry gets `function`, and `line` when another node has the same
+  file and name; the name and the description stay, S35), `language-model.ts` (the small `LanguageModel` interface; tests use a fake),
   `claude-code-language-model.ts` (the adapter on `claude -p`: the login of Claude Code, no API
   key), `find-feature-groups.ts` (a feature at the top with the features of its branch, the
   outline of its calls and relations, its files; `findGroupsOfFeatures`: the group of a feature
@@ -100,7 +106,8 @@ feature imports only the `index.ts` of a feature.
   the file (`mark-changed-features.ts`: `change` `new` or `changed` on a feature until the user
   reviews it, S21; a marked feature gets `changedModules`, its changed files, S24, and
   `newModules`, the part of them that git added, S25); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
-  has no current description or a feature needs a split (`findFeaturesToSplit(map)`, S32, S34), and writes the
+  has no current description, a feature needs a split (`findFeaturesToSplit(map)`, S32, S34) or a
+  feature on a load without code can move (`findEmptyLoadFeatures(map)`, S35), and writes the
   file again at the same commit; the namer writes no
   text when the code changed (`isCodeUnchanged`); a failure of the namer or of the second write is
   only `namingProblem`). `build` and the automatic update of the page run the namer.
@@ -255,7 +262,11 @@ feature imports only the `index.ts` of a feature.
   `find-features-to-split.ts` (`findFeaturesToSplit`, S32, S34: a feature with 10 functions of its
   own or more (`countOwnFunctions`: the functions with code of its branch without the branches of
   the features below it; no load of a file, no mark, no `isAbstract`), at each depth; the namer
-  splits it, and `updateMap` runs the namer for it).
+  splits it, and `updateMap` runs the namer for it). `find-empty-load-features.ts`
+  (`findEmptyLoadFeatures`, S35: a feature on a load with no parts and no function of its own,
+  and the main call into its module: a call of a function of the file from another file, in the
+  code of the feature above (its branch without the features below it; at the top, the code
+  outside each feature), not a feature, with the largest branch).
 - `src/analysed-repo/` — shared: the files of the analysed repo and its feature file.
   `repo-files.ts` is the only code that reads and writes the files of the repo (`isFileInRepo`,
   `readRepoFile`, `writeRepoFile`, `readModifiedTime`, `listRepoFiles`: only a regular file that is really inside the

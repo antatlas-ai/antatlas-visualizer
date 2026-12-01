@@ -434,8 +434,11 @@ export function addTextsToNamedFeatures(
   return updatedFeatures;
 }
 
-/** The nodes that have the same file and the same name as another node of the tree. */
-function findSameNameNodesInFile(root: TreeNode): Set<TreeNode> {
+/**
+ * The nodes that have the same file and the same name as another node of the tree. An entry of such
+ * a node needs `line`.
+ */
+export function findSameNameNodesInFile(root: TreeNode): Set<TreeNode> {
   const nodesByKey = new Map<string, TreeNode[]>();
   const visit = (node: TreeNode): void => {
     if (!node.mark && node.kind !== 'file') {
