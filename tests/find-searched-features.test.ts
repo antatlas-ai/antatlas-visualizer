@@ -11,8 +11,8 @@ const LIGHTS: SearchLights = {
   files: new Map([
     ['src/store/save.ts', { kind: 'trace', step: 3 }],
     ['src/log.ts', { kind: 'trace', step: 1 }],
+    ['src/report/print.ts', { kind: 'searching' }],
   ]),
-  searchingFolders: ['src/report'],
 };
 
 const FEATURES = [

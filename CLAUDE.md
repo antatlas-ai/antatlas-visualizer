@@ -199,7 +199,8 @@ feature imports only the `index.ts` of a feature.
     the list, and stays without the pulse with `prefers-reduced-motion`),
     `find-search-lights.ts` (S31b: the violet light of the searches of the agents; a search pulses
     for its real time, then its files with a match keep a trace that fades in 5 steps of 2 s;
-    `now` is an argument), `find-searched-features.ts` (the light of each feature and each box; a
+    a folder that the command names does not light its files: only the named files and the files
+    with a match; `now` is an argument), `find-searched-features.ts` (the light of each feature and each box; a
     class after the layout, ELK does not compute the layout again), `use-agent-searches.ts` (only
     while «Live changes» is on), `listen-to-agent-searches.ts` (`EventSource` on
     `GET /api/agent-searches/events`), `AgentSearchStatus.tsx` (the line of the last search at the

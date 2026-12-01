@@ -3,6 +3,9 @@ import type { Agent, AgentSearchEvent } from '../../../code-map-contract/agent-s
 // The violet light of the searches of the agents (S31b). A search pulses for its real time: from
 // its start to its end in the log of the agent. Then its files with a match keep a trace that fades
 // in 10 s. The times here are the times of the page clock, in milliseconds: the caller gives `now`.
+// A folder that the command names does not light its files: `grep -r foo src/` reads each file of
+// `src/`, and a pulse on each of them lights the full map. Only the named files and the files with
+// a match tell where the agent looks, as for a search without a path.
 
 /** The time of the trace after the pulse. */
 export const SEARCH_TRACE_TIME = 10_000;
@@ -21,9 +24,8 @@ export interface ShownSearch {
   id: string;
   agent: Agent;
   summary: string;
-  /** The files and the folders that the command names: they pulse while the search runs. */
+  /** The files that the command names: they pulse while the search runs. */
   startFiles: readonly string[];
-  startFolders: readonly string[];
   /** The time when the page got the start. */
   receivedAt: number;
   /** Absent while the search runs. */
@@ -40,8 +42,6 @@ export interface ShownSearch {
 export interface SearchLights {
   /** The light of each file of the repo with a light. */
   files: ReadonlyMap<string, SearchLight>;
-  /** The folders of the running searches: each file in them pulses. */
-  searchingFolders: readonly string[];
   /** The last search with a light: the page tells it in words. */
   lastSearch?: ShownSearch | undefined;
 }
@@ -60,7 +60,6 @@ export function addAgentSearchEvent(
       agent: event.agent,
       summary: event.summary,
       startFiles: event.files,
-      startFolders: event.folders,
       receivedAt,
     };
     return [...searches, search].slice(-MAX_SHOWN_SEARCHES);
@@ -72,7 +71,6 @@ export function addAgentSearchEvent(
     agent: event.agent,
     summary: event.summary,
     startFiles: [],
-    startFolders: [],
     receivedAt,
   };
   const pulseEndsAt = Math.max(receivedAt, start.receivedAt + duration);
@@ -83,7 +81,6 @@ export function addAgentSearchEvent(
 /** The lights of the files at the time `now`. A pulse is brighter than a trace, and a new trace than an old one. */
 export function findSearchLights(searches: readonly ShownSearch[], now: number): SearchLights {
   const files = new Map<string, SearchLight>();
-  const searchingFolders: string[] = [];
   let lastSearch: ShownSearch | undefined;
   for (const search of searches) {
     const light = findLightOfSearch(search, now);
@@ -91,18 +88,14 @@ export function findSearchLights(searches: readonly ShownSearch[], now: number):
     if (!lastSearch || search.receivedAt >= lastSearch.receivedAt) lastSearch = search;
     const lightedFiles =
       light.kind === 'searching' ? [...search.startFiles, ...(search.end?.files ?? [])] : (search.end?.files ?? []);
-    if (light.kind === 'searching') searchingFolders.push(...search.startFolders);
     for (const file of lightedFiles) files.set(file, findBrighterLight(files.get(file), light));
   }
-  return { files, searchingFolders, lastSearch };
+  return { files, lastSearch };
 }
 
-/** The light of a file: its own light, or the pulse of a running search in its folder. */
+/** The light of a file: the pulse of a running search, a step of a trace, or no light. */
 export function findFileLight(lights: SearchLights, file: string): SearchLight | undefined {
-  const fileLight = lights.files.get(file);
-  if (fileLight?.kind === 'searching') return fileLight;
-  const isInSearchedFolder = lights.searchingFolders.some((folder) => file.startsWith(`${folder}/`));
-  return isInSearchedFolder ? { kind: 'searching' } : fileLight;
+  return lights.files.get(file);
 }
 
 /** The brighter of two lights. */

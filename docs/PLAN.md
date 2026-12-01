@@ -1683,6 +1683,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - A search of Codex gives the same light, after the end of the command.
   - The header names the agent, the search and its real time. «Live changes» off hides the violet
     layer. `scripts/gate.sh` passes.
+  - A search with a named folder (`grep -rn foo src/`) does not light each file of the folder.
+    Only the named files and the files with a match get the light (added by fix).
 - Result: `find-search-lights.ts` (the pulse for the real time, the trace in 5 steps of 2 s),
   `find-searched-features.ts` (the light of the boxes and the cards), `use-agent-searches.ts`,
   `listen-to-agent-searches.ts` and `AgentSearchStatus.tsx`. The light is a class on the boxes
@@ -2286,11 +2288,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   «Find large features to split»: the next namer gave it a new text.
 - S32: the sub-features of a split are «● new» until the user marks them as viewed, also when
   their code did not change (the rule of S21 for a feature that the earlier map does not have).
-- The remark of the owner during S33: «Фиолетовым подсвечивается просто все фичи, хотя это не так».
-  The cause: a search with a named folder (`grep -rn foo tests/ src/ bin/`) pulses each file of the
-  folder while it runs (S31b). Thus all of the features pulse for about 1 s. A search without a path
-  (`rg foo`) reads the same files and gives no pulse. The proposal: a named folder gives no pulse;
-  only the named files pulse, and the files with a match keep the trace.
+- The fix of the violet light after S33: the page does not use the field `folders` of an event of
+  `GET /api/agent-searches/events` now. Remove the field from the contract and the server, or show
+  the folders in the line of the last search.
 - qa of S32: a large feature that the model cannot split (its modules are shared code) stays in
   `findFeaturesToSplit`. Thus each update of the map starts the namer for it. The namer sends no
   request, but the update builds the map two more times. The rule of `findGroupsToSplit` is in the

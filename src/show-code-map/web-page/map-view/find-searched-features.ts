@@ -51,5 +51,5 @@ export function formatSearchLightClass(light: SearchLight | undefined): string {
 }
 
 function hasLight(lights: SearchLights): boolean {
-  return lights.files.size > 0 || lights.searchingFolders.length > 0;
+  return lights.files.size > 0;
 }

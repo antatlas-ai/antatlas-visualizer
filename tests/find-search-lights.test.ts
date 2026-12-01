@@ -37,10 +37,12 @@ function receive(...events: [AgentSearchEvent, number][]): readonly ShownSearch[
 }
 
 describe('findSearchLights', () => {
-  it('pulses the named files and each file of the named folders while the search runs', () => {
+  it('pulses only the named files while the search runs: a named folder does not light each of its files', () => {
+    // `grep -r save src/` reads each file of `src/`, but only its matches tell where the agent looks.
+    // A pulse on each file of the folder lights the full map (the remark of the owner during S33).
     const lights = findSearchLights(receive([START, 50_000]), 50_300);
     expect(findFileLight(lights, 'src/log.ts')).toEqual({ kind: 'searching' });
-    expect(findFileLight(lights, 'src/store/save.ts')).toEqual({ kind: 'searching' });
+    expect(findFileLight(lights, 'src/store/save.ts')).toBeUndefined();
     expect(findFileLight(lights, 'src/storehouse.ts')).toBeUndefined();
     expect(lights.lastSearch?.end).toBeUndefined();
   });
@@ -61,7 +63,7 @@ describe('findSearchLights', () => {
     const codexStart = { ...START, id: 'codex:exec-1', agent: 'codex' as const };
     const codexEnd = { ...END, id: 'codex:exec-1', agent: 'codex' as const };
     const searches = receive([codexStart, 70_000], [codexEnd, 70_000]);
-    expect(findFileLight(findSearchLights(searches, 70_839), 'src/store/other.ts')).toEqual({ kind: 'searching' });
+    expect(findFileLight(findSearchLights(searches, 70_839), 'src/store/save.ts')).toEqual({ kind: 'searching' });
     expect(findFileLight(findSearchLights(searches, 70_840), 'src/store/save.ts')).toEqual({ kind: 'trace', step: 1 });
   });
 
