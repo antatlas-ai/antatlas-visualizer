@@ -181,7 +181,14 @@ feature imports only the `index.ts` of a feature.
     `modules` have a file of `changedFiles` of the status; the box, the search, the panel and the
     header show «✎ edited»; the map does not change, S23b; `markEditedFeatures`: the marks only
     while «Live changes» is on, S30; an amber glow pulses around the box, the card and the line of
-    the list, and stays without the pulse with `prefers-reduced-motion`), `find-changed-branches.ts`
+    the list, and stays without the pulse with `prefers-reduced-motion`),
+    `find-search-lights.ts` (S31b: the violet light of the searches of the agents; a search pulses
+    for its real time, then its files with a match keep a trace that fades in 5 steps of 2 s;
+    `now` is an argument), `find-searched-features.ts` (the light of each feature and each box; a
+    class after the layout, ELK does not compute the layout again), `use-agent-searches.ts` (only
+    while «Live changes» is on), `listen-to-agent-searches.ts` (`EventSource` on
+    `GET /api/agent-searches/events`), `AgentSearchStatus.tsx` (the line of the last search at the
+    top of the map), `find-changed-branches.ts`
     (`findChangedBranches`: the green nodes of new code, the blue nodes of changed code that
     existed, and the branches that the page opens, S24, S25: the nodes of the `changedModules` of a
     marked feature, in its own branch (without the branches of the features below it, which have

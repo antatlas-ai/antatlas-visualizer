@@ -12,6 +12,8 @@ import {
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import type { FeatureBranch } from '../../../code-map-contract/find-feature-branch.ts';
+import type { SearchLight } from './find-search-lights.ts';
+import { formatSearchLightClass } from './find-searched-features.ts';
 import { type MapNodeData, MIN_READABLE_ZOOM } from './layout-tree.ts';
 
 /** A request to move the view to nodes after the next layout. Each request has a new `key`. */
@@ -32,6 +34,8 @@ interface Props {
   fit?: FitRequest | undefined;
   /** The branch of the selected feature (see `findFeatureBranch`): the page highlights it. */
   featureBranch?: FeatureBranch | undefined;
+  /** The violet light of the searches of the agents on the boxes, by the id of a box (S31b). */
+  searchLights?: ReadonlyMap<string, SearchLight> | undefined;
   /** A click on a node with children, or Enter or Space on it: collapse it or expand it. */
   onNodeToggle: (nodeId: string) => void;
 }
@@ -43,7 +47,7 @@ const ARIA_LABELS = {
 };
 
 // The first node is the root of the tree (see `flattenTree`).
-export function MapView({ nodes, edges, anchor, fit, featureBranch, onNodeToggle }: Props) {
+export function MapView({ nodes, edges, anchor, fit, featureBranch, searchLights, onNodeToggle }: Props) {
   // React Flow lets the user move to a node with Tab. Enter or Space on a branch collapses or expands it.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -74,7 +78,14 @@ export function MapView({ nodes, edges, anchor, fit, featureBranch, onNodeToggle
       <Background />
       <Controls showInteractive={false} />
       <InitialView rootId={nodes[0]?.id} hasFitRequest={fit !== undefined} />
-      <TreeViewSync nodes={nodes} edges={edges} anchor={anchor} fit={fit} featureBranch={featureBranch} />
+      <TreeViewSync
+        nodes={nodes}
+        edges={edges}
+        anchor={anchor}
+        fit={fit}
+        featureBranch={featureBranch}
+        searchLights={searchLights}
+      />
     </ReactFlow>
   );
 }
@@ -116,7 +127,7 @@ function InitialView({ rootId, hasFitRequest }: { rootId: string | undefined; ha
 // - a new fit request moves the view to its nodes: for example, to a selected feature and the nodes
 //   below it. The tree is too wide to show the entry point and a deep feature together at a
 //   readable zoom.
-function TreeViewSync({ nodes, edges, anchor, fit, featureBranch }: Omit<Props, 'onNodeToggle'>) {
+function TreeViewSync({ nodes, edges, anchor, fit, featureBranch, searchLights }: Omit<Props, 'onNodeToggle'>) {
   const flow = useReactFlow<Node<MapNodeData>>();
   const { optionsStore } = useReactFlowStoreApi();
   const lastFitKey = useRef<number | undefined>(undefined);
@@ -143,7 +154,7 @@ function TreeViewSync({ nodes, edges, anchor, fit, featureBranch }: Omit<Props, 
       nodes.map((node) => ({
         ...node,
         measured: measuredSizeById.get(node.id),
-        className: `${node.data.baseClassName}${formatHighlightClass(node.id)}`,
+        className: `${node.data.baseClassName}${formatHighlightClass(node.id)}${formatSearchLightClass(searchLights?.get(node.id))}`,
       })),
     );
     flow.setEdges(
@@ -165,6 +176,6 @@ function TreeViewSync({ nodes, edges, anchor, fit, featureBranch }: Omit<Props, 
         nodeElement?.focus({ preventScroll: true });
       });
     }
-  }, [nodes, edges, anchor, fit, featureBranch, flow, optionsStore]);
+  }, [nodes, edges, anchor, fit, featureBranch, searchLights, flow, optionsStore]);
   return null;
 }

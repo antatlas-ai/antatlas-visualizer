@@ -21,6 +21,11 @@
   /* The marks on the background of the active line: 4.5:1 or more (S29a). */
   --new-on-lit: #166534;
   --edited-on-lit: #854d0e;
+  /* The searches of the agents (S31b): violet, apart from the amber of the live changes, the orange
+     of the selection, the green of new code and the blue of changed code. The text has 6.8:1 on the
+     background. */
+  --searched: #6d28d9;
+  --searched-glow: #8b5cf6;
   color-scheme: light;
 }
 
@@ -44,6 +49,8 @@
     --edited-glow: #f59e0b;
     --new-on-lit: var(--new);
     --edited-on-lit: var(--edited);
+    --searched: #c4b5fd;
+    --searched-glow: #a78bfa;
     color-scheme: dark;
   }
 }
@@ -1239,4 +1246,119 @@ body {
 
 .feature-panel__show-code {
   margin-top: 8px;
+}
+
+/* A search of an agent (S31b). The files of a running search pulse in violet for the real time of
+   the search. Then the files with a match keep a trace that fades in 10 s: the page gives a new
+   step each 2 s, and the transition makes it smooth. A new search lights a file at once. The glow
+   is on `::before`: the amber glow of the live changes is on `::after`, and the two can show. */
+.search-light::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 3px var(--searched-glow),
+    0 0 16px 6px var(--searched-glow);
+  pointer-events: none;
+  transition: opacity 2s linear;
+}
+
+.feature-card-node.search-light::before,
+.feature-list__button.search-light::before {
+  border-radius: 18px;
+}
+
+.react-flow__node.search-light--searching {
+  border-color: var(--searched-glow);
+}
+
+.search-light--searching::before,
+.map-legend__sign--searched::before {
+  opacity: 1;
+  transition: none;
+  animation: agent-search-pulse 0.6s ease-in-out infinite alternate;
+}
+
+.search-light--trace-1::before {
+  opacity: 0.85;
+  transition: none;
+}
+
+.search-light--trace-2::before {
+  opacity: 0.65;
+}
+
+.search-light--trace-3::before {
+  opacity: 0.45;
+}
+
+.search-light--trace-4::before {
+  opacity: 0.28;
+}
+
+.search-light--trace-5::before {
+  opacity: 0.12;
+}
+
+@keyframes agent-search-pulse {
+  from {
+    opacity: 0.35;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+/* No motion: a violet outline without the pulse, and the trace fades in steps. */
+@media (prefers-reduced-motion: reduce) {
+  .search-light::before,
+  .search-light--searching::before,
+  .map-legend__sign--searched::before {
+    animation: none;
+    transition: none;
+  }
+}
+
+.map-legend__sign--searched {
+  position: relative;
+  color: var(--searched);
+}
+
+.map-legend__sign--searched::before {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 7px;
+  box-shadow:
+    0 0 0 3px var(--searched-glow),
+    0 0 12px 4px var(--searched-glow);
+  pointer-events: none;
+}
+
+/* The last search of an agent, at the top of the map: the header keeps its height (S29a). */
+.agent-search-status {
+  position: absolute;
+  z-index: 5;
+  top: 8px;
+  left: 8px;
+  box-sizing: border-box;
+  max-width: calc(100% - 16px);
+  margin: 0;
+  padding: 4px 12px;
+  overflow: hidden;
+  border: 1px solid var(--searched-glow);
+  border-radius: 999px;
+  background: var(--node-bg);
+  color: var(--searched);
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  /* The line is not a control: a click goes to the map below it. */
+  pointer-events: none;
+}
+
+.agent-search-status__summary {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }

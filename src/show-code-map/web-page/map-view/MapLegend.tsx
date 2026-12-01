@@ -10,7 +10,10 @@ interface LegendSign {
   meaning: string;
   /** The themes that show the sign. Absent: each theme. */
   themes?: readonly MapTheme[];
-  /** A sign of the uncommitted changes: the legend shows it only while «Live changes» is on (S30). */
+  /**
+   * A sign of the live changes or of the searches of the agents: the legend shows it only while
+   * «Live changes» is on (S30, S31b).
+   */
   isLiveChange?: true;
 }
 
@@ -88,6 +91,13 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     meaning:
       'A file of this feature has changes that are not in a commit yet. The card pulses in amber. The switch «Live changes» hides this sign.',
     themes: FEATURE_TREE,
+    isLiveChange: true,
+  },
+  {
+    kind: 'searched',
+    sample: '🔍 rg findFeature',
+    meaning:
+      'Claude Code or Codex searches in the files of this feature. The violet light pulses for the real time of the search, then the files with a match fade in 10 s. The switch «Live changes» hides this sign.',
     isLiveChange: true,
   },
   {

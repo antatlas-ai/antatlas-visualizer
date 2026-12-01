@@ -150,7 +150,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S29b | The second theme «Feature tree»: a tree of the features that a vibe coder and a non-technical person understand | Claude proposes | done |
 | S30 | A live tracker of the changes: the features with uncommitted changes pulse in yellow-orange, and a switch turns it on and off | — | done |
 | S31a | A live view of the searches of an agent — the server: the observer of the agent logs and the stream of the searches | — | done |
-| S31b | A live view of the searches of an agent — the page: the files where Claude Code or Codex searches light up in violet | — | todo |
+| S31b | A live view of the searches of an agent — the page: the files where Claude Code or Codex searches light up in violet | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -1661,6 +1661,30 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - A search of Codex gives the same light, after the end of the command.
   - The header names the agent, the search and its real time. «Live changes» off hides the violet
     layer. `scripts/gate.sh` passes.
+- Result: `find-search-lights.ts` (the pulse for the real time, the trace in 5 steps of 2 s),
+  `find-searched-features.ts` (the light of the boxes and the cards), `use-agent-searches.ts`,
+  `listen-to-agent-searches.ts` and `AgentSearchStatus.tsx`. The light is a class on the boxes
+  after the layout: ELK does not compute the layout again for each search. The line of the last
+  search is at the top of the map, not in the header: in the header, the line changed the height
+  of the header at each search (S29a). 10 new tests. During the build the owner said: «Ты перестал
+  показывать каким модулем ты работаешь». The cause: the 5 new files of S31b were in no feature of
+  the map, thus «✎ edited» had no feature. The edit of `App.tsx` showed the page in amber again.
+  A real run on this repo (port 4851, Playwright):
+  - a separate agent (`claude -p`) ran `rg -n findTarget src/build-code-map && sleep 10`: the line
+    showed «Claude Code: rg findTarget searching…», and each box of `src/build-code-map` and its
+    features pulsed in violet. After the end: «→ 2 files · 10.90 s», and only the features of the
+    two files with a match kept the trace. After 10 s, no box had a light;
+  - «Feature tree»: the cards «Live code changes», «Watch a folder for file changes» and «Watch
+    commits and branch switches» got the light of a search; the amber card «Interactive map page»
+    stayed amber next to them;
+  - «Live changes» off: a search gave no light and no line;
+  - 375 px, the dark scheme and `prefers-reduced-motion`: the lines of the list had the violet
+    outline without the pulse and without the transition; the text of the line had 8.68:1; no
+    horizontal scroll;
+  - `codex exec` ran `rg -n -l 'queueAgentSearches' src/show-code-map`: «Codex: rg
+    queueAgentSearches → 2 files · 0.00 s», and the cards «Code map web viewer» and «Send agent
+    searches to open pages» got the trace;
+  - `scripts/gate.sh` passed.
 
 ## Decisions
 
@@ -2016,6 +2040,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S31a** — a search is a search program (`grep`, `rg`, `git grep`, `ag`, `ack`, `find`, `fd`) or
   the tools `Grep` and `Glob` of Claude Code. The read of a file is not a search (the owner's words:
   «грепать, или серчить»).
+- **S31b** — the violet light is a class on the boxes and the cards after the layout, not a mark
+  of the features: a mark of a feature makes ELK compute the layout again (0.1–0.2 s), and a search
+  changes the lights some times in a second.
+- **S31b** — the line of the last search is at the top of the map, not in the header: the header
+  keeps its height (S29a).
 
 ## Later
 
@@ -2107,5 +2136,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   light of a search of Codex comes later than the light of a search of Claude Code.
 - S31a: the reader does not know the value of a variable or of `~` in a shell command. A search in
   `$dir` or after `cd "$dir"` gives no light, also when it is in the repo.
+- S31b: a new file that no code of the map imports is in no feature. Thus «✎ edited» does not
+  show the work on a new file (the owner saw it during S31b). A new file can light the features of
+  the files of its folder.
+- S31b: Claude Code writes the result of a background command (`run_in_background`) at once, and
+  writes the results of the calls of one message after the last call. Then the end of a search in
+  the log is not the end of the command.
+- S31b: at 1440 px the header cuts the count «✎ 1 edited»: the theme switch covers it.
+- S31b: at 375 px the line of the last search covers the first line of the list of «Feature tree».
 - S31: the logs tell the time of a search command, not the time of each file. Only a trace of the
   system (`fs_usage` on macOS, with `sudo`) tells when a process reads each file.

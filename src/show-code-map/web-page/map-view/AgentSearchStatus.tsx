@@ -1,0 +1,23 @@
+import type { Agent } from '../../../code-map-contract/agent-search-event-schema.ts';
+import { describeSearchResult, type ShownSearch } from './find-search-lights.ts';
+
+const AGENT_NAMES: Readonly<Record<Agent, string>> = { 'claude-code': 'Claude Code', codex: 'Codex' };
+
+interface Props {
+  /** The last search with a light. Absent: the line is not on the page. */
+  search: ShownSearch | undefined;
+}
+
+// The line at the top of the map that tells the last search of an agent: the agent, the search,
+// the number of the files with a match and the real time of the search (S31b). It is on the map,
+// not in the header: the header keeps its height (S29a).
+export function AgentSearchStatus({ search }: Props) {
+  if (!search) return null;
+  return (
+    <p className="agent-search-status">
+      <span aria-hidden="true">🔍 </span>
+      {AGENT_NAMES[search.agent]}: <code className="agent-search-status__summary">{search.summary}</code>{' '}
+      {describeSearchResult(search)}
+    </p>
+  );
+}

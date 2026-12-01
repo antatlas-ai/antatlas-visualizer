@@ -6,6 +6,7 @@ import {
   type TreeNode,
 } from '../../code-map-contract/code-map-schema.ts';
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
+import { AgentSearchStatus } from './map-view/AgentSearchStatus.tsx';
 import {
   buildVisibleTree,
   findBranchesBelowRoot,
@@ -21,6 +22,7 @@ import { FeatureTreeView } from './map-view/FeatureTreeView.tsx';
 import { findChangedBranches, findNewlyMarkedFeatures } from './map-view/find-changed-branches.ts';
 import { markEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
+import { findSearchedFeatures, findSearchedNodes } from './map-view/find-searched-features.ts';
 import { findAncestorIds } from './map-view/group-features.ts';
 import { LiveChangesSwitch } from './map-view/LiveChangesSwitch.tsx';
 import {
@@ -46,6 +48,7 @@ import { requestFeatureReview } from './map-view/request-feature-review.ts';
 import { readLiveChangesChoice, storeLiveChangesChoice } from './map-view/store-live-changes-choice.ts';
 import { findBrowserStorage, type MapTheme, readThemeChoice, storeThemeChoice } from './map-view/store-theme-choice.ts';
 import { ThemeSwitch } from './map-view/ThemeSwitch.tsx';
+import { useAgentSearches } from './map-view/use-agent-searches.ts';
 import { useStoredMap } from './map-view/use-stored-map.ts';
 
 /**
@@ -205,6 +208,17 @@ export function App() {
 
   const mapIndex = useMemo(() => (mapRoot ? indexNodes(mapRoot) : undefined), [mapRoot]);
   const nestedIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
+  // The violet light of the searches of the agents, only while «Live changes» is on (S31b). It adds
+  // a class to the boxes and the cards: ELK does not compute the layout again for each search.
+  const searchLights = useAgentSearches(isLiveChangesOn);
+  const featureSearchLights = useMemo(
+    () => findSearchedFeatures(mapFeatures ?? [], searchLights),
+    [mapFeatures, searchLights],
+  );
+  const nodeSearchLights = useMemo(
+    () => findSearchedNodes(nestedIndex?.nodeById.values() ?? [], featureSearchLights, searchLights),
+    [nestedIndex, featureSearchLights, searchLights],
+  );
   // The code that the user did not review: the new code is green, the changed code is blue (S24, S25).
   const changedCode = useMemo(() => {
     if (!mapIndex || !nestedIndex || !mapFeatures) return undefined;
@@ -495,6 +509,7 @@ export function App() {
           </div>
         )}
         {state.kind === 'ready' && <MapLegend theme={theme} isLiveChangesOn={isLiveChangesOn} />}
+        {state.kind === 'ready' && <AgentSearchStatus search={searchLights.lastSearch} />}
         {state.kind === 'ready' && theme === 'classic' && shownLayout && (
           <MapView
             nodes={shownLayout.nodes}
@@ -502,6 +517,7 @@ export function App() {
             anchor={shownLayout.anchor}
             fit={shownLayout.fit}
             featureBranch={featureBranch}
+            searchLights={nodeSearchLights}
             onNodeToggle={(id) =>
               setCollapse((previous) => ({ collapsed: toggleId(previous.collapsed, id), anchor: id }))
             }
@@ -515,6 +531,7 @@ export function App() {
             expandedIds={treeState.expandedIds}
             pathIds={treePathIds}
             selectedId={selected?.id}
+            searchLights={featureSearchLights}
             anchor={treeLayout.anchor}
             fit={treeLayout.fit}
             onCardSelect={onCardSelect}

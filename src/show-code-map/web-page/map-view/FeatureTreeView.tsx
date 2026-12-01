@@ -12,6 +12,8 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { SearchLight } from './find-search-lights.ts';
+import { formatSearchLightClass } from './find-searched-features.ts';
 import { groupFeatures } from './group-features.ts';
 import {
   APP_CARD_ID,
@@ -33,6 +35,8 @@ interface Props {
   /** The selected feature and the features above it: the page highlights the path to it. */
   pathIds: ReadonlySet<string>;
   selectedId: string | undefined;
+  /** The violet light of the searches of the agents, by the id of a feature (S31b). */
+  searchLights: ReadonlyMap<string, SearchLight>;
   /** The card that stays at the same place on the screen when the layout changes: the clicked card. */
   anchor?: string | undefined;
   /** Move the view to these cards after this layout. */
@@ -59,7 +63,7 @@ export function FeatureTreeView(props: Props) {
   return isNarrow ? <FeatureTreeList {...props} /> : <FeatureTreeCanvas {...props} />;
 }
 
-function FeatureTreeCanvas({ layout, pathIds, selectedId, anchor, fit, onCardSelect }: Props) {
+function FeatureTreeCanvas({ layout, pathIds, selectedId, searchLights, anchor, fit, onCardSelect }: Props) {
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const id = (event.target as HTMLElement).closest('.react-flow__node')?.getAttribute('data-id');
@@ -87,7 +91,14 @@ function FeatureTreeCanvas({ layout, pathIds, selectedId, anchor, fit, onCardSel
       onKeyDown={onKeyDown}
     >
       <Controls showInteractive={false} />
-      <FeatureTreeSync layout={layout} pathIds={pathIds} selectedId={selectedId} anchor={anchor} fit={fit} />
+      <FeatureTreeSync
+        layout={layout}
+        pathIds={pathIds}
+        selectedId={selectedId}
+        searchLights={searchLights}
+        anchor={anchor}
+        fit={fit}
+      />
     </ReactFlow>
   );
 }
@@ -99,6 +110,7 @@ function FeatureTreeSync({
   layout,
   pathIds,
   selectedId,
+  searchLights,
   anchor,
   fit,
 }: Omit<Props, 'features' | 'repoName' | 'expandedIds' | 'onCardSelect'>) {
@@ -144,7 +156,9 @@ function FeatureTreeSync({
       layout.nodes.map((card) => ({
         ...card,
         measured: measuredSizeById.get(card.id),
-        className: formatCardClassName(card.id === selectedId, card.data.feature?.editedFiles !== undefined),
+        className:
+          `${formatCardClassName(card.id === selectedId, card.data.feature?.editedFiles !== undefined)}${formatSearchLightClass(searchLights.get(card.id))}`.trim() ||
+          undefined,
         ariaLabel: formatCardAriaLabel(card.data),
         ...(card.data.actionCount > 0 && card.data.kind === 'feature'
           ? { domAttributes: { 'aria-expanded': card.data.isExpanded } }
@@ -161,7 +175,7 @@ function FeatureTreeSync({
       lastFitKey.current = fit.key;
       showCards(fit, isMotionReduced() ? 0 : 400);
     }
-  }, [layout, pathIds, selectedId, anchor, fit, flow, showCards]);
+  }, [layout, pathIds, selectedId, searchLights, anchor, fit, flow, showCards]);
   return null;
 }
 
@@ -221,7 +235,7 @@ function FeatureTags({ feature }: { feature: FeatureListItem | undefined }) {
 // The tree as an indented list, for a narrow screen. Each line is a button: a click selects the
 // feature, and opens or closes its actions. A fit request scrolls the list to the line of its
 // feature: a search opens the groups above a feature (qa of S29b).
-function FeatureTreeList({ features, repoName, expandedIds, selectedId, fit, onCardSelect }: Props) {
+function FeatureTreeList({ features, repoName, expandedIds, selectedId, searchLights, fit, onCardSelect }: Props) {
   const rows = useMemo(() => groupFeatures(features, '', expandedIds), [features, expandedIds]);
   const topCount = rows.filter((row) => row.level === 1).length;
   const listElement = useRef<HTMLDivElement>(null);
@@ -254,7 +268,7 @@ function FeatureTreeList({ features, repoName, expandedIds, selectedId, fit, onC
             >
               <button
                 type="button"
-                className={`feature-list__button${feature.id === selectedId ? ' feature-list__button--selected' : ''}${feature.editedFiles ? ' feature-list__button--edited' : ''}`}
+                className={`feature-list__button${feature.id === selectedId ? ' feature-list__button--selected' : ''}${feature.editedFiles ? ' feature-list__button--edited' : ''}${formatSearchLightClass(searchLights.get(feature.id))}`}
                 aria-expanded={actionCount > 0 ? isExpanded : undefined}
                 aria-current={feature.id === selectedId ? 'true' : undefined}
                 onClick={() => onCardSelect(feature.id)}
@@ -285,11 +299,11 @@ function FeatureTreeList({ features, repoName, expandedIds, selectedId, fit, onC
 }
 
 /** The classes of a card node: the orange ring of the selection, the amber pulse of the live changes (S30). */
-function formatCardClassName(isSelected: boolean, isEdited: boolean): string | undefined {
+function formatCardClassName(isSelected: boolean, isEdited: boolean): string {
   const classes = [isSelected && 'feature-card-node--selected', isEdited && 'feature-card-node--edited'].filter(
     Boolean,
   );
-  return classes.length > 0 ? classes.join(' ') : undefined;
+  return classes.join(' ');
 }
 
 /** The text of a card for a screen reader: its name, its marks, and the state of its actions. */
