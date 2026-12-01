@@ -13,7 +13,9 @@ import { isCodeFile } from './find-entry-file.ts';
 // The branches of a function or a file:
 // - a call or `new` of a function of the repo;
 // - a function of the repo that a call gets as an argument (`router.get('/x', controller.login)`);
-// - the load of a file of the repo (`import`, `require`): its top-level code runs at this point.
+// - the load of a file of the repo (`import`, `require`): its top-level code runs at this point;
+// - a JSX tag of a component of the repo (`<App />`): React calls the function of the component.
+//   A function in a JSX attribute (`onSave={saveTask}`) is an argument of this call.
 
 // `node.name` and other fields differ for each kind of node. This file reads them through this
 // loose type and checks `kind` first.
@@ -35,6 +37,9 @@ type LooseNode = Node & {
   modifiers?: readonly Node[];
   members?: readonly LooseNode[];
   heritageClauses?: readonly Node[];
+  tagName?: Node;
+  attributes?: LooseNode;
+  properties?: readonly LooseNode[];
 };
 
 interface SymbolReference {
@@ -323,6 +328,16 @@ function collectReferences(body: Node): SymbolReference[] {
         if (argumentName) references.push({ node: argumentName, kind: 'argument' });
       }
     }
+    if (node.kind === SyntaxKind.JsxSelfClosingElement || node.kind === SyntaxKind.JsxOpeningElement) {
+      const component = findComponentName(loose.tagName);
+      if (component) references.push({ node: component, kind: 'call' });
+      for (const attribute of loose.attributes?.properties ?? []) {
+        // `onSave={saveTask}`: the initializer is a JSX expression that holds the name.
+        const value = attribute.kind === SyntaxKind.JsxAttribute ? (attribute.initializer as LooseNode) : undefined;
+        const argumentName = findReferencedName(value?.expression);
+        if (argumentName) references.push({ node: argumentName, kind: 'argument' });
+      }
+    }
     node.forEachChild(visit);
   };
   body.forEachChild(visit);
@@ -375,6 +390,16 @@ function findReferencedName(node: Node | undefined): Node | undefined {
     return key && STRING_LITERAL_KINDS.has(key.kind) ? key : undefined;
   }
   return undefined;
+}
+
+/**
+ * The name of the component in a JSX tag: `App` for `<App />`, `View` for `<map.View />`.
+ * `undefined` for an HTML tag: a name that starts with a small letter or has a `-` (`<div>`,
+ * `<my-element>`), as in the rule of TypeScript.
+ */
+function findComponentName(tagName: Node | undefined): Node | undefined {
+  if (tagName?.kind === SyntaxKind.Identifier && /^[a-z]|-/.test(tagName.getText())) return undefined;
+  return findReferencedName(tagName);
 }
 
 function isStatic(member: LooseNode): boolean {

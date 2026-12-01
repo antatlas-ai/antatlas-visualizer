@@ -87,6 +87,11 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > имею в виду про find feature список. Подумай с точки зрения UX UI для пользователя. Наш
 > пользователь девы, поэтому учти это.»
 
+> «Где подсветка, блядь, на мои ченджи? Да, карта апдейтится, но и проверю вообще апдейтится ли
+> карта.»
+>
+> «Да, запиши и возьми in progress»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -119,6 +124,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S25 | Changed code of a module that existed is blue, new code is green | — | done |
 | S26 | Move the requests of the map and of the status into a hook of their own | — | done |
 | S27 | Group the features under their parent features in the search list | — | done |
+| S28a | The engine reads JSX: a component in JSX is a branch | — | done |
+| S28b | The map has more than one entry: the code of the page is in the map, and the page highlights its changes | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -238,6 +245,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   them are new. To make a new file green and a changed old file blue, the map must tell the new files.
 - S26: no test checks the order of the requests of the page now. A move can break it, and no test
   fails. The real run must check a commit during an update and a second open page.
+- S28: the stage has three parts: JSX in the engine, more than one entry, and a feature for the
+  tree of an entry. It is too large for one stage. Split it into S28a and S28b.
+- S28: the engine finds a feature in the calls, not in the folders. The tree of the page has no
+  guessed feature. Without a feature, the page shows no mark for a file, also when the file is in
+  the tree.
+- S28: the feature of the page is at the top of the list, next to `show-code-map`. It is not
+  inside `show-code-map`, because no call goes from the server to the page.
+- S28: after the commit of S28b, the update runs the namer (`claude -p`) for the new feature of
+  the page.
 
 ## Stages
 
@@ -1260,6 +1276,72 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - The maps of the run had no marks. Only `tests/group-features.test.ts` checks the sum of the marks
     of a collapsed group.
 
+### S28a — The engine reads JSX: a component in JSX is a branch
+
+- Details: the owner's words are in the quote at the top. The owner did not see a highlight for
+  the commits of S26, S27 and their qa. Claude found two causes:
+  1. The map has one entry: `bin/antatlas-viz.ts`. The server gives the page as static files, thus
+     no call goes from the CLI into `src/show-code-map/web-page/`. The 37 modules of the features
+     have no file of the page. The map was current: the update wrote it 40 seconds after the
+     commit `bebbae7`.
+  2. The engine does not read JSX. A map from `--entry src/show-code-map/web-page/main.tsx` stops
+     at `App.tsx`: `<App />` is not a branch. A test with the checker found `App`, `MapView`,
+     `FeatureSearch` and `FeaturePanel` from their JSX tags. This is also true in the inferred
+     project of `main.tsx`: no `tsconfig.json` includes it.
+- The owner accepted the split into S28a and S28b. The card of S28a:
+  1. `open-call-graph.ts` (`collectReferences`): a JSX tag of a component (`<App />`,
+     `<App>…</App>`) is a call of the function of the component. An HTML tag (`div`) and a
+     component of `node_modules` (`StrictMode`) are not in the tree.
+  2. A function in a JSX attribute (`onSelect={selectFeature}`) is an argument of a call: it is a
+     branch when the function has a body.
+  3. The new fixture `tests/fixtures/react-app/`: `main.tsx` → `App` → two components, a callback
+     in an attribute, a tag of `react`. The tests are in `tests/typescript-calls.test.ts`.
+  4. The schema, the walk and the page do not change.
+- Done when:
+  - `--entry src/show-code-map/web-page/main.tsx` builds the tree `main.tsx → App →
+    FeatureSearch, MapUpdateBar, MapView, FeaturePanel` and the branches below them.
+  - `scripts/gate.sh` passes.
+- Result: `collectReferences` in `open-call-graph.ts` reads a JSX tag of a component as a call,
+  and a name in a JSX attribute as an argument (`findComponentName` skips the HTML tags). The
+  test of `tests/fixtures/react-app/` and a test of the page entry of this repo are in
+  `tests/typescript-calls.test.ts`. A real run from `src/show-code-map/web-page/main.tsx`:
+  - before S28a, the tree had 7 nodes: the loads of `App.tsx`, `use-stored-map.ts` and the schema;
+  - after S28a, the tree has 138 nodes in 22 files. `App` has the components `FeatureSearch`,
+    `MapUpdateBar`, `MapView` and `FeaturePanel`, and the hooks and the functions that it calls;
+  - `scripts/gate.sh` passed.
+
+### S28b — The map has more than one entry: the code of the page is in the map, and the page highlights its changes
+
+- Details: the causes are in S28a. The card that the owner accepted with the split:
+  1. The TypeScript adapter finds the entries: first as now (`bin`, `main`, the usual names), then
+     the `<script type="module" src>` of each `index.html` of the repo. The search does not go
+     into `node_modules`, `dist`, `build` and the folders that start with a dot. `--entry` gives
+     one entry, as now.
+  2. The contract of a language: `findEntryFile` becomes `findEntryFiles`, and
+     `openCallGraph(repoPath, entryFiles)`. `CallGraph` has `roots` in place of `root`. The
+     adapter keeps one project of the checker for each entry.
+  3. The walk has one state for all of the roots. The code that the server and the page share
+     (`code-map-contract/`) expands one time. The page gets `repeat` nodes for it.
+  4. The schema: a map with one entry does not change (`cc_api` stays the same). With more than
+     one entry, `root` is a node of the new kind `repo` with the name of the repo. Its children are
+     the trees of the entries. The new field `entries` has all of the entry files. `entry` stays
+     the first entry, thus an old `map.json` can be read.
+  5. The rule of the features: in a map with more than one entry, the tree of an entry without a
+     feature is one feature on the entry file. Thus the page gets a feature with all of its
+     modules, and the marks «✎ edited», «● changed» and the blue and green nodes.
+  6. `index.html` is a project file (`canChangeMap`, the observer). `check-map-update` and
+     «Viewed» compare the list `entries`. The header of the page and the prompt of the namer show
+     all of the entries.
+  7. Tests: `typescript-entry`, `walk-call-tree`, `find-features`, `code-map-schema` (an old map
+     without `entries`), `update-code-map` (a change of the list of the entries).
+- Done when:
+  - The map of this repo has two entries. The branch of the page `main.tsx → App → …` is below
+    the node of the repo. The map of `cc_api` does not change.
+  - On a copy of the repo in a temporary folder: an edit of `FeaturePanel.tsx` without a commit
+    gives «✎ edited» to the feature of the page. After a commit, the feature is «● changed», and
+    the node `FeaturePanel` is blue.
+  - `scripts/gate.sh` passes.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -1569,7 +1651,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   language server. Mark its nodes as guessed.
 - A call through an interface (`deps.loadMap()`) is a leaf now. Find the function that the caller
   gives for it (for example, `loadMap` in `startServer`).
-- A JSX element (`<App />`) is not a branch now. Add it, so that the tree of a React page works.
 - A large tree is hard to read (`cc_api`: 198 nodes, about 100 leaves in a row). Let the user
   find a function by name. (The collapse is S06. The search for a feature is in S05.)
 - Better names for the features: the path of a route (`router.use('/user', …)`) in an adapter of

@@ -42,7 +42,8 @@ feature imports only the `index.ts` of a feature.
     `canChangeMap` tells the files that `build` checks for uncommitted changes),
     `find-target.ts` (selects the language and the entry file), `languages/index.ts` (the list of
     languages), `languages/typescript/` (the adapter on the checker of `typescript/unstable/sync`;
-    it reads TypeScript and JavaScript: `open-call-graph.ts`, `find-entry-file.ts`). The languages now:
+    it reads TypeScript and JavaScript: `open-call-graph.ts`, `find-entry-file.ts`; a JSX tag of a
+    component is a call, and a name in a JSX attribute is an argument, S28a). The languages now:
     `typescript`, `javascript`.
   - `walk-call-tree.ts` — the tree of the calls from the entry point down to the deepest function.
     It does not depend on the language.
@@ -170,8 +171,8 @@ feature imports only the `index.ts` of a feature.
   file, by `file`, `function` and `line`), `feature-file.ts` (reads and writes it through
   `repo-files.ts`). In this repo, git keeps the feature file, but not the stored map.
 - `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` (TypeScript),
-  `tests/fixtures/sample-js/` (CommonJS, an Express shape) and `tests/fixtures/ts-cases/` (edge cases:
-  classes, string keys, imports of types only) are small repos for the engine tests; the root
+  `tests/fixtures/sample-js/` (CommonJS, an Express shape), `tests/fixtures/ts-cases/` (edge cases:
+  classes, string keys, imports of types only) and `tests/fixtures/react-app/` (a React page: JSX) are small repos for the engine tests; the root
   `tsconfig.json` excludes `tests/fixtures`. `tests/cc-api.test.ts` reads the private repo
   `cc_api` from `CC_API_REPO` (default `~/dev/antatlas/cc_api`) and skips when it does not exist.
 
