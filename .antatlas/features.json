@@ -111,7 +111,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This page loads the stored code map from the local server and shows it as a tree with one box for each feature. The user collapses branches, finds a feature and reads its panel. New code is green, and changed code is blue. The page uses Stored map updates, Live code changes and Feature change review to keep the map current and to remove the review marks.",
+      "description": "This page loads the stored code map and draws it as a tree, with one box for each feature. The user collapses branches, finds a feature by name or mark, and opens its panel. The page colors new and changed code, and sends «Mark as viewed» to Feature change review. It starts Stored map updates itself and listens to Live code changes.",
       "file": "src/show-code-map/web-page/main.tsx"
     }
   ]

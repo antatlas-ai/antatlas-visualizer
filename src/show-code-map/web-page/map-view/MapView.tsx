@@ -70,7 +70,7 @@ export function MapView({ nodes, edges, anchor, fit, featureBranch, onNodeToggle
     >
       <Background />
       <Controls showInteractive={false} />
-      <InitialView rootId={nodes[0]?.id} />
+      <InitialView rootId={nodes[0]?.id} hasFitRequest={fit !== undefined} />
       <TreeViewSync nodes={nodes} edges={edges} anchor={anchor} fit={fit} featureBranch={featureBranch} />
     </ReactFlow>
   );
@@ -79,7 +79,8 @@ export function MapView({ nodes, edges, anchor, fit, featureBranch, onNodeToggle
 // Shows all of the tree when its text stays readable. Else shows the tree at the smallest readable
 // zoom: the root at the top, and the middle of the tree in the middle of the view when the root
 // stays in the view. The user starts at the entry point and sees as much of the tree as possible.
-function InitialView({ rootId }: { rootId: string | undefined }) {
+// A fit request of the first layout wins: «Show the code» opens «Classic» at the feature (S29b).
+function InitialView({ rootId, hasFitRequest }: { rootId: string | undefined; hasFitRequest: boolean }) {
   const isInitialized = useNodesInitialized();
   const flow = useReactFlow();
   const width = useViewportStore((store) => store.width);
@@ -87,6 +88,7 @@ function InitialView({ rootId }: { rootId: string | undefined }) {
   useEffect(() => {
     if (!isInitialized || isDone.current) return;
     isDone.current = true;
+    if (hasFitRequest) return;
     void flow.fitView().then(() => {
       const root = rootId ? flow.getNode(rootId) : undefined;
       if (!root || flow.getZoom() >= MIN_READABLE_ZOOM) return;
@@ -101,7 +103,7 @@ function InitialView({ rootId }: { rootId: string | undefined }) {
       );
       void flow.setViewport({ x: width / 2 - center * zoom, y: 24 - root.position.y * zoom, zoom });
     });
-  }, [isInitialized, flow, rootId, width]);
+  }, [isInitialized, flow, rootId, width, hasFitRequest]);
   return null;
 }
 

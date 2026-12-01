@@ -104,7 +104,7 @@ export function findAncestorIds(items: readonly FeatureListItem[], featureId: st
 
 /** The features of the list by the id of their parent, in the order of the list. A feature whose
  * parent is not in the list is at the top (the key `undefined`). */
-function groupChildren(items: readonly FeatureListItem[]): Map<string | undefined, FeatureListItem[]> {
+export function groupChildren(items: readonly FeatureListItem[]): Map<string | undefined, FeatureListItem[]> {
   const ids = new Set(items.map((item) => item.id));
   const childrenByParentId = new Map<string | undefined, FeatureListItem[]>();
   for (const item of items) {

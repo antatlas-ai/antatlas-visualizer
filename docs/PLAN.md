@@ -134,7 +134,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S28a | The engine reads JSX: a component in JSX is a branch | — | done |
 | S28b | The map has more than one entry: the code of the page is in the map, and the page highlights its changes | — | done |
 | S29a | The page is clear to a non-technical person: the legend, the words of the marks, the keyboard, the header, the panel | Claude proposes | done |
-| S29b | The second theme «Feature tree»: a tree of the features that a vibe coder and a non-technical person understand | Claude proposes | todo |
+| S29b | The second theme «Feature tree»: a tree of the features that a vibe coder and a non-technical person understand | Claude proposes | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -1468,6 +1468,28 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     «Account and sign-in», read «Log in with email and password» in the panel, and open «Classic»
     with the same feature through «Show the code».
   - A search for a feature in a collapsed group opens the group, in the two color schemes.
+- Result: the radio group «Theme» (`ThemeSwitch.tsx`, `store-theme-choice.ts`), the warm colors of
+  «Feature tree» for the light and the dark scheme, `layout-feature-tree.ts` (one column for each
+  level, a card in the middle of its cards; no ELK), `FeatureTreeView.tsx` (the cards with the name
+  in a serif font, the first sentence, «N actions ▸» and the marks as tags; curved lines; the
+  orange path to the selected card; a fade of 150 ms; the indented list below 640 px), «Show the
+  code» in the panel, and a legend for each theme. «Classic» measures the full tree of a new map
+  only when it shows it: «Feature tree» does not wait for the layout of the code. A click on a
+  card selects it, and opens or closes its group; the card stays at its place. 11 new tests. A real
+  run (port 4849 with `cc_api`, the marks given in the browser only; port 4848 with this repo):
+  - the first visit shows «Classic» (15 boxes at the zoom 0.5, as S06). «Feature tree» shows the
+    app card and 8 feature cards at the zoom 1, without the names of the code: the app card and
+    5 cards fit into 800 px, and the user scrolls to the other 3. A reload keeps «Feature tree»;
+    the port 4848 opens «Classic»;
+  - «Collapse all» leaves 9 cards; a search for «Sign in with Apple» opens «Account and sign-in»
+    (21 cards) and shows the card in the view, in the dark scheme too; «Expand all» shows 42 cards
+    and the tags «● Changed», «● New», «⚠ Old description»;
+  - «Show the code» checks «Classic», keeps the feature in the search field and the panel, and
+    shows its highlighted branch (8 boxes) in the view;
+  - at 375 px with the keyboard only: Tab to «Classic», `→` selects «Feature tree», 5 × Tab and
+    Enter open «Account and sign-in», 7 × Tab and Enter show «Log in with email and password» in
+    the panel, 15 × Tab and Enter on «Show the code» open «Classic» with it; no horizontal scroll;
+  - `scripts/gate.sh` passed.
 
 ## Decisions
 
@@ -1794,6 +1816,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S29** — the page keeps the selected theme in `localStorage`: one choice for each browser, host
   and port. Without a stored choice, the page shows «Classic» — the theme is a choice of the view,
   not data of the repo.
+- **S29b** — «Feature tree» places its cards itself: one column for each level, and a card in the
+  middle of the cards below it. ELK `mrtree` ignored the space between the levels and drew the
+  cards next to each other. Each feature has one parent, so the tree needs no graph layout.
+- **S29b** — a new map does not wait for the layout of all of the code: «Classic» measures the full
+  tree when it shows the map the first time (`pendingCollapse`). Revisit if the first view of
+  «Classic» comes too late on a large repo.
 - **S29** — «Viewed» does the same thing in the two themes — a non-technical person reviews a
   feature by its name and its description; a step through «Classic» is not necessary.
 

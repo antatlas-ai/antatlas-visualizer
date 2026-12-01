@@ -110,7 +110,16 @@ feature imports only the `index.ts` of a feature.
     `origin-guard.ts` (accepts a POST only from the page of its own Host; the proxy of Vite keeps
     the Host: `changeOrigin: false`).
   - `web-page/` — React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes the
-    layout. `map-view/`: `layout-tree.ts` (the boxes: the label, the classes, the text for a screen
+    layout of «Classic». Two themes (S29b): «Classic» (the default: the tree of the code) and
+    «Feature tree» (only the features; `data-theme="feature-tree"` on `<html>` gives it its colors).
+    `map-view/`: `store-theme-choice.ts` (`readThemeChoice`, `storeThemeChoice`: the choice in
+    `localStorage`, one for each browser, host and port; «Classic» when the storage fails),
+    `ThemeSwitch.tsx` (the radio group «Theme» of the header), `layout-feature-tree.ts`
+    (`layoutFeatureTree`: the app, the features and the open groups from the left to the right, one
+    column for each level, without ELK; `findFirstExpandedGroups`: each group of a small map, and
+    the groups above a mark of a map with 40 features or more), `FeatureTreeView.tsx` (the cards,
+    the curved lines and the path of the selected feature at the zoom 1; below 640 px an indented
+    list), `layout-tree.ts` (the boxes: the label, the classes, the text for a screen
     reader, and the words «new code» and «changed code» next to their colors), `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
     feature list and its search), `nest-feature-parts.ts` (one box for each feature: the page
     moves the parts of a feature below its box; the map does not change; `findNestedFeatureBranch`:
@@ -124,9 +133,10 @@ feature imports only the `index.ts` of a feature.
     `changed`, `edited`) shows only the marked features; `countMarks`; `filterFeatures` finds the
     path, the node name and the file), `FeatureMarkButtons.tsx` (the counts of the marks in the
     header: «● 1 new», «● 2 changed», «✎ 5 edited»), `MapLegend.tsx` (the button «Legend» and the
-    dialog that tells each sign of the map, S29a),
+    dialog that tells each sign of the map in the current theme, S29a),
     `FeaturePanel.tsx` (the name, the description and the files of the selected feature; «Close» and
-    Escape close it; at the bottom of a narrow screen),
+    Escape close it; at the bottom of a narrow screen; «Show the code» opens «Classic» with the
+    same feature),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
     when it opens and when the user returns to it; it waits when a blocker stops the update, or
     when HEAD is not at the commit of a current map; it shows a newer map that another page or

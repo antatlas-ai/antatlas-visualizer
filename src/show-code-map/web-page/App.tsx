@@ -17,9 +17,18 @@ import {
 import { FeatureMarkButtons } from './map-view/FeatureMarkButtons.tsx';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch, type MarkRequest } from './map-view/FeatureSearch.tsx';
+import { FeatureTreeView } from './map-view/FeatureTreeView.tsx';
 import { findChangedBranches, findNewlyMarkedFeatures } from './map-view/find-changed-branches.ts';
 import { findEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
+import { findAncestorIds } from './map-view/group-features.ts';
+import {
+  APP_CARD_ID,
+  findFirstExpandedGroups,
+  findGroupsAbove,
+  layoutFeatureTree,
+  listFeatureGroups,
+} from './map-view/layout-feature-tree.ts';
 import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout-tree.ts';
 import { type FeatureListItem, listFeatures } from './map-view/list-features.ts';
 import { MapLegend } from './map-view/MapLegend.tsx';
@@ -27,6 +36,8 @@ import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
 import { requestFeatureReview } from './map-view/request-feature-review.ts';
+import { findBrowserStorage, type MapTheme, readThemeChoice, storeThemeChoice } from './map-view/store-theme-choice.ts';
+import { ThemeSwitch } from './map-view/ThemeSwitch.tsx';
 import { useStoredMap } from './map-view/use-stored-map.ts';
 
 /**
@@ -47,25 +58,47 @@ type PageState =
     };
 
 /**
- * The collapsed nodes, and what the view does after the next layout: keep the anchor node at the
- * same place on the screen, or move to the nodes of a fit request.
+ * The collapsed nodes of «Classic», and what the view does after the next layout: keep the anchor
+ * node at the same place on the screen, or move to the nodes of a fit request.
  */
 interface CollapseState {
   collapsed: ReadonlySet<string>;
   anchor?: string | undefined;
   fit?: FitRequest | undefined;
+  /**
+   * The collapsed nodes of a new map when its full tree is too large to read. «Classic» measures
+   * the full tree when it shows this map the first time (S29b): the theme «Feature tree» does not
+   * wait for this layout.
+   */
+  pendingCollapse?: ReadonlySet<string> | undefined;
+}
+
+/** The open groups of the theme «Feature tree», and what its view does after the next layout. */
+interface FeatureTreeState {
+  expandedIds: ReadonlySet<string>;
+  anchor?: string | undefined;
+  fit?: FitRequest | undefined;
+}
+
+/** What «Classic» opens for a feature, and where its view moves. */
+interface ClassicReveal {
+  openedIds: string[];
+  fit: FitRequest;
 }
 
 export function App() {
   const mapArea = useRef<HTMLElement>(null);
   const [state, setState] = useState<PageState>({ kind: 'loading' });
+  const [theme, setTheme] = useState<MapTheme>(() => readThemeChoice(findBrowserStorage()));
   const [collapse, setCollapse] = useState<CollapseState>({ collapsed: new Set() });
   const [layout, setLayout] = useState<(TreeLayout & Omit<CollapseState, 'collapsed'>) | undefined>();
+  const [treeState, setTreeState] = useState<FeatureTreeState>({ expandedIds: new Set() });
   const [selected, setSelected] = useState<FeatureListItem | undefined>();
+  // The selected feature for the work that ends later: the first layout of «Classic» shows it.
+  const selectedRef = useRef<FeatureListItem | undefined>(undefined);
+  selectedRef.current = selected;
   const fitRequestCount = useRef(0);
 
-  // Counts the calls of `showMap`: only the last call shows its map.
-  const showMapCount = useRef(0);
   // The map on the page, as the server gave it. Absent until the page shows a map.
   const shownMap = useRef<CodeMap | undefined>(undefined);
   const [isReviewing, setIsReviewing] = useState(false);
@@ -73,28 +106,22 @@ export function App() {
   // The last click on a count of the header: the search opens with these features (S29a).
   const [markRequest, setMarkRequest] = useState<MarkRequest | undefined>();
 
-  // When the full tree is too large to read, the page opens with the features collapsed: the user
+  // A new map clears the selected feature: the ids of the nodes change from one build to the next.
+  // «Classic» opens with the features collapsed when the full tree is too large to read: the user
   // sees the parts of the app first. The branches of the new and the changed features stay open
-  // (S24). A new map clears the selected feature: the ids of the nodes change from one build to the
-  // next.
+  // (S24). «Feature tree» opens each group of a small map, and the groups above a mark (S29b).
   const showMap = useCallback(async (map: CodeMap) => {
-    const call = ++showMapCount.current;
     // One box for each feature: the parts of a feature are below its box.
     const root = nestFeatureParts(map.root, map.features);
-    const fullLayout = await layoutTree(root, map.features);
-    // A newer map came during the layout: the older map does not replace it.
-    if (call !== showMapCount.current) return;
-    const viewSize = {
-      width: mapArea.current?.clientWidth ?? 1200,
-      height: mapArea.current?.clientHeight ?? 800,
-    };
-    const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
+    const features = listFeatures(root, map.features);
     setSelected(undefined);
     setReviewError(undefined);
-    const collapsed = isTooLarge
-      ? removeIds(findCollapsibleFeatures(root, map.features), findOpenedNodes(map, root))
-      : new Set<string>();
-    setCollapse({ collapsed });
+    setLayout(undefined);
+    setCollapse({
+      collapsed: new Set(),
+      pendingCollapse: removeIds(findCollapsibleFeatures(root, map.features), findOpenedNodes(map, root)),
+    });
+    setTreeState({ expandedIds: findFirstExpandedGroups(features) });
     shownMap.current = map;
     setState({
       kind: 'ready',
@@ -103,7 +130,7 @@ export function App() {
       entries: listMapEntries(map),
       root,
       mapRoot: map.root,
-      features: listFeatures(root, map.features),
+      features,
     });
   }, []);
 
@@ -114,14 +141,8 @@ export function App() {
   const showChangedMap = useCallback(
     async (map: CodeMap) => {
       const difference = shownMap.current ? findMapDifference(shownMap.current, map) : 'tree';
-      // The map on the page is the newest map: a map that is in the layout now must not replace it.
-      if (difference === 'none') {
-        ++showMapCount.current;
-        return;
-      }
+      if (difference === 'none') return;
       if (difference === 'tree') return showMap(map);
-      // A map that is in the layout now must not replace this newer map.
-      ++showMapCount.current;
       const previousMap = shownMap.current;
       shownMap.current = map;
       // The same tree and the same nodes of the features: the boxes of the page do not change.
@@ -132,9 +153,12 @@ export function App() {
       const newlyMarkedFeatures = findNewlyMarkedFeatures(previousMap?.features ?? [], map.features);
       if (newlyMarkedFeatures.length > 0) {
         const { openedNodes } = findChangedBranches(indexNodes(map.root), indexNodes(root), newlyMarkedFeatures);
-        setCollapse((previous) => ({ collapsed: removeIds(previous.collapsed, openedNodes) }));
+        setCollapse((previous) => ({ ...previous, collapsed: removeIds(previous.collapsed, openedNodes) }));
+        const newlyMarkedIds = new Set(newlyMarkedFeatures.map((feature) => feature.id));
+        const groupsAbove = findGroupsAbove(features, (feature) => newlyMarkedIds.has(feature.id));
+        setTreeState((previous) => ({ expandedIds: new Set([...previous.expandedIds, ...groupsAbove]) }));
       }
-      // «Viewed» sends the commit of the map: a commit that does not change the tree changes it too.
+      // «Mark as viewed» sends the commit of the map: a commit that does not change the tree changes it too.
       setState((previous) =>
         previous.kind === 'ready'
           ? { ...previous, title: formatMapTitle(map), commit: map.commit, features }
@@ -155,6 +179,7 @@ export function App() {
   const root = state.kind === 'ready' ? state.root : undefined;
   const mapRoot = state.kind === 'ready' ? state.mapRoot : undefined;
   const mapFeatures = state.kind === 'ready' ? state.features : undefined;
+  const repoName = state.kind === 'ready' ? state.title.name : undefined;
   // The features with the marks «✎ edited now»: the same items when no module of a feature changed.
   const features = useMemo(() => {
     if (!mapFeatures) return undefined;
@@ -174,11 +199,58 @@ export function App() {
     if (!mapIndex || !nestedIndex || !mapFeatures) return undefined;
     return findChangedBranches(mapIndex, nestedIndex, mapFeatures);
   }, [mapIndex, nestedIndex, mapFeatures]);
+  const findBranch = useCallback(
+    (feature: FeatureListItem) =>
+      mapIndex && nestedIndex ? findNestedFeatureBranch(mapIndex, nestedIndex, feature) : undefined,
+    [mapIndex, nestedIndex],
+  );
+  const featureBranch = useMemo(() => (selected ? findBranch(selected) : undefined), [findBranch, selected]);
 
-  // ELK computes the layout of the visible tree again after each change of the collapsed nodes. The
-  // words of the new and the changed code change the height of a node: a review computes it again.
+  // A selected feature expands in «Classic»: the path to it, all of the nodes below it, and the paths
+  // to the code that it shares with other branches. Then the view moves to the feature.
+  const findClassicReveal = useCallback(
+    (feature: FeatureListItem): ClassicReveal | undefined => {
+      const branch = findBranch(feature);
+      if (!root || !branch) return undefined;
+      return {
+        openedIds: [...branch.highlighted, ...findPathsTo(root, branch.sharedNodes)],
+        fit: { key: ++fitRequestCount.current, nodes: [...branch.featureNodes] },
+      };
+    },
+    [findBranch, root],
+  );
+
+  // «Classic» shows a new map the first time: it measures the full tree, and collapses the features
+  // when the tree is too large to read. A feature that the user selected before opens.
+  const pendingCollapse = collapse.pendingCollapse;
   useEffect(() => {
-    if (!root || !features) return;
+    if (theme !== 'classic' || !root || !mapFeatures || !pendingCollapse) return;
+    let isCurrent = true;
+    layoutTree(root, mapFeatures)
+      .then((fullLayout) => {
+        if (!isCurrent) return;
+        const viewSize = {
+          width: mapArea.current?.clientWidth ?? 1200,
+          height: mapArea.current?.clientHeight ?? 800,
+        };
+        const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
+        const collapsed = isTooLarge ? pendingCollapse : new Set<string>();
+        const reveal = selectedRef.current && findClassicReveal(selectedRef.current);
+        setCollapse(reveal ? { collapsed: removeIds(collapsed, reveal.openedIds), fit: reveal.fit } : { collapsed });
+      })
+      .catch((error: unknown) => {
+        if (isCurrent) setState({ kind: 'error', message: String(error) });
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [theme, root, mapFeatures, pendingCollapse, findClassicReveal]);
+
+  // ELK computes the layout of the visible tree of «Classic» again after each change of the collapsed
+  // nodes. The words of the new and the changed code change the height of a node: a review computes
+  // it again.
+  useEffect(() => {
+    if (theme !== 'classic' || !root || !features || collapse.pendingCollapse) return;
     let isCurrent = true;
     const { root: visibleRoot, hiddenCounts } = buildVisibleTree(root, collapse.collapsed);
     layoutTree(visibleRoot, features, hiddenCounts, changedCode)
@@ -192,29 +264,90 @@ export function App() {
     return () => {
       isCurrent = false;
     };
-  }, [root, features, collapse, changedCode]);
+  }, [theme, root, features, collapse, changedCode]);
 
-  const findBranch = useCallback(
-    (feature: FeatureListItem) =>
-      mapIndex && nestedIndex ? findNestedFeatureBranch(mapIndex, nestedIndex, feature) : undefined,
-    [mapIndex, nestedIndex],
-  );
-  const featureBranch = useMemo(() => (selected ? findBranch(selected) : undefined), [findBranch, selected]);
+  // The layout of «Feature tree» comes from the features of the map: it needs no layout of the code
+  // (S29b).
+  const treeLayout = useMemo(() => {
+    if (theme !== 'feature-tree' || !features || repoName === undefined) return undefined;
+    const { anchor, fit } = treeState;
+    return { ...layoutFeatureTree(features, repoName, treeState.expandedIds), anchor, fit };
+  }, [theme, features, repoName, treeState]);
 
-  // A selected feature expands: the path to it, all of the nodes below it, and the paths to the code
-  // that it shares with other branches. Then the view moves to the feature, also when the user selects
-  // the same feature again.
+  // The theme «Feature tree» changes the colors of the page through `data-theme` on `<html>`.
+  useEffect(() => {
+    if (theme === 'feature-tree') document.documentElement.dataset.theme = 'feature-tree';
+    else delete document.documentElement.dataset.theme;
+  }, [theme]);
+
+  // The path from the app to the selected feature in «Feature tree».
+  const treePathIds = useMemo(() => {
+    if (!selected || !features) return new Set<string>();
+    return new Set([APP_CARD_ID, ...findAncestorIds(features, selected.id), selected.id]);
+  }, [selected, features]);
+
+  // «Feature tree» opens the groups above a feature and moves the view to its card.
+  const revealInFeatureTree = (feature: FeatureListItem): void => {
+    if (!features) return;
+    const ancestorIds = findAncestorIds(features, feature.id);
+    const fit = { key: ++fitRequestCount.current, nodes: [feature.id] };
+    setTreeState((previous) => ({ expandedIds: new Set([...previous.expandedIds, ...ancestorIds]), fit }));
+  };
+
+  // A feature from the search: «Classic» opens its branch, «Feature tree» opens the groups above it.
+  // Then the view moves to the feature, also when the user selects the same feature again.
   const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
     setSelected(feature);
     setReviewError(undefined);
-    const branch = feature ? findBranch(feature) : undefined;
-    if (!root || !branch) return;
-    const { highlighted, featureNodes, sharedNodes } = branch;
-    const fit = { key: ++fitRequestCount.current, nodes: [...featureNodes] };
+    if (!feature) return;
+    if (theme === 'feature-tree') {
+      revealInFeatureTree(feature);
+      return;
+    }
+    const reveal = findClassicReveal(feature);
+    if (!reveal) return;
     setCollapse((previous) => ({
-      collapsed: removeIds(previous.collapsed, [...highlighted, ...findPathsTo(root, sharedNodes)]),
-      fit,
+      ...previous,
+      anchor: undefined,
+      collapsed: removeIds(previous.collapsed, reveal.openedIds),
+      fit: reveal.fit,
     }));
+  };
+
+  // A click on a card of «Feature tree»: the feature is selected, and its group opens or closes. The
+  // card stays at its place on the screen.
+  const onCardSelect = (featureId: string): void => {
+    const feature = features?.find((item) => item.id === featureId);
+    if (!feature || !features) return;
+    setSelected(feature);
+    setReviewError(undefined);
+    const isGroup = features.some((item) => item.parent === featureId);
+    setTreeState((previous) => ({
+      expandedIds: isGroup ? toggleId(previous.expandedIds, featureId) : previous.expandedIds,
+      anchor: featureId,
+    }));
+  };
+
+  const onThemeChange = (nextTheme: MapTheme): void => {
+    setTheme(nextTheme);
+    storeThemeChoice(findBrowserStorage(), nextTheme);
+    // An old fit request of «Classic» does not move its new view.
+    if (nextTheme === 'classic') setCollapse((previous) => ({ ...previous, anchor: undefined, fit: undefined }));
+    if (nextTheme === 'feature-tree' && selected) revealInFeatureTree(selected);
+  };
+
+  // «Show the code» of the panel: «Classic» opens the branch of the same feature. A new map opens it
+  // after the first measure of the full tree.
+  const onShowCode = (feature: FeatureListItem): void => {
+    setTheme('classic');
+    storeThemeChoice(findBrowserStorage(), 'classic');
+    if (collapse.pendingCollapse) return;
+    const reveal = findClassicReveal(feature);
+    setCollapse((previous) =>
+      reveal
+        ? { collapsed: removeIds(previous.collapsed, reveal.openedIds), fit: reveal.fit }
+        : { collapsed: previous.collapsed },
+    );
   };
 
   // Escape closes the panel of the selected feature. The search and the legend use their own
@@ -253,12 +386,27 @@ export function App() {
             : previous,
         );
         setSelected((previous) => previous && removeChangeMark(previous, reviewedIds));
-        setCollapse((previous) => ({ collapsed: previous.collapsed, anchor: feature.id }));
+        setCollapse((previous) => ({ ...previous, anchor: feature.id, fit: undefined }));
+        setTreeState((previous) => ({ expandedIds: previous.expandedIds, anchor: feature.id }));
       })
       .catch((error: unknown) =>
         setReviewError(`The mark stays: ${error instanceof Error ? error.message : String(error)}`),
       )
       .finally(() => setIsReviewing(false));
+  };
+
+  // «Expand all» and «Collapse all» act on the boxes of «Classic» or on the groups of «Feature tree».
+  const onExpandAll = (): void => {
+    if (state.kind !== 'ready') return;
+    if (theme === 'feature-tree') setTreeState({ expandedIds: listFeatureGroups(state.features), anchor: APP_CARD_ID });
+    else setCollapse({ collapsed: new Set(), anchor: state.root.id });
+  };
+  const onCollapseAll = (): void => {
+    if (state.kind !== 'ready') return;
+    const fit = { key: ++fitRequestCount.current };
+    if (theme === 'feature-tree') setTreeState({ expandedIds: new Set(), fit });
+    // The root can be out of the view. Show all of the short tree that stays.
+    else setCollapse({ collapsed: findBranchesBelowRoot(state.root), fit });
   };
 
   return (
@@ -277,21 +425,11 @@ export function App() {
               onMarkSelect={(mark) => setMarkRequest((previous) => ({ key: (previous?.key ?? 0) + 1, mark }))}
             />
             <div className="app-tools">
-              <button
-                type="button"
-                className="page-button"
-                onClick={() => setCollapse({ collapsed: new Set(), anchor: state.root.id })}
-              >
+              <ThemeSwitch theme={theme} onThemeChange={onThemeChange} />
+              <button type="button" className="page-button" onClick={onExpandAll}>
                 Expand all
               </button>
-              <button
-                type="button"
-                className="page-button"
-                // The root can be out of the view. Show all of the short tree that stays.
-                onClick={() =>
-                  setCollapse({ collapsed: findBranchesBelowRoot(state.root), fit: { key: ++fitRequestCount.current } })
-                }
-              >
+              <button type="button" className="page-button" onClick={onCollapseAll}>
                 Collapse all
               </button>
               <FeatureSearch
@@ -316,8 +454,8 @@ export function App() {
             <p className="status__detail">{state.message}</p>
           </div>
         )}
-        {state.kind === 'ready' && <MapLegend />}
-        {state.kind === 'ready' && layout && (
+        {state.kind === 'ready' && <MapLegend theme={theme} />}
+        {state.kind === 'ready' && theme === 'classic' && layout && (
           <MapView
             nodes={layout.nodes}
             edges={layout.edges}
@@ -329,11 +467,25 @@ export function App() {
             }
           />
         )}
+        {state.kind === 'ready' && theme === 'feature-tree' && treeLayout && (
+          <FeatureTreeView
+            layout={treeLayout}
+            features={features ?? state.features}
+            repoName={state.title.name}
+            expandedIds={treeState.expandedIds}
+            pathIds={treePathIds}
+            selectedId={selected?.id}
+            anchor={treeLayout.anchor}
+            fit={treeLayout.fit}
+            onCardSelect={onCardSelect}
+          />
+        )}
         {state.kind === 'ready' && selected && (
           <FeaturePanel
             feature={shownSelected ?? selected}
             onReview={() => onFeatureReview(selected)}
             onClose={() => onFeatureSelect(undefined)}
+            onShowCode={theme === 'feature-tree' ? () => onShowCode(selected) : undefined}
             isReviewing={isReviewing}
             reviewError={reviewError}
           />

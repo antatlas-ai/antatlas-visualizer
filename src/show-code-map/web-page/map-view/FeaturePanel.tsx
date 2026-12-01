@@ -7,6 +7,8 @@ interface Props {
   onReview: () => void;
   /** The «Close» button: the page clears the selected feature. */
   onClose: () => void;
+  /** The «Show the code» button of the theme «Feature tree»: the page shows «Classic» with this feature (S29b). */
+  onShowCode?: (() => void) | undefined;
   isReviewing: boolean;
   /** Why the mark of the feature stays after a click on «Mark as viewed». */
   reviewError?: string | undefined;
@@ -24,7 +26,7 @@ const CHANGE_TEXTS = {
 // «Mark as viewed» button: the user reviewed it. A feature whose modules have uncommitted changes
 // lists the edited files: the map does not show these changes before the commit. «Close» and
 // Escape close the panel (S29a).
-export function FeaturePanel({ feature, onReview, onClose, isReviewing, reviewError }: Props) {
+export function FeaturePanel({ feature, onReview, onClose, onShowCode, isReviewing, reviewError }: Props) {
   const { modules } = feature;
   return (
     <section className="feature-panel" aria-label="The selected feature" aria-live="polite">
@@ -80,6 +82,11 @@ export function FeaturePanel({ feature, onReview, onClose, isReviewing, reviewEr
       <p className="feature-panel__node">
         {feature.nodeName === feature.location ? feature.location : `${feature.nodeName} · ${feature.location}`}
       </p>
+      {onShowCode && (
+        <button type="button" className="page-button feature-panel__show-code" onClick={onShowCode}>
+          Show the code
+        </button>
+      )}
     </section>
   );
 }

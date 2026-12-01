@@ -1,4 +1,5 @@
 import { useId, useRef } from 'react';
+import type { MapTheme } from './store-theme-choice.ts';
 
 /** One sign of the map: a small copy of it, and what it means in one plain sentence. */
 interface LegendSign {
@@ -7,47 +8,124 @@ interface LegendSign {
   /** The text in the small copy. */
   sample: string;
   meaning: string;
+  /** The themes that show the sign. Absent: each theme. */
+  themes?: readonly MapTheme[];
 }
 
+const CLASSIC: readonly MapTheme[] = ['classic'];
+const FEATURE_TREE: readonly MapTheme[] = ['feature-tree'];
+
 const LEGEND_SIGNS: readonly LegendSign[] = [
-  { kind: 'feature', sample: '◆ Log in', meaning: 'A feature: a part of the app that does one job.' },
+  { kind: 'feature', sample: '◆ Log in', meaning: 'A feature: a part of the app that does one job.', themes: CLASSIC },
+  { kind: 'card', sample: 'Log in', meaning: 'A feature: a part of the app that does one job.', themes: FEATURE_TREE },
   {
     kind: 'step',
     sample: 'login',
     meaning: 'A step of the code. A line goes from a step to the steps that it starts.',
+    themes: CLASSIC,
+  },
+  {
+    kind: 'line',
+    sample: 'Account ─ Log in',
+    meaning: 'A line goes from a feature to its actions, on the right.',
+    themes: FEATURE_TREE,
+  },
+  {
+    kind: 'actions',
+    sample: '4 actions ▸',
+    meaning: 'The feature has 4 actions. Click the card or press Enter to open or close them.',
+    themes: FEATURE_TREE,
   },
   {
     kind: 'feature-new',
     sample: '● new',
     meaning: 'A new feature. The mark stays until you click «Mark as viewed».',
+    themes: CLASSIC,
   },
   {
     kind: 'feature-changed',
     sample: '● changed',
     meaning: 'The code of this feature changed in a commit. The mark stays until you click «Mark as viewed».',
+    themes: CLASSIC,
   },
-  { kind: 'new-code', sample: 'new code', meaning: 'This step is new since you last viewed its feature.' },
-  { kind: 'changed-code', sample: 'changed code', meaning: 'This step changed since you last viewed its feature.' },
-  { kind: 'edited', sample: '✎ edited', meaning: 'A file of this feature has changes that are not in a commit yet.' },
+  {
+    kind: 'tag-new',
+    sample: '● New',
+    meaning: 'A new feature. The mark stays until you click «Mark as viewed».',
+    themes: FEATURE_TREE,
+  },
+  {
+    kind: 'tag-changed',
+    sample: '● Changed',
+    meaning: 'The code of this feature changed in a commit. The mark stays until you click «Mark as viewed».',
+    themes: FEATURE_TREE,
+  },
+  {
+    kind: 'new-code',
+    sample: 'new code',
+    meaning: 'This step is new since you last viewed its feature.',
+    themes: CLASSIC,
+  },
+  {
+    kind: 'changed-code',
+    sample: 'changed code',
+    meaning: 'This step changed since you last viewed its feature.',
+    themes: CLASSIC,
+  },
+  {
+    kind: 'edited',
+    sample: '✎ edited',
+    meaning: 'A file of this feature has changes that are not in a commit yet.',
+    themes: CLASSIC,
+  },
+  {
+    kind: 'tag-edited',
+    sample: '✎ Edited',
+    meaning: 'A file of this feature has changes that are not in a commit yet.',
+    themes: FEATURE_TREE,
+  },
   {
     kind: 'stale',
     sample: '⚠',
     meaning: 'The description is older than the code. Run antatlas-viz name to write a new one.',
+    themes: CLASSIC,
   },
-  { kind: 'repeat', sample: 'repeat', meaning: 'This step runs here too. Its first place on the map shows its steps.' },
-  { kind: 'repeat', sample: 'recursion', meaning: 'This step starts itself again.' },
+  {
+    kind: 'tag-stale',
+    sample: '⚠ Old description',
+    meaning: 'The code changed after the description. Run antatlas-viz name to write a new one.',
+    themes: FEATURE_TREE,
+  },
+  {
+    kind: 'repeat',
+    sample: 'repeat',
+    meaning: 'This step runs here too. Its first place on the map shows its steps.',
+    themes: CLASSIC,
+  },
+  { kind: 'repeat', sample: 'recursion', meaning: 'This step starts itself again.', themes: CLASSIC },
   {
     kind: 'collapsed',
     sample: '▸ +13',
     meaning: '13 steps below are closed. Click the box or press Enter to open them.',
+    themes: CLASSIC,
   },
   { kind: 'selected', sample: 'selected', meaning: 'The selected feature and the path to it from the top.' },
-  { kind: 'shared', sample: 'also runs', meaning: 'Code that the selected feature also runs, in another branch.' },
+  {
+    kind: 'shared',
+    sample: 'also runs',
+    meaning: 'Code that the selected feature also runs, in another branch.',
+    themes: CLASSIC,
+  },
 ];
+
+interface Props {
+  /** The theme of the map: the legend shows only its signs (S29b). */
+  theme: MapTheme;
+}
 
 // The button «Legend» next to the zoom buttons, and the dialog that tells each sign of the map
 // (S29a). The dialog of the browser closes with Escape and gives the focus back to the button.
-export function MapLegend() {
+export function MapLegend({ theme }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   return (
@@ -65,7 +143,7 @@ export function MapLegend() {
           </button>
         </div>
         <dl className="map-legend__list">
-          {LEGEND_SIGNS.map((sign) => (
+          {LEGEND_SIGNS.filter((sign) => !sign.themes || sign.themes.includes(theme)).map((sign) => (
             <div key={sign.sample} className="map-legend__item">
               <dt>
                 <span className={`map-legend__sign map-legend__sign--${sign.kind}`}>{sign.sample}</span>
