@@ -17,7 +17,7 @@
     },
     {
       "name": "Feature naming with AI",
-      "description": "This feature gives names to guessed features and new descriptions to features without a current description. It makes the map from the code and copies the marks of old descriptions from the Stored map file. It asks Claude Code for the texts and writes them into the feature file only when the code did not change. It shows the results and warns about long sentences.",
+      "description": "This feature gives names to the guessed features and new descriptions to features with no current description. It builds the code map and sends groups of features to Claude Code. It writes the texts into the feature file of the repository. It also divides large features into sub-features with the help of the model. It uses Code map engine and Stored map file.",
       "file": "src/name-and-describe-features/index.ts"
     },
     {
@@ -28,13 +28,13 @@
     },
     {
       "name": "Find groups without descriptions",
-      "description": "This feature finds the groups of features that need a new text. A group is a top feature with all of the features below it. It keeps a group when one of its features has no description, or has a description that is older than its code.",
+      "description": "This feature finds the groups of features that need a new text. A group is a feature at the top with all of the features in its branch. It keeps a group when a feature in it has no description or an old description. The model gets one request for each group that it keeps.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "findGroupsToName"
     },
     {
       "name": "Ask the model for texts",
-      "description": "This feature sends one request to the language model for each group that has a feature without a current description. Four requests run at the same time. Each request has the tree of the calls, the top features of the product and the code of the files, to a limit of 200000 characters. A guessed feature gets a name and a description, and the other features get only a description.",
+      "description": "This feature sends one request to Claude Code for each group, with the tree of the calls and the code of the files. It asks for names and descriptions, or for 2 to 8 sub-features of a large feature. It checks the shape of each answer. It sends four requests at the same time and shows the progress of each group.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "nameFeatures"
     },
@@ -46,7 +46,7 @@
     },
     {
       "name": "Merge new texts with entries",
-      "description": "This feature adds the new texts to the entries of the feature file. An entry always keeps its name. It gets the new description only when it has no description or still has the old one. A feature without an entry gets a new entry with its file and function, and a line when another node has the same file and name.",
+      "description": "This feature adds the new texts to the entries of the feature file. A feature with an entry keeps its name. It gets the new description only when the entry has no description or still has the old text. A feature without an entry and a new sub-feature get a new entry. A text that a person writes while the model works stays.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "addTextsToNamedFeatures"
     },
@@ -68,7 +68,7 @@
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map file of the repo at the last commit of the target branch. It builds the map again, marks new, changed and old features, and then can run the namer with AI. It shows the result, the number of new and changed features, or the reasons why the map cannot be stored. It uses Code map engine and Stored map file.",
+      "description": "This feature keeps the stored map file at the last commit of the target branch. It uses git to check the branch, the commit of HEAD and the uncommitted changes. It builds the map with Code map engine and marks the new and changed features. The build command shows the feature counts, or the reasons and problems that stop the update.",
       "file": "src/update-code-map/index.ts"
     },
     {
@@ -78,7 +78,7 @@
     },
     {
       "name": "Build and keep a new map",
-      "description": "This feature builds the map from the working tree and writes it with the last commit of the target branch. It checks the status before and after the build, and stops when the code changed. It marks features with old descriptions, and new or changed features. Then the namer with AI gives the missing texts, and the feature writes the map again at the same commit.",
+      "description": "It builds the map from the working tree and writes it to the stored map file at the last commit of the target branch. It stops when HEAD is not at that commit, or when the code changes before the write. It marks new and changed features and features with old descriptions. Feature naming with AI then gives the missing texts, and this feature stores the map again.",
       "file": "src/update-code-map/update-map.ts"
     },
     {
@@ -112,7 +112,7 @@
     },
     {
       "name": "Naming rules and text limits",
-      "description": "This part keeps the rules that the model gets for names and descriptions, in Simplified Technical English. It sets the limits: a name has at most 80 characters, and a description has at most 600 characters. It checks the shape of each answer. It adds the new texts to the feature file and keeps a name or a newer description from a person.",
+      "description": "This feature keeps the rules that the model gets for names and for descriptions in Simplified Technical English. It sets the limits of a name to 80 characters and of a description to 600 characters. It limits the code in one request to 200,000 characters. It sends four requests at the same time and allows 2 to 8 sub-features for a large feature.",
       "file": "src/name-and-describe-features/name-features.ts"
     },
     {
@@ -158,7 +158,7 @@
     },
     {
       "name": "Find large features to split",
-      "description": "This feature finds the features that have no smaller features and that touch 15 or more modules. It makes a group for each of them from the tree of calls. The namer then asks the language model to choose the sub-features of each group.",
+      "description": "This feature finds the large features that have no smaller features. A feature with 15 or more files and no feature below it gets a group of its own. The model then chooses the sub-features of each of these groups.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "findGroupsToSplit"
     },
