@@ -30,6 +30,8 @@ export interface MapNodeData extends Record<string, unknown> {
   baseClassName: string;
   /** The node has children: a click collapses or expands it. */
   isBranch: boolean;
+  /** The node of a feature whose modules have uncommitted changes: the mark `✎ edited` (S23b). */
+  isEdited: boolean;
 }
 
 /** The nodes and the links that React Flow draws, and the size of the tree. */
@@ -117,7 +119,7 @@ export async function layoutTree(
       return {
         id: node.id,
         position: positionById.get(node.id) ?? { x: 0, y: 0 },
-        data: { label, baseClassName, isBranch },
+        data: { label, baseClassName, isBranch, isEdited: nodeState.isEdited },
         className: baseClassName,
         style: { width: NODE_WIDTH },
         // A screen reader reads the lines of the box, and tells if a branch is expanded.
@@ -130,6 +132,34 @@ export async function layoutTree(
     // The size of the tree: from the origin to the right edge and to the bottom edge of the nodes.
     width: Math.max(0, ...(elkGraph.children ?? []).map((child) => (child.x ?? 0) + child.width)),
     height: Math.max(0, ...(elkGraph.children ?? []).map((child) => (child.y ?? 0) + child.height)),
+  };
+}
+
+/**
+ * The layout without the marks of the uncommitted changes. When the user turns off «Live changes»,
+ * the boxes lose the mark at once: ELK computes the next layout later (qa of S30). The same layout
+ * when no node has the mark.
+ */
+export function hideEditedMarks<Layout extends TreeLayout>(layout: Layout): Layout {
+  if (!layout.nodes.some((node) => node.data.isEdited)) return layout;
+  return {
+    ...layout,
+    nodes: layout.nodes.map((node) => {
+      if (!node.data.isEdited) return node;
+      // The mark is the end of the first line: the line of the feature.
+      const [featureLine = '', ...otherLines] = node.data.label.split('\n');
+      const label = [featureLine.slice(0, -EDITED_MARK.length), ...otherLines].join('\n');
+      const baseClassName = node.data.baseClassName
+        .split(' ')
+        .filter((name) => name !== EDITED_CLASS)
+        .join(' ');
+      return {
+        ...node,
+        data: { ...node.data, label, baseClassName, isEdited: false },
+        className: baseClassName,
+        ariaLabel: formatNodeAriaLabel(label, node.data.isBranch),
+      };
+    }),
   };
 }
 
@@ -160,6 +190,10 @@ function computeNodeHeight(label: string): number {
   return Math.max(NODE_HEIGHT, NODE_HEIGHT + (lines - 2) * LINE_HEIGHT);
 }
 
+/** The mark of a feature with uncommitted changes: the last mark of the line of the feature (S23b). */
+const EDITED_MARK = ' ✎ edited';
+const EDITED_CLASS = 'tree-node--edited';
+
 interface NodeState {
   isFeatureTop: boolean;
   /** The node of a feature whose description is older than its code. */
@@ -183,7 +217,7 @@ function buildNodeClassName(
   if (isStale) classes.push('tree-node--stale');
   if (change) classes.push(`tree-node--${change}`);
   if (codeChange) classes.push(`tree-node--${codeChange}-code`);
-  if (isEdited) classes.push('tree-node--edited');
+  if (isEdited) classes.push(EDITED_CLASS);
   if (isBranch) classes.push('tree-node--branch');
   if (isCollapsed) classes.push('tree-node--collapsed');
   return classes.join(' ');
@@ -203,7 +237,7 @@ function formatNodeLabel(
   hiddenCount: number | undefined,
   codeChange: CodeChange | undefined,
 ): string {
-  const marks = `${feature?.isStale ? ' ⚠' : ''}${feature?.change ? ` ● ${feature.change}` : ''}${feature?.editedFiles ? ' ✎ edited' : ''}`;
+  const marks = `${feature?.isStale ? ' ⚠' : ''}${feature?.change ? ` ● ${feature.change}` : ''}${feature?.editedFiles ? EDITED_MARK : ''}`;
   const featureLine = feature ? `◆ ${feature.name}${marks}\n` : '';
   const locationLine = node.kind === 'file' || node.kind === 'repo' ? '' : `\n${node.file}:${node.line}`;
   const notes = [node.mark, codeChange && `${codeChange} code`].filter((note) => note !== undefined);

@@ -123,7 +123,8 @@ feature imports only the `index.ts` of a feature.
     card as words, also for the height of the card), `FeatureTreeView.tsx` (the cards, the curved
     lines and the path of the selected feature at the zoom 1; below 640 px an indented list that
     scrolls to the selected feature), `layout-tree.ts` (the boxes: the label, the classes, the text for a screen
-    reader, and the words «new code» and «changed code» next to their colors), `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
+    reader, and the words «new code» and «changed code» next to their colors; `hideEditedMarks`:
+    «Live changes» off removes «✎ edited» from the boxes before the next layout of ELK), `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
     feature list and its search), `nest-feature-parts.ts` (one box for each feature: the page
     moves the parts of a feature below its box; the map does not change; `findNestedFeatureBranch`:
     the code and the shared code of a feature come from the map, the path to it from the page), `collapse-branches.ts` (the
@@ -137,7 +138,8 @@ feature imports only the `index.ts` of a feature.
     `changed`, `edited`) shows only the marked features; `countMarks`; `filterFeatures` finds the
     path, the node name and the file), `FeatureMarkButtons.tsx` (the counts of the marks in the
     header: «● 1 new», «● 2 changed», «✎ 5 edited»), `MapLegend.tsx` (the button «Legend» and the
-    dialog that tells each sign of the map in the current theme, S29a),
+    dialog that tells each sign of the map in the current theme, S29a; without the signs of the
+    uncommitted changes while «Live changes» is off),
     `FeaturePanel.tsx` (the name, the description and the files of the selected feature; «Close» and
     Escape close it; at the bottom of a narrow screen; «Show the code» opens «Classic» with the
     same feature),

@@ -12,9 +12,10 @@
   --changed: #1d4ed8;
   --changed-bg: #dbeafe;
   --progress: #1d4ed8;
-  /* The live changes (S30): an amber background and glow, a yellow text. The text stays apart
-     from the orange of the selection and of an old description. */
-  --edited: #a16207;
+  /* The live changes (S30): an amber background and glow, a dark yellow text. The text stays apart
+     from the orange of the selection and of an old description, and has 6.1:1 on the amber
+     background (qa of S30: #a16207 had only 4.42:1). */
+  --edited: #854d0e;
   --edited-bg: #fef3c7;
   --edited-glow: #f59e0b;
   /* The marks on the background of the active line: 4.5:1 or more (S29a). */

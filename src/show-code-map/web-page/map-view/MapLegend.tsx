@@ -10,6 +10,8 @@ interface LegendSign {
   meaning: string;
   /** The themes that show the sign. Absent: each theme. */
   themes?: readonly MapTheme[];
+  /** A sign of the uncommitted changes: the legend shows it only while «Live changes» is on (S30). */
+  isLiveChange?: true;
 }
 
 const CLASSIC: readonly MapTheme[] = ['classic'];
@@ -76,15 +78,17 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     kind: 'edited',
     sample: '✎ edited',
     meaning:
-      'A file of this feature has changes that are not in a commit yet. The box pulses in amber while «Live changes» is on.',
+      'A file of this feature has changes that are not in a commit yet. The box pulses in amber. The switch «Live changes» hides this sign.',
     themes: CLASSIC,
+    isLiveChange: true,
   },
   {
     kind: 'tag-edited',
     sample: '✎ Edited',
     meaning:
-      'A file of this feature has changes that are not in a commit yet. The card pulses in amber while «Live changes» is on.',
+      'A file of this feature has changes that are not in a commit yet. The card pulses in amber. The switch «Live changes» hides this sign.',
     themes: FEATURE_TREE,
+    isLiveChange: true,
   },
   {
     kind: 'stale',
@@ -123,11 +127,16 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
 interface Props {
   /** The theme of the map: the legend shows only its signs (S29b). */
   theme: MapTheme;
+  /** The switch «Live changes»: off hides the signs of the uncommitted changes (qa of S30). */
+  isLiveChangesOn: boolean;
 }
 
 // The button «Legend» next to the zoom buttons, and the dialog that tells each sign of the map
 // (S29a). The dialog of the browser closes with Escape and gives the focus back to the button.
-export function MapLegend({ theme }: Props) {
+export function MapLegend({ theme, isLiveChangesOn }: Props) {
+  const signs = LEGEND_SIGNS.filter(
+    (sign) => (!sign.themes || sign.themes.includes(theme)) && (isLiveChangesOn || !sign.isLiveChange),
+  );
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   return (
@@ -145,7 +154,7 @@ export function MapLegend({ theme }: Props) {
           </button>
         </div>
         <dl className="map-legend__list">
-          {LEGEND_SIGNS.filter((sign) => !sign.themes || sign.themes.includes(theme)).map((sign) => (
+          {signs.map((sign) => (
             <div key={sign.sample} className="map-legend__item">
               <dt>
                 <span className={`map-legend__sign map-legend__sign--${sign.kind}`}>{sign.sample}</span>

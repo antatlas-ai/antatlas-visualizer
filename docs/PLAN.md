@@ -1539,8 +1539,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - Result: the switch «Live changes» (`LiveChangesSwitch.tsx`, `store-live-changes-choice.ts`),
   `markEditedFeatures` (no mark while the switch is off), and an amber glow that pulses around the
   box, the card and the line of the narrow list (`live-change-pulse`, 2 s). The background is
-  amber. The text of «✎ edited» stays yellow (`#a16207`): an amber text was too near to the orange
-  of «⚠ Old description». The legend tells the pulse. 6 new tests. A real run on a git copy of
+  amber. The text of «✎ edited» stays dark yellow (`#854d0e` since the qa of S30: `#a16207` had
+  only 4.42:1 on the amber background): an amber text was too near to the orange of «⚠ Old
+  description». The legend tells the pulse. 6 new tests. A real run on a git copy of
   `sample-app` with «Count down», «Store» and «Report» (port 4850; a fake `claude` in `PATH`, thus
   the namer wrote no text):
   - a save of `src/log.ts` showed «✎ 2 edited» and the amber cards «Store» and «Report» after
@@ -1898,6 +1899,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S30** — the switch «Live changes» is a choice of the page in `localStorage`, as the theme. The
   server still sends `changedFiles`: the page hides them. Off hides the full layer of the
   uncommitted changes, not only the pulse.
+- **S30** — off removes the marks from the boxes of «Classic» at once (`hideEditedMarks`): the
+  next layout of ELK comes 0.1–0.2 s later on a map of 500 nodes. The positions of the boxes stay
+  until then. Off also hides the signs of the uncommitted changes in the legend (qa of S30).
 
 ## Later
 

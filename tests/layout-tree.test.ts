@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layoutTree } from '../src/show-code-map/web-page/map-view/layout-tree.ts';
+import { hideEditedMarks, layoutTree } from '../src/show-code-map/web-page/map-view/layout-tree.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 const node = (id: string, extra: Partial<FeatureTreeNode> = {}): FeatureTreeNode => ({
@@ -77,6 +77,30 @@ describe('the layout of the page', () => {
     expect(findNode('n1')?.className).toContain('tree-node--edited');
     expect(findNode('n2')?.data.label).toBe('◆ Report\nn2\na.js:1');
     expect(findNode('n2')?.className).not.toContain('tree-node--edited');
+  });
+
+  it('removes the marks of the uncommitted changes from a layout at once, without ELK', async () => {
+    const root = node('n0', {
+      children: [
+        node('n1', { feature: { name: 'Log in', source: 'file' }, children: [node('n3')] }),
+        node('n2', { feature: { name: 'Report', source: 'file' } }),
+      ],
+    });
+    const features = collectTestFeatures(root).map((feature) =>
+      feature.id === 'n1' ? { ...feature, change: 'new' as const, editedFiles: ['a.js'] } : feature,
+    );
+    const layout = { ...(await layoutTree(root, features)), anchor: 'n1' };
+    const hidden = hideEditedMarks(layout);
+    const findNode = (id: string) => hidden.nodes.find((item) => item.id === id);
+    expect(findNode('n1')?.data.label).toBe('◆ Log in ● new\nn1\na.js:1');
+    expect(findNode('n1')?.data.baseClassName).not.toContain('tree-node--edited');
+    expect(findNode('n1')?.data.baseClassName).toContain('tree-node--new');
+    expect(findNode('n1')?.className).toBe(findNode('n1')?.data.baseClassName);
+    expect(findNode('n1')?.ariaLabel).toBe('◆ Log in ● new, n1, a.js:1. Enter opens or closes the steps below.');
+    expect(findNode('n1')?.position).toEqual(layout.nodes.find((item) => item.id === 'n1')?.position);
+    expect(findNode('n2')).toBe(layout.nodes.find((item) => item.id === 'n2'));
+    expect(hidden.anchor).toBe('n1');
+    expect(hideEditedMarks(hidden)).toBe(hidden);
   });
 
   it('tells the new and the changed code with a word next to its color, and a changed node is not new', async () => {

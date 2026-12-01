@@ -30,7 +30,13 @@ import {
   layoutFeatureTree,
   listFeatureGroups,
 } from './map-view/layout-feature-tree.ts';
-import { computeFitZoom, layoutTree, MIN_READABLE_ZOOM, type TreeLayout } from './map-view/layout-tree.ts';
+import {
+  computeFitZoom,
+  hideEditedMarks,
+  layoutTree,
+  MIN_READABLE_ZOOM,
+  type TreeLayout,
+} from './map-view/layout-tree.ts';
 import { type FeatureListItem, listFeatures } from './map-view/list-features.ts';
 import { MapLegend } from './map-view/MapLegend.tsx';
 import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
@@ -278,6 +284,12 @@ export function App() {
       isCurrent = false;
     };
   }, [theme, root, features, collapse, changedCode]);
+  // «Live changes» off removes the marks from the boxes of «Classic» at once: the layout without them
+  // comes from ELK later (qa of S30).
+  const shownLayout = useMemo(
+    () => layout && (isLiveChangesOn ? layout : hideEditedMarks(layout)),
+    [layout, isLiveChangesOn],
+  );
 
   // The layout of «Feature tree» comes from the features of the map: it needs no layout of the code
   // (S29b).
@@ -482,13 +494,13 @@ export function App() {
             <p className="status__detail">{state.message}</p>
           </div>
         )}
-        {state.kind === 'ready' && <MapLegend theme={theme} />}
-        {state.kind === 'ready' && theme === 'classic' && layout && (
+        {state.kind === 'ready' && <MapLegend theme={theme} isLiveChangesOn={isLiveChangesOn} />}
+        {state.kind === 'ready' && theme === 'classic' && shownLayout && (
           <MapView
-            nodes={layout.nodes}
-            edges={layout.edges}
-            anchor={layout.anchor}
-            fit={layout.fit}
+            nodes={shownLayout.nodes}
+            edges={shownLayout.edges}
+            anchor={shownLayout.anchor}
+            fit={shownLayout.fit}
             featureBranch={featureBranch}
             onNodeToggle={(id) =>
               setCollapse((previous) => ({ collapsed: toggleId(previous.collapsed, id), anchor: id }))
