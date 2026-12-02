@@ -3,7 +3,7 @@ import { formatTests } from './add-feature-tests.ts';
 import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 
 interface Props {
-  /** The selected feature. `feature.modules` are the modules that it touches (from the map). */
+  /** The selected feature, with its modules in two lists (`splitFeatureModules`). */
   feature: FeatureListItem;
   /** The map has tests: the panel tells also that a feature has none. */
   hasTests: boolean;
@@ -24,15 +24,15 @@ const CHANGE_TEXTS = {
 } as const;
 
 // The panel of the selected feature, in the corner of the map (at the bottom on a narrow screen):
-// its name, what it does, the number of the files (the modules) that it touches, and the node at its
-// top. A feature without a description tells the command that writes one, and an old description
-// tells it too. A click on the number shows the list of the files. A new or changed feature has the
+// its name, what it does, the number of the files (the modules) that only this feature includes, the
+// number of the other files that it uses (S47), and the node at its top. A feature without a
+// description tells the command that writes one, and an old description tells it too. A click on a number shows the list of the files. A new or changed feature has the
 // «Mark as viewed» button: the user reviewed it. A feature whose modules have uncommitted changes
 // lists the edited files, and tells the files that are in no feature (S39a): the map does not show these
 // changes before the commit. «Close» and
 // Escape close the panel (S29a).
 export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode, isReviewing, reviewError }: Props) {
-  const { modules } = feature;
+  const { ownModules = [], otherModules = [] } = feature;
   const panelElement = usePanelHeight();
   return (
     <section ref={panelElement} className="feature-panel" aria-label="The selected feature" aria-live="polite">
@@ -78,16 +78,13 @@ export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode,
         </p>
       )}
       {hasTests && <PanelTests feature={feature} />}
-      <details className="feature-panel__modules">
-        <summary>
-          {modules.length} {modules.length === 1 ? 'file' : 'files'}
-        </summary>
-        <ul>
-          {modules.map((file) => (
-            <li key={file}>{file}</li>
-          ))}
-        </ul>
-      </details>
+      {ownModules.length === 0 && <p className="feature-panel__no-modules">No file is only in this feature.</p>}
+      {ownModules.length > 0 && (
+        <PanelModules title={`${formatFiles(ownModules.length)} only in this feature`} modules={ownModules} />
+      )}
+      {otherModules.length > 0 && (
+        <PanelModules title={`${formatFiles(otherModules.length, 'other ')} that it uses`} modules={otherModules} />
+      )}
       {/* The name of a file node is its path. */}
       <p className="feature-panel__node">
         {feature.nodeName === feature.location ? feature.location : `${feature.nodeName} · ${feature.location}`}
@@ -99,6 +96,25 @@ export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode,
       )}
     </section>
   );
+}
+
+/** A closed list of files: a click on its title opens it. */
+function PanelModules({ title, modules }: { title: string; modules: readonly string[] }) {
+  return (
+    <details className="feature-panel__modules">
+      <summary>{title}</summary>
+      <ul>
+        {modules.map((file) => (
+          <li key={file}>{file}</li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** «1 file», «3 files», «3 other files». */
+function formatFiles(count: number, kind = ''): string {
+  return `${count} ${kind}${count === 1 ? 'file' : 'files'}`;
 }
 
 /** The test files that call the functions of the feature, and these functions (S43a). */

@@ -68,6 +68,7 @@ import {
   requestFeatureReview,
   type ShownMap,
 } from './map-view/request-feature-review.ts';
+import { splitFeatureModules } from './map-view/split-feature-modules.ts';
 import { readLiveChangesChoice, storeLiveChangesChoice } from './map-view/store-live-changes-choice.ts';
 import {
   type FeatureTheme,
@@ -812,9 +813,10 @@ function formatMapTitle(map: CodeMap): MapTitle {
   };
 }
 
-/** The features of the map with their tests (S43a): `root` is the tree of the page. */
+/** The features of the map with their tests (S43a) and their modules in two lists (S47): `root` is the tree of the page. */
 function listPageFeatures(map: CodeMap, root: TreeNode): FeatureListItem[] {
-  return addFeatureTests(map.root, listFeatures(root, map.features), map.tests ?? []);
+  const features = splitFeatureModules(map.root, map.unreached ?? [], listFeatures(root, map.features));
+  return addFeatureTests(map.root, features, map.tests ?? []);
 }
 
 /** The nodes that the page opens for the marks of the map: `root` is the tree of the page (S24). */

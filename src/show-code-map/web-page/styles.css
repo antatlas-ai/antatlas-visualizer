@@ -621,6 +621,11 @@ body {
   margin: 0 0 6px;
 }
 
+.feature-panel__no-modules {
+  margin: 0 0 6px;
+  color: var(--muted);
+}
+
 .feature-panel__modules summary {
   cursor: pointer;
   font-weight: 600;

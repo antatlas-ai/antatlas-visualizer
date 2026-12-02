@@ -252,7 +252,11 @@ feature imports only the `index.ts` of a feature.
     the tests of each feature with the functions that they call, and the number of the test files below it,
     S43a; `findTestNames`: the test files on the box of a function in «Classic»; `formatTestCount`: the tag
     «🧪 2 tests» of a feature, a closed group also counts the tests below it),
-    `FeaturePanel.tsx` (the name, the description, the tests (S43a) and the files of the selected feature; «Close» and
+    `split-feature-modules.ts` (`splitFeatureModules`, S47: the files of a feature in two lists: the ones that only
+    this feature, with the features below it, includes, and the other files that it uses. A file with code of other
+    code, or with a function that other code calls directly, is an other file; a call of the feature itself does not
+    count. It reads the calls of the map, not the imports),
+    `FeaturePanel.tsx` (the name, the description, the tests (S43a) and the files (S47) of the selected feature; «Close» and
     Escape close it; at the bottom of a narrow screen; «Show the code» opens «Classic» with the
     same feature),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,

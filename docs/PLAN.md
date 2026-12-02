@@ -69,6 +69,18 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >   1. Show the list of each type (unit, integration) as closed.
 >   2. Let the owner open a list when the owner wants.
 
+> **S47**
+>
+> - **Goal** — Each feature shows the modules that only this feature includes.
+> - **Context** — The panel of a feature shows a list of its files now. Example: «6 files»,
+>   `src/analysed-repo/repo-files.ts`, `src/watch-agent-searches/find-search-commands.ts`,
+>   `src/watch-agent-searches/find-searched-files.ts`, `src/watch-agent-searches/follow-log-lines.ts`,
+>   `src/watch-agent-searches/track-agent-searches.ts`, `src/watch-agent-searches/watch-agent-searches.ts`. The owner
+>   is not sure that the list has only the modules of this feature.
+> - **Tasks**
+>   1. Check if the list has only the modules that this feature includes. Be 100% sure.
+>   2. Show for each feature only the modules that this feature includes.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -129,6 +141,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S44 | The header shows the test coverage in % instead of the button «Tests» | — | done |
 | S45 | The test coverage shows only the types of the tests, their quantity and the percentage | — | done |
 | S46 | The list of the tests of each type is closed, and the user opens it on demand | — | done |
+| S47 | Each feature shows the modules that only this feature includes | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -352,6 +365,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   integration tests 246 (36 %), and all of the tests 430 (64 %): 114 functions run in the two types.
 - S46: the pasted list is the page before S45, in a tab that was not loaded again. The dialog of S45 has no names of
   the test files. S46 adds them, closed first: it changes the rule of S45 that the dialog names no file.
+- S47: the check at `2c55cda`: the list is not exclusive. `modules` also has the files of the shared code, and the
+  files that other features have code in. 251 of 267 features have such a file. `repo-files.ts` is in 39 features.
+- S47: most features are one function of a file with code of other features. An exact list of the files of only one
+  feature is empty for 218 of 267 features, and for 9 of the 20 at the top.
+- S47: `modules` also gives the marks `isStale`, `changed`, «✎ edited» and the violet light. They need the shared files.
+- S47: the engine knows calls, not imports of a constant. A feature that only takes a constant from a file does not
+  make this file shared.
+- S47 changes the decision of S09: there, the panel counts all of the modules that a feature touches.
 
 ## Stages
 
@@ -2502,6 +2523,38 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - with the keyboard only: Enter, Tab, Tab, Enter opened «Integration», Enter closed it, and Escape gave the focus
     back to the button. `aria-expanded` had the correct state each time. No error and no warning in the console.
 
+### S47 — Each feature shows the modules that only this feature includes
+
+- Details: the card that the owner accepted («go», with the 7 findings of the review):
+  - A file is only in a feature when the feature has code in it, and no code outside the feature and its sub-features is
+    in the file or calls a function of it. Only a direct call counts: the page does not follow a `repeat` node further.
+    A call of the feature itself (its node or a part of it) does not count. A call of its inner function or of its
+    sub-feature counts. The code of `unreached` is code outside the feature; an old map without `unreached` has none.
+  - The panel has two closed lists in place of «6 files»: «3 files only in this feature» and «3 other files that it
+    uses». A feature without a file of its own has the text «No file is only in this feature.». The lists keep their
+    open state when the user selects another feature, as before.
+  - `splitFeatureModules` (`map-view/split-feature-modules.ts`) makes the lists from the tree of the map, and `App.tsx`
+    gives them to the panel. The engine, the schema, the server and `modules` do not change.
+- Done when:
+  - At `2c55cda`, «Live agent searches» has 3 files of its own: `find-searched-files.ts`, `follow-log-lines.ts` and
+    `track-agent-searches.ts` of `src/watch-agent-searches/`; and 3 other files: `src/analysed-repo/repo-files.ts`,
+    `find-search-commands.ts` and `watch-agent-searches.ts` of `src/watch-agent-searches/`.
+  - At `2c55cda`, «Agent search feed» has no file of its own, and 8 other files: the 6 files above,
+    `bin/antatlas-viz.ts` and `src/watch-agent-searches/find-agent-log-folders.ts`.
+  - `cc_api` at `a1bd28c`: «Account and sign-in» has 6 files of its own: `controllers/userController.js`,
+    `dto/userDto.js`, `routes/userRouter.js`, `services/mailService.js`, `services/tokenService.js`,
+    `services/userService.js`; and 3 other files: `error/ApiError.js`, `middleware/authMiddleware.js`,
+    `services/profileService.js`.
+  - In the three themes, at 1280 px and 375 px, the panel has the two lists, and no horizontal scroll with the lists open.
+  - `scripts/gate.sh` passes.
+- Result: `splitFeatureModules` and the two lists of `FeaturePanel.tsx`. 8 new tests. A Codex review of the card gave 7
+  findings: the owner took 6, one of them without its reset of the lists, and the remark of Claude on the words of the
+  second list. A real run on clones of this repo (port 4895) and of `cc_api` (port 4896), without the namer:
+  - in the three themes, at 1280 px and at 375 px, the three features had the files of «Done when», in closed lists. With
+    the lists open, the panel and the page had no horizontal scroll;
+  - the lists open with the keyboard (Enter). A list that the user opened stayed open after another feature and back;
+  - no error and no warning in the console, until the stop of the server.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2957,6 +3010,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   A function can run in two types, thus the total is above the table and not a last row — accepted by the owner.
 - **S46** — the dialog of the test coverage names the test files, closed first: it changes the rule of S45 that it
   names no file — accepted by the owner. The names are text: the selected test of S43b does not return.
+- **S47** — the panel has two lists in place of one: the files that only the feature includes, and the other files that
+  it uses. It changes the decision of S09, that the panel counts all of the files that a feature touches — accepted by
+  the owner. `modules` of the map stays: the marks of the changes and the violet light need the shared files.
+- **S47** — only a direct call from other code shares a file. A call that the page follows through `repeat` nodes gives
+  no own file to a feature that another feature calls — accepted by the owner.
 - **S40b (qa)** — `const save = (() => run())` is a function of its own, as without the parentheses: its calls
   move below it in the tree of the calls. A function of a class expression has the prefix of its holder
   (`Worker.run`, before `run`): an entry of the feature file with the old name finds no node. The two changes
@@ -2964,6 +3022,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ## Later
 
+- S47: the engine has no imports of constants. A file stays «only in this feature» when other code takes only a constant
+  from it (`SIDES_NEXT_FIRST` of `place-feature-tooltip.ts`).
+- S47: a call through a table (`LOG_READERS[agent](line)`) is not a call of the map. «Live agent searches» runs the
+  readers of the logs, but their files are in «Agent log search readers».
 - S44: the measured coverage from `coverage/lcov.info` of the analysed repo, when the file exists. Only a run of the
   tests makes it, thus it can be older than the code.
 - qa of S44: only the assertions of `expect` tell a name from a call. `assert.ok(save)` of `node:assert` still gives
