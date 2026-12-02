@@ -215,8 +215,9 @@ body {
     justify-content: flex-start;
   }
 
+  /* «Test coverage» is in the line of the search at 375 px (S44). */
   .app-header .feature-search {
-    flex: 1 1 220px;
+    flex: 1 1 180px;
   }
 }
 
@@ -1019,7 +1020,7 @@ body {
 }
 
 /* The list of the tests (S43b): a column at the right of the map. It is before the map in the page: Tab goes
-   from the button «Tests · N» into it. On a narrow screen, it is below the map. */
+   from the button «Test coverage» into it. On a narrow screen, it is below the map. */
 .app-content {
   display: flex;
   flex: 1;

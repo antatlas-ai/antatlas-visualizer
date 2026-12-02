@@ -38,6 +38,16 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >   3. Design it with the best UX/UI practices for this case.
 > - **Unclear** — «Points» can be the functions of the map, or only the API endpoints. I read it as the functions: they include the endpoints.
 
+> **S44**
+>
+> - **Goal** — The header of the page shows the test coverage in percent.
+> - **Context** — The header now has the button «Tests · N» with the number of the test files (S42b, S43b).
+> - **Tasks**
+>   1. Show the test coverage in % instead of the button «Tests».
+> - **Unclear** — «Coverage» can be the part of the functions that the tests run, by the calls of the map, or a
+>   measure of a run of the tests. «Instead of the button» can be a new text of the button, or no button and no
+>   list of the tests.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -95,6 +105,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S42b | A separate list on the map: the page shows what already has tests, and the type of these tests | — | done |
 | S43a | The tests are on the map: from a feature and a function to the tests that call it | Claude proposes | done |
 | S43b | The tests are on the map: from a test to the features and the functions that it calls | Claude proposes | done |
+| S44 | The header shows the test coverage in % instead of the button «Tests» | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -306,6 +317,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S43 changes two decisions: S29 keeps «Classic» without changes except its audit fixes, and S42b has the dialog.
 - S43 is larger than 3 hours: the card shows a split into S43a (the tests on the features and the functions) and
   S43b (the list of the tests, and a selected test on the map).
+- S44: the percent depends on the rule. At `f8cec19`, the tests call 147 of the 662 functions themselves (22 %),
+  and 426 with the code that these functions call (64 %). A run with `@vitest/coverage-v8` in a clone gave 65 %
+  of the functions and 71 % of the lines. It also counts the functions without a name.
+- S44: 459 of the 662 functions have the same name in the report of the run. Of the 319 that the calls give, 317
+  ran. 54 more ran and the calls do not give them: the number of the calls is too low, not too high.
+- S44 changes two decisions: the card of S43a has no percent, and S42a counts only the functions that a test calls
+  itself.
 
 ## Stages
 
@@ -2372,6 +2390,30 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   tests. A real run on a clone (port 4895, the tests committed during the run): a commit opened the closed branch of
   `storeThemeChoice` in «Classic», and a test without calls cleared the selection and dimmed no box.
 
+### S44 — The header shows the test coverage in % instead of the button «Tests»
+
+- Details: the card that the owner accepted («go»):
+  - The button «Test coverage · 64%» replaces «Tests · 57». A click still opens the list of the tests (S43b).
+  - The percent is the part of the functions of the map that run in a test: the functions that a test calls and all
+    of the code below them. No test runs for it, thus each repo has it without a new dependency.
+  - The list starts with «426 of 662 functions run in a test». The title of the button tells that the calls give the
+    number. The percent is rounded down. «Not reached» counts. A map without tests has no button.
+  - The engine, the schema, the server, the tags «🧪 2 tests» and the selected test do not change.
+- Done when:
+  - At 1280 px and at 375 px, in the three themes, the header shows the percent. A click opens the list, and its
+    numbers give the same percent.
+  - A commit that adds a test of a function without a test changes the percent on the open page.
+  - `scripts/gate.sh` passes.
+- Result: `count-covered-functions.ts`, its numbers in `TestList.tsx` and the button in `App.tsx`; 8 new tests. A
+  real run on a clone of this repo (port 4895, the namer off):
+  - «Test coverage · 64%» and «430 of 666 functions run in a test» at 1280 px and at 375 px, in the three themes,
+    without a scroll to the side. No error in the console;
+  - with the page open at 375 px, a commit of one test of `findPageEntryFiles` gave 65% and 434 of 666;
+  - with the keyboard only, the button closed and opened the list, and Escape cleared the selected test;
+  - the run found 1 defect, now fixed: at 375 px the wider button went to a line of its own, and the header was
+    196 px high (160 px before). The search starts now at its smallest width of 180 px there. A wider text, for
+    example «100%», goes to the next line again.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2813,6 +2855,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   has only its audit fixes — accepted by the owner.
 - **S43** — a test is a test file and a point is a function. Single test cases change the engine — accepted by the
   owner. Revisit when a file has the tests of many features.
+- **S44** — the test coverage is the part of the functions that the calls of the tests reach at each depth, not a
+  measure of a run — it needs no runner and no dependency, and it is near the measured 65 % of the functions. The
+  marks, the list and a selected test still show only what a test calls itself (S42a). It changes the decision of
+  S43a that the page has no percent — accepted by the owner. Revisit when the owner wants the coverage of the lines.
 - **S40b (qa)** — `const save = (() => run())` is a function of its own, as without the parentheses: its calls
   move below it in the tree of the calls. A function of a class expression has the prefix of its holder
   (`Worker.run`, before `run`): an entry of the feature file with the old name finds no node. The two changes
@@ -2820,6 +2866,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ## Later
 
+- S44: the measured coverage from `coverage/lcov.info` of the analysed repo, when the file exists. Only a run of the
+  tests makes it, thus it can be older than the code.
 - qa of S42a: an argument counts as a call. `expect(save).toBeDefined()` gives `save` to the test. But
   `expect(save).toThrow()` runs `save`: a rule needs the list of the matchers of the test runner.
 - S42a: a test of a function that a call makes (`const findEntry = createFinder()`) does not point to it: the

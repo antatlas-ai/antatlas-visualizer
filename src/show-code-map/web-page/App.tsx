@@ -28,6 +28,7 @@ import {
   removeIds,
   toggleId,
 } from './map-view/collapse-branches.ts';
+import { countCoveredFunctions, formatCoveragePercent } from './map-view/count-covered-functions.ts';
 import { FeatureMarkButtons } from './map-view/FeatureMarkButtons.tsx';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch, type MarkRequest } from './map-view/FeatureSearch.tsx';
@@ -366,6 +367,11 @@ export function App() {
     () =>
       mapRoot && unreached && mapFeatures && tests ? findTestCoverages(mapRoot, unreached, mapFeatures, tests) : [],
     [mapRoot, unreached, mapFeatures, tests],
+  );
+  // The test coverage of the header (S44): all of the code that the tests run, not only their own calls.
+  const functionCoverage = useMemo(
+    () => (mapRoot && unreached && tests ? countCoveredFunctions(mapRoot, unreached, tests) : undefined),
+    [mapRoot, unreached, tests],
   );
   const selectedCoverage = coverages.find(({ test }) => test.file === selectedTestFile);
   const selectedCoverageRef = useRef<TestCoverage<FeatureListItem> | undefined>(undefined);
@@ -841,16 +847,16 @@ export function App() {
                 onSelect={onFeatureSelect}
                 markRequest={markRequest}
               />
-              {state.tests.length > 0 && (
+              {functionCoverage && state.tests.length > 0 && (
                 <button
                   ref={testButton}
                   type="button"
                   className="page-button"
-                  title="Show the tests and what they call"
+                  title="The functions that run in a test, counted from the calls of the code. Show the tests and what they call."
                   aria-expanded={isTestListShown}
                   onClick={onTestListToggle}
                 >
-                  Tests · {state.tests.length}
+                  Test coverage · {formatCoveragePercent(functionCoverage)}
                 </button>
               )}
             </div>
@@ -867,9 +873,10 @@ export function App() {
         {selectedCoverage && formatCoverageStatus(selectedCoverage)}
       </p>
       <div className="app-content">
-        {coverages.length > 0 && isTestListShown && (
+        {functionCoverage && coverages.length > 0 && isTestListShown && (
           <TestList
             coverages={coverages}
+            functionCoverage={functionCoverage}
             selectedFile={selectedTestFile}
             focusKey={testFocusKey}
             isClassic={theme === 'classic'}
