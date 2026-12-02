@@ -205,7 +205,7 @@ export function App() {
       const root = nestFeatureParts(map.root, map.features);
       const features = listFeatures(root, map.features);
       // The functions that no code reaches can change without a change of the tree (S40c): a commit of the
-      // tests. An anchor on one of them is for other code now.
+      // migrations. An anchor on one of them is for other code now.
       const unreached = map.unreached ?? [];
       const previousUnreached = previousMap?.unreached ?? [];
       if (JSON.stringify(previousUnreached) !== JSON.stringify(unreached)) {

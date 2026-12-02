@@ -5,7 +5,7 @@ import type { CodeMap } from '../../../code-map-contract/code-map-schema.ts';
  * - `none`: it is the same map;
  * - `features`: only the commit, the texts and the marks of the features, or the functions that no
  *   code reaches, changed: a review, the names of the namer, or a commit that does not change the tree
- *   (for example, a commit of the docs or of the tests). The page keeps the view, the selected feature
+ *   (for example, a commit of the docs or of the migrations). The page keeps the view, the selected feature
  *   and the collapsed nodes;
  * - `tree`: the tree or the features changed. The page shows the map from the start.
  */

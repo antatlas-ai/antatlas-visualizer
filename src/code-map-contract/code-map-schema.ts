@@ -61,9 +61,10 @@ export interface TreeNode {
   children: TreeNode[];
 }
 
-// The functions of a file that no code of the tree reaches, for example the tests, the migrations and
-// dead code (S40b). Each node is a function with its calls, as in the tree. A mark of these nodes can
-// point to a node of the tree: the function also runs that code. They are in no feature.
+// The functions of a file that no code of the tree reaches, for example the migrations and dead
+// code (S40b), without the tests (S41). Each node is a function with its calls, as in the tree. A mark
+// of these nodes can point to a node of the tree: the function also runs that code. They are in no
+// feature.
 export const UnreachedFileSchema = z.object({
   /** The path from the repo root, with `/` as the separator. */
   file: z.string().min(1),

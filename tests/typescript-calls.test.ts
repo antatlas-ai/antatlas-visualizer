@@ -245,7 +245,7 @@ describe('the functions that no code reaches (S40b)', () => {
       'run.ts': 'export function run(): void {}\nexport function dead(): void {\n  run();\n}\n',
       'migrations/add.js':
         'module.exports = {\n  up: async () => {},\n  async down() {},\n  get name() {\n    return 1;\n  },\n};\n',
-      'tests/run.test.ts': [
+      'scripts/run.ts': [
         "import { run } from '../run.ts';",
         '',
         "test('runs', () => {",
@@ -278,7 +278,7 @@ describe('the functions that no code reaches (S40b)', () => {
       expect(nodes).toEqual([
         ['migrations/add.js', ['up:2', 'down:3', 'name:4']],
         ['run.ts', ['dead:2']],
-        ['tests/run.test.ts', ['helper:4', 'late:6', 'Fake.onEnd:11', 'Fake.stop:12']],
+        ['scripts/run.ts', ['helper:4', 'late:6', 'Fake.onEnd:11', 'Fake.stop:12']],
       ]);
       // An unreached function shows the code of the tree that it runs.
       expect(map.unreached?.[1]?.nodes[0]?.children).toEqual([
@@ -290,6 +290,45 @@ describe('the functions that no code reaches (S40b)', () => {
         functionCount: 9,
         missing: expect.arrayContaining([expect.objectContaining({ name: 'dead', file: 'run.ts', line: 2 })]),
       });
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it('has no code of the tests, also when the code of the product calls it (S41)', async () => {
+    const testCode = 'export function check(): void {}\n';
+    const repo = makeRepo({
+      'package.json': '{ "type": "module", "bin": "cli.ts" }',
+      'cli.ts': "import { check } from './test/check.ts';\nimport { run } from './run.ts';\n\ncheck();\nrun();\n",
+      'run.ts': 'export function run(): void {}\nexport function dead(): void {}\n',
+      'test/check.ts': testCode,
+      'tests/fixtures/app/main.ts': testCode,
+      'src/__tests__/login.ts': testCode,
+      'src/login.test.ts': testCode,
+      'src/Login.spec.jsx': testCode,
+    });
+    try {
+      const target = findTarget(repo);
+      const map = await buildMap(target, []);
+      expect(renderTree(map.root)).toEqual(['cli.ts file cli.ts:1', '  run function run.ts:1']);
+      expect(map.unreached?.map(({ file }) => file)).toEqual(['run.ts']);
+      expect(await findMissingFunctions(target, map)).toEqual({ functionCount: 2, missing: [] });
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps an entry file that is a file of the tests on the map (S41)', async () => {
+    const repo = makeRepo({
+      'tests/run.test.ts': "import { help } from './help.ts';\n\nfunction run(): void {}\n\nrun();\nhelp();\n",
+      'tests/help.ts': 'export function help(): void {}\n',
+    });
+    try {
+      const map = await buildMap(findTarget(repo, 'tests/run.test.ts'), []);
+      expect(renderTree(map.root)).toEqual([
+        'tests/run.test.ts file tests/run.test.ts:1',
+        '  run function tests/run.test.ts:3',
+      ]);
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }
@@ -397,11 +436,13 @@ describe('the functions that no code reaches (S40b)', () => {
 });
 
 describe('the TypeScript engine on this repo', () => {
-  it('has all of the functions with a name of the code, also of the tests (S40b)', async () => {
+  it('has all of the functions with a name of the code (S40b), without the tests (S41)', async () => {
     const target = findTarget(THIS_REPO);
-    const { functionCount, missing } = await findMissingFunctions(target, await buildMap(target, []));
+    const map = await buildMap(target, []);
+    const { functionCount, missing } = await findMissingFunctions(target, map);
     expect(missing).toEqual([]);
-    expect(functionCount).toBeGreaterThan(900);
+    expect(functionCount).toBeGreaterThan(500);
+    expect(map.unreached?.filter(({ file }) => file.startsWith('tests/')) ?? []).toEqual([]);
   });
 
   it('starts at bin/antatlas-viz.ts and at the page of index.html, and finds the server below the CLI', async () => {

@@ -18,6 +18,16 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > - **Tasks**
 >   1. Tell how to fix this.
 
+> **S41–S42**
+>
+> - **Goal** — The map shows the code of the product without the code of the tests, and a separate list
+>   on the map shows the tests.
+> - **Context** — «Not reached» shows 455 functions. They are there because the search goes into the tests.
+> - **Tasks**
+>   1. Make a list of exclusions (the owner calls it «whitelist»). Put the tests in it: the search for the
+>      map does not go into the folder `tests`.
+>   2. Make a separate list that the map shows: what already has tests, and the type of these tests.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -70,6 +80,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S40c | The map shows all of the functions of the repo: the page shows the functions that no code reaches | Claude proposes | done |
 | S39a | Live shows the edit of a file that is in no feature | — | done |
 | S39b | Live shows the read of a file by an agent | — | done |
+| S41 | A list of exclusions: the code of the tests is not on the map | — | done |
+| S42 | A separate list on the map: what already has tests, and the type of these tests | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -267,6 +279,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S40: the order counts. The first prototype gave each name a branch in the first walk: 24 features moved.
   The second one adds only the missing functions after the walk of now: no feature moved.
 - S40: a function that no code reaches (a test, a migration, dead code) needs a place of its own in the map.
+- S41: each function of «Not reached» of this repo is in `tests/` (the stored map at `41652d4`). Thus the
+  branch and the cards go away here. `cc_api` has no tests: its 13 migrations and `imgService.js` stay.
+- S41 changes the decision of S40: there, the tests went into «Not reached» on purpose.
+- S42 reads the files that S41 excludes. The order is correct: S41 gives the list, and S42 uses the same list
+  to find the tests.
+- S42: the names do not tell the type of a test. The 53 test files of this repo are in one folder and have
+  the name `*.test.ts`. S42 needs a rule that reads the code of a test.
 
 ## Stages
 
@@ -2174,6 +2193,37 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - The server of the owner on 4747 runs with `--watch`: it restarted itself and gives the reads (seen in its
   events).
 
+### S41 — A list of exclusions: the code of the tests is not on the map
+
+- Details: the card that the owner accepted («go»):
+  - `excluded-code.ts` of the TypeScript adapter has the list: `node_modules`, `dist`, `build`, the folders that
+    start with a dot, the folders `tests`, `test` and `__tests__`, and the files `*.test.*` and `*.spec.*`.
+  - The list is in the code, not in a file of the repo. The paths are from the repo root.
+  - The search for the functions and for the pages does not go into the tests. A call into the tests is not a
+    branch, as a call into `node_modules`. An entry file stays on the map.
+  - A change of a test does not mark «Not reached» and does not stop the update of the map. `check` does not
+    count the functions of the tests.
+  - The page, the schema, the tree of the calls and the features do not change.
+- Done when:
+  - «Not reached» is not on the map of this repo in the three themes. The tree and the features are the same.
+  - `check` tells that all of the functions are on the map, without `tests/`. The map of `cc_api` does not change.
+  - An uncommitted change of a test gives no mark and does not stop the update.
+  - `scripts/gate.sh` passes.
+- Result: `excluded-code.ts`, `isTestFile` in `isProjectFile` and in `findRepoPath`, and the entry files in the
+  check of the changed files and in the observer; 4 new tests. A real run on a clone of this repo (port 4895):
+  - the old and the new engine give the same tree (1097 nodes) and the same 239 features of this repo. The
+    functions went from 1054 to 599: the 455 functions of the tests. `cc_api` has the same map with the 14 files
+    of `unreached`;
+  - `check` gave exit code 0 and «all of the 602 functions of the code are on the map» (the clone has the code
+    of S41);
+  - with two uncommitted files of `tests/`, the status had no reason, no blocker and no changed file. A change
+    of `src/analysed-repo/repo-files.ts` gave its reason and its blocker;
+  - «Classic», «Feature tree» and «Experimental» have no branch and no card «Not reached» at 1280 px and at
+    375 px, and no «✎ edited». No error in the console.
+- One point differs from the card: the two lines of the legend do not name the tests now. The page has no other
+  change of what the user sees.
+- The list also skips the pages of the test fixtures: an item of `## Later` from S28b is gone.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2597,6 +2647,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S40c** — the branch «Not reached» is only on the page (`PageNode`, the kind `group`): the map and its schema
   stay, and the namer, `check` and an AI agent read `unreached`. Its number counts the functions with code,
   as `check` does — revisit when an AI agent needs the folders.
+- **S41** — the code of the tests is not on the map, and the list of the exclusions is in the code of the
+  adapter: it changes the decision of S40 that the tests go into «Not reached» — accepted by the owner. A call
+  from the product into a folder `test` is not a branch. Revisit when a repo has product code in such a folder,
+  or when the owner wants to change the list without a change of the code.
 - **S40b (qa)** — `const save = (() => run())` is a function of its own, as without the parentheses: its calls
   move below it in the tree of the calls. A function of a class expression has the prefix of its holder
   (`Worker.run`, before `run`): an entry of the feature file with the old name finds no node. The two changes
@@ -2687,9 +2741,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S26: tests of the order of the requests of `useStoredMap`: the first load after a newer map, a
   newer request that fails, a check during an update. They need `jsdom` and
   `@testing-library/react`.
-- S28b: the search for `index.html` finds the pages of test fixtures too. Thus
-  `tests/fixtures/server-and-page/` keeps no `index.html`: the test writes it into a copy. A rule
-  can skip the folders of the tests, or only take the pages that the configuration of Vite names.
 - S28b: the server finds the target for each request of the status, and the search for
   `index.html` reads all of the folders of the repo. A large repo can make the status slow: keep
   the list of the pages until the observer tells a change of a folder.

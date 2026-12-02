@@ -15,9 +15,9 @@ import type { CallGraph, CodeFunction } from './read-call-graph/language.ts';
 // table or a condition, or a method that runs only through an interface. Each one goes below the
 // first code that names it. The second walk starts after the first one, across the entry points: the
 // tree of the calls stays as it is, and a call wins over a name.
-// The functions that the two walks do not reach (the tests, the migrations, dead code) are next to the
-// tree, by file (S40b): each one with its calls, as in the tree. Thus the result has each function of
-// the list of the graph one time without a mark.
+// The functions that the two walks do not reach (the migrations, dead code) are next to the tree, by
+// file (S40b): each one with its calls, as in the tree. Thus the result has each function of the list
+// of the graph one time without a mark.
 
 /** The tree from the entry points, and the functions that no code of the tree reaches. */
 export interface CallTree {

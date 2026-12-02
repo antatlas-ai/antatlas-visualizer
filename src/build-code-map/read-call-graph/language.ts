@@ -48,7 +48,8 @@ export interface CallGraph {
   findNamedFunctions(caller: CodeFunction): Promise<CodeFunction[]>;
   /**
    * All of the functions with a name and with code in the repo, in the order of the files and of the
-   * source: also the functions that no code reaches, for example the tests and dead code.
+   * source: also the functions that no code reaches, for example dead code. The code of the
+   * tests is not in the list (S41).
    */
   listFunctions(): Promise<CodeFunction[]>;
   close(): void;

@@ -59,13 +59,16 @@ feature imports only the `index.ts` of a feature.
     tag of a component is a call, and a name in a JSX attribute is an argument, S28a;
     `findNamedFunctions`: the functions that the code names without a call, in an object, a table or a
     condition, and the functions of a class that it creates or names, S40a; `listFunctions`: all of the
-    functions with a name of the repo, without `node_modules`, `dist`, `build` and the folders that
-    start with a dot, S40b). The languages now: `typescript`, `javascript`.
+    functions with a name of the repo, S40b; `excluded-code.ts`: the list of the exclusions, S41: the
+    search for the functions and for the pages does not go into `node_modules`, `dist`, `build`, the
+    folders that start with a dot and the tests (`tests`, `test`, `__tests__`, `*.test.*`, `*.spec.*`).
+    The code of the tests is not on the map, also when other code calls it, and it cannot change the map
+    (`isProjectFile`); only an entry file stays on the map). The languages now: `typescript`, `javascript`.
   - `walk-call-tree.ts` — the tree of the calls from the entry points down to the deepest
     function. With more than one entry point, the root is a node `repo` (S28b). A second walk then
     adds each function that no call reaches below the first code that names it: the tree of the calls
-    does not change (S40a). The functions that the two walks do not reach (the tests, the migrations,
-    dead code) are in `unreached`, by file, next to the tree (S40b). It does not depend on the language.
+    does not change (S40a). The functions that the two walks do not reach (the migrations, dead code)
+    are in `unreached`, by file, next to the tree (S40b). It does not depend on the language.
   - `find-features.ts` — finds the features in the tree, for each language, and does not change
     the tree; a feature on the load of a module gets its parts; a load without code (no parts and
     no function below it) is not a guessed feature or action (S35); an entry of the feature file
@@ -256,7 +259,7 @@ feature imports only the `index.ts` of a feature.
     connection opens again, it reads the map again; during an update, it reads the status in a
     request of its own for the marks «✎ edited now»), `find-map-difference.ts` (`findMapDifference`:
     a map with the same tree and another commit, other texts or other marks of the features, or another
-    `unreached` (a commit of the tests), keeps the view and the selected feature), `find-edited-features.ts` (`findEditedFeatures`: the features whose
+    `unreached` (a commit of the migrations), keeps the view and the selected feature), `find-edited-features.ts` (`findEditedFeatures`: the features whose
     `modules` have a file of `changedFiles` of the status; the box, the search, the panel and the
     header show «✎ edited»; the map does not change, S23b; `markEditedFeatures`: the marks only
     while «Live changes» is on, S30; `findOutsideEdits`, S39a: a changed file that is in no feature marks the
@@ -332,7 +335,7 @@ feature imports only the `index.ts` of a feature.
   `tests/fixtures/sample-js/` (CommonJS, an Express shape), `tests/fixtures/ts-cases/` (edge cases:
   classes, string keys, imports of types only), `tests/fixtures/react-app/` (a React page: JSX) and
   `tests/fixtures/server-and-page/` (a CLI and a page with shared code: two entry files; the test
-  writes its `web/index.html` into a copy, else the map of this repo gets the page of the fixture)
+  writes its `web/index.html` into a copy)
   are small repos for the engine tests; the root
   `tsconfig.json` excludes `tests/fixtures`. `tests/cc-api.test.ts` reads the private repo
   `cc_api` from `CC_API_REPO` (default `~/dev/antatlas/cc_api`) and skips when it does not exist.

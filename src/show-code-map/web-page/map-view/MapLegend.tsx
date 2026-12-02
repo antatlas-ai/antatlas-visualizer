@@ -170,14 +170,14 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     kind: 'unreached-branch',
     sample: 'Not reached',
     meaning:
-      'Functions that the app does not call: for example tests, migrations or unused code. A dashed line is not a call.',
+      'Functions that the app does not call: for example migrations or unused code. A dashed line is not a call.',
     themes: CLASSIC,
   },
   {
     kind: 'unreached-card',
     sample: 'Not reached',
     meaning:
-      'Functions that the app does not call: for example tests, migrations or unused code. Click the card or press Enter to show them in «Classic».',
+      'Functions that the app does not call: for example migrations or unused code. Click the card or press Enter to show them in «Classic».',
     themes: FEATURE_THEMES,
   },
   { kind: 'selected', sample: 'selected', meaning: 'The selected feature and the path to it from the top.' },

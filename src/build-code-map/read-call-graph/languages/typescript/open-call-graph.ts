@@ -3,8 +3,8 @@ import { InternalSymbolName, isTypeNode, type Node, type SourceFile, SyntaxKind 
 import { API, type Project, SymbolFlags, type Symbol as TsSymbol } from 'typescript/unstable/sync';
 import { listRepoFiles, toRepoPath } from '../../../../analysed-repo/repo-files.ts';
 import type { CallGraph, CodeFunction } from '../../language.ts';
+import { isSkippedFolder, isTestFile } from './excluded-code.ts';
 import { isCodeFile } from './find-entry-files.ts';
-import { isSkippedFolder } from './find-page-entry-files.ts';
 
 // The call graph of a TypeScript or JavaScript repo, from the checker of TypeScript 7
 // (`typescript/unstable/sync`). The checker finds the true declaration behind each call, also across
@@ -20,6 +20,7 @@ import { isSkippedFolder } from './find-page-entry-files.ts';
 // The functions that the code names without a call are not branches (S40a): the walk asks for them
 // after all of the branches, and adds only a function that no branch has. Then it asks for all of the
 // functions of the repo, and keeps the ones that no code reaches (S40b).
+// The code of the tests is not on the map (S41): it is as the code of a dependency.
 
 // `node.name` and other fields differ for each kind of node. This file reads them through this
 // loose type and checks `kind` first.
@@ -92,7 +93,8 @@ export async function openTypeScriptCallGraph(repoPath: string, entryFiles: read
   const api = new API({ cwd: repoPath });
   try {
     const entryPaths = entryFiles.map((entryFile) => join(repoPath, entryFile));
-    const codeFiles = listRepoFiles(repoPath, isCodeFile, isSkippedFolder);
+    const isSearchedFile = (name: string) => isCodeFile(name) && !isTestFile(name);
+    const codeFiles = listRepoFiles(repoPath, isSearchedFile, isSkippedFolder);
     const openFiles = [...new Set([...entryPaths, ...codeFiles.map((file) => join(repoPath, file))])];
     const snapshot = api.updateSnapshot({ openFiles });
     // Each entry file has its own project of the checker: for example, the server and the web page
@@ -145,6 +147,8 @@ class TypeScriptCallGraph implements CallGraph {
   private readonly bodyByFunctionId = new Map<string, FunctionBody>();
   private readonly api: API;
   private readonly repoPath: string;
+  /** An entry file is on the map, also when it is a file of the tests. */
+  private readonly entryFiles: ReadonlySet<string>;
   /** All of the code files of the repo; `undefined` for a file that the checker cannot open. */
   private readonly openCodeFiles: () => (OpenedFile | undefined)[];
 
@@ -156,6 +160,7 @@ class TypeScriptCallGraph implements CallGraph {
   ) {
     this.api = api;
     this.repoPath = repoPath;
+    this.entryFiles = new Set(entries.map(({ entryFile }) => entryFile));
     this.openCodeFiles = openCodeFiles;
     this.roots = entries.map(({ entryFile, project, source }) => {
       const root: CodeFunction = { id: `${entryFile}#file`, name: entryFile, kind: 'file', file: entryFile, line: 1 };
@@ -309,13 +314,13 @@ class TypeScriptCallGraph implements CallGraph {
     return { id, name: file, kind: 'file', file, line: 1 };
   }
 
-  /** The path of a source file from the repo root, or `undefined` when the file is not code of the repo. */
+  /** The path of a source file from the repo root, or `undefined` when the file is not code of the repo or is a test. */
   private findRepoPath(source: SourceFile): string | undefined {
     if (source.isDeclarationFile) return undefined;
     const path = relative(this.repoPath, source.fileName);
     if (path === '' || path.startsWith('..') || isAbsolute(path)) return undefined;
     const file = toRepoPath(path);
-    return isRepoCode(file) ? file : undefined;
+    return isRepoCode(file) && (this.entryFiles.has(file) || !isTestFile(file)) ? file : undefined;
   }
 
   /** A `CodeFunction` for a declaration of the repo, or `undefined` when it is not a function of the repo. */

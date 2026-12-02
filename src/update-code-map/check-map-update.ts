@@ -23,7 +23,10 @@ export function checkMapUpdate(
   branch: string,
   countWaitingSplits?: WaitingSplitCounter,
 ): MapUpdateStatus {
-  const workingTree = { entryFiles: target.entryFiles, canChangeMap: target.language.canChangeMap };
+  const { entryFiles, language } = target;
+  // An entry file is on the map, also when it is a file of the tests (S41).
+  const canChangeMap = (file: string) => entryFiles.includes(file) || language.canChangeMap(file);
+  const workingTree = { entryFiles, canChangeMap };
   return checkStoredMap(target.repoPath, branch, workingTree, countWaitingSplits);
 }
 

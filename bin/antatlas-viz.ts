@@ -162,8 +162,13 @@ const { branch, entry } = values;
  * or remove the entry file of the start. The search reads only a few files.
  */
 const findServerTarget = (): Target => findTarget(repoPath, entry);
-/** The language of the target at the start: it tells the files that can change the map. */
-const startLanguage = target?.language;
+/** The target at the start: it tells the files that can change the map. */
+const startTarget = target;
+/** An entry file is on the map, also when it is a file of the tests (S41). */
+const isStartProjectFile = startTarget
+  ? (file: string) =>
+      file === FEATURE_FILE_PATH || startTarget.entryFiles.includes(file) || startTarget.language.canChangeMap(file)
+  : undefined;
 const { url } = startServer({
   repoPath,
   findTarget: findServerTarget,
@@ -186,7 +191,7 @@ const { url } = startServer({
   // Without the entry file at the start, the language is not known: each file can be a change.
   watchCodeChanges: (onCodeChange) =>
     watchCodeChanges(repoPath, {
-      isProjectFile: startLanguage && ((file) => file === FEATURE_FILE_PATH || startLanguage.canChangeMap(file)),
+      isProjectFile: isStartProjectFile,
       mapFile: MAP_FILE_PATH,
       onCodeChange,
     }),

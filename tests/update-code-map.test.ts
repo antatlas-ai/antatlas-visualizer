@@ -151,6 +151,16 @@ describe('the status of the stored map', () => {
     expect(checkMapUpdate(target, 'main').changedFiles).toEqual(['src/extra.ts', 'src/math.ts']);
   });
 
+  it('does not count a file of the tests, but counts it when it is the entry file (S41)', () => {
+    const repo = makeGitRepo();
+    mkdirSync(join(repo, 'tests'));
+    writeFileSync(join(repo, 'tests/run.test.ts'), 'export const value = 1;\n');
+    const status = checkMapUpdate(findTarget(repo), 'main');
+    expect(status).not.toHaveProperty('changedFiles');
+    expect(status.blockers).toEqual([]);
+    expect(checkMapUpdate(findTarget(repo, 'tests/run.test.ts'), 'main').changedFiles).toEqual(['tests/run.test.ts']);
+  });
+
   it('counts a staged change when the working copy is the same as HEAD: the next commit has it', () => {
     const repo = makeGitRepo();
     const original = git(repo, 'show', 'HEAD:src/math.ts');
