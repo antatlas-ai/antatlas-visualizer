@@ -2,22 +2,22 @@
   "features": [
     {
       "name": "Code map engine",
-      "description": "This feature reads the code of a repository and makes a map of its features and calls. It selects the language and the entry files, follows the calls, and finds the tests and the functions that no code reaches. Other parts of the product use it to build the map, to check the map and to find the target. It uses the map format of Stored map file.",
+      "description": "This feature reads the code of a repository and makes the code map of its calls, features and tests. It selects the language and the entry files, and finds the functions that each piece of code uses. It also finds the functions that no code reaches. It uses the map format of Stored map file and the type checker of TypeScript.",
       "file": "src/build-code-map/index.ts"
     },
     {
       "name": "Build the map of calls",
-      "description": "This feature builds the full map of a repository from its target and the named features. It opens the call graph, makes the tree of calls, and adds the unreached functions, the tests and the list of features. It checks the map against the format of Stored map file. The caller gets the map only when the check accepts it.",
+      "description": "This feature makes the full code map of a project target. It reads the calls from the entry files, the functions that no code reaches, and the tests. It then finds the features and uses the names from the feature file. It checks the map against the format of Stored map file and gives the result.",
       "file": "src/build-code-map/build-map.ts"
     },
     {
       "name": "Select the language and entry file",
-      "description": "This feature selects the language and the entry files of a repository. The user can give one entry file, and the feature checks that it is in the repository. Without it, the first language with a main entry file wins, and the scripts of web pages are the second choice. The user gets an error when the file is missing or no language agrees.",
+      "description": "This feature selects the language and the entry files of a repository. If the user gives an entry file, it checks that the file is in the repository and has a supported language. If not, it finds a main program first, and then the scripts of web pages. It gives an error message when no language agrees.",
       "file": "src/build-code-map/read-call-graph/find-target.ts"
     },
     {
       "name": "Feature naming with AI",
-      "description": "This feature gives names and descriptions to the features of a project, and it splits large features. It works in rounds, and a group gets at most 3 requests. It asks Claude Code through Feature naming rules and writes the texts into the feature file if the code is unchanged. It uses the Code map engine and the Stored map file.",
+      "description": "This feature gives names and descriptions to the features of a map, and divides large features, with Claude Code. It works in rounds and asks at most three times for a group. It writes the texts only when the code is unchanged. It uses Code map engine to make the map and reads Stored map file to find old descriptions and count the features that wait for a split.",
       "file": "src/name-and-describe-features/index.ts"
     },
     {
@@ -58,7 +58,7 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature shows the code map of a local repository in a web page on the same computer. It gives the map and its status, and it accepts map updates and feature reviews. It refuses requests from other hosts, and changes from other pages. It sends live code changes and agent searches to the open pages. It uses Stored map file and Code map engine.",
+      "description": "This feature gives the code map and its web page to a browser on the same computer. It sends code changes and agent searches to the open pages, and it starts map updates and reviews for the user. It refuses requests from other hosts and changes from other pages. It uses Stored map file and Code map engine, and it gets the other functions from the start of the program.",
       "file": "src/show-code-map/index.ts"
     },
     {
@@ -68,7 +68,7 @@
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map of a project at the last commit of the target branch. It compares the map with the branch and the changed files, and tells why an update is necessary or cannot start. It builds and marks a new map with the Code map engine, and a given namer adds texts. It also finds functions of the code that are not on the map. It uses the Stored map file.",
+      "description": "This feature keeps the stored map at the last commit of the target branch. It compares the map with Git, the entry files and the feature texts, and tells what stops an update. An update uses the Code map engine, marks old descriptions and changed features, and writes the Stored map file. It can run Feature naming with AI, and it can find the functions that are not on the map.",
       "file": "src/update-code-map/index.ts"
     },
     {
@@ -79,7 +79,7 @@
     },
     {
       "name": "Build and keep a new map",
-      "description": "This feature builds the map from the working tree and stores it at the branch commit, with marks for new, changed and old features. If texts or feature splits are missing, it starts the AI naming and stores the map again. A naming problem does not remove the stored map. It uses Code map engine, Stored map file and Automatic feature texts.",
+      "description": "This feature checks git, builds the map, marks new, changed and old features, and writes the map file. It writes nothing if project files have uncommitted changes or the code changes during the build. If a feature needs a text, a split or a move, it can start Feature naming with AI and keep the map again. A naming problem gives only a warning.",
       "file": "src/update-code-map/update-map.ts",
       "function": "updateMap"
     },
@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This page shows the features and the code of a repository as a map in the browser. The user can select one of three themes, find features, read their details and mark them as viewed. The page reads the map of Stored map file, requests updates, and shows live code changes and agent searches. It uses the feature branches of Automatic feature texts.",
+      "description": "This page shows the stored map of a project as a code tree, a feature tree or a metro map. The user selects features, reviews their marks, searches the features and sees the list of tests. It marks uncommitted files and lights the features that AI agents search or read. It uses Stored map file, and the server gives the map, its updates and the live events.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -178,7 +178,7 @@
     },
     {
       "name": "Change the map theme",
-      "description": "The user selects the code tree, the feature tree or the metro map. The page shows the selected theme and keeps the choice in the browser storage. In the two feature themes, it also opens the groups above the selected feature and moves the view to it.",
+      "description": "The user selects the code tree, the feature tree or the metro map, and this feature shows the map in that theme. It keeps the choice in the browser storage for the next visit. A feature theme opens the groups above the selected feature and moves the view to it. The code tree gets a new layout.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onThemeChange"
     },
@@ -208,7 +208,7 @@
     },
     {
       "name": "Mark a feature as viewed",
-      "description": "The user marks the selected feature as viewed in its panel. The page sends the feature id with the commit and the entry files of the map. The server removes the marks of the feature and of the features below it. The page removes the same marks if it still shows the same map. If the request fails, the mark stays and the panel shows the error.",
+      "description": "The user marks the selected feature as viewed, and this feature removes its mark and the marks of the features below it. It sends the feature id, the commit and the entry files of the map to the server. Then the page removes the marks, if it still shows the same map. If the request fails, the mark stays and the panel shows the error.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureReview"
     },
@@ -255,7 +255,7 @@
     },
     {
       "name": "Build the map again for each round",
-      "description": "This feature makes a new code map from the project code and the entries of the feature file. It makes the tree of the calls and finds the test files, the features and the code that no entry file reaches. It checks the map against the map rules and gives the map. It uses the call reader of the Code map engine.",
+      "description": "This feature builds a new map of the code at the start of each round. It makes the tree of the calls, and it finds the functions outside the tree and the test files with the functions that they call. It adds the features from the feature file and from the code names. It checks the map before it gives the result. It uses the call data of the Code map engine.",
       "file": "src/build-code-map/build-map.ts",
       "function": "buildMap"
     },
@@ -309,7 +309,7 @@
     },
     {
       "name": "Load the map for the page",
-      "description": "This feature gives the map that the page shows. It reads the stored map of the repository first, and this map does not need the entry file. If no readable stored map exists, it finds the project target and builds the map in memory with the feature texts. It uses Stored map file and Code map engine.",
+      "description": "This feature finds the code map that the page shows. It reads the stored map of the project with Stored map file. If it cannot read a stored map, it finds the current entry files and reads the feature file. Then Code map engine builds the map in memory, and this feature does not store it.",
       "file": "src/show-code-map/index.ts",
       "function": "loadStoredMap"
     },
@@ -417,7 +417,7 @@
     },
     {
       "name": "Open the branches of changed code",
-      "description": "This feature finds the boxes that stay open when a new map opens. It uses the marks «new» and «changed» of the features. It gives the path to each marked feature, its full branch and the paths to its changed shared code. It uses the branch rules that Automatic feature texts also uses.",
+      "description": "This feature finds the boxes of the code tree that stay open when a new map opens. It reads the features with the mark \"new\" or \"changed\". It gives the path to each marked feature, its branch, and the paths to its changed shared code. It uses the branch search that Automatic feature texts also uses.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "findOpenedNodes"
     },
@@ -435,13 +435,13 @@
     },
     {
       "name": "Mark all features as viewed",
-      "description": "The user removes the “new” and “changed” marks of all shown features with one click. The page sends the ids of these features with the commit and the entry files of the map. The server removes the marks from the stored map, and the page then removes them if it still shows the same map. If the request fails, the marks stay and an error shows below the header.",
+      "description": "The user clicks one button, and this feature removes the marks \"new\" and \"changed\" from all of the marked features on the page. It sends their ids, the commit and the entry files of the map to the server. Then the page removes the marks, if it still shows the same map. If the request fails, the marks stay and the page shows the error.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onAllFeaturesReview"
     },
     {
       "name": "Turn live changes on or off",
-      "description": "The user turns the live changes on or off, and the page keeps the choice in the browser storage. When they are on, the page marks the features with unsaved edits and shows the lights of agent searches and reads. When they are off, the page removes these marks and lights.",
+      "description": "The user clicks the switch, and this feature shows or hides the live changes on the map. These are the marks of uncommitted files and the lights of agent searches and reads. When the switch is off, the page does not listen to the agent searches. It keeps the choice in the browser storage for the next visit.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLiveChangesToggle"
     },
@@ -459,7 +459,7 @@
     },
     {
       "name": "Open the code of a feature",
-      "description": "The user asks to see the code of the selected feature from its panel. The page changes to the code tree and keeps this theme in the browser storage. It opens the branch of the feature and the paths to its shared code. Then it moves the view and the keyboard focus to the box of the feature.",
+      "description": "The user clicks \"Show the code\" in the feature panel, and this feature shows the same feature in the code tree. It keeps the new theme in the browser storage. It opens the branch of the feature and the paths to its shared code. Then it moves the view and the keyboard focus to the box of the feature.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onShowCode"
     },
@@ -687,19 +687,19 @@
     },
     {
       "name": "Expand all branches",
-      "description": "The user opens all branches of the map with one click. In the code tree, all boxes open, also the boxes of the unreached code. In the feature tree and the metro map, each feature with actions opens. The top box or card stays at the same place on the screen.",
+      "description": "The user clicks one button, and this feature opens all of the branches of the map. In the code tree, it opens each closed box, also the code that the app does not call. In the feature tree and the metro map, it opens each feature that has actions. The top of the map stays at the same place on the screen.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onExpandAll"
     },
     {
       "name": "Collapse all branches",
-      "description": "The user closes all branches of the map with one click. In the code tree, only the root and the boxes directly below it stay visible. In the feature tree and the metro map, all groups close. Then the view shows the full map that stays.",
+      "description": "The user clicks one button, and this feature closes all of the branches of the map. The code tree then shows only the root and the boxes directly below it. The feature tree and the metro map close all of their open groups. Then the view moves to show the short map.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onCollapseAll"
     },
     {
       "name": "Go to a selected feature",
-      "description": "The user selects a feature in the search, and the page opens its panel and moves the view to it. The code tree opens its branch and the paths to its shared code. The other themes open the groups above the feature. An empty selection closes the panel.",
+      "description": "The user selects a feature in the search or in the list of tests, and this feature shows it on the map. In the code tree, it opens the branch of the feature and the paths to its shared code. In the other themes, it opens the groups above the feature. Then the view moves to it. An empty selection closes the feature panel.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureSelect"
     },
@@ -759,7 +759,7 @@
     },
     {
       "name": "Make the map title",
-      "description": "This feature makes the title of the page header from the map. It gives the repository name, the entry files, and the branch with the short commit. A map without a commit shows the words “not stored”. When features have descriptions older than their code, it adds a warning with their number. It uses the list of entry files of Automatic feature texts.",
+      "description": "This feature makes the title of the page header from the map. It gives the name of the repository, the entry files, and the branch with the short commit. It gives \"not stored\" for a map without a commit. It also counts the features whose description is older than their code, and makes a warning from the count.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "formatMapTitle"
     },
@@ -783,7 +783,7 @@
     },
     {
       "name": "Close the panel with Escape",
-      "description": "The user presses Escape, and the page closes the panel of the selected feature. It clears the selection and the review error. The page ignores the key when the search list uses it first, or when the focus is in a dialog such as the legend.",
+      "description": "The user presses Escape, and this feature closes the panel of the selected feature. It clears the selection and the review error. It ignores the key when another part of the page used it, for example the open search list. It also ignores the key in an open dialog, for example the legend or the list of tests.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onKeyDown"
     },
@@ -897,7 +897,7 @@
     },
     {
       "name": "Select a clicked feature",
-      "description": "The user clicks a card of the feature tree or a station of the metro map. The page selects the feature and opens its panel. If the feature has actions, its group opens or closes. The clicked item stays at the same place on the screen.",
+      "description": "The user clicks a feature in the feature tree or the metro map, and this feature selects it. The page then shows the feature panel. If the feature has actions, they open or close. The clicked item stays at the same place on the screen. The code tree does not use this action.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureClick"
     },
@@ -1041,7 +1041,7 @@
     },
     {
       "name": "Answer a map request",
-      "description": "The page asks for the code map, and this feature gives the map of the repository. It gives the stored map, or a map from the current code if the stored map is absent or not readable. An update request for a current map gets its map in the same way. If the load fails, the page gets the error message.",
+      "description": "This feature gives the code map when the page asks for it. It also gives the map when the page asks for an update and the stored map is current. Each request loads the map again, so the page gets the stored map of that moment. Without a readable stored map, the request gets a map of the current code.",
       "file": "src/show-code-map/index.ts",
       "function": "loadMap"
     },
@@ -1142,7 +1142,7 @@
     },
     {
       "name": "Show a map load error",
-      "description": "This feature shows an error when the first map does not load. The page tells the user to check that the tool runs, shows the error text and gives a button to reload the page. If the page already shows a map, that map stays.",
+      "description": "This feature shows an error when the first map does not load. The page tells the user to check that the tool runs, and gives a button that loads the page again. It also shows the text of the error. If the page already shows a map, that map stays and no error appears.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLoadError"
     },
@@ -1274,13 +1274,13 @@
     },
     {
       "name": "Automatic feature texts",
-      "description": "This feature gives names, descriptions and sub-features to the parts of the code map. It works in rounds: it makes the map again, asks Claude Code for the missing or old texts, and saves them in the feature file. A group gets at most three requests in one run. It uses the Code map engine and the Stored map file, and it gives the list of the described features.",
+      "description": "This feature gives names and descriptions to the features of a repository and divides large features. It works in rounds: it builds the map, sends the tree and the code to Claude Code, and saves the texts in the feature file. It keeps the names from a person and writes no text if the code changes. It uses the Code map engine and the old-description marks of the Stored map file.",
       "file": "src/name-and-describe-features/index.ts",
       "function": "runNamer"
     },
     {
       "name": "Map build command",
-      "description": "This feature builds the code map and stores it in the repository at the last commit of the target branch. It shows the number of features, the new and changed features and the old descriptions. If it cannot store the map, it shows the reasons and gives an error code. It uses Code map engine, Stored map file and Feature naming with AI.",
+      "description": "This feature builds the code map and keeps it at the last commit of the target branch. It shows the commit, the number of features and the old descriptions, and gives an exit code. If it cannot keep the map, it shows the reasons. It uses Code map engine, Stored map file and git. The build command also starts Feature naming with AI.",
       "file": "src/update-code-map/index.ts",
       "function": "runMapUpdate"
     },
@@ -1382,7 +1382,7 @@
     },
     {
       "name": "Open the unreached code",
-      "description": "The user clicks the card «Not reached» to see the functions that the app does not call. The page clears the selected feature, changes to the code tree and keeps this theme in the browser storage. It opens the unreached branch by one level and moves the view and the keyboard focus to it.",
+      "description": "The user clicks the card \"Not reached\", and this feature shows the functions that the app does not call. It clears the selected feature, changes the theme to the code tree and keeps this choice in the browser storage. It opens the branch of these functions by one level. Then it moves the view and the keyboard focus to that branch.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onUnreachedSelect"
     },
@@ -1466,7 +1466,7 @@
     },
     {
       "name": "List tests and their types",
-      "description": "This feature gives the test files of the repository with a type for each one: unit, integration or end-to-end. It ignores a helper file without tests. The path of the file tells the type first. If the path does not tell it, the feature checks the modules and the calls of the test and of the test code that it loads.",
+      "description": "This feature gives the list of the tests of the repository, with a type for each test. It opens each test code file and keeps a file with a test name or with code that makes tests. It reads the code of the test and the test code that it loads. The result gives the code and the type: unit, integration or end-to-end.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.listTests"
     },
@@ -1490,7 +1490,7 @@
     },
     {
       "name": "Tell tests from helper files",
-      "description": "This feature checks if the code of a file makes tests. It looks for calls to “describe”, “it”, “test” or “suite”. A file in a test folder without these calls and without a test file name is a helper, and it does not go into the list.",
+      "description": "This feature tells if a file of the test code makes tests or is only a helper. It looks at the names that start the calls in the file. The file makes tests when one name is a test function of a test runner, for example \"describe\", \"it\" or \"test\". The list of tests uses the answer for a file without a test name.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/find-test-type.ts",
       "function": "hasTests"
     },
@@ -1508,9 +1508,21 @@
     },
     {
       "name": "Choose the type of a test",
-      "description": "This feature gives a test file the type unit, integration or e2e. The file name and the nearest folder name come first. Without such a name, a browser package makes the test e2e. The use of the network, files, processes or a server makes it integration. All other tests are unit tests.",
+      "description": "This feature gives the type of a test: unit, integration or end-to-end. It reads the file name first, then a Cypress folder, then the nearest folder with a type name. If the path tells no type, it checks the code. A browser tool makes the test end-to-end, and the use of files, processes or the network makes it integration.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/find-test-type.ts",
       "function": "findTestType"
+    },
+    {
+      "name": "List the unreached code steps",
+      "description": "This feature makes a list of the functions that no code of the app reaches, with all of the steps below them. When these functions change in a new map, the page uses the list to find old positions. The page then does not keep its view on a step that is now for other code.",
+      "file": "src/show-code-map/web-page/map-view/add-unreached-branch.ts",
+      "function": "listUnreachedNodeIds"
+    },
+    {
+      "name": "Show the features with tests",
+      "description": "This feature shows a button with the number of test files and a window with the features that have tests. It finds the features of each test in the map. The window shows the test types, the test files and the tests without a feature. A click on a feature closes the window, and the page shows that feature on the map.",
+      "file": "src/show-code-map/web-page/map-view/TestList.tsx",
+      "function": "TestList"
     }
   ]
 }
