@@ -344,7 +344,8 @@ function createHub(repoName: string, featureCount: number, bundleCount: number):
   };
 }
 
-function createStationData(
+/** The data of a station of a feature. */
+export function createStationData(
   kind: Exclude<StationKind, 'hub'>,
   feature: FeatureListItem,
   actionCount: number,

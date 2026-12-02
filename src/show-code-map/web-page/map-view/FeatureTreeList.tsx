@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import { FeatureTags } from './FeatureTags.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
@@ -6,7 +6,7 @@ import { groupFeatures } from './group-features.ts';
 import { findFirstSentence, formatActionCount, listFeatureTags } from './layout-feature-tree.ts';
 import type { FeatureListItem } from './list-features.ts';
 import type { FitRequest } from './MapView.tsx';
-import { isMotionReduced } from './use-media-query.ts';
+import { useListScroll } from './use-list-scroll.ts';
 
 interface FeatureTreeListProps {
   features: readonly FeatureListItem[];
@@ -35,16 +35,7 @@ export function FeatureTreeList({
 }: FeatureTreeListProps) {
   const rows = useMemo(() => groupFeatures(features, '', expandedIds), [features, expandedIds]);
   const topCount = rows.filter((row) => row.level === 1).length;
-  const listElement = useRef<HTMLDivElement>(null);
-  const lastFitKey = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    const featureId = fit?.nodes?.[0];
-    if (!fit || fit.key === lastFitKey.current || featureId === undefined) return;
-    lastFitKey.current = fit.key;
-    listElement.current
-      ?.querySelector(`[data-feature-id="${CSS.escape(featureId)}"]`)
-      ?.scrollIntoView({ block: 'center', behavior: isMotionReduced() ? 'auto' : 'smooth' });
-  }, [fit]);
+  const listElement = useListScroll(fit);
   return (
     <div className="feature-list" ref={listElement}>
       <p className="feature-list__app">

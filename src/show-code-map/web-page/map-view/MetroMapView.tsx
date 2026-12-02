@@ -11,7 +11,6 @@ import {
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react';
 import { FeatureTags } from './FeatureTags.tsx';
-import { FeatureTreeList } from './FeatureTreeList.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
 import { APP_CARD_ID, formatActionCount } from './layout-feature-tree.ts';
@@ -23,11 +22,12 @@ import {
   type MetroMapLayout,
   type MetroPipe,
   type MetroStation,
-  type MetroStationData,
   SYMBOL_X,
 } from './layout-metro-map.ts';
 import type { FeatureListItem } from './list-features.ts';
 import type { FitRequest } from './MapView.tsx';
+import { MetroMapList } from './MetroMapList.tsx';
+import { StationSymbol } from './StationSymbol.tsx';
 import { useFeatureView } from './use-feature-view.ts';
 import { NARROW_SCREEN, useMediaQuery } from './use-media-query.ts';
 
@@ -70,10 +70,10 @@ const PANEL_SPACE = 12;
 
 // The theme «Experimental» (S37a): the features as a metro map. The app is the hub, a top feature is a
 // line, its actions are the stations, and an action with actions is an interchange. The view opens at
-// the zoom 1, and the wheel scrolls it. Below 640 px, the map is the list of «Feature tree» (S37b).
+// the zoom 1, and the wheel scrolls it. At 640 px or less, the map is a list (S37b).
 export function MetroMapView(props: Props) {
   const isNarrow = useMediaQuery(NARROW_SCREEN);
-  return isNarrow ? <FeatureTreeList {...props} onCardSelect={props.onStationSelect} /> : <MetroMapCanvas {...props} />;
+  return isNarrow ? <MetroMapList {...props} /> : <MetroMapCanvas {...props} />;
 }
 
 function MetroMapCanvas({ layout, selectedId, searchLights, anchor, fit, onStationSelect }: Props) {
@@ -192,7 +192,7 @@ function Station({ data }: NodeProps<MetroStation>) {
   return (
     <div className={`metro-station metro-station--${data.kind} ${formatLineClass(data.line)}`}>
       <Handle type="target" position={Position.Left} isConnectable={false} />
-      <StationSymbol data={data} />
+      <StationSymbol data={data} x={SYMBOL_X} />
       <span className="metro-station__label" style={{ left: data.labelLeft, width: data.labelWidth }}>
         <span className="metro-station__name" title={data.name}>
           {data.name}
@@ -210,19 +210,6 @@ function Station({ data }: NodeProps<MetroStation>) {
       </span>
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </div>
-  );
-}
-
-function StationSymbol({ data }: { data: MetroStationData }) {
-  const change = data.feature?.change;
-  return (
-    <span className={`metro-symbol${change ? ` metro-symbol--${change}` : ''}`} style={{ left: SYMBOL_X }}>
-      {data.kind === 'head' && data.line}
-      {data.kind === 'interchange' && <span className="metro-symbol__dot" />}
-      {data.kind === 'interchange' && data.isExpanded && (
-        <span className="metro-symbol__dot metro-symbol__dot--branch" />
-      )}
-    </span>
   );
 }
 

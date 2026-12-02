@@ -182,7 +182,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S35 | A feature on the load of a module holds the code of the module | — | done |
 | S36 | A request of the namer that fails gets more attempts, and the page tells the features that wait for a split | — | done |
 | S37a | The third theme «Experimental»: the features as a metro map, on a wide screen | Claude proposes | done |
-| S37b | The third theme «Experimental»: the metro map on a narrow screen | — | todo |
+| S37b | The third theme «Experimental»: the metro map on a narrow screen | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -2054,8 +2054,36 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S37b — The third theme «Experimental»: the metro map on a narrow screen
 
-- Details: at 640 px or less, the theme is a list with a pipe at the left and the same symbols. The
-  details come when the stage starts.
+- Details: the card that the owner accepted («go»):
+  - At 640 px or less, the theme is a list without the frames of the cards
+    (`map-view/MetroMapList.tsx`). A pipe of 6 px in the color of the line is at the left, with an
+    indent of 20 px for each branch.
+  - The same symbols: the head with its number, the station, the interchange, the line without a
+    number. A name of 15 px, one line of the description, and the marks as tags.
+  - A line of the list is a button of 44 px or more. A click selects the feature, and opens or
+    closes its actions.
+  - The amber pulse and the violet light are around the symbol. Reduced motion stops the pulse.
+  - The search scrolls to the line. «Feature tree» on a narrow screen does not change.
+- Done when:
+  - At 375 px, `cc_api` and this repo show the list with the pipes and the symbols, without a
+    horizontal scroll, in the light and the dark scheme. At 641 px, the theme shows the map.
+  - A search for a feature in a closed branch opens the branch and scrolls to its line.
+  - `scripts/gate.sh` passes.
+- Result: `list-metro-rows.ts` (`listMetroRows`: the rows of each line, and the pipes at the left of
+  each row), `MetroMapList.tsx`, `StationSymbol.tsx` (the symbol of the map and of the list) and
+  `use-list-scroll.ts` (the scroll of the two lists). A branch leaves its interchange at 45° and is
+  thinner (4 px). 4 new tests. A real run on copies of this repo and of `cc_api` (ports 4888 to
+  4899):
+  - at 375 px: `cc_api` has 41 rows in 7 lines, this repo has 139 rows in 8 lines; no horizontal
+    scroll; the lowest row is 58 px; at 640 px the theme is the list, at 641 px it is the map;
+  - «Collapse all» leaves 13 rows. A search for «Recognize JavaScript source files» opens its branch
+    and scrolls to its row, above the panel;
+  - the run found 1 defect, now fixed: the pipe from the last interchange of a line to its branch was
+    absent;
+  - an edit of `follow-log-lines.ts` pulses in amber on 2 rows; `grep` of Claude Code lights 3 rows in
+    violet; «Live changes» off removes the amber; reduced motion stops the pulse; Enter opens an
+    interchange;
+  - «Feature tree» at 375 px shows its list as before; `scripts/gate.sh` passed.
 
 ## Decisions
 

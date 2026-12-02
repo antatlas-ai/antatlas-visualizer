@@ -1485,6 +1485,7 @@ body {
    light is 4 px outside the amber one: the two can show. */
 .metro-node {
   --symbol-x: 20px;
+  --symbol-y: 50%;
   --symbol-left: 7px;
   --symbol-right: 7px;
   --symbol-half: 7px;
@@ -1509,20 +1510,145 @@ body {
 }
 
 .metro-node--edited::after,
-.react-flow__node.metro-node.search-light::before {
+.react-flow__node.metro-node.search-light::before,
+.metro-row.metro-node.search-light::before {
   inset: auto;
-  top: calc(50% - var(--symbol-half) - var(--glow));
+  top: calc(var(--symbol-y) - var(--symbol-half) - var(--glow));
   left: calc(var(--symbol-x) - var(--symbol-left) - var(--glow));
   width: calc(var(--symbol-left) + var(--symbol-right) + 2 * var(--glow));
   height: calc(2 * (var(--symbol-half) + var(--glow)));
   border-radius: 999px;
 }
 
-.react-flow__node.metro-node.metro-node--edited.search-light::before {
-  top: calc(50% - var(--symbol-half) - var(--glow) - 4px);
+.react-flow__node.metro-node.metro-node--edited.search-light::before,
+.metro-row.metro-node.metro-node--edited.search-light::before {
+  top: calc(var(--symbol-y) - var(--symbol-half) - var(--glow) - 4px);
   left: calc(var(--symbol-x) - var(--symbol-left) - var(--glow) - 4px);
   width: calc(var(--symbol-left) + var(--symbol-right) + 2 * var(--glow) + 8px);
   height: calc(2 * (var(--symbol-half) + var(--glow) + 4px));
+}
+
+/* «Experimental» on a narrow screen (S37b): the metro map as a list that scrolls. The rows touch each
+   other: the pipes go on from one row to the next. */
+.metro-list {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 12px 16px 72px;
+  overflow-y: auto;
+}
+
+.metro-list__hub {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 8px;
+}
+
+.metro-list__line {
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.metro-row {
+  --symbol-y: 22px;
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: 12px 8px 8px 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.metro-row .metro-symbol {
+  top: var(--symbol-y);
+}
+
+.metro-row__name {
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.metro-station--head .metro-row__name,
+.metro-station--app-station .metro-row__name {
+  font-weight: 700;
+}
+
+.metro-station--interchange .metro-row__name {
+  font-weight: 600;
+}
+
+.metro-row__summary {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.metro-row__pipe {
+  position: absolute;
+  top: var(--symbol-y);
+  bottom: 0;
+  width: 6px;
+  margin-left: -3px;
+  background: var(--line);
+}
+
+.metro-row__pipe--branch {
+  width: 4px;
+  margin-left: -2px;
+}
+
+.metro-row__pipe--top {
+  top: 0;
+}
+
+.metro-row__pipe--top:not(.metro-row__pipe--bottom) {
+  bottom: calc(100% - var(--symbol-y));
+}
+
+.metro-row__turn {
+  position: absolute;
+  top: 0;
+  width: 20px;
+  height: 22px;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.metro-row__turn path {
+  fill: none;
+  stroke: var(--line);
+  stroke-linejoin: round;
+  stroke-width: 4px;
+}
+
+.metro-row--selected {
+  outline: 2px solid var(--lit);
+  outline-offset: -2px;
+  background: var(--lit-bg);
+}
+
+.metro-row.metro-node--edited {
+  background: var(--edited-bg);
+}
+
+.metro-row:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
 }
 
 /* The signs of the metro map in the legend. */

@@ -184,9 +184,11 @@ feature imports only the `index.ts` of a feature.
     `findFirstOpenStations`: each line, and the branches above a mark), `MetroMapView.tsx` (the
     stations and the pipes at the zoom 1; a station that the panel covers moves next to it),
     `use-feature-view.ts` (`useFeatureView`: the first view, the place of the clicked item and the
-    fit requests of the two views), `FeatureTreeList.tsx` (at 640 px or less, the two themes are an
-    indented list that scrolls to the selected feature), `FeatureTags.tsx` (the marks as words),
-    `use-media-query.ts`, `layout-tree.ts` (the boxes: the label, the classes, the text for a screen
+    fit requests of the two views), `FeatureTreeList.tsx` («Feature tree» at 640 px or less: an
+    indented list), `list-metro-rows.ts` and `MetroMapList.tsx` («Experimental» at 640 px or less,
+    S37b: a list with the pipes and the symbols of the stations at the left), `use-list-scroll.ts`
+    (the two lists scroll to the selected feature), `StationSymbol.tsx`, `FeatureTags.tsx` (the marks
+    as words), `use-media-query.ts`, `layout-tree.ts` (the boxes: the label, the classes, the text for a screen
     reader, and the words «new code» and «changed code» next to their colors; `hideEditedMarks`:
     «Live changes» off removes «✎ edited» from the boxes before the next layout of ELK), `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
     feature list and its search), `nest-feature-parts.ts` (one box for each feature: the page

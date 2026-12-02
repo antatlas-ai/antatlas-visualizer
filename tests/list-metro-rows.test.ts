@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest';
+import type { FeatureListItem } from '../src/show-code-map/web-page/map-view/list-features.ts';
+import { listMetroRows, type MetroRow } from '../src/show-code-map/web-page/map-view/list-metro-rows.ts';
+
+const feature = (id: string, parent?: string): FeatureListItem => ({
+  id,
+  name: id,
+  source: 'file',
+  nodes: [id],
+  modules: ['a.js'],
+  namePath: [id],
+  nodeName: id,
+  location: 'a.js:1',
+  ...(parent === undefined ? {} : { parent }),
+});
+
+// Reports
+// Account → Log in → Google, Apple
+//         → Log out
+// Health
+const features = [
+  feature('Reports'),
+  feature('Account'),
+  feature('Log in', 'Account'),
+  feature('Google', 'Log in'),
+  feature('Apple', 'Log in'),
+  feature('Log out', 'Account'),
+  feature('Health'),
+];
+const listAllRows = (expandedIds: string[]): MetroRow[] =>
+  listMetroRows(features, new Set(expandedIds)).flatMap((line) => line.rows);
+const formatPipes = ({ pipes }: MetroRow): string[] =>
+  pipes.map((pipe) => `${pipe.column}${pipe.hasTop ? ' top' : ''}${pipe.hasBottom ? ' bottom' : ''}`);
+
+describe('the rows of the metro map on a narrow screen', () => {
+  it('shows the lines first, then the line of the features without actions', () => {
+    const lines = listMetroRows(features, new Set(['Account']));
+    expect(lines.map(({ line, rows }) => `${line}: ${rows.map((row) => row.feature.name).join(', ')}`)).toEqual([
+      '1: Account, Log in, Log out',
+      'app: Reports, Health',
+    ]);
+    expect(lines[0]?.rows.map((row) => row.data.kind)).toEqual(['head', 'interchange', 'station']);
+  });
+
+  it('shows the actions of an open feature only, one column more to the right for each branch', () => {
+    expect(listAllRows([]).map((row) => row.feature.name)).toEqual(['Account', 'Reports', 'Health']);
+    expect(listAllRows(['Account', 'Log in']).map((row) => `${row.column} ${row.feature.name}`)).toEqual([
+      '0 Account',
+      '0 Log in',
+      '1 Google',
+      '1 Apple',
+      '0 Log out',
+      '0 Reports',
+      '0 Health',
+    ]);
+  });
+
+  it('draws the pipe of a line past an open branch, and stops it at the last station', () => {
+    const rows = listAllRows(['Account', 'Log in']);
+    expect(rows.slice(0, 5).map(formatPipes)).toEqual([
+      ['0 bottom'],
+      ['0 top bottom'],
+      ['0 top bottom', '1 bottom'],
+      ['0 top bottom', '1 top'],
+      ['0 top'],
+    ]);
+    // The first station of a branch gets its pipe from the column at the left.
+    expect(rows.filter((row) => row.isBranchStart).map((row) => row.feature.name)).toEqual(['Google']);
+    // The line without a number starts at its first station and stops at its last one.
+    expect(rows.slice(5).map(formatPipes)).toEqual([['0 bottom'], ['0 top']]);
+  });
+
+  it('draws the pipe of the last interchange down to its branch, and not past it', () => {
+    const last = [feature('Account'), feature('Log in', 'Account'), feature('Google', 'Log in')];
+    const rows = listMetroRows(last, new Set(['Account', 'Log in'])).flatMap((line) => line.rows);
+    expect(rows.map(formatPipes)).toEqual([['0 bottom'], ['0 top bottom'], ['1']]);
+  });
+});
