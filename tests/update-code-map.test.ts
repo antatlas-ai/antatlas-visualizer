@@ -40,11 +40,21 @@ function copySampleApp(): string {
   return repo;
 }
 
-/** Runs git without the hooks and the identity of the user. */
+/** Runs git without the hooks, the identity of the user and the background maintenance, which writes during a cleanup. */
 function git(repo: string, ...args: string[]): string {
   return execFileSync(
     'git',
-    ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'core.hooksPath=/dev/null', ...args],
+    [
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.com',
+      '-c',
+      'core.hooksPath=/dev/null',
+      '-c',
+      'maintenance.auto=false',
+      ...args,
+    ],
     { cwd: repo, encoding: 'utf8' },
   ).trim();
 }
