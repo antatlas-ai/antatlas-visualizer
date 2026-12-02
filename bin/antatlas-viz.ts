@@ -15,6 +15,7 @@ import {
   checkStoredMapWithoutEntry,
   type FeatureNamer,
   hasStoredMap,
+  runFunctionCheck,
   runMapUpdate,
   updateMap,
 } from '../src/update-code-map/index.ts';
@@ -38,7 +39,8 @@ const USAGE = [
   '         file stays',
   '  check  check the sub-features of the stored map, without the model: show the tree of the',
   '         features with the level and the functions of each feature, and the features that the',
-  '         namer splits; the exit code is 1 when a feature needs a split, 2 without a stored map',
+  '         namer splits; then compare the functions of the code with the map; the exit code is 1',
+  '         when a feature needs a split or a function is not on the map, 2 without a stored map',
 ].join('\n');
 
 function exitWithUsage(message: string): never {
@@ -130,7 +132,9 @@ if (command === 'check') {
     const mapStatus = target
       ? checkMapUpdate(target, values.branch)
       : checkStoredMapWithoutEntry(repoPath, values.branch, targetProblem);
-    await exitAfterOutput(runSubFeatureCheck(repoPath, mapStatus, consoleOutput));
+    const splitExitCode = runSubFeatureCheck(repoPath, mapStatus, consoleOutput);
+    const functionExitCode = target ? await runFunctionCheck(target, mapStatus, consoleOutput) : 0;
+    await exitAfterOutput(Math.max(splitExitCode, functionExitCode));
   } catch (error) {
     console.error(`antatlas-viz: ${(error as Error).message}`);
     await exitAfterOutput(2);

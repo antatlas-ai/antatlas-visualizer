@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CallGraph, CodeFunction } from '../src/build-code-map/read-call-graph/language.ts';
-import { walkCallTree } from '../src/build-code-map/walk-call-tree.ts';
+import { type CallTree, walkCallTree } from '../src/build-code-map/walk-call-tree.ts';
 import type { TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 import { renderTree } from './support/render-tree.ts';
 
@@ -15,11 +15,12 @@ const codeFunction = (name: string): CodeFunction => ({
 
 /**
  * A graph from a table: `{ main: ['a', 'b'] }` — `main` calls `a`, then `b`. The table `names` tells
- * the functions that the code names without a call.
+ * the functions that the code names without a call, and `functions` all of the functions of the repo.
  */
 function fakeGraph(
   calls: Record<string, string[]>,
   names: Record<string, string[]> = {},
+  functions: string[] = [],
 ): CallGraph & { asked: string[] } {
   const asked: string[] = [];
   return {
@@ -30,6 +31,7 @@ function fakeGraph(
       return (calls[caller.id] ?? []).map(codeFunction);
     },
     findNamedFunctions: async (caller) => (names[caller.id] ?? []).map(codeFunction),
+    listFunctions: async () => functions.map(codeFunction),
     close: () => {},
   };
 }
@@ -39,11 +41,13 @@ function fakeGraphWithEntries(
   entryFiles: string[],
   calls: Record<string, string[]>,
   names: Record<string, string[]> = {},
+  functions: string[] = [],
 ): CallGraph {
   return {
     roots: entryFiles.map(codeFunction),
     findCallees: async (caller) => (calls[caller.id] ?? []).map(codeFunction),
     findNamedFunctions: async (caller) => (names[caller.id] ?? []).map(codeFunction),
+    listFunctions: async () => functions.map(codeFunction),
     close: () => {},
   };
 }
@@ -55,7 +59,7 @@ function renderNodes(node: TreeNode): string[] {
 
 describe('walkCallTree', () => {
   it('goes from the root down to the deepest function, in call order', async () => {
-    const tree = await walkCallTree(fakeGraph({ root: ['main'], main: ['b', 'a'], a: ['deep'] }), 'app');
+    const { root: tree } = await walkCallTree(fakeGraph({ root: ['main'], main: ['b', 'a'], a: ['deep'] }), 'app');
     expect(renderTree(tree)).toEqual([
       'a.ts file a.ts:1',
       '  main function a.ts:1',
@@ -66,7 +70,7 @@ describe('walkCallTree', () => {
   });
 
   it('marks a recursion and does not expand it again', async () => {
-    const tree = await walkCallTree(fakeGraph({ root: ['a'], a: ['b'], b: ['a'] }), 'app');
+    const { root: tree } = await walkCallTree(fakeGraph({ root: ['a'], a: ['b'], b: ['a'] }), 'app');
     expect(renderTree(tree)).toEqual([
       'a.ts file a.ts:1',
       '  a function a.ts:1',
@@ -77,7 +81,7 @@ describe('walkCallTree', () => {
 
   it('marks a function that another branch expanded, and expands each function one time', async () => {
     const graph = fakeGraph({ root: ['a', 'b'], a: ['shared'], b: ['shared'], shared: ['leaf'] });
-    const tree = await walkCallTree(graph, 'app');
+    const { root: tree } = await walkCallTree(graph, 'app');
     expect(renderTree(tree)).toEqual([
       'a.ts file a.ts:1',
       '  a function a.ts:1',
@@ -90,12 +94,12 @@ describe('walkCallTree', () => {
   });
 
   it('shows a function one time when its caller calls it more than one time', async () => {
-    const tree = await walkCallTree(fakeGraph({ root: ['a', 'a'] }), 'app');
+    const { root: tree } = await walkCallTree(fakeGraph({ root: ['a', 'a'] }), 'app');
     expect(renderTree(tree)).toEqual(['a.ts file a.ts:1', '  a function a.ts:1']);
   });
 
   it('drops a file without branches, also when another branch loads it again', async () => {
-    const tree = await walkCallTree(
+    const { root: tree } = await walkCallTree(
       fakeGraph({ root: ['empty.ts', 'full.ts', 'a'], a: ['empty.ts'], 'full.ts': ['b'] }),
       'app',
     );
@@ -118,9 +122,10 @@ describe('walkCallTree', () => {
             ]
           : [],
       findNamedFunctions: async () => [],
+      listFunctions: async () => [],
       close: () => {},
     };
-    const tree = await walkCallTree(graph, 'app');
+    const { root: tree } = await walkCallTree(graph, 'app');
     expect(renderTree(tree)).toEqual([
       'a.ts file a.ts:1',
       '  Sink.write method a.ts:2 (abstract)',
@@ -130,12 +135,12 @@ describe('walkCallTree', () => {
   });
 
   it('keeps a function without branches: it is a leaf', async () => {
-    const tree = await walkCallTree(fakeGraph({ root: ['leaf'] }), 'app');
+    const { root: tree } = await walkCallTree(fakeGraph({ root: ['leaf'] }), 'app');
     expect(renderTree(tree)).toEqual(['a.ts file a.ts:1', '  leaf function a.ts:1']);
   });
 
   it('gives each node a unique id and points each mark to a node of the same function', async () => {
-    const tree = await walkCallTree(fakeGraph({ root: ['a', 'b'], a: ['a'], b: ['a'] }), 'app');
+    const { root: tree } = await walkCallTree(fakeGraph({ root: ['a', 'b'], a: ['a'], b: ['a'] }), 'app');
     const nodes = new Map<string, string>();
     const visit = (node: typeof tree): void => {
       expect(nodes.has(node.id)).toBe(false);
@@ -150,7 +155,7 @@ describe('walkCallTree', () => {
 
   describe('the functions that the code only names (S40a)', () => {
     it('adds a named function with its calls below the code that names it, after its calls', async () => {
-      const tree = await walkCallTree(
+      const { root: tree } = await walkCallTree(
         fakeGraph({ root: ['main', 'end'], main: ['a'], handler: ['deep', 'a'] }, { main: ['handler'] }),
         'app',
       );
@@ -167,20 +172,21 @@ describe('walkCallTree', () => {
 
     it('does not add a function that a call reaches, also when a name comes before the call', async () => {
       const calls = { root: ['main', 'end'], end: ['handler'] };
-      const tree = await walkCallTree(fakeGraph(calls, { main: ['handler', 'main'] }), 'app');
-      expect(renderTree(tree)).toEqual(renderTree(await walkCallTree(fakeGraph(calls), 'app')));
+      const { root: tree } = await walkCallTree(fakeGraph(calls, { main: ['handler', 'main'] }), 'app');
+      const { root: treeOfCalls } = await walkCallTree(fakeGraph(calls), 'app');
+      expect(renderTree(tree)).toEqual(renderTree(treeOfCalls));
     });
 
     it('keeps the ids and the order of the tree of the calls', async () => {
       const calls = { root: ['main', 'end'], main: ['a'], handler: ['end'] };
-      const first = await walkCallTree(fakeGraph(calls), 'app');
-      const second = await walkCallTree(fakeGraph(calls, { root: ['handler'], a: ['other'] }), 'app');
+      const { root: first } = await walkCallTree(fakeGraph(calls), 'app');
+      const { root: second } = await walkCallTree(fakeGraph(calls, { root: ['handler'], a: ['other'] }), 'app');
       const firstNodes = renderNodes(first);
       expect(renderNodes(second).filter((line) => firstNodes.includes(line))).toEqual(firstNodes);
     });
 
     it('puts a function below the code of the first walk, before the code of an added function', async () => {
-      const tree = await walkCallTree(
+      const { root: tree } = await walkCallTree(
         fakeGraph({ root: ['main', 'end'] }, { main: ['added'], added: ['shared'], end: ['shared'] }),
         'app',
       );
@@ -194,7 +200,7 @@ describe('walkCallTree', () => {
     });
 
     it('marks the recursion of an added function with the functions above it', async () => {
-      const tree = await walkCallTree(
+      const { root: tree } = await walkCallTree(
         fakeGraph({ root: ['main'], handler: ['main', 'handler'] }, { main: ['handler'] }),
         'app',
       );
@@ -208,7 +214,7 @@ describe('walkCallTree', () => {
     });
 
     it('adds the load of a file without calls only when its code names a function', async () => {
-      const tree = await walkCallTree(
+      const { root: tree } = await walkCallTree(
         fakeGraph(
           { root: ['table.ts', 'empty.ts', 'a'], 'table.ts': ['deep-empty.ts'], a: ['table.ts'] },
           { 'table.ts': ['handler'] },
@@ -224,7 +230,7 @@ describe('walkCallTree', () => {
     });
 
     it('finds the names of two files without calls that load each other', async () => {
-      const tree = await walkCallTree(
+      const { root: tree } = await walkCallTree(
         fakeGraph({ root: ['one.ts'], 'one.ts': ['two.ts'], 'two.ts': ['one.ts'] }, { 'two.ts': ['handler'] }),
         'app',
       );
@@ -237,7 +243,8 @@ describe('walkCallTree', () => {
         { 'page.ts': ['render'] },
         { 'cli.ts': ['render', 'serve'] },
       );
-      expect(renderTree(await walkCallTree(graph, 'app'))).toEqual([
+      const { root: tree } = await walkCallTree(graph, 'app');
+      expect(renderTree(tree)).toEqual([
         'app repo .:1',
         '  cli.ts file cli.ts:1',
         '    serve function a.ts:1',
@@ -248,10 +255,62 @@ describe('walkCallTree', () => {
     });
   });
 
+  describe('the functions that no code reaches (S40b)', () => {
+    /** The unreached functions as indented lines, below their file. The names of the marks come from the full result. */
+    const renderUnreached = ({ root, unreached }: CallTree): string[] =>
+      renderTree({ ...root, children: [...root.children, ...unreached.flatMap((file) => file.nodes)] }).slice(
+        renderTree(root).length,
+      );
+
+    it('gives each function of the list that is not in the tree, with its calls', async () => {
+      const graph = fakeGraph({ root: ['main'], main: ['a'], dead: ['deadHelper', 'a'] }, {}, [
+        'main',
+        'a',
+        'dead',
+        'deadHelper',
+      ]);
+      const result = await walkCallTree(graph, 'app');
+      expect(renderTree(result.root)).toEqual(['a.ts file a.ts:1', '  main function a.ts:1', '    a function a.ts:1']);
+      expect(result.unreached.map(({ file }) => file)).toEqual(['a.ts']);
+      expect(renderUnreached(result)).toEqual([
+        '  dead function a.ts:1',
+        '    deadHelper function a.ts:1',
+        '    a function a.ts:1 (repeat → a)',
+      ]);
+    });
+
+    it('puts a function that an unreached function names below it', async () => {
+      const graph = fakeGraph({ root: ['main'] }, { makeFake: ['run'] }, ['main', 'makeFake', 'run']);
+      expect(renderUnreached(await walkCallTree(graph, 'app'))).toEqual([
+        '  makeFake function a.ts:1',
+        '    run function a.ts:1',
+      ]);
+    });
+
+    it('gives no file when the tree has all of the functions', async () => {
+      const graph = fakeGraph({ root: ['main'] }, { main: ['named'] }, ['main', 'named']);
+      expect((await walkCallTree(graph, 'app')).unreached).toEqual([]);
+    });
+
+    it('gives one entry for each file, in the order of the list', async () => {
+      const functions: CodeFunction[] = [
+        { id: '1', name: 'one', kind: 'function', file: 'one.test.ts', line: 1 },
+        { id: '2', name: 'two', kind: 'function', file: 'two.test.ts', line: 1 },
+        { id: '3', name: 'three', kind: 'function', file: 'two.test.ts', line: 9 },
+      ];
+      const graph = { ...fakeGraph({ root: ['main'] }), listFunctions: async () => functions };
+      const { unreached } = await walkCallTree(graph, 'app');
+      expect(unreached.map(({ file, nodes }) => [file, nodes.map((node) => node.name)])).toEqual([
+        ['one.test.ts', ['one']],
+        ['two.test.ts', ['two', 'three']],
+      ]);
+    });
+  });
+
   describe('with more than one entry file (S28b)', () => {
     it('makes the root a node `repo` with the name of the repo, and each entry file a child of it', async () => {
       const graph = fakeGraphWithEntries(['cli.ts', 'page.ts'], { 'cli.ts': ['serve'], 'page.ts': ['render'] });
-      const tree = await walkCallTree(graph, 'app');
+      const { root: tree } = await walkCallTree(graph, 'app');
       expect(renderTree(tree)).toEqual([
         'app repo .:1',
         '  cli.ts file cli.ts:1',
@@ -267,7 +326,7 @@ describe('walkCallTree', () => {
         'page.ts': ['contract.ts', 'render'],
         'contract.ts': ['parseMap'],
       });
-      const tree = await walkCallTree(graph, 'app');
+      const { root: tree } = await walkCallTree(graph, 'app');
       expect(renderTree(tree)).toEqual([
         'app repo .:1',
         '  cli.ts file cli.ts:1',
@@ -284,7 +343,7 @@ describe('walkCallTree', () => {
         'cli.ts': ['page.ts'],
         'page.ts': ['a'],
       });
-      const tree = await walkCallTree(graph, 'app');
+      const { root: tree } = await walkCallTree(graph, 'app');
       expect(renderTree(tree)).toEqual([
         'app repo .:1',
         '  cli.ts file cli.ts:1',

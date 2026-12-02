@@ -11,7 +11,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >   1. Show the read of a file by an agent.
 >   2. Fix the new file without imports that goes into no feature.
 
-> **S40a–S40b**
+> **S40a–S40c**
 >
 > - **Goal** — The map shows all of the functions of the repo.
 > - **Context** — The map does not show some functions now.
@@ -66,7 +66,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S37b | The third theme «Experimental»: the metro map on a narrow screen | — | done |
 | S38 | A tooltip with the description of a feature when the pointer is on it | — | done |
 | S40a | The map shows all of the functions of the repo: the functions that the code names without a call | Claude proposes | done |
-| S40b | The map shows all of the functions of the repo: the functions that no code reaches, and a check | Claude proposes | talk |
+| S40b | The map shows all of the functions of the repo: the engine gives the functions that no code reaches, and `check` compares the code with the map | Claude proposes | done |
+| S40c | The map shows all of the functions of the repo: the page shows the functions that no code reaches | Claude proposes | talk |
 | S39 | Live shows the read of a file by an agent, and a new file that is in no feature | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
@@ -2021,6 +2022,43 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     the console;
   - the test of `sample-app` changed: `write`, a function in an object, has a node now.
 
+### S40b — The map shows all of the functions of the repo: the engine gives the functions that no code reaches, and `check` compares the code with the map
+
+- Details: the card that the owner accepted («go», with the split):
+  - The language and its adapter list all of the functions with a name in the code of the repo:
+    TypeScript and JavaScript files, without `node_modules`, `dist`, `build` and the folders that start
+    with a dot.
+  - `build-code-map`: the functions of this list that are not in the tree. The schema of the map has the
+    optional field `unreached`.
+  - `check` compares the code with the map. The exit code is 1 when a function is not on the map.
+  - Tests and `CLAUDE.md`.
+- Done when:
+  - The map of this repo and the map of `cc_api` have each function with a name, with the tests and the
+    migrations.
+  - `check` fails when a function is not on the map.
+  - `scripts/gate.sh` passes.
+- Result: `listFunctions` in the contract and the adapter, the field `unreached` of the map,
+  `find-missing-functions.ts` and `check-map-functions.ts`; 14 new tests. A real run on clones of the two
+  repos, with a map that the tool stored without the namer:
+  - `check` tells «all of the 1004 functions of the code are on the map» here, and 155 in `cc_api` (13
+    migrations and `imgService.js` are in `unreached`). A map without 64 files of `unreached`: `check`
+    names 20 of the missing functions, and the exit code is 1;
+  - `check` of `cc_api` gives 1 for a different reason: S40a made one feature large, and it needs a split;
+  - the engines of S40a and S40b give the same tree of the calls and the same features in the two repos.
+    The map of this repo has 998 nodes in the tree and 678 next to it, in 1.06 s (S40a: 0.75 s). The map
+    file has 710 KB (408 KB before S40a);
+  - `GET /api/map` gives `unreached`, and the page of now opens with it and does not show it (S40c).
+
+### S40c — The map shows all of the functions of the repo: the page shows the functions that no code reaches
+
+- Details: the proposal that the owner accepted («go»):
+  - «Classic» has a closed branch «Not reached · N functions»: the folders, the files, the functions.
+  - The two other themes have one card with the number. A click on it opens «Classic». Their lists on a
+    narrow screen have it too.
+  - The legend has a line for it.
+- Done when:
+  - The three themes show the functions that no code reaches. `scripts/gate.sh` passes.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2430,7 +2468,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   and `check` fails when a function of the code is not on the map — accepted by the owner.
 - **S40** — «all of the functions» are the functions with a name. The code of a function without a name
   (`list.map(x => …)`) stays in the function that holds it — accepted by the owner.
-- **S40** — the owner accepted the split into S40a and S40b, before S39.
+- **S40** — the owner accepted the split into S40a and S40b, before S39, then the split of S40b into
+  S40b (the engine and `check`) and S40c (the page).
+- **S40b** — the functions that no code reaches are in the field `unreached` of the map, next to the tree:
+  the tree and the features do not change, and an old map stays correct. The namer does not read it: a
+  text for each test costs tokens — accepted by the owner.
 
 ## Later
 
@@ -2539,8 +2581,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S31b: at 375 px the line of the last search covers the first line of the list of «Feature tree».
 - S31: the logs tell the time of a search command, not the time of each file. Only a trace of the
   system (`fs_usage` on macOS, with `sudo`) tells when a process reads each file.
-- S40a: a function that the code gives to a variable after its declaration (`let save; save = () => {}`)
-  has no node: its code is in the function that holds it. `src/` and `bin/` have none.
+- S40b: the list of the functions does not read `.gitignore`. A folder with built code and another name
+  (`coverage/`, `out/`) gives its functions to `unreached`.
+- S40b: a function in a call has no name for the engine: a React component in `memo(() => …)` or
+  `forwardRef(() => …)`, and a callback with a name (`list.map(function save() {})`). Its code is in the
+  function that holds it.
 - S32: two helper functions of one caller that share a verb are a group of guessed actions. The
   first run of S32 had `formatGroupProgress` and a new `formatTextTitle` in `runNamer`: the namer
   named them «Show progress of each group» and «Show title of a new text». S32 kept the title in

@@ -18,9 +18,10 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
 - Format: `npm run format`
 - Name and describe the features with Claude Code (`claude -p`, Opus; writes into
   `.antatlas/features.json` of the repo): `node bin/antatlas-viz.ts name --repo <path> [--entry <file>]`
-- Check the sub-features of the stored map, without the model (the tree of the features with the
-  level and the functions of each feature, and «(no code of its own)» on a feature on a load without
-  code; exit code 1 when a feature needs a split, 2 without a stored map):
+- Check the stored map, without the model (the tree of the features with the level and the functions
+  of each feature, and «(no code of its own)» on a feature on a load without code; then the functions
+  of the code that are not on the map, S40b; exit code 1 when a feature needs a split or a function is
+  not on the map, 2 without a stored map):
   `node bin/antatlas-viz.ts check --repo <path> [--branch <name>]`
 - Build (the page only, Vite → `dist/web/`): `npm run build`
 - Gate (all checks; git's pre-commit hook runs it before every commit): `scripts/gate.sh`
@@ -43,8 +44,9 @@ feature imports only the `index.ts` of a feature.
   starts the CLI). The command `name` runs the namer instead; the command `build` stores the map; the command
   `check` reads the stored map, also without the entry file.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
-  (`findTarget`, `buildMap`). `build-map.ts`: the call graph → the walk → the features → the list
-  of the features → `CodeMapSchema.parse`; the caller gives the named features. The steps:
+  (`findTarget`, `buildMap`, `findMissingFunctions`). `build-map.ts`: the call graph → the walk → the
+  features → the list of the features → `CodeMapSchema.parse`; the caller gives the named features.
+  `find-missing-functions.ts`: the functions of the code that are not on a map (S40b). The steps:
   - `read-call-graph/` — the repo and its language give the functions and their calls.
     `language.ts` (the contract of a language: `Language`, `CallGraph`, `CodeFunction`,
     `EntryFiles` (the main entry file and the other entry files); `canChangeMap` tells the files
@@ -56,12 +58,14 @@ feature imports only the `index.ts` of a feature.
     `find-page-entry-files.ts`, the `<script type="module" src>` of each `index.html`, S28b); a JSX
     tag of a component is a call, and a name in a JSX attribute is an argument, S28a;
     `findNamedFunctions`: the functions that the code names without a call, in an object, a table or a
-    condition, and the functions of a class that it creates or names, S40a). The
-    languages now: `typescript`, `javascript`.
+    condition, and the functions of a class that it creates or names, S40a; `listFunctions`: all of the
+    functions with a name of the repo, without `node_modules`, `dist`, `build` and the folders that
+    start with a dot, S40b). The languages now: `typescript`, `javascript`.
   - `walk-call-tree.ts` — the tree of the calls from the entry points down to the deepest
     function. With more than one entry point, the root is a node `repo` (S28b). A second walk then
     adds each function that no call reaches below the first code that names it: the tree of the calls
-    does not change (S40a). It does not depend on the language.
+    does not change (S40a). The functions that the two walks do not reach (the tests, the migrations,
+    dead code) are in `unreached`, by file, next to the tree (S40b). It does not depend on the language.
   - `find-features.ts` — finds the features in the tree, for each language, and does not change
     the tree; a feature on the load of a module gets its parts; a load without code (no parts and
     no function below it) is not a guessed feature or action (S35); an entry of the feature file
@@ -109,7 +113,9 @@ feature imports only the `index.ts` of a feature.
   the map needs an update, what stops the update now, and the changed project files `changedFiles`;
   `checkStoredMapWithoutEntry`: the status of the stored map when the working tree has no entry
   file: the update waits, and the changed files are the ones of the modules of the map;
-  `waitingSplitCount` with the rule that the entry point gives, `WaitingSplitCounter`, S36), `update-map.ts` (builds the map, checks again, marks the old
+  `waitingSplitCount` with the rule that the entry point gives, `WaitingSplitCounter`, S36),
+  `check-map-functions.ts` (`runFunctionCheck`: the second part of `check`, only for a current map and
+  a working tree at its commit, S40b), `update-map.ts` (builds the map, checks again, marks the old
   descriptions from `git diff` between the commit of the earlier map and the new commit, writes
   the file (`mark-changed-features.ts`: `change` `new` or `changed` on a feature until the user
   reviews it, S21; a marked feature gets `changedModules`, its changed files, S24, and
@@ -272,7 +278,9 @@ feature imports only the `index.ts` of a feature.
   each module counts) and `newModules` (the files of `changedModules` that did not exist at the last
   review, S25). A map with more than one entry file has `entries` and the root `repo`;
   `listMapEntries` gives the entry files of each map, also of an old one, and `isSameFileList`
-  compares two lists of them (S28b). A node of the
+  compares two lists of them (S28b). `unreached` has the functions that no code of the tree reaches, by
+  file: they are in no feature, and the marks of the tree and the features do not point to them (S40b).
+  A node of the
   tree has no feature. A node of a function without
   code (an interface member, an abstract method) has `isAbstract`: it is never a feature. `find-feature-branch.ts`
   (`indexNodes`, `findFeatureBranch`, `listFeatureModules`, `findFeaturesBelow`: the index of the

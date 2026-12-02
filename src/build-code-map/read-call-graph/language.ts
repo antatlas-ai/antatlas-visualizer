@@ -46,6 +46,11 @@ export interface CallGraph {
    * function without code is not in the list. A function of `findCallees` can be in the list too.
    */
   findNamedFunctions(caller: CodeFunction): Promise<CodeFunction[]>;
+  /**
+   * All of the functions with a name and with code in the repo, in the order of the files and of the
+   * source: also the functions that no code reaches, for example the tests and dead code.
+   */
+  listFunctions(): Promise<CodeFunction[]>;
   close(): void;
 }
 

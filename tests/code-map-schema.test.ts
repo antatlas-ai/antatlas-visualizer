@@ -47,6 +47,39 @@ describe('the map schema', () => {
   });
 });
 
+describe('the functions that no code reaches in the map schema (S40b)', () => {
+  const root = node('n0', { kind: 'file', children: [node('n1')] });
+  const withUnreached = (...nodes: TreeNode[]) => ({ ...map(root), unreached: [{ file: 'a.test.ts', nodes }] });
+
+  it('accepts a function with a mark that points to the tree, and a map without the field', () => {
+    const unreached = node('n2', { children: [node('n3', { mark: 'repeat', ref: 'n1' })] });
+    expect(CodeMapSchema.safeParse(withUnreached(unreached)).success).toBe(true);
+    expect(CodeMapSchema.safeParse(map(root)).success).toBe(true);
+  });
+
+  it.each([
+    ['a node id of the tree', withUnreached(node('n1'))],
+    ['a ref to a node that does not exist', withUnreached(node('n2', { mark: 'repeat', ref: 'n9' }))],
+    ['a file without functions', withUnreached()],
+    [
+      'a mark of the tree that points to an unreached function',
+      {
+        ...withUnreached(node('n2')),
+        root: node('n0', { kind: 'file', children: [node('n1', { mark: 'repeat', ref: 'n2' })] }),
+      },
+    ],
+    [
+      'a feature on an unreached function',
+      {
+        ...withUnreached(node('n2')),
+        features: [{ id: 'n2', name: 'dead', source: 'guessed', nodes: ['n2'], modules: ['a.test.ts'] }],
+      },
+    ],
+  ])('refuses %s', (_name, wrongMap) => {
+    expect(CodeMapSchema.safeParse(wrongMap).success).toBe(false);
+  });
+});
+
 describe('the list of the features in the map schema', () => {
   // n1 is a feature with the part n2; n3 is below n1. n4 is the load of another module.
   const tree = () =>

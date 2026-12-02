@@ -1,4 +1,4 @@
-import type { TreeNode } from '../code-map-contract/code-map-schema.ts';
+import type { TreeNode, UnreachedFile } from '../code-map-contract/code-map-schema.ts';
 import type { CallGraph, CodeFunction } from './read-call-graph/language.ts';
 
 // Builds the tree of the code workflow: from the entry points of the graph down to the deepest
@@ -15,6 +15,15 @@ import type { CallGraph, CodeFunction } from './read-call-graph/language.ts';
 // table or a condition, or a method that runs only through an interface. Each one goes below the
 // first code that names it. The second walk starts after the first one, across the entry points: the
 // tree of the calls stays as it is, and a call wins over a name.
+// The functions that the two walks do not reach (the tests, the migrations, dead code) are next to the
+// tree, by file (S40b): each one with its calls, as in the tree. Thus the result has each function of
+// the list of the graph one time without a mark.
+
+/** The tree from the entry points, and the functions that no code of the tree reaches. */
+export interface CallTree {
+  root: TreeNode;
+  unreached: UnreachedFile[];
+}
 
 /** A function that the walk expanded, its node, and the function whose branch holds it. */
 interface ExpandedFunction {
@@ -25,7 +34,7 @@ interface ExpandedFunction {
   emptyFiles: CodeFunction[];
 }
 
-export async function walkCallTree(graph: CallGraph, repoName: string): Promise<TreeNode> {
+export async function walkCallTree(graph: CallGraph, repoName: string): Promise<CallTree> {
   /** The id of the node that expanded each function. */
   const expandedNodeIds = new Map<string, string>();
   /** The id of the node of each function on the path from the root to the current node. */
@@ -34,6 +43,8 @@ export async function walkCallTree(graph: CallGraph, repoName: string): Promise<
   const emptyFileIds = new Set<string>();
   /** The expanded functions, in the order of the walk. */
   const expandedFunctions: ExpandedFunction[] = [];
+  /** The number of the expanded functions whose named functions are in the tree. */
+  let checkedNameCount = 0;
   let nodeCount = 0;
 
   const createNode = (codeFunction: CodeFunction): TreeNode => ({
@@ -107,7 +118,27 @@ export async function walkCallTree(graph: CallGraph, repoName: string): Promise<
   const addAllNamedFunctions = async (): Promise<void> => {
     // The list grows during the loop: the added functions come after all of the functions of the
     // first walk, thus the code of the first walk names its functions first.
-    for (const expanded of expandedFunctions) await addNamedFunctions(expanded);
+    for (; checkedNameCount < expandedFunctions.length; checkedNameCount++) {
+      const expanded = expandedFunctions[checkedNameCount];
+      if (expanded) await addNamedFunctions(expanded);
+    }
+  };
+
+  /** The functions that no branch has, by file. A function below another one of them comes one time only. */
+  const findUnreachedFiles = async (): Promise<UnreachedFile[]> => {
+    const nodesByFile = new Map<string, TreeNode[]>();
+    for (const codeFunction of await graph.listFunctions()) {
+      if (expandedNodeIds.has(codeFunction.id)) continue;
+      const node = createNode(codeFunction);
+      nodesByFile.set(codeFunction.file, [...(nodesByFile.get(codeFunction.file) ?? []), node]);
+      pathNodeIds.clear();
+      await expandFunction(codeFunction, node, undefined);
+      await addAllNamedFunctions();
+    }
+    return [...nodesByFile].map(([file, nodes]) => ({ file, nodes }));
+  };
+
+  const removeEmptyFiles = (): void => {
     // The last file comes first: a file can hold only other files without branches.
     for (const { codeFunction, node, above } of expandedFunctions.toReversed()) {
       if (codeFunction.kind !== 'file' || node.children.length > 0 || !above) continue;
@@ -115,12 +146,18 @@ export async function walkCallTree(graph: CallGraph, repoName: string): Promise<
     }
   };
 
+  const addOtherFunctions = async (root: TreeNode): Promise<CallTree> => {
+    await addAllNamedFunctions();
+    const unreached = await findUnreachedFiles();
+    removeEmptyFiles();
+    return { root, unreached };
+  };
+
   const [onlyRoot] = graph.roots;
   if (graph.roots.length === 1 && onlyRoot) {
     const root = createNode(onlyRoot);
     await expandFunction(onlyRoot, root, undefined);
-    await addAllNamedFunctions();
-    return root;
+    return addOtherFunctions(root);
   }
   const repoNode: TreeNode = { id: `n${nodeCount++}`, name: repoName, kind: 'repo', file: '.', line: 1, children: [] };
   for (const entryFunction of graph.roots) {
@@ -135,6 +172,5 @@ export async function walkCallTree(graph: CallGraph, repoName: string): Promise<
       entryNode.ref = firstNodeId;
     }
   }
-  await addAllNamedFunctions();
-  return repoNode;
+  return addOtherFunctions(repoNode);
 }

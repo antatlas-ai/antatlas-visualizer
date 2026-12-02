@@ -7,7 +7,7 @@ import { isFileInRepo, listRepoFiles, readRepoFile, toRepoPath } from '../../../
 
 const PAGE_FILE_NAME = 'index.html';
 
-/** The folders without the source of a page: the dependencies, the built files and the folders that start with a dot. */
+/** The folders without the source code of the repo: the dependencies and the built files. */
 const SKIPPED_FOLDER_NAMES = new Set(['node_modules', 'dist', 'build']);
 
 const COMMENT = /<!--[\s\S]*?-->/g;
@@ -27,9 +27,8 @@ const EXTERNAL_URL = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
  * file of the language and really inside the repo.
  */
 export function findPageEntryFiles(repoPath: string, isSourceFile: (file: string) => boolean): string[] {
-  const isSkippedFolder = (name: string) => name.startsWith('.') || SKIPPED_FOLDER_NAMES.has(name);
   const entryFiles: string[] = [];
-  for (const page of listRepoFiles(repoPath, PAGE_FILE_NAME, isSkippedFolder)) {
+  for (const page of listRepoFiles(repoPath, (name) => name === PAGE_FILE_NAME, isSkippedFolder)) {
     const text = readRepoFile(repoPath, page);
     if (text === undefined) continue;
     const pageFolder = page.includes('/') ? page.slice(0, page.lastIndexOf('/')) : '';
@@ -39,6 +38,11 @@ export function findPageEntryFiles(repoPath: string, isSourceFile: (file: string
     }
   }
   return entryFiles;
+}
+
+/** True for a folder without the source code of the repo, and for a folder that starts with a dot. */
+export function isSkippedFolder(name: string): boolean {
+  return name.startsWith('.') || SKIPPED_FOLDER_NAMES.has(name);
 }
 
 /** The `src` of each `<script type="module">` of a page, without the query and the fragment. */

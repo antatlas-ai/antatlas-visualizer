@@ -61,6 +61,17 @@ export interface TreeNode {
   children: TreeNode[];
 }
 
+// The functions of a file that no code of the tree reaches, for example the tests, the migrations and
+// dead code (S40b). Each node is a function with its calls, as in the tree. A mark of these nodes can
+// point to a node of the tree: the function also runs that code. They are in no feature.
+export const UnreachedFileSchema = z.object({
+  /** The path from the repo root, with `/` as the separator. */
+  file: z.string().min(1),
+  nodes: z.array(TreeNodeSchema).min(1),
+});
+
+export type UnreachedFile = z.infer<typeof UnreachedFileSchema>;
+
 // A feature: a part of the code with a name. The page, the namer and the AI agent read the list of
 // the features, not the tree, to find the features (S15).
 // `id` — the id of the feature node: the feature is this node and all of the nodes below it.
@@ -126,11 +137,13 @@ export const CodeMapSchema = z
     root: TreeNodeSchema,
     /** The features of the tree, in the order of the tree. */
     features: z.array(FeatureSchema),
+    /** The functions that are not in the tree, in the order of the files. Absent: none, or an older map. */
+    unreached: z.array(UnreachedFileSchema).min(1).optional(),
   })
   .superRefine((map, context) => {
     const report = (message: string) => context.addIssue({ code: 'custom', message });
     const ids = new Set<string>();
-    const refs: string[] = [];
+    let refs: string[] = [];
     /** The id of the parent node of each node; the root has none. */
     const parentIdOf = new Map<string, string | undefined>([[map.root.id, undefined]]);
     const visit = (node: TreeNode) => {
@@ -163,9 +176,12 @@ export const CodeMapSchema = z
         report('the children of the root "repo" are not the entry files of "entries"');
       }
     }
-    for (const ref of refs) {
-      if (!ids.has(ref)) context.addIssue({ code: 'custom', message: `unknown node id in "ref": ${ref}` });
-    }
+    const checkRefs = () => {
+      for (const ref of refs) {
+        if (!ids.has(ref)) context.addIssue({ code: 'custom', message: `unknown node id in "ref": ${ref}` });
+      }
+    };
+    checkRefs();
     const featureIds = new Set<string>();
     /** The feature of each part. A part has one feature only: the page moves a part below its feature. */
     const featureIdByPartId = new Map<string, string>();
@@ -191,6 +207,10 @@ export const CodeMapSchema = z
         featureIdByPartId.set(partId, feature.id);
       }
     }
+    // The check of the tree and of the features is above: they do not point to an unreached function.
+    refs = [];
+    for (const { nodes } of map.unreached ?? []) nodes.forEach(visit);
+    checkRefs();
     const featureById = new Map(map.features.map((feature) => [feature.id, feature]));
     const findParent = (feature: Feature): Feature | undefined =>
       feature.parent === undefined ? undefined : featureById.get(feature.parent);

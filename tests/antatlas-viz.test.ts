@@ -1,10 +1,11 @@
 import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { MAP_FILE_PATH } from '../src/analysed-repo/map-file.ts';
 import { findTarget } from '../src/build-code-map/index.ts';
 import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
 import { updateMap } from '../src/update-code-map/index.ts';
@@ -121,6 +122,38 @@ function runCommand(...args: string[]): { exitCode: number | null; stdout: strin
   });
   return { exitCode: status, stdout, stderr };
 }
+
+describe('antatlas-viz check: the functions (S40b)', () => {
+  it(
+    'compares the functions of the code with the stored map, and fails when one is not on the map',
+    async () => {
+      const repo = makeGitRepo();
+      writeFileSync(join(repo, 'src/dead.ts'), 'export function dead(): void {}\n');
+      git(repo, 'add', '.');
+      git(repo, 'commit', '--quiet', '-m', 'add dead code');
+      await updateMap(findTarget(repo), 'main');
+      const complete = runCommand('check', '--repo', repo);
+      expect(complete).toMatchObject({ exitCode: 0, stderr: '' });
+      expect(complete.stdout).toMatch(/all of the \d+ functions of the code are on the map\./);
+
+      const mapFile = join(repo, MAP_FILE_PATH);
+      const { unreached: _unreached, ...incompleteMap } = JSON.parse(readFileSync(mapFile, 'utf8'));
+      writeFileSync(mapFile, JSON.stringify(incompleteMap));
+      const incomplete = runCommand('check', '--repo', repo);
+      expect(incomplete.exitCode).toBe(1);
+      expect(incomplete.stdout).toMatch(
+        /1 of the \d+ functions of the code are not on the map:\n {2}✗ dead — src\/dead\.ts:1/,
+      );
+
+      // A map for other code: the check does not compare the functions.
+      writeFileSync(join(repo, 'src/dead.ts'), 'export function alive(): void {}\n');
+      const changed = runCommand('check', '--repo', repo);
+      expect(changed.exitCode).toBe(0);
+      expect(changed.stderr).toContain('the functions of the code are not compared with the map');
+    },
+    START_TIMEOUT,
+  );
+});
 
 describe('antatlas-viz check (S34)', () => {
   it(

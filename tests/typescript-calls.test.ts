@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { readFeatureFile } from '../src/analysed-repo/feature-file.ts';
-import { buildMap, findTarget } from '../src/build-code-map/index.ts';
+import { buildMap, findMissingFunctions, findTarget } from '../src/build-code-map/index.ts';
 import { CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
 import { renderTree } from './support/render-tree.ts';
 
@@ -228,7 +228,91 @@ describe('the TypeScript engine on tests/fixtures/server-and-page (S28b)', () =>
   });
 });
 
+describe('the functions that no code reaches (S40b)', () => {
+  const makeRepo = (files: Record<string, string>): string => {
+    const repo = mkdtempSync(join(tmpdir(), 'antatlas-unreached-'));
+    for (const [file, text] of Object.entries(files)) {
+      mkdirSync(join(repo, file, '..'), { recursive: true });
+      writeFileSync(join(repo, file), text);
+    }
+    return repo;
+  };
+
+  it('gives each function with a name that the tree does not have, also of JavaScript, by file', async () => {
+    const repo = makeRepo({
+      'package.json': '{ "type": "module", "bin": "cli.ts" }',
+      'cli.ts': "import { run } from './run.ts';\n\nrun();\n",
+      'run.ts': 'export function run(): void {}\nexport function dead(): void {\n  run();\n}\n',
+      'migrations/add.js':
+        'module.exports = {\n  up: async () => {},\n  async down() {},\n  get name() {\n    return 1;\n  },\n};\n',
+      'tests/run.test.ts': [
+        "import { run } from '../run.ts';",
+        '',
+        "test('runs', () => {",
+        '  const helper = (): void => run();',
+        '  let late: () => void = helper;',
+        '  late = () => {};',
+        '  late();',
+        '});',
+        '',
+        'export class Fake {',
+        '  onEnd = (): void => {};',
+        '  stop(): void {}',
+        '}',
+        '',
+        'abstract class Base {',
+        '  abstract start(): void;',
+        '}',
+      ].join('\n'),
+      // Not the source code of the repo.
+      'types.d.ts': 'declare function typed(): void;\n',
+      'node_modules/library/index.js': 'export function library() {}\n',
+      'dist/built.js': 'export function built() {}\n',
+      '.cache/cached.js': 'export function cached() {}\n',
+    });
+    try {
+      const target = findTarget(repo);
+      const map = await buildMap(target, []);
+      expect(renderTree(map.root)).toEqual(['cli.ts file cli.ts:1', '  run function run.ts:1']);
+      const nodes = map.unreached?.map(({ file, nodes }) => [file, nodes.map((node) => `${node.name}:${node.line}`)]);
+      expect(nodes).toEqual([
+        ['migrations/add.js', ['up:2', 'down:3', 'name:4']],
+        ['run.ts', ['dead:2']],
+        ['tests/run.test.ts', ['helper:4', 'late:6', 'Fake.onEnd:11', 'Fake.stop:12']],
+      ]);
+      // An unreached function shows the code of the tree that it runs.
+      expect(map.unreached?.[1]?.nodes[0]?.children).toEqual([
+        expect.objectContaining({ name: 'run', mark: 'repeat', ref: map.root.children[0]?.id }),
+      ]);
+      expect(CodeMapSchema.safeParse(map).success).toBe(true);
+      expect(await findMissingFunctions(target, map)).toEqual({ functionCount: 9, missing: [] });
+      expect(await findMissingFunctions(target, { root: map.root })).toMatchObject({
+        functionCount: 9,
+        missing: expect.arrayContaining([expect.objectContaining({ name: 'dead', file: 'run.ts', line: 2 })]),
+      });
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it('has no field `unreached` when the tree has all of the functions', async () => {
+    const repo = makeRepo({ 'package.json': '{ "bin": "cli.ts" }', 'cli.ts': 'function run(): void {}\n\nrun();\n' });
+    try {
+      expect(await buildMap(findTarget(repo), [])).not.toHaveProperty('unreached');
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('the TypeScript engine on this repo', () => {
+  it('has all of the functions with a name of the code, also of the tests (S40b)', async () => {
+    const target = findTarget(THIS_REPO);
+    const { functionCount, missing } = await findMissingFunctions(target, await buildMap(target, []));
+    expect(missing).toEqual([]);
+    expect(functionCount).toBeGreaterThan(900);
+  });
+
   it('starts at bin/antatlas-viz.ts and at the page of index.html, and finds the server below the CLI', async () => {
     const map = await buildMap(findTarget(THIS_REPO), readFeatureFile(THIS_REPO));
     expect(map.entry).toBe('bin/antatlas-viz.ts');
