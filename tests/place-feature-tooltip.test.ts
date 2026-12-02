@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { placeFeatureTooltip } from '../src/show-code-map/web-page/map-view/place-feature-tooltip.ts';
+import { findTooltipWidth, placeFeatureTooltip } from '../src/show-code-map/web-page/map-view/place-feature-tooltip.ts';
 
 const map = { width: 1000, height: 600 };
 const tooltip = { width: 320, height: 100 };
@@ -29,5 +29,23 @@ describe('the place of the tooltip of a feature', () => {
       x: 340,
       y: 492,
     });
+  });
+});
+
+describe('the width of the tooltip of a feature', () => {
+  // The height of a text at a width: a wider text has fewer lines.
+  const measureText = (area: number) => (width: number) => area / width;
+
+  it('is 340 px when the text fits into the map', () => {
+    expect(findTooltipWidth(map, measureText(340 * 584))).toBe(340);
+  });
+
+  it('grows until the text fits, at most to the width of the map', () => {
+    expect(findTooltipWidth(map, measureText(340 * 585))).toBe(680);
+    expect(findTooltipWidth(map, measureText(10_000_000))).toBe(984);
+  });
+
+  it('is not wider than a narrow map', () => {
+    expect(findTooltipWidth({ width: 300, height: 600 }, measureText(1000))).toBe(284);
   });
 });

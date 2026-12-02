@@ -13,13 +13,22 @@ export interface HoveredFeature {
 
 type HoverHandlers = Pick<
   ReactFlowProps,
-  'onNodeMouseEnter' | 'onNodeMouseLeave' | 'onMoveStart' | 'onMoveEnd' | 'onFocus' | 'onBlur' | 'onClickCapture'
+  | 'onNodeMouseEnter'
+  | 'onNodeMouseLeave'
+  | 'onMouseMove'
+  | 'onMouseLeave'
+  | 'onMoveStart'
+  | 'onMoveEnd'
+  | 'onFocus'
+  | 'onBlur'
+  | 'onClickCapture'
 >;
 
 /**
  * The feature that shows its tooltip (S38), and the handlers for React Flow. A node has the id of its
  * feature; a node of the code and the app have no feature, thus no tooltip. The tooltip comes after a
- * delay. It goes when the pointer or the focus leaves, on a click, when the map moves, and on Escape, Enter and Space.
+ * delay. It goes when the pointer or the focus leaves, on a click, when the map moves or changes its
+ * size, and on Escape, Enter and Space: these also stop a tooltip that waits (qa of S38).
  * `layout` is the layout of the theme: a new one moves the nodes or removes them.
  */
 export function useHoveredFeature(
@@ -41,14 +50,20 @@ export function useHoveredFeature(
         if (nodeElement.isConnected) setTarget({ featureId, nodeElement });
       }, HOVER_DELAY_MS);
     };
+    const isAtClick = (event: { clientX: number; clientY: number }): boolean =>
+      event.clientX === clickPoint.current?.x && event.clientY === clickPoint.current.y;
+    const forgetClickAfterMove = (event: { clientX: number; clientY: number }): void => {
+      if (!isAtClick(event)) clickPoint.current = undefined;
+    };
     return {
       onNodeMouseEnter: (event, node) => {
         // A click gives a new layout: the nodes move below a pointer that stays, and the browser tells
         // a new enter. Only a pointer that moves shows a tooltip again. A pressed button moves the map.
-        const isAtClick = event.clientX === clickPoint.current?.x && event.clientY === clickPoint.current.y;
-        if (event.buttons === 0 && !isAtClick) showLater(node.id, event.currentTarget);
+        if (event.buttons === 0 && !isAtClick(event)) showLater(node.id, event.currentTarget);
       },
       onNodeMouseLeave: hide,
+      onMouseMove: forgetClickAfterMove,
+      onMouseLeave: forgetClickAfterMove,
       onClickCapture: (event) => {
         clickPoint.current = { x: event.clientX, y: event.clientY };
         hide();
@@ -77,18 +92,31 @@ export function useHoveredFeature(
   const feature = target && features.find((item) => item.id === target.featureId);
   const isShown = feature !== undefined;
   // Enter and Space act on the feature as a click. The first Escape hides the tooltip, the next one
-  // closes the panel. A dialog uses its own Escape.
+  // closes the panel. An Escape before the tooltip shows closes the panel too. A dialog uses its own Escape.
   useEffect(() => {
-    if (!isShown) return;
     const onKeyDown = (event: KeyboardEvent): void => {
       if (!['Escape', 'Enter', ' '].includes(event.key)) return;
       if (event.target instanceof Element && event.target.closest('dialog')) return;
-      if (event.key === 'Escape') event.preventDefault();
+      if (event.key === 'Escape' && isShown) event.preventDefault();
+      window.clearTimeout(delay.current);
       setTarget(undefined);
     };
     document.addEventListener('keydown', onKeyDown, { capture: true });
     return () => document.removeEventListener('keydown', onKeyDown, { capture: true });
   }, [isShown]);
+
+  // A map of another size can end above the tooltip, or have its node out of the view.
+  const nodeElement = target?.nodeElement;
+  useEffect(() => {
+    const map = nodeElement?.closest('.react-flow');
+    if (!map) return;
+    const { clientWidth, clientHeight } = map;
+    const observer = new ResizeObserver(() => {
+      if (map.clientWidth !== clientWidth || map.clientHeight !== clientHeight) setTarget(undefined);
+    });
+    observer.observe(map);
+    return () => observer.disconnect();
+  }, [nodeElement]);
 
   const hovered = useMemo(
     () => (feature && target ? { feature, nodeElement: target.nodeElement } : undefined),

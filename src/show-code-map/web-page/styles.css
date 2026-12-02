@@ -589,7 +589,8 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* The tooltip of a feature (S38). It does not catch the pointer: the nodes below it stay clickable. */
+/* The tooltip of a feature (S38). It does not catch the pointer: the nodes below it stay clickable.
+   `findTooltipWidth` gives its largest width. */
 .feature-tooltip {
   position: absolute;
   z-index: 6;
@@ -598,8 +599,9 @@ body {
   gap: 4px;
   box-sizing: border-box;
   width: max-content;
-  max-width: min(340px, calc(100% - 16px));
+  max-height: calc(100% - 16px);
   padding: 8px 10px;
+  overflow: hidden;
   border: 1px solid var(--node-border);
   border-radius: 6px;
   background: var(--node-bg);

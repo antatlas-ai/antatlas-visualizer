@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { placeFeatureTooltip } from './place-feature-tooltip.ts';
+import { findTooltipWidth, placeFeatureTooltip } from './place-feature-tooltip.ts';
 import type { HoveredFeature } from './use-hovered-feature.ts';
 
 // The tooltip of the feature below the pointer (S38): its full name and its full description. It is
@@ -17,6 +17,12 @@ export function FeatureTooltip({ hovered }: { hovered: HoveredFeature | undefine
       right: node.right - map.left,
       bottom: node.bottom - map.top,
     };
+    const measureHeight = (width: number): number => {
+      tooltip.style.maxWidth = `${width}px`;
+      // The text can be higher than the box: the styles keep the box inside the map.
+      return tooltip.scrollHeight + tooltip.offsetHeight - tooltip.clientHeight;
+    };
+    tooltip.style.maxWidth = `${findTooltipWidth(map, measureHeight)}px`;
     const { x, y } = placeFeatureTooltip(nodeBox, tooltip.getBoundingClientRect(), map);
     tooltip.style.left = `${x}px`;
     tooltip.style.top = `${y}px`;

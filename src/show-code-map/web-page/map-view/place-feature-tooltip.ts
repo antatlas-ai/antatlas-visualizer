@@ -5,6 +5,19 @@ import type { CanvasBox } from './move-next-to-panel.ts';
 const NODE_SPACE = 8;
 /** The space between a tooltip and the edge of the map. */
 const EDGE_SPACE = 8;
+/** The width of a tooltip whose text fits into the map. */
+const TOOLTIP_WIDTH = 340;
+
+/**
+ * The largest width of the tooltip: wider only when its text is too high for the map, for example a
+ * long description or a low window (qa of S38). `measureHeight` gives the height at a width.
+ */
+export function findTooltipWidth(map: Dimensions, measureHeight: (width: number) => number): number {
+  const widest = map.width - 2 * EDGE_SPACE;
+  let width = Math.min(TOOLTIP_WIDTH, widest);
+  while (width < widest && measureHeight(width) > map.height - 2 * EDGE_SPACE) width = Math.min(2 * width, widest);
+  return width;
+}
 
 /**
  * The place of the tooltip of a feature on the map (S38): below its node, or above it when the space
