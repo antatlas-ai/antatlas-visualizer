@@ -64,6 +64,15 @@ interface SymbolReference {
 
 const FUNCTION_EXPRESSION_KINDS = new Set([SyntaxKind.ArrowFunction, SyntaxKind.FunctionExpression]);
 
+// The parentheses and the types around a value: `(() => {}) as Handler` is the function in it.
+const VALUE_WRAPPER_KINDS = new Set([
+  SyntaxKind.ParenthesizedExpression,
+  SyntaxKind.AsExpression,
+  SyntaxKind.SatisfiesExpression,
+  SyntaxKind.TypeAssertionExpression,
+  SyntaxKind.NonNullExpression,
+]);
+
 // The walk of a body does not go into these nodes: each one is a separate function, or has no code
 // that runs at this point.
 const SEPARATE_SCOPE_KINDS = new Set([
@@ -215,12 +224,14 @@ class TypeScriptCallGraph implements CallGraph {
    */
   private findFunctionsOfName(project: Project, foundSymbol: TsSymbol): CodeFunction[] {
     const symbol = this.followAlias(project, foundSymbol);
-    if (!(symbol.flags & SymbolFlags.Class)) {
+    const declarations = this.findRepoDeclarations(project, symbol);
+    const classes = symbol.flags & SymbolFlags.Class ? declarations : declarations.flatMap(findHeldClass);
+    if (classes.length === 0) {
       const namedFunction = this.findReferencedFunction(project, symbol, 'name');
       return namedFunction ? [namedFunction] : [];
     }
-    return this.findRepoDeclarations(project, symbol)
-      .flatMap((declaration) => declaration.members ?? [])
+    return classes
+      .flatMap((classNode) => classNode.members ?? [])
       .filter((member) => findFunctionBody(member) !== undefined)
       .map((member) => this.toCodeFunction(project, member))
       .filter((codeFunction) => codeFunction !== undefined);
@@ -346,7 +357,7 @@ function findFunctionShape(node: LooseNode): Pick<CodeFunction, 'name' | 'kind'>
     case SyntaxKind.FunctionDeclaration:
       return { name: ownName, kind: 'function' };
     case SyntaxKind.VariableDeclaration:
-      return isFunctionExpression(node.initializer) ? { name: ownName, kind: 'function' } : undefined;
+      return findHeldFunction(node) ? { name: ownName, kind: 'function' } : undefined;
     case SyntaxKind.Constructor:
       return { name: `${getOwnerPrefix(node)}constructor`, kind: 'method' };
     case SyntaxKind.MethodDeclaration:
@@ -356,18 +367,16 @@ function findFunctionShape(node: LooseNode): Pick<CodeFunction, 'name' | 'kind'>
       return { name: `${getOwnerPrefix(node)}${ownName}`, kind: 'method' };
     case SyntaxKind.PropertyDeclaration:
     case SyntaxKind.PropertyAssignment:
-      return isFunctionExpression(node.initializer)
-        ? { name: `${getOwnerPrefix(node)}${ownName}`, kind: 'method' }
-        : undefined;
+      return findHeldFunction(node) ? { name: `${getOwnerPrefix(node)}${ownName}`, kind: 'method' } : undefined;
     case SyntaxKind.PropertySignature:
       // An interface member with a function type, for example `loadMap: () => Map`. It has no body.
       return { name: `${getOwnerPrefix(node)}${ownName}`, kind: 'method' };
     case SyntaxKind.BinaryExpression:
       // `module.exports = function () {}` gets the name of its file; `exports.login = () => {}` gets `login`.
-      return isFunctionExpression(node.right) ? { name: getAssignedName(node), kind: 'function' } : undefined;
+      return findHeldFunction(node) ? { name: getAssignedName(node), kind: 'function' } : undefined;
     case SyntaxKind.ExportAssignment:
       // `export default () => {}`.
-      return isFunctionExpression(node.expression) ? { name: getFileBaseName(node), kind: 'function' } : undefined;
+      return findHeldFunction(node) ? { name: getFileBaseName(node), kind: 'function' } : undefined;
     default:
       return undefined;
   }
@@ -386,10 +395,17 @@ function getAssignedName(assignment: LooseNode): string {
   return left.name ? left.name.getText() : left.getText();
 }
 
-/** `Store.` for a member of `class Store` or `interface Store`; `''` when the owner has no name. */
+/**
+ * `Store.` for a member of `class Store`, `interface Store` or `const Store = class {}`; `''` when the
+ * owner has no name.
+ */
 function getOwnerPrefix(member: LooseNode): string {
   const owner = member.parent as LooseNode | undefined;
-  return owner?.name ? `${owner.name.getText()}.` : '';
+  if (owner?.name) return `${owner.name.getText()}.`;
+  if (owner?.kind !== SyntaxKind.ClassExpression) return '';
+  const holder = findOutermostValue(owner).parent as LooseNode | undefined;
+  if (holder && isAssignment(holder)) return `${getAssignedName(holder)}.`;
+  return holder && findHeldClass(holder).length > 0 && holder.name ? `${holder.name.getText()}.` : '';
 }
 
 function findFunctionBody(node: LooseNode): Node | undefined {
@@ -400,17 +416,48 @@ function findFunctionBody(node: LooseNode): Node | undefined {
     case SyntaxKind.SetAccessor:
     case SyntaxKind.Constructor:
       return node.body ? node : undefined;
+    default:
+      return findHeldFunction(node);
+  }
+}
+
+/** The function expression that a variable, a property, an assignment or an export holds. */
+function findHeldFunction(holder: LooseNode): LooseNode | undefined {
+  const value = findHeldValue(holder);
+  return isFunctionExpression(value) ? value : undefined;
+}
+
+/** The class expression that a variable, a property, an assignment or an export holds; an empty list without one. */
+function findHeldClass(holder: LooseNode): LooseNode[] {
+  const value = findHeldValue(holder);
+  return value?.kind === SyntaxKind.ClassExpression ? [value] : [];
+}
+
+/** The value of a variable, a property, an assignment or an export, without the parentheses and the types around it. */
+function findHeldValue(holder: LooseNode): LooseNode | undefined {
+  let value: Node | undefined;
+  switch (holder.kind) {
     case SyntaxKind.VariableDeclaration:
     case SyntaxKind.PropertyDeclaration:
     case SyntaxKind.PropertyAssignment:
-      return isFunctionExpression(node.initializer) ? node.initializer : undefined;
+      value = holder.initializer;
+      break;
     case SyntaxKind.BinaryExpression:
-      return isFunctionExpression(node.right) ? node.right : undefined;
+      value = holder.right;
+      break;
     case SyntaxKind.ExportAssignment:
-      return isFunctionExpression(node.expression) ? node.expression : undefined;
-    default:
-      return undefined;
+      value = holder.expression;
+      break;
   }
+  while (value && VALUE_WRAPPER_KINDS.has(value.kind)) value = (value as LooseNode).expression;
+  return value as LooseNode | undefined;
+}
+
+/** The value with the parentheses and the types around it: the reverse of `findHeldValue`. */
+function findOutermostValue(value: Node): Node {
+  let outermost = value;
+  while (outermost.parent && VALUE_WRAPPER_KINDS.has(outermost.parent.kind)) outermost = outermost.parent;
+  return outermost;
 }
 
 function isAccessor(node: Node): boolean {
@@ -497,7 +544,7 @@ function collectNamedFunctions(body: Node): NamedFunctionReference[] {
       if (node.parent?.kind === SyntaxKind.ObjectLiteralExpression) references.push({ declaration: loose });
       return;
     }
-    if (node.kind === SyntaxKind.PropertyAssignment && isFunctionExpression(loose.initializer)) {
+    if (node.kind === SyntaxKind.PropertyAssignment && findHeldFunction(loose)) {
       references.push({ declaration: loose });
       return;
     }
@@ -552,11 +599,11 @@ function findFunctionDeclarations(source: SourceFile): LooseNode[] {
 
 /** True for `save = () => {}`, `task.save = () => {}` and `task['save'] = () => {}`. */
 function isFunctionAssignment(node: LooseNode): boolean {
-  return (
-    node.kind === SyntaxKind.BinaryExpression &&
-    node.operatorToken?.kind === SyntaxKind.EqualsToken &&
-    isFunctionExpression(node.right)
-  );
+  return isAssignment(node) && findHeldFunction(node) !== undefined;
+}
+
+function isAssignment(node: LooseNode): boolean {
+  return node.kind === SyntaxKind.BinaryExpression && node.operatorToken?.kind === SyntaxKind.EqualsToken;
 }
 
 /** True for `exports.save`, `module.exports` and `module.exports.save`: an export does not use the function. */
@@ -641,7 +688,8 @@ function isStatic(member: LooseNode): boolean {
  * object names it (`collectNamedFunctions`), and it has a node of its own too.
  */
 function isNamedFunctionValue(node: Node): boolean {
-  const parent = node.parent as LooseNode | undefined;
+  const value = findOutermostValue(node);
+  const parent = value.parent as LooseNode | undefined;
   switch (parent?.kind) {
     case SyntaxKind.VariableDeclaration:
     case SyntaxKind.PropertyDeclaration:
@@ -649,7 +697,7 @@ function isNamedFunctionValue(node: Node): boolean {
       return true;
     case SyntaxKind.BinaryExpression:
       return (
-        parent.right === node &&
+        parent.right === value &&
         parent.operatorToken?.kind === SyntaxKind.EqualsToken &&
         parent.left?.kind === SyntaxKind.PropertyAccessExpression
       );

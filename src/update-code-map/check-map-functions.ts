@@ -7,18 +7,18 @@ const NAMED_FUNCTION_COUNT = 20;
 
 /**
  * `antatlas-viz check`: compares the functions of the code with the stored map (S40b), without the
- * model. Returns the exit code: 1 when a function of the code is not on the map. A map that is not
- * current, or a working tree that is not at its commit, is for other code: the check does not compare
- * them, and tells it.
+ * model. Returns the exit code: 1 when a function of the code is not on the map. A map that is not at
+ * the last commit, or a working tree that is not at its commit, is for other code: the check does not
+ * compare them, and tells it. A newer feature file does not change the code: the check compares them.
  */
 export async function runFunctionCheck(
   target: Target,
-  mapStatus: Pick<MapUpdateStatus, 'reasons' | 'blockers'>,
+  mapStatus: Pick<MapUpdateStatus, 'mapCommit' | 'branchCommit' | 'reasons' | 'blockers'>,
   output: { info: (text: string) => void; error: (text: string) => void },
 ): Promise<number> {
   const map = readMapFile(target.repoPath);
   if (!map) return 0;
-  if (mapStatus.reasons.length > 0 || mapStatus.blockers.length > 0) {
+  if (mapStatus.mapCommit !== mapStatus.branchCommit || mapStatus.blockers.length > 0) {
     output.error(
       `antatlas-viz: ⚠ the functions of the code are not compared with the map: ${[...mapStatus.reasons, ...mapStatus.blockers].join(' ')}`,
     );

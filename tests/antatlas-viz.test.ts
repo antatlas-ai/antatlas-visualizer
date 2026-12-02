@@ -1,10 +1,11 @@
 import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH } from '../src/analysed-repo/map-file.ts';
 import { findTarget } from '../src/build-code-map/index.ts';
 import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
@@ -144,6 +145,15 @@ describe('antatlas-viz check: the functions (S40b)', () => {
       expect(incomplete.stdout).toMatch(
         /1 of the \d+ functions of the code are not on the map:\n {2}✗ dead — src\/dead\.ts:1/,
       );
+
+      // A newer feature file does not change the code: the check compares the functions (qa of S40b).
+      const featureFile = join(repo, FEATURE_FILE_PATH);
+      writeFileSync(featureFile, '{ "features": [] }');
+      const laterTime = new Date(Date.now() + 60_000);
+      utimesSync(featureFile, laterTime, laterTime);
+      const withNewTexts = runCommand('check', '--repo', repo);
+      expect(withNewTexts.exitCode).toBe(1);
+      expect(withNewTexts.stdout).toContain('✗ dead — src/dead.ts:1');
 
       // A map for other code: the check does not compare the functions.
       writeFileSync(join(repo, 'src/dead.ts'), 'export function alive(): void {}\n');

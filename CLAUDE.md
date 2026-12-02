@@ -114,8 +114,8 @@ feature imports only the `index.ts` of a feature.
   `checkStoredMapWithoutEntry`: the status of the stored map when the working tree has no entry
   file: the update waits, and the changed files are the ones of the modules of the map;
   `waitingSplitCount` with the rule that the entry point gives, `WaitingSplitCounter`, S36),
-  `check-map-functions.ts` (`runFunctionCheck`: the second part of `check`, only for a current map and
-  a working tree at its commit, S40b), `update-map.ts` (builds the map, checks again, marks the old
+  `check-map-functions.ts` (`runFunctionCheck`: the second part of `check`, only for a map at the
+  last commit and a working tree at its commit; a newer feature file does not stop it, S40b), `update-map.ts` (builds the map, checks again, marks the old
   descriptions from `git diff` between the commit of the earlier map and the new commit, writes
   the file (`mark-changed-features.ts`: `change` `new` or `changed` on a feature until the user
   reviews it, S21; a marked feature gets `changedModules`, its changed files, S24, and

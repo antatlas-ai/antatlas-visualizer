@@ -295,6 +295,84 @@ describe('the functions that no code reaches (S40b)', () => {
     }
   });
 
+  it('finds a function in parentheses or with a type (qa of S40b)', async () => {
+    const repo = makeRepo({
+      'package.json': '{ "type": "module", "bin": "cli.ts" }',
+      'run.ts': 'export function run(): void {}\n',
+      'cli.ts': [
+        "import { run } from './run.ts';",
+        'const wrapped = (() => run());',
+        'const asserted = (() => run()) as () => void;',
+        'const satisfied = (() => run()) satisfies () => void;',
+        'const angled = <() => void>(() => run());',
+        'const table = { inTable: (() => run()) };',
+        'let late: () => void = wrapped;',
+        'late = (() => run());',
+        'wrapped(); asserted(); satisfied(); angled(); table.inTable(); late();',
+        // Not a function value: the code runs at this point, in the code of the file.
+        'const result = (() => run())();',
+      ].join('\n'),
+    });
+    try {
+      const target = findTarget(repo);
+      const map = await buildMap(target, []);
+      expect(renderTree(map.root)).toEqual([
+        'cli.ts file cli.ts:1',
+        // The calls in `inTable` and in `late` are in the code of the file too, as without parentheses.
+        '  run function run.ts:1',
+        '  wrapped function cli.ts:2',
+        '    run function run.ts:1 (repeat → run)',
+        '  asserted function cli.ts:3',
+        '    run function run.ts:1 (repeat → run)',
+        '  satisfied function cli.ts:4',
+        '    run function run.ts:1 (repeat → run)',
+        '  angled function cli.ts:5',
+        '    run function run.ts:1 (repeat → run)',
+        '  inTable method cli.ts:6',
+        '    run function run.ts:1 (repeat → run)',
+        '  late function cli.ts:8',
+        '    run function run.ts:1 (repeat → run)',
+      ]);
+      expect(await findMissingFunctions(target, map)).toEqual({ functionCount: 7, missing: [] });
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it('gives the functions of a class expression the name of its holder, below the code that names it (qa of S40b)', async () => {
+    const repo = makeRepo({
+      'package.json': '{ "type": "module", "bin": "cli.ts" }',
+      'cli.ts': [
+        "import { Job } from './job.ts';",
+        "import { Worker } from './worker.ts';",
+        'const job: Job = new Worker();',
+        'job.run();',
+        'const jobs = { Slow: class { wait(): void {} } };',
+        'new jobs.Slow();',
+        // A class that no single holder has: its functions have no prefix.
+        'export const Chosen = jobs.Slow || class { rest(): void {} };',
+      ].join('\n'),
+      'job.ts': 'export interface Job {\n  run(): void;\n}\n',
+      'worker.ts': 'export const Worker = class {\n  run(): void {}\n  idle(): void {}\n};\n',
+    });
+    try {
+      const target = findTarget(repo);
+      const map = await buildMap(target, []);
+      expect(renderTree(map.root)).toEqual([
+        'cli.ts file cli.ts:1',
+        '  Job.run method job.ts:2 (abstract)',
+        '  Worker.run method worker.ts:2',
+        '  Worker.idle method worker.ts:3',
+        '  Slow.wait method cli.ts:5',
+      ]);
+      const unreached = map.unreached?.flatMap(({ nodes }) => nodes.map((node) => node.name));
+      expect(unreached).toEqual(['rest']);
+      expect(await findMissingFunctions(target, map)).toEqual({ functionCount: 4, missing: [] });
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
   it('has no field `unreached` when the tree has all of the functions', async () => {
     const repo = makeRepo({ 'package.json': '{ "bin": "cli.ts" }', 'cli.ts': 'function run(): void {}\n\nrun();\n' });
     try {

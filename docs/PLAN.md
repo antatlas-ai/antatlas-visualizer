@@ -2021,6 +2021,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - «Classic» shows all of the 974 boxes after «Expand all», and the two other themes open; no error in
     the console;
   - the test of `sample-app` changed: `write`, a function in an object, has a node now.
+- qa: the Codex review of S38 (ux), S40a and S40b gave 5 findings, all true. One of S40a is fixed: the
+  functions of a class expression (`const Worker = class { … }`) are below the code that names it, with the
+  name `Worker.run`. One of S40a is dropped (low): a function in the computed name of a field of a class is
+  in `unreached`. One of S38 is dropped (low): a tooltip in a very low window cuts its text, and the panel
+  has all of it.
 
 ### S40b — The map shows all of the functions of the repo: the engine gives the functions that no code reaches, and `check` compares the code with the map
 
@@ -2048,6 +2053,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     The map of this repo has 998 nodes in the tree and 678 next to it, in 1.06 s (S40a: 0.75 s). The map
     file has 710 KB (408 KB before S40a);
   - `GET /api/map` gives `unreached`, and the page of now opens with it and does not show it (S40c).
+- qa: two findings of S40b are fixed: `check` compares the functions also when only the feature file is newer
+  than the map (before: exit code 0 without the comparison); a function in parentheses or with `as`,
+  `satisfies` or a type before it is a function with a name. 2 new tests for S40a and S40b, and one more case in the
+  test of `check`. The old and the new engine give the same maps of this repo and of `cc_api`.
 
 ### S40c — The map shows all of the functions of the repo: the page shows the functions that no code reaches
 
