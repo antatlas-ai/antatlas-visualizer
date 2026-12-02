@@ -2048,6 +2048,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     touch no pipe, and no pipe crosses a pipe, in the light and the dark scheme.
   - At 1280 px with the counts, each control of the header is visible and clickable. With the
     keyboard only: open an interchange, read its feature in the panel, and «Show the code».
+  - From 1721 px to 2560 px with the three counts, no tool of the header covers «Mark all as viewed»
+    (added by fix).
   - An edit of a file and a search of an agent light their stations. «Live changes» off hides both,
     and `prefers-reduced-motion` stops the pulse.
   - `scripts/gate.sh` passes.

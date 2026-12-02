@@ -738,9 +738,10 @@ body {
   opacity: 0.2;
 }
 
+/* In one row, the title gets shorter and the tools keep their width: narrow tools go over the counts. */
 .app-tools {
   display: flex;
-  flex: 0 1 auto;
+  flex: none;
   flex-wrap: nowrap;
   justify-content: flex-end;
   align-items: center;
