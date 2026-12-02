@@ -190,7 +190,8 @@ function TreeViewSync({
     flow.setEdges(
       edges.map((edge) => {
         const isHighlighted = featureBranch?.highlighted.has(edge.source) && featureBranch.highlighted.has(edge.target);
-        const className = !featureBranch ? undefined : isHighlighted ? 'tree-edge--lit' : 'tree-edge--dim';
+        const highlightClass = !featureBranch ? undefined : isHighlighted ? 'tree-edge--lit' : 'tree-edge--dim';
+        const className = [edge.className, highlightClass].filter(Boolean).join(' ') || undefined;
         return { ...edge, className, zIndex: isHighlighted ? 1 : 0 };
       }),
     );

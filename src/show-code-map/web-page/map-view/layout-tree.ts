@@ -1,7 +1,8 @@
 import type { Edge, Node } from '@xyflow/react';
 import ElkModule from 'elkjs/lib/elk.bundled.js';
 import type { ELK } from 'elkjs/lib/elk-api.js';
-import type { Feature, FeatureChange, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
+import type { Feature, FeatureChange } from '../../../code-map-contract/code-map-schema.ts';
+import { type PageNode, UNREACHED_ID } from './add-unreached-branch.ts';
 import type { ChangedBranches } from './find-changed-branches.ts';
 import type { FeatureEdits } from './find-edited-features.ts';
 
@@ -42,14 +43,22 @@ export interface TreeLayout {
   height: number;
 }
 
+/** A parent → child link. A link from or to a group is not a call (S40c). */
+export interface TreeLink {
+  source: string;
+  target: string;
+  isCall: boolean;
+}
+
 /** The tree as a flat list of nodes and parent → child links. */
-export function flattenTree(root: TreeNode): { nodes: TreeNode[]; links: { source: string; target: string }[] } {
-  const nodes: TreeNode[] = [];
-  const links: { source: string; target: string }[] = [];
-  const visit = (node: TreeNode): void => {
+export function flattenTree(root: PageNode): { nodes: PageNode[]; links: TreeLink[] } {
+  const nodes: PageNode[] = [];
+  const links: TreeLink[] = [];
+  const visit = (node: PageNode): void => {
     nodes.push(node);
     for (const child of node.children) {
-      links.push({ source: node.id, target: child.id });
+      const isCall = node.kind !== 'group' && child.kind !== 'group';
+      links.push({ source: node.id, target: child.id, isCall });
       visit(child);
     }
   };
@@ -64,7 +73,7 @@ export function flattenTree(root: TreeNode): { nodes: TreeNode[]; links: { sourc
  * nodes of new and changed code: the color is never the only sign (S29a).
  */
 export async function layoutTree(
-  root: TreeNode,
+  root: PageNode,
   features: readonly (Feature & FeatureEdits)[],
   hiddenCounts: ReadonlyMap<string, number> = new Map(),
   changedCode?: ChangedCode,
@@ -128,7 +137,12 @@ export async function layoutTree(
       };
     }),
     // The id of a link does not change when the user collapses or expands other branches.
-    edges: links.map((link) => ({ id: formatEdgeId(link), source: link.source, target: link.target })),
+    edges: links.map((link) => ({
+      id: formatEdgeId(link),
+      source: link.source,
+      target: link.target,
+      ...(link.isCall ? {} : { className: 'tree-edge--group' }),
+    })),
     // The size of the tree: from the origin to the right edge and to the bottom edge of the nodes.
     width: Math.max(0, ...(elkGraph.children ?? []).map((child) => (child.x ?? 0) + child.width)),
     height: Math.max(0, ...(elkGraph.children ?? []).map((child) => (child.y ?? 0) + child.height)),
@@ -176,7 +190,7 @@ export function computeFitZoom(
   return Math.min((view.width * usedShare) / layout.width, (view.height * usedShare) / layout.height);
 }
 
-function formatEdgeId(link: { source: string; target: string }): string {
+function formatEdgeId(link: Pick<TreeLink, 'source' | 'target'>): string {
   return `${link.source}-${link.target}`;
 }
 
@@ -209,7 +223,7 @@ interface NodeState {
 }
 
 function buildNodeClassName(
-  node: TreeNode,
+  node: PageNode,
   { isFeatureTop, isStale, change, codeChange, isEdited, isBranch, isCollapsed }: NodeState,
 ): string {
   const classes = ['tree-node', node.mark ? `tree-node--${node.mark}` : `tree-node--${node.kind}`];
@@ -225,24 +239,27 @@ function buildNodeClassName(
 
 // A marked node is not expanded here: `repeat` — another branch expands it; `recursion` — a node above it does.
 // A file node shows its path one time: the name of a file node is its path. The node `repo` shows
-// only the name of the repo.
+// only the name of the repo. A group shows its path, or the number of the functions that no code reaches:
+// this one shows no other number when it is collapsed (S40c).
 // The node of a feature shows the name of the feature on the first line, with `⚠` when its
 // description is older than its code, with `● new` or `● changed` until the user reviews it, and
 // with `✎ edited` while its modules have uncommitted changes.
 // A node of new or changed code that the user did not review tells it after the mark: `· new code`.
 // A collapsed node shows the number of the nodes below it on the last line.
 function formatNodeLabel(
-  node: TreeNode,
+  node: PageNode,
   feature: (Feature & FeatureEdits) | undefined,
   hiddenCount: number | undefined,
   codeChange: CodeChange | undefined,
 ): string {
   const marks = `${feature?.isStale ? ' ⚠' : ''}${feature?.change ? ` ● ${feature.change}` : ''}${feature?.editedFiles ? EDITED_MARK : ''}`;
   const featureLine = feature ? `◆ ${feature.name}${marks}\n` : '';
-  const locationLine = node.kind === 'file' || node.kind === 'repo' ? '' : `\n${node.file}:${node.line}`;
+  const hasLocation = node.kind === 'function' || node.kind === 'method';
+  const locationLine = hasLocation ? `\n${node.file}:${node.line}` : '';
   const notes = [node.mark, codeChange && `${codeChange} code`].filter((note) => note !== undefined);
   const noteText = notes.map((note) => ` · ${note}`).join('');
-  const hiddenLine = hiddenCount === undefined ? '' : `\n▸ +${hiddenCount}`;
+  const hiddenText = node.id === UNREACHED_ID ? '▸' : `▸ +${hiddenCount}`;
+  const hiddenLine = hiddenCount === undefined ? '' : `\n${hiddenText}`;
   return `${featureLine}${node.name}${locationLine}${noteText}${hiddenLine}`;
 }
 

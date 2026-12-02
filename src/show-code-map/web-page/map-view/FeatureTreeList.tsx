@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { formatUnreachedSummary, UNREACHED_NAME } from './add-unreached-branch.ts';
 import { FeatureTags } from './FeatureTags.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
@@ -17,8 +18,12 @@ interface FeatureTreeListProps {
   searchLights: ReadonlyMap<string, SearchLight>;
   /** Scroll to the line of this feature. */
   fit?: FitRequest | undefined;
+  /** The number of the functions that no code reaches: their card is the last line (S40c). */
+  unreachedCount: number;
   /** A click on a line: select the feature, and open or close its group. */
   onCardSelect: (featureId: string) => void;
+  /** A click on the last line: «Classic» shows the functions that no code reaches. */
+  onUnreachedSelect: () => void;
 }
 
 // The tree as an indented list, for a narrow screen. Each line is a button: a click selects the
@@ -31,7 +36,9 @@ export function FeatureTreeList({
   selectedId,
   searchLights,
   fit,
+  unreachedCount,
   onCardSelect,
+  onUnreachedSelect,
 }: FeatureTreeListProps) {
   const rows = useMemo(() => groupFeatures(features, '', expandedIds), [features, expandedIds]);
   const topCount = rows.filter((row) => row.level === 1).length;
@@ -81,6 +88,18 @@ export function FeatureTreeList({
             </li>
           );
         })}
+        {unreachedCount > 0 && (
+          <li className="feature-list__line">
+            <button
+              type="button"
+              className="feature-list__button feature-list__button--unreached"
+              onClick={onUnreachedSelect}
+            >
+              <span className="feature-card__name">{UNREACHED_NAME}</span>
+              <span className="feature-card__summary">{formatUnreachedSummary(unreachedCount)}</span>
+            </button>
+          </li>
+        )}
       </ul>
     </div>
   );

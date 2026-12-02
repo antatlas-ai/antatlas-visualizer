@@ -1,4 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
+import { formatUnreachedLabel, formatUnreachedSummary, UNREACHED_ID, UNREACHED_NAME } from './add-unreached-branch.ts';
 import { groupChildren } from './group-features.ts';
 import {
   APP_CARD_ID,
@@ -56,6 +57,12 @@ const HUB_WIDTH = 34;
 const HUB_PADDING = 8;
 const MIN_HUB_HEIGHT = 34;
 
+// The card of the functions that no code reaches, below the hub (S40c). It has 1 line of the name and at
+// most 2 lines of the summary. The first line is on its right, also the turn of its pipe.
+const UNREACHED_CARD_WIDTH = 176;
+const UNREACHED_CARD_HEIGHT = 82;
+const UNREACHED_CARD_SPACE = 24;
+
 // The labels: the layout measures the names and breaks them into lines as the browser does. A label
 // shows 3 lines, at most. The fonts are the fonts of `styles.css`.
 const MAX_NAME_LINES = 3;
@@ -73,6 +80,7 @@ const LABEL_SHAPES: Record<StationKind, LabelShape> = {
   // A top feature without actions: its name is as large as the name of a head.
   'app-station': { left: SYMBOL_X + 22, width: 182, font: `700 15px ${FONT_FAMILY}`, lineHeight: 18 },
   interchange: { left: SYMBOL_X + 34, width: 168, font: `600 13px ${FONT_FAMILY}`, lineHeight: 16 },
+  unreached: { left: 0, width: 0, font: '', lineHeight: 0 },
 };
 // The tags and the actions below a name. A character of a tag (11 px) is about 6.4 px wide, and its
 // padding and border are 14 px. A character of the actions (12 px) is about 6.6 px wide.
@@ -85,9 +93,9 @@ const META_LINE_HEIGHT = 22;
 /**
  * `hub`: the app. `head`: the first station of a line, a top feature with actions. `interchange`: a
  * feature below a head that has actions. `station`: a feature below a head without actions.
- * `app-station`: a top feature without actions.
+ * `app-station`: a top feature without actions. `unreached`: the card of the functions that no code reaches.
  */
-export type StationKind = 'hub' | 'head' | 'interchange' | 'station' | 'app-station';
+export type StationKind = 'hub' | 'head' | 'interchange' | 'station' | 'app-station' | 'unreached';
 
 /** The line of a station or a pipe: its number from 1, or `app` for the line of the features without actions. */
 export type MetroLine = number | 'app';
@@ -105,8 +113,10 @@ export interface MetroStationData extends Record<string, unknown> {
   labelLeft: number;
   labelWidth: number;
   tags: FeatureTag[];
-  /** The feature of the station, with its marks. Absent on the hub. */
+  /** The feature of the station, with its marks. Absent on the hub and on the card `unreached`. */
   feature?: FeatureListItem;
+  /** The number of the functions of the card `unreached`, as a text. */
+  summary?: string;
 }
 
 /** The data of a pipe: the points of its path, with the corners. */
@@ -171,12 +181,15 @@ interface PlacedLine {
  * the stations of one line without a number, in the last column. A feature below a head that has
  * actions is an interchange: its branch is visible when `expandedIds` has it. The pipes are
  * horizontal, vertical or at 45°, and no pipe crosses another pipe or a label.
+ * The card of the functions that no code reaches is below the hub, without a pipe: then the lines are
+ * more to the right (S40c).
  */
 export function layoutMetroMap(
   features: readonly FeatureListItem[],
   repoName: string,
   expandedIds: ReadonlySet<string>,
   measureText: MeasureText,
+  unreachedCount = 0,
 ): MetroMapLayout {
   const childrenById = groupChildren(features);
   const childrenOf = (feature: FeatureListItem): FeatureListItem[] => childrenById.get(feature.id) ?? [];
@@ -196,7 +209,10 @@ export function layoutMetroMap(
   // The heads are below the turns of the pipes, also a head with a high label.
   const highestLabel = Math.max(0, ...heads.map(({ height }) => height), ...appHeights.slice(0, 1));
   const headY = bundleCount * PIPE_PITCH + Math.max(HEAD_SPACE, LINE_TURN + LABEL_SPACE + highestLabel / 2);
-  const nodes: MetroStation[] = [createHub(repoName, topFeatures.length, bundleCount)];
+  const hub = createHub(repoName, topFeatures.length, bundleCount);
+  const nodes: MetroStation[] = [hub];
+  const unreachedCard = unreachedCount > 0 ? createUnreachedCard(hub, unreachedCount) : undefined;
+  if (unreachedCard) nodes.push(unreachedCard);
   const edges: MetroPipe[] = [];
 
   // Draws the stations of a line or a branch, each with its open branch directly after it: the
@@ -243,7 +259,9 @@ export function layoutMetroMap(
     return createPipe(APP_CARD_ID, target, points, line, false);
   };
 
-  let x = FIRST_LINE_X;
+  let x = unreachedCard
+    ? unreachedCard.position.x + UNREACHED_CARD_WIDTH + UNREACHED_CARD_SPACE + LINE_TURN
+    : FIRST_LINE_X;
   heads.forEach(({ feature, actions, data, height }, index) => {
     const line = index + 1;
     nodes.push(createStation(feature.id, data, x, headY, height));
@@ -355,9 +373,30 @@ function createHub(repoName: string, featureCount: number, bundleCount: number):
   };
 }
 
+/** The card of the functions that no code reaches, below the hub. */
+function createUnreachedCard(hub: MetroStation, count: number): MetroStation {
+  const data: MetroStationData = {
+    kind: 'unreached',
+    name: UNREACHED_NAME,
+    actionCount: 0,
+    isExpanded: false,
+    labelLeft: 0,
+    labelWidth: 0,
+    tags: [],
+    summary: formatUnreachedSummary(count),
+  };
+  return {
+    id: UNREACHED_ID,
+    type: 'unreached',
+    position: { x: hub.position.x, y: hub.position.y + Number(hub.style?.height) + UNREACHED_CARD_SPACE },
+    data,
+    style: { width: UNREACHED_CARD_WIDTH, height: UNREACHED_CARD_HEIGHT },
+  };
+}
+
 /** The data of a station of a feature. */
 export function createStationData(
-  kind: Exclude<StationKind, 'hub'>,
+  kind: Exclude<StationKind, 'hub' | 'unreached'>,
   feature: FeatureListItem,
   actionCount: number,
   isExpanded: boolean,
@@ -513,8 +552,10 @@ export function findFirstOpenStations(features: readonly FeatureListItem[]): Set
 }
 
 /** The text of a station for a screen reader: its name, its marks, its line and the state of its actions. */
-export function formatStationLabel({ kind, name, line, actionCount, isExpanded, tags }: MetroStationData): string {
+export function formatStationLabel(data: MetroStationData): string {
+  const { kind, name, line, actionCount, isExpanded, tags, summary } = data;
   if (kind === 'hub') return `${name}, ${actionCount} ${actionCount === 1 ? 'feature' : 'features'}`;
+  if (kind === 'unreached') return formatUnreachedLabel(summary ?? '');
   const lineText = line === undefined || line === 'app' ? [] : [`line ${line}`];
   const actions =
     actionCount === 0 ? 'no actions' : `${formatActionCount(actionCount)}, ${isExpanded ? 'open' : 'closed'}`;

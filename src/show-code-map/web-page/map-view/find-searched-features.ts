@@ -28,7 +28,7 @@ export function findSearchedFeatures(
  * light of the feature: a file in a collapsed branch lights the box of its feature.
  */
 export function findSearchedNodes(
-  nodes: Iterable<TreeNode>,
+  nodes: Iterable<Pick<TreeNode, 'id' | 'file'>>,
   featureLights: ReadonlyMap<string, SearchLight>,
   lights: SearchLights,
 ): Map<string, SearchLight> {

@@ -1,4 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
+import { formatUnreachedSummary, UNREACHED_ID, UNREACHED_NAME } from './add-unreached-branch.ts';
 import { groupChildren } from './group-features.ts';
 import type { FeatureListItem } from './list-features.ts';
 
@@ -34,10 +35,10 @@ const TAG_LINE_HEIGHT = 24;
 
 /** The data of a card of the feature tree. */
 export interface FeatureCardData extends Record<string, unknown> {
-  /** `app`: the card of the repo. `feature`: the card of a feature. */
-  kind: 'app' | 'feature';
+  /** `app`: the card of the repo. `feature`: the card of a feature. `unreached`: the functions that no code reaches. */
+  kind: 'app' | 'feature' | 'unreached';
   name: string;
-  /** The first sentence of the description; for the app, the number of its features. */
+  /** The first sentence of the description; for the app, the number of its features; for `unreached`, of its functions. */
   summary: string | undefined;
   /** The number of the features directly below this card. */
   actionCount: number;
@@ -59,11 +60,13 @@ export interface FeatureTreeLayout {
  * feature whose `parent` it is. The cards below a feature are visible only when `expandedIds` has
  * it. The tree has no nodes of the code. Each level is a column, and a card is in the middle of the
  * cards below it: each feature has one parent, so a general graph layout is not necessary.
+ * The card of the functions that no code reaches is below the card of the app, without a line (S40c).
  */
 export function layoutFeatureTree(
   features: readonly FeatureListItem[],
   repoName: string,
   expandedIds: ReadonlySet<string>,
+  unreachedCount = 0,
 ): FeatureTreeLayout {
   const childrenById = groupChildren(features);
   const topFeatures = childrenById.get(undefined) ?? [];
@@ -127,6 +130,14 @@ export function layoutFeatureTree(
     0,
     topFeatures,
   );
+  if (unreachedCount > 0) {
+    // The app is the only card of its column.
+    const appCard = cards[0];
+    const appBottom = (appCard?.position.y ?? 0) + Number(appCard?.style?.height ?? 0);
+    const card = createCard(UNREACHED_ID, createUnreachedData(unreachedCount));
+    card.position = { x: 0, y: appBottom + CARD_SPACE };
+    cards.push(card);
+  }
   return {
     nodes: cards,
     edges: links.map((link) => ({ id: formatLineId(link), source: link.source, target: link.target })),
@@ -145,6 +156,16 @@ function createFeatureData(
     actionCount: children.length,
     isExpanded: children.length > 0 && expandedIds.has(feature.id),
     feature,
+  };
+}
+
+function createUnreachedData(count: number): FeatureCardData {
+  return {
+    kind: 'unreached',
+    name: UNREACHED_NAME,
+    summary: formatUnreachedSummary(count),
+    actionCount: 0,
+    isExpanded: false,
   };
 }
 
@@ -213,10 +234,13 @@ export function formatActionCount(count: number): string {
   return `${count} ${count === 1 ? 'action' : 'actions'}`;
 }
 
+/** The type of the card of each kind for React Flow. */
+const CARD_TYPES = { app: 'appCard', feature: 'featureCard', unreached: 'unreachedCard' } as const;
+
 function createCard(id: string, data: FeatureCardData): Node<FeatureCardData> {
   return {
     id,
-    type: data.kind === 'app' ? 'appCard' : 'featureCard',
+    type: CARD_TYPES[data.kind],
     position: { x: 0, y: 0 },
     data,
     style: { width: CARD_WIDTH, height: computeCardHeight(data) },

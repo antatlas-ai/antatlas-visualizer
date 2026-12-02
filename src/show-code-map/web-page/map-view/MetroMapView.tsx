@@ -10,6 +10,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react';
+import { UNREACHED_ID } from './add-unreached-branch.ts';
 import { FeatureTags } from './FeatureTags.tsx';
 import { FeatureTooltip } from './FeatureTooltip.tsx';
 import type { SearchLight } from './find-search-lights.ts';
@@ -49,8 +50,12 @@ interface Props {
   anchor?: string | undefined;
   /** Move the view to these stations after this layout. */
   fit?: FitRequest | undefined;
+  /** The number of the functions that no code reaches: their card (S40c). */
+  unreachedCount: number;
   /** A click on a station, or Enter or Space on it: select the feature, and open or close its branch. */
   onStationSelect: (featureId: string) => void;
+  /** A click on the card of the functions that no code reaches: «Classic» shows them. */
+  onUnreachedSelect: () => void;
 }
 
 const ARIA_LABELS = {
@@ -64,6 +69,7 @@ const STATION_TYPES = {
   station: Station,
   'app-station': Station,
   interchange: Station,
+  unreached: UnreachedCard,
 };
 const PIPE_TYPES = { pipe: Pipe };
 
@@ -79,14 +85,27 @@ export function MetroMapView(props: Props) {
   return isNarrow ? <MetroMapList {...props} /> : <MetroMapCanvas {...props} />;
 }
 
-function MetroMapCanvas({ layout, features, selectedId, searchLights, anchor, fit, onStationSelect }: Props) {
+function MetroMapCanvas({
+  layout,
+  features,
+  selectedId,
+  searchLights,
+  anchor,
+  fit,
+  onStationSelect,
+  onUnreachedSelect,
+}: Props) {
   const { hovered, hoverHandlers, tooltipHandlers } = useHoveredFeature(features, layout, selectedId);
+  const onStationActivate = (id: string): void => {
+    if (id === UNREACHED_ID) onUnreachedSelect();
+    else if (id !== APP_CARD_ID) onStationSelect(id);
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const id = (event.target as HTMLElement).closest('.react-flow__node')?.getAttribute('data-id');
     if (!id || id === APP_CARD_ID) return;
     event.preventDefault();
-    onStationSelect(id);
+    onStationActivate(id);
   };
   return (
     <>
@@ -104,9 +123,7 @@ function MetroMapCanvas({ layout, features, selectedId, searchLights, anchor, fi
         panOnScroll
         zoomOnScroll={false}
         minZoom={0.25}
-        onNodeClick={(_event, station: MetroStation) => {
-          if (station.id !== APP_CARD_ID) onStationSelect(station.id);
-        }}
+        onNodeClick={(_event, station: MetroStation) => onStationActivate(station.id)}
         onKeyDown={onKeyDown}
         {...hoverHandlers}
       >
@@ -185,6 +202,15 @@ function Hub({ data }: NodeProps<MetroStation>) {
         </span>
       </span>
       <Handle type="source" position={Position.Right} isConnectable={false} />
+    </div>
+  );
+}
+
+function UnreachedCard({ data }: NodeProps<MetroStation>) {
+  return (
+    <div className="metro-unreached">
+      <span className="metro-unreached__name">{data.name}</span>
+      <span className="metro-unreached__summary">{data.summary}</span>
     </div>
   );
 }

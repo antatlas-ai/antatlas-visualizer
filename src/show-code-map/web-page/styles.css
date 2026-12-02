@@ -259,6 +259,16 @@ body {
   font-weight: 600;
 }
 
+/* The functions that no code reaches (S40c): the branch, its folders and its files. Their lines are dashed:
+   they are not calls. */
+.tree-node--group {
+  font-weight: 600;
+}
+
+.react-flow__edge.tree-edge--group .react-flow__edge-path {
+  stroke-dasharray: 5 4;
+}
+
 /* The root of a map with more than one entry point: the repo. */
 .tree-node--repo {
   font-weight: 700;
@@ -1050,6 +1060,15 @@ body {
     3px 3px 0 0 var(--node-border);
 }
 
+.map-legend__sign--unreached-branch {
+  font-weight: 600;
+}
+
+.map-legend__sign--unreached-card {
+  border-style: dashed;
+  font-weight: 600;
+}
+
 .map-legend__sign--selected {
   border-color: var(--lit);
   box-shadow: 0 0 0 1px var(--lit);
@@ -1205,6 +1224,12 @@ body {
 .feature-card--app {
   border-left: 4px solid var(--lit);
   cursor: default;
+}
+
+/* The functions that no code reaches (S40c): not a feature, thus a dashed border. */
+.feature-card--unreached {
+  border-style: dashed;
+  box-shadow: none;
 }
 
 /* The selected feature: an orange ring outside the card. */
@@ -1597,6 +1622,46 @@ body {
   height: calc(2 * (var(--symbol-half) + var(--glow) + 4px));
 }
 
+/* The card of the functions that no code reaches, below the hub (S40c). */
+.metro-unreached {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  padding: 10px 12px;
+  border: 2px dashed var(--node-border);
+  border-radius: 10px;
+  background: var(--node-bg);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.metro-unreached--row {
+  height: auto;
+  min-height: 44px;
+}
+
+.metro-unreached--row:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.metro-unreached__name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.metro-unreached__summary {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
 /* «Experimental» on a narrow screen (S37b): the metro map as a list that scrolls. The rows touch each
    other: the pipes go on from one row to the next. */
 .metro-list {
@@ -1813,6 +1878,12 @@ body {
 
 .feature-list__button--edited {
   background: var(--edited-bg);
+}
+
+/* The last line: the functions that no code reaches (S40c). */
+.feature-list__button--unreached {
+  border-style: dashed;
+  box-shadow: none;
 }
 
 .feature-list__button:focus-visible {

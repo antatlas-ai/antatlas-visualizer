@@ -67,7 +67,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S38 | A tooltip with the description of a feature when the pointer is on it | — | done |
 | S40a | The map shows all of the functions of the repo: the functions that the code names without a call | Claude proposes | done |
 | S40b | The map shows all of the functions of the repo: the engine gives the functions that no code reaches, and `check` compares the code with the map | Claude proposes | done |
-| S40c | The map shows all of the functions of the repo: the page shows the functions that no code reaches | Claude proposes | talk |
+| S40c | The map shows all of the functions of the repo: the page shows the functions that no code reaches | Claude proposes | done |
 | S39 | Live shows the read of a file by an agent, and a new file that is in no feature | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
@@ -2071,8 +2071,42 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - The two other themes have one card with the number. A click on it opens «Classic». Their lists on a
     narrow screen have it too.
   - The legend has a line for it.
+- Details: the card that the owner accepted («Fix all of them»):
+  - `map-view/add-unreached-branch.ts` adds the branch to the tree of the page: the folders, the files, the
+    functions. A chain of folders with one folder in each is one box. The map, the engine, the server and
+    the namer do not change.
+  - «Classic»: the branch is the last one below the root. Its lines are dashed: they are not calls. It opens
+    closed, also on a small map, with each folder and each file in it. It does not change the choice
+    «the map is too large». «Expand all» and «Collapse all» act on it too.
+  - «Feature tree»: the card is below the card of the app, without a line. «Experimental»: the card is below
+    the hub, without a pipe, and the lines move to the right.
+  - A click, Enter or Space on the card opens «Classic»: the branch is open by one level, the view and the
+    focus are on it, and no feature is selected.
+  - At 640 px or less: the same card is the last line of the two lists.
+  - `findMapDifference` does not compare `unreached`: a commit of the tests only keeps the view and the
+    selected feature, and the branch gets the new functions.
 - Done when:
-  - The three themes show the functions that no code reaches. `scripts/gate.sh` passes.
+  - At 1280 px on this repo, «Classic» shows the closed branch «Not reached · N functions», and clicks lead
+    to a function of a test.
+  - «Feature tree» and «Experimental» show the card, and a click opens the branch in «Classic». At 375 px,
+    the two lists have the card.
+  - A commit of the tests only keeps the view. A map without `unreached` looks as before.
+  - `scripts/gate.sh` passes.
+- Result: `add-unreached-branch.ts`, the card in the two themes and their lists, and the legend; 10 new tests
+  and 1 more case. A real run on a clone of this repo and on a small repo (ports 4895 and 4897):
+  - «Classic» shows «Not reached · 448 functions», closed, with a dashed line. Enter opens `tests/`, then
+    the files, then the functions of `tests/layout-tree.test.ts`. The 448 functions and the 565 functions of
+    the tree are the 1013 functions that `check` tells;
+  - Enter on the card opened «Classic» from the two themes at 1280 px, with a selected feature before; a
+    click did it at 375 px. The focus is on the branch, the branch is open by one level, and the panel is
+    closed;
+  - a commit of two test files moved the number from 450 to 452 and kept the open boxes and the zoom. The
+    new folder came closed. A selected feature during such a commit was not tried;
+  - «Expand all» shows 1794 boxes in 0.6 s. «Collapse all» closes the branch. A map without `unreached` has
+    no card, and the small repo opens with the branch closed. No error in the console during the checks;
+  - the run found 1 defect, now fixed: the card of the list of «Feature tree» had no dashed border;
+  - the first view of this repo has all of the boxes open (1020, and 1019 before this stage): the 90 marks
+    that the user did not view open their branches (S24).
 
 ## Decisions
 
@@ -2488,6 +2522,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S40b** — the functions that no code reaches are in the field `unreached` of the map, next to the tree:
   the tree and the features do not change, and an old map stays correct. The namer does not read it: a
   text for each test costs tokens — accepted by the owner.
+- **S40c** — the branch «Not reached» is only on the page (`PageNode`, the kind `group`): the map and its schema
+  stay, and the namer, `check` and an AI agent read `unreached`. Its number counts the functions with code,
+  as `check` does — revisit when an AI agent needs the folders.
 - **S40b (qa)** — `const save = (() => run())` is a function of its own, as without the parentheses: its calls
   move below it in the tree of the calls. A function of a class expression has the prefix of its holder
   (`Worker.run`, before `run`): an entry of the feature file with the old name finds no node. The two changes
@@ -2495,6 +2532,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ## Later
 
+- S40c: on a large map, the card of the app in «Feature tree» is in the middle of a high column (this repo:
+  8000 px below the top), thus the first view does not show the card «Not reached». It can be at the top.
 
 - S35: 4 features stay on a load without code: each function of their modules is a feature already
   («Build the map of calls», «Naming rules and text limits», «Prepare the sub-feature check») or the

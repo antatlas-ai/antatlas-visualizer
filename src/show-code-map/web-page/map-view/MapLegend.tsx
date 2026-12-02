@@ -159,6 +159,20 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     meaning: '13 steps below are closed. Click the box or press Enter to open them.',
     themes: CLASSIC,
   },
+  {
+    kind: 'unreached-branch',
+    sample: 'Not reached · 12 functions',
+    meaning:
+      'Functions that the app does not call: for example tests, migrations or unused code. A dashed line is not a call.',
+    themes: CLASSIC,
+  },
+  {
+    kind: 'unreached-card',
+    sample: 'Not reached',
+    meaning:
+      'Functions that the app does not call: for example tests, migrations or unused code. Click the card or press Enter to show them in «Classic».',
+    themes: FEATURE_THEMES,
+  },
   { kind: 'selected', sample: 'selected', meaning: 'The selected feature and the path to it from the top.' },
   {
     kind: 'shared',

@@ -212,7 +212,12 @@ feature imports only the `index.ts` of a feature.
     «Live changes» off removes «✎ edited» from the boxes before the next layout of ELK), `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
     feature list and its search), `nest-feature-parts.ts` (one box for each feature: the page
     moves the parts of a feature below its box; the map does not change; `findNestedFeatureBranch`:
-    the code and the shared code of a feature come from the map, the path to it from the page), `collapse-branches.ts` (the
+    the code and the shared code of a feature come from the map, the path to it from the page), `add-unreached-branch.ts`
+    (`addUnreachedBranch`, S40c: the branch «Not reached» of «Classic», the last one below the root: the
+    folders, the files and the functions of `unreached`; a `PageNode` of the kind `group` is only on the
+    page, and the lines from and to it are dashed: not calls; the groups are closed when the map opens, and
+    the measure of a large map does not count them; the two other themes and their lists have one card with
+    the number of the functions: it opens the branch in «Classic»), `collapse-branches.ts` (the
     visible tree when the user collapses branches), `MapView.tsx` (no drag, no delete and no focus
     on the links: Tab goes from box to box, S29a; after «Show the code», the box of the feature gets
     the focus), `FeatureSearch.tsx` (the search field with the dropdown tree of the features:
@@ -248,8 +253,8 @@ feature imports only the `index.ts` of a feature.
     the connection opens, the page checks the map at once; on `map-change`, and when the
     connection opens again, it reads the map again; during an update, it reads the status in a
     request of its own for the marks «✎ edited now»), `find-map-difference.ts` (`findMapDifference`:
-    a map with the same tree and another commit, other texts or other marks of the features keeps
-    the view and the selected feature), `find-edited-features.ts` (`findEditedFeatures`: the features whose
+    a map with the same tree and another commit, other texts or other marks of the features, or another
+    `unreached` (a commit of the tests), keeps the view and the selected feature), `find-edited-features.ts` (`findEditedFeatures`: the features whose
     `modules` have a file of `changedFiles` of the status; the box, the search, the panel and the
     header show «✎ edited»; the map does not change, S23b; `markEditedFeatures`: the marks only
     while «Live changes» is on, S30; an amber glow pulses around the box, the card and the line of

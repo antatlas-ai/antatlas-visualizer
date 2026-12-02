@@ -1,8 +1,14 @@
 import type { Feature, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
 
+/** A node of a tree, for the functions that use only the branches of the tree. */
+interface BranchNode<Node> {
+  id: string;
+  children: Node[];
+}
+
 /** The tree that the page shows, and the number of nodes below each collapsed node. */
-export interface VisibleTree {
-  root: TreeNode;
+export interface VisibleTree<Node> {
+  root: Node;
   /** For each collapsed node: the number of the nodes below it that the page does not show. */
   hiddenCounts: Map<string, number>;
 }
@@ -11,9 +17,12 @@ export interface VisibleTree {
  * The tree without the nodes below each collapsed node. A collapsed node without children stays a
  * normal node. The function does not change the full tree.
  */
-export function buildVisibleTree(root: TreeNode, collapsed: ReadonlySet<string>): VisibleTree {
+export function buildVisibleTree<Node extends BranchNode<Node>>(
+  root: Node,
+  collapsed: ReadonlySet<string>,
+): VisibleTree<Node> {
   const hiddenCounts = new Map<string, number>();
-  const visit = (node: TreeNode): TreeNode => {
+  const visit = (node: Node): Node => {
     if (collapsed.has(node.id) && node.children.length > 0) {
       hiddenCounts.set(node.id, countNodesBelow(node));
       return { ...node, children: [] };
@@ -24,9 +33,9 @@ export function buildVisibleTree(root: TreeNode, collapsed: ReadonlySet<string>)
 }
 
 /** «Collapse all»: each node with children, except the root. The page then shows the root and its children. */
-export function findBranchesBelowRoot(root: TreeNode): Set<string> {
+export function findBranchesBelowRoot<Node extends BranchNode<Node>>(root: Node): Set<string> {
   const ids = new Set<string>();
-  const visit = (node: TreeNode): void => {
+  const visit = (node: Node): void => {
     if (node !== root && node.children.length > 0) ids.add(node.id);
     node.children.forEach(visit);
   };
@@ -77,6 +86,6 @@ export function toggleId(collapsed: ReadonlySet<string>, id: string): Set<string
   return toggled;
 }
 
-function countNodesBelow(node: TreeNode): number {
+function countNodesBelow<Node extends BranchNode<Node>>(node: Node): number {
   return node.children.reduce((sum, child) => sum + 1 + countNodesBelow(child), 0);
 }

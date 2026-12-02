@@ -10,6 +10,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useMemo } from 'react';
+import { formatUnreachedLabel, UNREACHED_ID } from './add-unreached-branch.ts';
 import { FeatureTags } from './FeatureTags.tsx';
 import { FeatureTooltip } from './FeatureTooltip.tsx';
 import { FeatureTreeList } from './FeatureTreeList.tsx';
@@ -44,8 +45,12 @@ interface Props {
   anchor?: string | undefined;
   /** Move the view to these cards after this layout. */
   fit?: FitRequest | undefined;
+  /** The number of the functions that no code reaches: their card (S40c). */
+  unreachedCount: number;
   /** A click on a card, or Enter or Space on it: select the feature, and open or close its group. */
   onCardSelect: (featureId: string) => void;
+  /** A click on the card of the functions that no code reaches: «Classic» shows them. */
+  onUnreachedSelect: () => void;
 }
 
 const ARIA_LABELS = {
@@ -53,7 +58,7 @@ const ARIA_LABELS = {
   'node.a11yDescription.keyboardDisabled': 'Press Enter or Space to select a feature and to open or close its actions.',
 };
 
-const CARD_TYPES = { appCard: AppCard, featureCard: FeatureCard };
+const CARD_TYPES = { appCard: AppCard, featureCard: FeatureCard, unreachedCard: UnreachedCard };
 
 // The theme «Feature tree» (S29b): the app, its features and their actions as cards, from the left
 // to the right, without the code. The view opens at the zoom 1, and the wheel scrolls it. Below
@@ -63,14 +68,28 @@ export function FeatureTreeView(props: Props) {
   return isNarrow ? <FeatureTreeList {...props} /> : <FeatureTreeCanvas {...props} />;
 }
 
-function FeatureTreeCanvas({ layout, features, pathIds, selectedId, searchLights, anchor, fit, onCardSelect }: Props) {
+function FeatureTreeCanvas({
+  layout,
+  features,
+  pathIds,
+  selectedId,
+  searchLights,
+  anchor,
+  fit,
+  onCardSelect,
+  onUnreachedSelect,
+}: Props) {
   const { hovered, hoverHandlers, tooltipHandlers } = useHoveredFeature(features, layout, selectedId);
+  const onCardActivate = (id: string): void => {
+    if (id === UNREACHED_ID) onUnreachedSelect();
+    else if (id !== APP_CARD_ID) onCardSelect(id);
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const id = (event.target as HTMLElement).closest('.react-flow__node')?.getAttribute('data-id');
     if (!id || id === APP_CARD_ID) return;
     event.preventDefault();
-    onCardSelect(id);
+    onCardActivate(id);
   };
   return (
     <>
@@ -87,9 +106,7 @@ function FeatureTreeCanvas({ layout, features, pathIds, selectedId, searchLights
         panOnScroll
         zoomOnScroll={false}
         minZoom={0.25}
-        onNodeClick={(_event, card: Node<FeatureCardData>) => {
-          if (card.id !== APP_CARD_ID) onCardSelect(card.id);
-        }}
+        onNodeClick={(_event, card: Node<FeatureCardData>) => onCardActivate(card.id)}
         onKeyDown={onKeyDown}
         {...hoverHandlers}
       >
@@ -117,7 +134,7 @@ function FeatureTreeSync({
   searchLights,
   anchor,
   fit,
-}: Omit<Props, 'features' | 'repoName' | 'expandedIds' | 'onCardSelect'>) {
+}: Pick<Props, 'layout' | 'pathIds' | 'selectedId' | 'searchLights' | 'anchor' | 'fit'>) {
   const nodes = useMemo(
     (): Node<FeatureCardData>[] =>
       layout.nodes.map((card) => ({
@@ -150,6 +167,15 @@ function AppCard({ data }: NodeProps<Node<FeatureCardData>>) {
       <span className="feature-card__name">{data.name}</span>
       <span className="feature-card__summary">{data.summary}</span>
       <Handle type="source" position={Position.Right} isConnectable={false} />
+    </div>
+  );
+}
+
+function UnreachedCard({ data }: NodeProps<Node<FeatureCardData>>) {
+  return (
+    <div className="feature-card feature-card--unreached">
+      <span className="feature-card__name">{data.name}</span>
+      <span className="feature-card__summary">{data.summary}</span>
     </div>
   );
 }
@@ -195,6 +221,7 @@ function formatCardClassName(isSelected: boolean, isEdited: boolean): string {
 /** The text of a card for a screen reader: its name, its marks, and the state of its actions. */
 function formatCardAriaLabel(data: FeatureCardData): string {
   if (data.kind === 'app') return `${data.name}, ${data.summary ?? ''}`;
+  if (data.kind === 'unreached') return formatUnreachedLabel(data.summary ?? '');
   const marks = listFeatureTags(data.feature).map((tag) => tag.word);
   const actions =
     data.actionCount === 0

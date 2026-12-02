@@ -43,6 +43,13 @@ describe('findMapDifference', () => {
     expect(findMapDifference(MAP, changeFeature({ change: 'changed', changedModules: ['login.ts'] }))).toBe('features');
   });
 
+  it('keeps the view after a commit that changes only the functions that no code reaches: for example, a test', () => {
+    const test = { id: 'n2', name: 'test', kind: 'function', file: 'a.test.ts', line: 1, children: [] } as const;
+    const unreached = [{ file: 'a.test.ts', nodes: [{ ...test, children: [] }] }];
+    expect(findMapDifference(MAP, { ...MAP, unreached })).toBe('features');
+    expect(findMapDifference({ ...MAP, unreached }, { ...MAP, unreached })).toBe('none');
+  });
+
   it('shows the map from the start when the entry, the tree or the nodes of a feature changed', () => {
     expect(findMapDifference(MAP, { ...MAP, entry: 'main.ts' })).toBe('tree');
     expect(findMapDifference(MAP, { ...MAP, root: { ...MAP.root, children: [] } })).toBe('tree');

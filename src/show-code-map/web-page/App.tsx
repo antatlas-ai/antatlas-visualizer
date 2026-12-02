@@ -4,9 +4,16 @@ import {
   isSameFileList,
   listMapEntries,
   type TreeNode,
+  type UnreachedFile,
 } from '../../code-map-contract/code-map-schema.ts';
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import { AgentSearchStatus } from './map-view/AgentSearchStatus.tsx';
+import {
+  addUnreachedBranch,
+  countUnreachedFunctions,
+  findUnreachedGroups,
+  UNREACHED_ID,
+} from './map-view/add-unreached-branch.ts';
 import {
   buildVisibleTree,
   findBranchesBelowRoot,
@@ -35,6 +42,7 @@ import {
 import { findFirstOpenStations, layoutMetroMap } from './map-view/layout-metro-map.ts';
 import {
   computeFitZoom,
+  flattenTree,
   hideEditedMarks,
   layoutTree,
   MIN_READABLE_ZOOM,
@@ -67,7 +75,8 @@ import { useStoredMap } from './map-view/use-stored-map.ts';
 
 /**
  * `root` is the tree that the page shows: the parts of a feature are below its box. `mapRoot` is the
- * tree of the map. `commit` and `entries` tell the stored map: a review of a feature needs them.
+ * tree of the map. `unreached` has the functions that no code of the tree reaches. `commit` and
+ * `entries` tell the stored map: a review of a feature needs them.
  */
 type PageState =
   | { kind: 'loading' }
@@ -79,6 +88,7 @@ type PageState =
       entries: string[];
       root: TreeNode;
       mapRoot: TreeNode;
+      unreached: readonly UnreachedFile[];
       features: FeatureListItem[];
     };
 
@@ -105,7 +115,7 @@ interface FeatureViewState {
   fit?: FitRequest | undefined;
 }
 
-/** What «Classic» opens for a feature, and where its view moves. */
+/** What «Classic» opens for a feature or for the functions that no code reaches, and where its view moves. */
 interface ClassicReveal {
   openedIds: string[];
   fit: FitRequest;
@@ -148,12 +158,16 @@ export function App() {
     // One box for each feature: the parts of a feature are below its box.
     const root = nestFeatureParts(map.root, map.features);
     const features = listFeatures(root, map.features);
+    const unreached = map.unreached ?? [];
     setSelected(undefined);
     setReviewError(undefined);
     setLayout(undefined);
     setCollapse({
       collapsed: new Set(),
-      pendingCollapse: removeIds(findCollapsibleFeatures(root, map.features), findOpenedNodes(map, root)),
+      pendingCollapse: new Set([
+        ...removeIds(findCollapsibleFeatures(root, map.features), findOpenedNodes(map, root)),
+        ...findUnreachedGroups(unreached),
+      ]),
     });
     setFeatureViews({
       'feature-tree': { expandedIds: findFirstExpandedGroups(features) },
@@ -167,14 +181,15 @@ export function App() {
       entries: listMapEntries(map),
       root,
       mapRoot: map.root,
+      unreached,
       features,
     });
   }, []);
 
   // A map from the server: after an update, or after a change of the stored map. The page draws it
-  // again only when it is different. When only the commit, the texts and the marks of the features
-  // changed (a review on another page, the names of the namer, a commit that does not change the
-  // tree), the view, the selected feature and the collapsed nodes stay.
+  // again only when it is different. When only the commit, the texts and the marks of the features, or
+  // the functions that no code reaches, changed (a review on another page, the names of the namer, a
+  // commit that does not change the tree), the view, the selected feature and the collapsed nodes stay.
   const showChangedMap = useCallback(
     async (map: CodeMap) => {
       const difference = shownMap.current ? findMapDifference(shownMap.current, map) : 'tree';
@@ -185,6 +200,16 @@ export function App() {
       // The same tree and the same nodes of the features: the boxes of the page do not change.
       const root = nestFeatureParts(map.root, map.features);
       const features = listFeatures(root, map.features);
+      // A new folder or file of the functions that no code reaches is closed, as in a new map (S40c).
+      const unreached = map.unreached ?? [];
+      const newGroups = removeIds(findUnreachedGroups(unreached), findUnreachedGroups(previousMap?.unreached ?? []));
+      if (newGroups.size > 0) {
+        setCollapse((previous) => ({
+          ...previous,
+          collapsed: new Set([...previous.collapsed, ...newGroups]),
+          pendingCollapse: previous.pendingCollapse && new Set([...previous.pendingCollapse, ...newGroups]),
+        }));
+      }
       // The full branch of each new mark opens, also a path that the user collapsed after an earlier
       // mark. The user collapsed the other branches: they stay. «Classic» did not measure the map
       // yet: its first collapse keeps the branch open too (qa of S29b).
@@ -205,7 +230,7 @@ export function App() {
       // «Mark as viewed» sends the commit of the map: a commit that does not change the tree changes it too.
       setState((previous) =>
         previous.kind === 'ready'
-          ? { ...previous, title: formatMapTitle(map), commit: map.commit, features }
+          ? { ...previous, title: formatMapTitle(map), commit: map.commit, unreached, features }
           : previous,
       );
       setSelected((previous) => previous && features.find((feature) => feature.id === previous.id));
@@ -222,6 +247,7 @@ export function App() {
 
   const root = state.kind === 'ready' ? state.root : undefined;
   const mapRoot = state.kind === 'ready' ? state.mapRoot : undefined;
+  const unreached = state.kind === 'ready' ? state.unreached : undefined;
   const mapFeatures = state.kind === 'ready' ? state.features : undefined;
   const repoName = state.kind === 'ready' ? state.title.name : undefined;
   // The features with the marks «✎ edited now»: the same items when no module of a feature changed,
@@ -249,6 +275,10 @@ export function App() {
 
   const mapIndex = useMemo(() => (mapRoot ? indexNodes(mapRoot) : undefined), [mapRoot]);
   const nestedIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
+  // The tree of «Classic»: with the branch of the functions that no code reaches (S40c).
+  const classicRoot = useMemo(() => root && unreached && addUnreachedBranch(root, unreached), [root, unreached]);
+  const classicNodes = useMemo(() => (classicRoot ? flattenTree(classicRoot).nodes : []), [classicRoot]);
+  const unreachedCount = useMemo(() => countUnreachedFunctions(unreached ?? []), [unreached]);
   // The violet light of the searches of the agents, only while «Live changes» is on (S31b). It adds
   // a class to the boxes and the cards: ELK does not compute the layout again for each search.
   const searchLights = useAgentSearches(isLiveChangesOn);
@@ -257,8 +287,8 @@ export function App() {
     [mapFeatures, searchLights],
   );
   const nodeSearchLights = useMemo(
-    () => findSearchedNodes(nestedIndex?.nodeById.values() ?? [], featureSearchLights, searchLights),
-    [nestedIndex, featureSearchLights, searchLights],
+    () => findSearchedNodes(classicNodes, featureSearchLights, searchLights),
+    [classicNodes, featureSearchLights, searchLights],
   );
   // The code that the user did not review: the new code is green, the changed code is blue (S24, S25).
   const changedCode = useMemo(() => {
@@ -290,14 +320,24 @@ export function App() {
     },
     [findBranch, root],
   );
-  // «Show the code» on a map that «Classic» did not measure yet: the first measure moves the focus.
-  const isFocusRequested = useRef(false);
+  // The card «Not reached» opens the branch of the functions that no code reaches by one level (S40c).
+  const createUnreachedReveal = useCallback(
+    (): ClassicReveal => ({
+      openedIds: [UNREACHED_ID],
+      fit: { key: ++fitRequestCount.current, nodes: [UNREACHED_ID], focusId: UNREACHED_ID },
+    }),
+    [],
+  );
+  // «Show the code» or the card «Not reached» on a map that «Classic» did not measure yet: the first
+  // measure moves the view and the focus.
+  const requestedReveal = useRef<'feature' | 'unreached' | undefined>(undefined);
 
   // «Classic» shows a new map the first time: it measures the full tree, and collapses the features
-  // when the tree is too large to read. A feature that the user selected before opens.
+  // when the tree is too large to read. A feature that the user selected before opens. The functions that
+  // no code reaches are closed, and the measure does not count them (S40c).
   const pendingCollapse = collapse.pendingCollapse;
   useEffect(() => {
-    if (theme !== 'classic' || !root || !mapFeatures || !pendingCollapse) return;
+    if (theme !== 'classic' || !root || !mapFeatures || !unreached || !pendingCollapse) return;
     let isCurrent = true;
     layoutTree(root, mapFeatures)
       .then((fullLayout) => {
@@ -307,9 +347,13 @@ export function App() {
           height: mapArea.current?.clientHeight ?? 800,
         };
         const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
-        const collapsed = isTooLarge ? pendingCollapse : new Set<string>();
-        const reveal = selectedRef.current && findClassicReveal(selectedRef.current, isFocusRequested.current);
-        isFocusRequested.current = false;
+        const collapsed = isTooLarge ? pendingCollapse : findUnreachedGroups(unreached);
+        // A feature that the user selected after the click on the card wins: the click clears the selection.
+        const request = requestedReveal.current;
+        const reveal = selectedRef.current
+          ? findClassicReveal(selectedRef.current, request === 'feature')
+          : request === 'unreached' && createUnreachedReveal();
+        requestedReveal.current = undefined;
         setCollapse(reveal ? { collapsed: removeIds(collapsed, reveal.openedIds), fit: reveal.fit } : { collapsed });
       })
       .catch((error: unknown) => {
@@ -318,15 +362,15 @@ export function App() {
     return () => {
       isCurrent = false;
     };
-  }, [theme, root, mapFeatures, pendingCollapse, findClassicReveal]);
+  }, [theme, root, mapFeatures, unreached, pendingCollapse, findClassicReveal, createUnreachedReveal]);
 
   // ELK computes the layout of the visible tree of «Classic» again after each change of the collapsed
   // nodes. The words of the new and the changed code change the height of a node: a review computes
   // it again.
   useEffect(() => {
-    if (theme !== 'classic' || !root || !features || collapse.pendingCollapse) return;
+    if (theme !== 'classic' || !classicRoot || !features || collapse.pendingCollapse) return;
     let isCurrent = true;
-    const { root: visibleRoot, hiddenCounts } = buildVisibleTree(root, collapse.collapsed);
+    const { root: visibleRoot, hiddenCounts } = buildVisibleTree(classicRoot, collapse.collapsed);
     layoutTree(visibleRoot, features, hiddenCounts, changedCode)
       .then((nextLayout) => {
         if (isCurrent) setLayout({ ...nextLayout, anchor: collapse.anchor, fit: collapse.fit });
@@ -338,7 +382,7 @@ export function App() {
     return () => {
       isCurrent = false;
     };
-  }, [theme, root, features, collapse, changedCode]);
+  }, [theme, classicRoot, features, collapse, changedCode]);
   // «Live changes» off removes the marks from the boxes of «Classic» at once: the layout without them
   // comes from ELK later (qa of S30).
   const shownLayout = useMemo(
@@ -352,15 +396,15 @@ export function App() {
   const treeLayout = useMemo(() => {
     if (theme !== 'feature-tree' || !features || repoName === undefined) return undefined;
     const { expandedIds, anchor, fit } = treeState;
-    return { ...layoutFeatureTree(features, repoName, expandedIds), anchor, fit };
-  }, [theme, features, repoName, treeState]);
+    return { ...layoutFeatureTree(features, repoName, expandedIds, unreachedCount), anchor, fit };
+  }, [theme, features, repoName, treeState, unreachedCount]);
 
   // The layout of «Experimental» comes from the features of the map too (S37a).
   const metroState = featureViews.experimental;
   const metroLayout = useMemo(() => {
     if (theme !== 'experimental' || !features || repoName === undefined) return undefined;
-    return layoutMetroMap(features, repoName, metroState.expandedIds, measureTextWidth);
-  }, [theme, features, repoName, metroState.expandedIds]);
+    return layoutMetroMap(features, repoName, metroState.expandedIds, measureTextWidth, unreachedCount);
+  }, [theme, features, repoName, metroState.expandedIds, unreachedCount]);
 
   // A theme of the features changes the colors of the page through `data-theme` on `<html>`.
   useEffect(() => {
@@ -425,7 +469,7 @@ export function App() {
   const onThemeChange = (nextTheme: MapTheme): void => {
     setTheme(nextTheme);
     storeThemeChoice(findBrowserStorage(), nextTheme);
-    isFocusRequested.current = false;
+    requestedReveal.current = undefined;
     // An old fit request of «Classic» does not move its new view: «Classic» opens again only with a
     // new layout (qa of S29b).
     if (nextTheme === 'classic') setCollapse((previous) => ({ ...previous, anchor: undefined, fit: undefined }));
@@ -447,7 +491,7 @@ export function App() {
     setTheme('classic');
     storeThemeChoice(findBrowserStorage(), 'classic');
     if (collapse.pendingCollapse) {
-      isFocusRequested.current = true;
+      requestedReveal.current = 'feature';
       return;
     }
     const reveal = findClassicReveal(feature, true);
@@ -456,6 +500,21 @@ export function App() {
         ? { collapsed: removeIds(previous.collapsed, reveal.openedIds), fit: reveal.fit }
         : { collapsed: previous.collapsed },
     );
+  };
+
+  // A click on the card «Not reached»: «Classic» opens the branch of the functions that no code reaches,
+  // without a selected feature (S40c).
+  const onUnreachedSelect = (): void => {
+    setSelected(undefined);
+    setReviewError(undefined);
+    setTheme('classic');
+    storeThemeChoice(findBrowserStorage(), 'classic');
+    if (collapse.pendingCollapse) {
+      requestedReveal.current = 'unreached';
+      return;
+    }
+    const reveal = createUnreachedReveal();
+    setCollapse((previous) => ({ collapsed: removeIds(previous.collapsed, reveal.openedIds), fit: reveal.fit }));
   };
 
   // Escape closes the panel of the selected feature. The search and the legend use their own
@@ -545,7 +604,7 @@ export function App() {
     const fit = { key: ++fitRequestCount.current };
     if (theme !== 'classic') setFeatureViews((previous) => ({ ...previous, [theme]: { expandedIds: new Set(), fit } }));
     // The root can be out of the view. Show all of the short tree that stays.
-    else setCollapse({ collapsed: findBranchesBelowRoot(state.root), fit });
+    else setCollapse({ collapsed: findBranchesBelowRoot(classicRoot ?? state.root), fit });
   };
 
   return (
@@ -640,7 +699,9 @@ export function App() {
             searchLights={featureSearchLights}
             anchor={treeLayout.anchor}
             fit={treeLayout.fit}
+            unreachedCount={unreachedCount}
             onCardSelect={onFeatureClick}
+            onUnreachedSelect={onUnreachedSelect}
           />
         )}
         {state.kind === 'ready' && theme === 'experimental' && metroLayout && (
@@ -653,7 +714,9 @@ export function App() {
             searchLights={featureSearchLights}
             anchor={metroState.anchor}
             fit={metroState.fit}
+            unreachedCount={unreachedCount}
             onStationSelect={onFeatureClick}
+            onUnreachedSelect={onUnreachedSelect}
           />
         )}
         {state.kind === 'ready' && selected && (

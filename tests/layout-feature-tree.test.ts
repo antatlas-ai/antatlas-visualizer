@@ -50,6 +50,22 @@ function featureItems(): FeatureListItem[] {
 }
 
 describe('the layout of the feature tree', () => {
+  it('has the card of the functions that no code reaches below the card of the app, without a line', () => {
+    const withoutCard = layoutFeatureTree(featureItems(), 'cc_api', new Set());
+    const { nodes, edges } = layoutFeatureTree(featureItems(), 'cc_api', new Set(), 12);
+    const app = nodes[0];
+    const card = nodes[nodes.length - 1];
+    expect(card).toMatchObject({
+      id: 'unreached',
+      type: 'unreachedCard',
+      data: { kind: 'unreached', name: 'Not reached', summary: '12 functions that the app does not call' },
+    });
+    expect(card?.position.x).toBe(app?.position.x);
+    expect(card?.position.y).toBeGreaterThan(Number(app?.position.y) + Number(app?.style?.height));
+    expect(edges).toEqual(withoutCard.edges);
+    expect(nodes.slice(0, -1)).toEqual(withoutCard.nodes);
+  });
+
   it('starts at the card of the app, then the features at the top, without the nodes of the code', () => {
     const { nodes, edges } = layoutFeatureTree(featureItems(), 'cc_api', new Set());
     expect(nodes.map((card) => card.data.name)).toEqual(['cc_api', 'Account', 'Chat messages', 'Reports']);
