@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { TestType, TreeNode, UnreachedFile } from '../src/code-map-contract/code-map-schema.ts';
+import type { TestFile, TestType, TreeNode, UnreachedFile } from '../src/code-map-contract/code-map-schema.ts';
 import {
   countCoveredFunctions,
   countTestCoverage,
@@ -60,24 +60,46 @@ describe('countCoveredFunctions', () => {
 });
 
 describe('countTestCoverage', () => {
-  const test = (type: TestType, ...nodes: string[]) => ({ type, nodes });
+  const test = (type: TestType, file: string, ...nodes: string[]): TestFile => ({ file, type, nodes });
 
   it('counts each type on its own, and a function of two types one time in the total', () => {
     const root = node('n0', [node('n1', [node('n2')]), node('n3'), node('n4')]);
-    const tests = [test('e2e', 'n1'), test('unit', 'n2'), test('unit', 'n3'), test('unit')];
+    const tests = [
+      test('e2e', 'e2e/app.test.ts', 'n1'),
+      test('unit', 'a/app.test.ts', 'n2'),
+      test('unit', 'a/log.test.ts', 'n3'),
+      test('unit', 'a/empty.test.ts'),
+    ];
     expect(countTestCoverage(root, [], tests)).toEqual({
       total: { coveredCount: 3, functionCount: 5 },
       types: [
-        { type: 'unit', testCount: 3, coveredCount: 2, functionCount: 5 },
-        { type: 'e2e', testCount: 1, coveredCount: 2, functionCount: 5 },
+        {
+          type: 'unit',
+          // Two files have the same name, also in two types: each one shows its folder.
+          tests: [
+            { file: 'a/app.test.ts', name: 'a/app.test.ts' },
+            { file: 'a/log.test.ts', name: 'log.test.ts' },
+            { file: 'a/empty.test.ts', name: 'empty.test.ts' },
+          ],
+          coveredCount: 2,
+          functionCount: 5,
+        },
+        {
+          type: 'e2e',
+          tests: [{ file: 'e2e/app.test.ts', name: 'e2e/app.test.ts' }],
+          coveredCount: 2,
+          functionCount: 5,
+        },
       ],
     });
   });
 
   it('gives a type whose tests call no function, and no type without tests', () => {
-    expect(countTestCoverage(node('n0'), [], [test('integration')])).toEqual({
+    expect(countTestCoverage(node('n0'), [], [test('integration', 'a.test.ts')])).toEqual({
       total: { coveredCount: 0, functionCount: 1 },
-      types: [{ type: 'integration', testCount: 1, coveredCount: 0, functionCount: 1 }],
+      types: [
+        { type: 'integration', tests: [{ file: 'a.test.ts', name: 'a.test.ts' }], coveredCount: 0, functionCount: 1 },
+      ],
     });
     expect(countTestCoverage(node('n0'), [], []).types).toEqual([]);
   });

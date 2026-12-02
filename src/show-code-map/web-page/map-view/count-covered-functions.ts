@@ -1,6 +1,6 @@
 import type { TestFile, TestType, TreeNode, UnreachedFile } from '../../../code-map-contract/code-map-schema.ts';
 import { isFunctionWithCode } from '../../../code-map-contract/find-features-to-split.ts';
-import { TEST_TYPES } from './add-feature-tests.ts';
+import { findTestFileNames, TEST_TYPES } from './add-feature-tests.ts';
 
 /** The functions of the map that the tests run (S44). The number comes from the code: no test runs for it. */
 export interface CoveredFunctionCount {
@@ -13,8 +13,8 @@ export interface CoveredFunctionCount {
 /** The functions that the tests of one type run (S45). */
 export interface TypeCoverage extends CoveredFunctionCount {
   type: TestType;
-  /** The number of the test files of this type. */
-  testCount: number;
+  /** The test files of this type with their names on the page (S46), in the order of the map. */
+  tests: { file: string; name: string }[];
 }
 
 /** The test coverage of the map (S45): a function that more than one type runs counts one time in the total. */
@@ -28,12 +28,14 @@ export interface TestCoverage {
 export function countTestCoverage(
   root: TreeNode,
   unreached: readonly UnreachedFile[],
-  tests: readonly Pick<TestFile, 'type' | 'nodes'>[],
+  tests: readonly TestFile[],
 ): TestCoverage {
+  const fileNames = findTestFileNames(tests);
   const types = TEST_TYPES.flatMap((type) => {
     const testsOfType = tests.filter((test) => test.type === type);
     if (testsOfType.length === 0) return [];
-    return [{ type, testCount: testsOfType.length, ...countCoveredFunctions(root, unreached, testsOfType) }];
+    const namedTests = testsOfType.map(({ file }) => ({ file, name: fileNames.get(file) ?? file }));
+    return [{ type, tests: namedTests, ...countCoveredFunctions(root, unreached, testsOfType) }];
   });
   return { total: countCoveredFunctions(root, unreached, tests), types };
 }

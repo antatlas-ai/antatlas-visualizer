@@ -1018,9 +1018,20 @@ body {
   font-size: 16px;
 }
 
-/* The dialog «Test coverage» (S45): one line for each type of the tests. */
+/* The dialog «Test coverage» (S45): one line for each type of the tests. Its header stays at the top of an
+   open list (S46). */
 .test-coverage {
   width: min(400px, calc(100vw - 32px));
+  padding-top: 0;
+}
+
+.test-coverage__header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  margin: 0;
+  padding: 16px 0 12px;
+  background: var(--node-bg);
 }
 
 .test-coverage__total {
@@ -1050,6 +1061,54 @@ body {
 .test-coverage__types th:first-child {
   padding-left: 0;
   text-align: start;
+}
+
+/* The button covers its line: a click on a number opens the list too (S46). */
+.test-coverage__type {
+  position: relative;
+}
+
+.test-coverage__toggle {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.test-coverage__toggle::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.test-coverage__toggle:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.test-coverage__type:hover .test-coverage__toggle {
+  text-decoration: underline;
+}
+
+.test-coverage__types .test-coverage__files {
+  padding: 0 0 8px 16px;
+  border-top: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.test-coverage__files ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.test-coverage__files li {
+  padding: 2px 0;
 }
 
 .test-coverage__note {

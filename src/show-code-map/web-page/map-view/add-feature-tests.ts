@@ -110,7 +110,7 @@ export function formatTests(count: number): string {
 }
 
 /** The name of each test file on the page: without its folder, but with it when two files have the same name. */
-function findTestFileNames(tests: readonly Pick<TestFile, 'file'>[]): ReadonlyMap<string, string> {
+export function findTestFileNames(tests: readonly Pick<TestFile, 'file'>[]): ReadonlyMap<string, string> {
   const findName = (file: string): string => file.slice(file.lastIndexOf('/') + 1);
   const counts = new Map<string, number>();
   for (const { file } of tests) counts.set(findName(file), (counts.get(findName(file)) ?? 0) + 1);

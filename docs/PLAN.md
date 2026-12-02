@@ -60,6 +60,15 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >   tests that have this type. «Quantity» can be the number of the test files or of the test cases. «Modules» can
 >   be the test files of the list, or also the features and the functions of each test.
 
+> **S46**
+>
+> - **Goal** — The owner sees closed lists of the tests by type, and opens a list on demand.
+> - **Context** — The pasted code is the list of the tests: the groups «Unit · 39» and «Integration · 18» with all of
+>   their test files open.
+> - **Tasks**
+>   1. Show the list of each type (unit, integration) as closed.
+>   2. Let the owner open a list when the owner wants.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -119,6 +128,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S43b | The tests are on the map: from a test to the features and the functions that it calls | Claude proposes | done |
 | S44 | The header shows the test coverage in % instead of the button «Tests» | — | done |
 | S45 | The test coverage shows only the types of the tests, their quantity and the percentage | — | done |
+| S46 | The list of the tests of each type is closed, and the user opens it on demand | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -340,6 +350,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S45 changes the decision of S43b: the list of the tests goes away, and with it the place that selects a test.
 - S45: the percentages of the types overlap. At `f9ec1eb`, the unit tests run 298 of the 668 functions (44 %), the
   integration tests 246 (36 %), and all of the tests 430 (64 %): 114 functions run in the two types.
+- S46: the pasted list is the page before S45, in a tab that was not loaded again. The dialog of S45 has no names of
+  the test files. S46 adds them, closed first: it changes the rule of S45 that the dialog names no file.
 
 ## Stages
 
@@ -2468,6 +2480,28 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     legend has no «Covered». No error and no warning in the console.
 - The numbers differ from the card: the removed code and its test file are not on the map.
 
+### S46 — The list of the tests of each type is closed, and the user opens it on demand
+
+- Details: the card that the owner accepted («go»):
+  - In the dialog «Test coverage» of S45, the line of a type is a button with «▸» or «▾»: a click or Enter opens or
+    closes the list of its test files. More than one list can be open. Each list is closed when the dialog opens.
+  - The list has only the names of the files, as text: the number of the functions that a test calls itself does not
+    give the number of the line. The title of a name is its path. A name that two files have is the full path.
+  - The header with «Close» stays at the top of a long list. The engine, the schema and the server do not change.
+- Done when:
+  - At 1280 px and 375 px, in the three themes, the two lists are closed, open and close, and have 39 and 18 names,
+    without a horizontal scroll.
+  - With the keyboard only: Tab, Enter and Escape work, and a screen reader gets the state «expanded» or «collapsed».
+  - `scripts/gate.sh` passes.
+- Result: the open lists of `TestCoverageDialog.tsx`, and the names of the test files in `countTestCoverage`; its 2
+  tests check them. A real run on a clone of this repo (port 4895, the namer off):
+  - at 1280 px and at 375 px, in the three themes, the two lists were closed. A click on the number «246 of 645» opened
+    the 18 names of «Integration», and «Unit» opened 39 names. «Unit» closed again. A new opening of the dialog had
+    the two lists closed. No scroll to the side;
+  - at the end of the two open lists, «Close» was in the view;
+  - with the keyboard only: Enter, Tab, Tab, Enter opened «Integration», Enter closed it, and Escape gave the focus
+    back to the button. `aria-expanded` had the correct state each time. No error and no warning in the console.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2921,6 +2955,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   S43b — accepted by the owner. Revisit if the user wants to see on the map what one test calls.
 - **S45** — the percent of a type is the part of all of the functions that its tests run, not the part of the tests.
   A function can run in two types, thus the total is above the table and not a last row — accepted by the owner.
+- **S46** — the dialog of the test coverage names the test files, closed first: it changes the rule of S45 that it
+  names no file — accepted by the owner. The names are text: the selected test of S43b does not return.
 - **S40b (qa)** — `const save = (() => run())` is a function of its own, as without the parentheses: its calls
   move below it in the tree of the calls. A function of a class expression has the prefix of its holder
   (`Worker.run`, before `run`): an entry of the feature file with the old name finds no node. The two changes

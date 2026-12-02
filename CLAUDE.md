@@ -245,8 +245,8 @@ feature imports only the `index.ts` of a feature.
     dialog that tells each sign of the map in the current theme, S29a; without the signs of the
     uncommitted changes while «Live changes» is off),
     `TestCoverageDialog.tsx` (S45: the button «Test coverage · 64%» of the header and its dialog: the total, and a
-    line for each type of the tests with its number of test files, its functions and its percent; it names no test
-    file), `count-covered-functions.ts` (`countCoveredFunctions`, S44: the part of the functions with code that run in
+    line for each type of the tests with its number of test files, its functions and its percent; a line opens the
+    list of its test files, closed first, S46), `count-covered-functions.ts` (`countCoveredFunctions`, S44: the part of the functions with code that run in
     a test: also the code below the functions that a test calls, with the functions that the code only names; no test
     runs; `countTestCoverage`, S45: the total and each type; a function can run in more than one type), `add-feature-tests.ts` (`addFeatureTests`: a function belongs to its nearest feature;
     the tests of each feature with the functions that they call, and the number of the test files below it,
