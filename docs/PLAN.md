@@ -2362,10 +2362,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     The focus stayed in the list, and «Close» gave it back to the button. At 800 px, an open panel of a feature
     hid the list. No error in the console;
   - the run found 2 defects, now fixed: the open row went below the end of the list, and Escape in the open row lost
-    the focus. The update of the map with a selected test did not run in the browser.
+    the focus. The update of the map with a selected test ran only in the qa.
 - Points that differ from the card: the sheet of a narrow screen makes the map smaller and does not cover it.
   «Classic» fills the boxes of the covered functions: the orange border alone does not tell them from the path.
   «Close» keeps the selected test: Escape or its row clears it.
+- qa: the Codex review of S43a and S43b gave 3 findings, all true and fixed. An update of the map kept a selected test
+  without functions: «Classic» dimmed all of its boxes. A commit of the tests only did not open the branches of the
+  new functions of the selected test. Two entries of the feature file pointed to the file that S43b renamed. 2 new
+  tests. A real run on a clone (port 4895, the tests committed during the run): a commit opened the closed branch of
+  `storeThemeChoice` in «Classic», and a test without calls cleared the selection and dimmed no box.
 
 ## Decisions
 

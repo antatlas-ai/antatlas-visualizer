@@ -247,7 +247,8 @@ feature imports only the `index.ts` of a feature.
     button «Tests · N» of the header opens it; a selected test marks on the map what it calls, and a feature
     or a test is selected, not the two), `find-test-coverage.ts` (`findTestCoverages`: the features and the
     functions that each test calls; `findTestBranch`: the paths to them in «Classic»; `markCoveredItems`: the
-    tag «🧪 Covered»), `add-feature-tests.ts` (`addFeatureTests`: a function belongs to its nearest feature;
+    tag «🧪 Covered»; a new map keeps the selected test only while it calls a function of the map,
+    `keepSelectedTest`, and opens the paths to its new functions, `findNewCoveredNodes`), `add-feature-tests.ts` (`addFeatureTests`: a function belongs to its nearest feature;
     the tests of each feature with the functions that they call, and the number of the test files below it,
     S43a; `findTestNames`: the test files on the box of a function in «Classic»; `formatTestCount`: the tag
     «🧪 2 tests» of a feature, a closed group also counts the tests below it),

@@ -2,10 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { TestFile, UnreachedFile } from '../src/code-map-contract/code-map-schema.ts';
 import { addFeatureTests } from '../src/show-code-map/web-page/map-view/add-feature-tests.ts';
 import {
+  findNewCoveredNodes,
   findTestBranch,
   findTestCoverages,
   formatCoverage,
   formatCoverageStatus,
+  keepSelectedTest,
   listCoveredNodes,
   markCoveredItems,
 } from '../src/show-code-map/web-page/map-view/find-test-coverage.ts';
@@ -66,6 +68,26 @@ describe('findTestBranch', () => {
 
   it('opens a covered node above another covered node', () => {
     expect([...findTestBranch(ROOT, new Set(['n1', 'n3'])).openedIds].toSorted()).toEqual(['n0', 'n1', 'n2']);
+  });
+});
+
+describe('a new map with a selected test', () => {
+  const testFile = (file: string, ...nodes: string[]): TestFile => ({ file, type: 'unit', nodes });
+
+  it('keeps the selected test only while it calls a function of the map', () => {
+    const tests = [testFile('a.test.ts', 'n1'), testFile('b.test.ts')];
+    expect(keepSelectedTest('a.test.ts', tests)).toBe('a.test.ts');
+    expect(keepSelectedTest('b.test.ts', tests)).toBeUndefined();
+    expect(keepSelectedTest('gone.test.ts', tests)).toBeUndefined();
+    expect(keepSelectedTest(undefined, tests)).toBeUndefined();
+  });
+
+  it('finds the functions that only the new map gives to the test', () => {
+    const earlierTests = [testFile('a.test.ts', 'n1', 'n2'), testFile('b.test.ts', 'n4')];
+    const tests = [testFile('a.test.ts', 'n2', 'n3', 'n4'), testFile('b.test.ts', 'n5')];
+    expect([...findNewCoveredNodes('a.test.ts', earlierTests, tests)]).toEqual(['n3', 'n4']);
+    expect([...findNewCoveredNodes('a.test.ts', [], tests)]).toEqual(['n2', 'n3', 'n4']);
+    expect(findNewCoveredNodes(undefined, earlierTests, tests).size).toBe(0);
   });
 });
 

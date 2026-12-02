@@ -37,9 +37,11 @@ import { findOutsideEdits, markEditedFeatures } from './map-view/find-edited-fea
 import { findMapDifference } from './map-view/find-map-difference.ts';
 import { findSearchedFeatures, findSearchedNodes } from './map-view/find-searched-features.ts';
 import {
+  findNewCoveredNodes,
   findTestBranch,
   findTestCoverages,
   formatCoverageStatus,
+  keepSelectedTest,
   listCoveredNodes,
   markCoveredItems,
   type TestCoverage,
@@ -189,6 +191,7 @@ export function App() {
     const features = listPageFeatures(map, root);
     const unreached = map.unreached ?? [];
     setSelected(undefined);
+    setSelectedTestFile((previous) => keepSelectedTest(previous, map.tests ?? []));
     setReviewError(undefined);
     setLayout(undefined);
     setCollapse({
@@ -266,6 +269,28 @@ export function App() {
           changeFeatureViews(previous, (view) => ({ expandedIds: new Set([...view.expandedIds, ...groupsAbove]) })),
         );
       }
+      // The paths to the new functions of the selected test open too. The view does not move (qa of S43b).
+      const testFile = selectedTestFileRef.current;
+      const newCoveredNodes = findNewCoveredNodes(testFile, previousMap?.tests ?? [], map.tests ?? []);
+      if (newCoveredNodes.size > 0) {
+        const { openedIds } = findTestBranch(addUnreachedBranch(root, unreached), newCoveredNodes);
+        setCollapse((previous) => ({
+          ...previous,
+          collapsed: removeIds(previous.collapsed, openedIds),
+          pendingCollapse: previous.pendingCollapse && removeIds(previous.pendingCollapse, openedIds),
+        }));
+        const groupsAbove = findGroupsAbove(
+          features,
+          (feature) =>
+            feature.tests?.some(
+              ({ file, functions }) => file === testFile && functions.some(({ id }) => newCoveredNodes.has(id)),
+            ) ?? false,
+        );
+        setFeatureViews((previous) =>
+          changeFeatureViews(previous, (view) => ({ expandedIds: new Set([...view.expandedIds, ...groupsAbove]) })),
+        );
+      }
+      setSelectedTestFile((previous) => keepSelectedTest(previous, map.tests ?? []));
       // «Mark as viewed» sends the commit of the map: a commit that does not change the tree changes it too.
       setState((previous) =>
         previous.kind === 'ready'
@@ -336,7 +361,7 @@ export function App() {
   // The test files that call a function: the boxes of «Classic» name them (S43a).
   const testNames = useMemo(() => findTestNames(tests ?? []), [tests]);
   const classicNodes = useMemo(() => (classicRoot ? flattenTree(classicRoot).nodes : []), [classicRoot]);
-  // What each test calls, and the selected test: a new map without its file clears it (S43b).
+  // What each test calls, and the selected test (S43b).
   const coverages = useMemo(
     () =>
       mapRoot && unreached && mapFeatures && tests ? findTestCoverages(mapRoot, unreached, mapFeatures, tests) : [],

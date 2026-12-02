@@ -54,6 +54,23 @@ export function listCoveredNodes({ features, otherFunctions }: TestCoverage<unkn
   return [...features.flatMap(({ functions }) => functions), ...otherFunctions].map(({ id }) => id);
 }
 
+/** The file of the selected test on a new map. Absent: the test is gone, or it calls no function of the map. */
+export function keepSelectedTest(file: string | undefined, tests: readonly TestFile[]): string | undefined {
+  return tests.find((test) => test.file === file && test.nodes.length > 0)?.file;
+}
+
+/** The functions that a test calls on a new map, and that it did not call on the earlier map of the same tree. */
+export function findNewCoveredNodes(
+  file: string | undefined,
+  earlierTests: readonly TestFile[],
+  tests: readonly TestFile[],
+): ReadonlySet<string> {
+  const findNodes = (list: readonly TestFile[]): readonly string[] =>
+    list.find((test) => test.file === file)?.nodes ?? [];
+  const earlierNodes = new Set(findNodes(earlierTests));
+  return new Set(findNodes(tests).filter((id) => !earlierNodes.has(id)));
+}
+
 /** The items with `isCovered` on the covered ones: the same items without them. */
 export function markCoveredItems<Item extends { id: string }>(
   items: readonly Item[],
