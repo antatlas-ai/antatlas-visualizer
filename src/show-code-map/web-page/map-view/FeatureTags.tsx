@@ -1,8 +1,8 @@
 import { listFeatureTags } from './layout-feature-tree.ts';
-import type { FeatureListItem } from './list-features.ts';
+import type { MarkedItem } from './list-features.ts';
 
 /** The marks of a feature as words, each with its sign and its color. */
-export function FeatureTags({ feature }: { feature: FeatureListItem | undefined }) {
+export function FeatureTags({ feature }: { feature: MarkedItem | undefined }) {
   return (
     <>
       {listFeatureTags(feature).map((tag) => (

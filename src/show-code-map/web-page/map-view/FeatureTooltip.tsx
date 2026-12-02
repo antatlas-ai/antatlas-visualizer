@@ -1,13 +1,15 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { FeatureTags } from './FeatureTags.tsx';
 import { listFeatureTags } from './layout-feature-tree.ts';
-import type { FeatureListItem } from './list-features.ts';
+import type { TooltipItem } from './list-features.ts';
 import { measurePanel } from './measure-panel.ts';
 import type { CanvasBox } from './move-next-to-panel.ts';
 import { findTooltipWidth, placeFeatureTooltip, type TooltipSide } from './place-feature-tooltip.ts';
 import type { HoveredFeature, TooltipHandlers } from './use-hovered-feature.ts';
 
 const TOOLTIP_ID = 'feature-tooltip';
+/** The most files that the tooltip names; the panel has all of them. */
+const MAX_NAMED_FILES = 5;
 
 interface Props {
   hovered: HoveredFeature | undefined;
@@ -80,12 +82,27 @@ export function FeatureTooltip({ hovered, sides, handlers }: Props) {
         </span>
       )}
       <FeatureText feature={feature} />
+      <OutsideFiles files={feature.outsideFiles ?? []} />
     </div>
   );
 }
 
+/** The changed files that are in no feature: the mark «✎ Edited» does not tell them (S39a). */
+function OutsideFiles({ files }: { files: readonly string[] }) {
+  if (files.length === 0) return null;
+  const otherCount = files.length - MAX_NAMED_FILES;
+  return (
+    <span className="feature-tooltip__files change-mark--edited">
+      {files.slice(0, MAX_NAMED_FILES).map((file) => (
+        <span key={file}>✎ {file} — in no feature</span>
+      ))}
+      {otherCount > 0 && <span>and {otherCount} more</span>}
+    </span>
+  );
+}
+
 /** The description, and the command that writes a new one when it is old or absent. */
-function FeatureText({ feature }: { feature: FeatureListItem }) {
+function FeatureText({ feature }: { feature: TooltipItem }) {
   if (!feature.description) {
     return (
       <span className="feature-tooltip__description--none">

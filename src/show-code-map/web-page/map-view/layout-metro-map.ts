@@ -1,5 +1,5 @@
 import type { Edge, Node } from '@xyflow/react';
-import { formatUnreachedLabel, formatUnreachedSummary, UNREACHED_ID, UNREACHED_NAME } from './add-unreached-branch.ts';
+import { formatUnreachedLabel, type UnreachedItem } from './add-unreached-branch.ts';
 import { groupChildren } from './group-features.ts';
 import {
   APP_CARD_ID,
@@ -8,7 +8,7 @@ import {
   formatActionCount,
   listFeatureTags,
 } from './layout-feature-tree.ts';
-import type { FeatureListItem } from './list-features.ts';
+import type { FeatureListItem, MarkedItem } from './list-features.ts';
 
 // The layout of the theme «Experimental» (S37a): the features as a metro map. x = 0 is the center of
 // the hub, and y = 0 is the top of the bundle of the pipes that leave it.
@@ -61,6 +61,8 @@ const MIN_HUB_HEIGHT = 34;
 // most 2 lines of the summary. The first line is on its right, also the turn of its pipe.
 const UNREACHED_CARD_WIDTH = 176;
 const UNREACHED_CARD_HEIGHT = 82;
+/** The additional height of the card for the line of its tags (S39a). */
+const UNREACHED_TAGS_HEIGHT = 26;
 const UNREACHED_CARD_SPACE = 24;
 
 // The labels: the layout measures the names and breaks them into lines as the browser does. A label
@@ -113,8 +115,8 @@ export interface MetroStationData extends Record<string, unknown> {
   labelLeft: number;
   labelWidth: number;
   tags: FeatureTag[];
-  /** The feature of the station, with its marks. Absent on the hub and on the card `unreached`. */
-  feature?: FeatureListItem;
+  /** The marks of the feature of the station, or of the card `unreached`. Absent on the hub. */
+  feature?: MarkedItem;
   /** The number of the functions of the card `unreached`, as a text. */
   summary?: string;
 }
@@ -189,7 +191,7 @@ export function layoutMetroMap(
   repoName: string,
   expandedIds: ReadonlySet<string>,
   measureText: MeasureText,
-  unreachedCount = 0,
+  unreachedItem?: UnreachedItem,
 ): MetroMapLayout {
   const childrenById = groupChildren(features);
   const childrenOf = (feature: FeatureListItem): FeatureListItem[] => childrenById.get(feature.id) ?? [];
@@ -211,7 +213,7 @@ export function layoutMetroMap(
   const headY = bundleCount * PIPE_PITCH + Math.max(HEAD_SPACE, LINE_TURN + LABEL_SPACE + highestLabel / 2);
   const hub = createHub(repoName, topFeatures.length, bundleCount);
   const nodes: MetroStation[] = [hub];
-  const unreachedCard = unreachedCount > 0 ? createUnreachedCard(hub, unreachedCount) : undefined;
+  const unreachedCard = unreachedItem && createUnreachedCard(hub, unreachedItem);
   if (unreachedCard) nodes.push(unreachedCard);
   const edges: MetroPipe[] = [];
 
@@ -374,23 +376,28 @@ function createHub(repoName: string, featureCount: number, bundleCount: number):
 }
 
 /** The card of the functions that no code reaches, below the hub. */
-function createUnreachedCard(hub: MetroStation, count: number): MetroStation {
+function createUnreachedCard(hub: MetroStation, item: UnreachedItem): MetroStation {
+  const tags = listFeatureTags(item);
   const data: MetroStationData = {
     kind: 'unreached',
-    name: UNREACHED_NAME,
+    name: item.name,
     actionCount: 0,
     isExpanded: false,
     labelLeft: 0,
     labelWidth: 0,
-    tags: [],
-    summary: formatUnreachedSummary(count),
+    tags,
+    feature: item,
+    summary: item.summary,
   };
   return {
-    id: UNREACHED_ID,
+    id: item.id,
     type: 'unreached',
     position: { x: hub.position.x, y: hub.position.y + Number(hub.style?.height) + UNREACHED_CARD_SPACE },
     data,
-    style: { width: UNREACHED_CARD_WIDTH, height: UNREACHED_CARD_HEIGHT },
+    style: {
+      width: UNREACHED_CARD_WIDTH,
+      height: UNREACHED_CARD_HEIGHT + (tags.length > 0 ? UNREACHED_TAGS_HEIGHT : 0),
+    },
   };
 }
 
@@ -555,11 +562,12 @@ export function findFirstOpenStations(features: readonly FeatureListItem[]): Set
 export function formatStationLabel(data: MetroStationData): string {
   const { kind, name, line, actionCount, isExpanded, tags, summary } = data;
   if (kind === 'hub') return `${name}, ${actionCount} ${actionCount === 1 ? 'feature' : 'features'}`;
-  if (kind === 'unreached') return formatUnreachedLabel(summary ?? '');
+  const marks = tags.map((tag) => tag.word);
+  if (kind === 'unreached') return formatUnreachedLabel(summary ?? '', marks);
   const lineText = line === undefined || line === 'app' ? [] : [`line ${line}`];
   const actions =
     actionCount === 0 ? 'no actions' : `${formatActionCount(actionCount)}, ${isExpanded ? 'open' : 'closed'}`;
-  return [name, ...tags.map((tag) => tag.word), ...lineText, actions].join(', ');
+  return [name, ...marks, ...lineText, actions].join(', ');
 }
 
 /** The class of the color of a line: 1 to `LINE_COLORS`, or `app`. */

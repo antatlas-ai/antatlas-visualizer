@@ -3,12 +3,13 @@ import type { TreeNode, UnreachedFile } from '../src/code-map-contract/code-map-
 import {
   addUnreachedBranch,
   countUnreachedFunctions,
+  createUnreachedItem,
   findUnreachedGroups,
-  formatUnreachedSummary,
+  formatUnreachedLabel,
   type PageNode,
 } from '../src/show-code-map/web-page/map-view/add-unreached-branch.ts';
 import { buildVisibleTree, findBranchesBelowRoot } from '../src/show-code-map/web-page/map-view/collapse-branches.ts';
-import { layoutTree } from '../src/show-code-map/web-page/map-view/layout-tree.ts';
+import { hideEditedMarks, layoutTree } from '../src/show-code-map/web-page/map-view/layout-tree.ts';
 
 const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
   id,
@@ -75,8 +76,8 @@ describe('the branch of the functions that no code reaches', () => {
 
   it('counts the functions with code one time: not a repeat, and not a function without code', () => {
     expect(countUnreachedFunctions(UNREACHED)).toBe(4);
-    expect(formatUnreachedSummary(1)).toBe('1 function that the app does not call');
-    expect(formatUnreachedSummary(4)).toBe('4 functions that the app does not call');
+    expect(createUnreachedItem(1, [])?.summary).toBe('1 function that the app does not call');
+    expect(createUnreachedItem(4, [])?.summary).toBe('4 functions that the app does not call');
   });
 
   it('opens one level at a time: the branch, its folders and its files are closed at first', () => {
@@ -122,5 +123,25 @@ describe('the branch of the functions that no code reaches', () => {
     expect(findClass('n3')).toBe('tree-edge--group');
     expect(findClass('n4')).toBeUndefined();
     expect(findClass('n1')).toBeUndefined();
+  });
+
+  it('shows a changed file that is in no feature: the mark of its box and of its card (S39a)', async () => {
+    const { nodes } = await layoutTree(addUnreachedBranch(ROOT, UNREACHED, true), []);
+    const branch = nodes.find((item) => item.id === 'unreached');
+    expect(branch?.data).toMatchObject({ label: 'Not reached · 4 functions ✎ edited', isEdited: true });
+    expect(branch?.className).toContain('tree-node--edited');
+    const hidden = hideEditedMarks({ nodes, edges: [], width: 0, height: 0 }).nodes;
+    expect(hidden.find((item) => item.id === 'unreached')?.data.label).toBe('Not reached · 4 functions');
+    const item = createUnreachedItem(4, ['tests/new.test.ts']);
+    expect(item).toMatchObject({ editedFiles: ['tests/new.test.ts'], outsideFiles: ['tests/new.test.ts'] });
+    expect(formatUnreachedLabel(item?.summary ?? '', ['Edited'])).toBe(
+      'Not reached, 4 functions that the app does not call, Edited. Enter shows them in «Classic».',
+    );
+  });
+
+  it('has its branch and its card for a changed file also in a map without these functions (S39a)', () => {
+    expect(listNames(addUnreachedBranch(ROOT, [], true))).toEqual(['index.ts', '  n1', '  Not reached · 0 functions']);
+    expect(createUnreachedItem(0, ['tools/new.ts'])?.summary).toBe('0 functions that the app does not call');
+    expect(createUnreachedItem(0, [])).toBeUndefined();
   });
 });

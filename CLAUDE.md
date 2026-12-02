@@ -257,7 +257,9 @@ feature imports only the `index.ts` of a feature.
     `unreached` (a commit of the tests), keeps the view and the selected feature), `find-edited-features.ts` (`findEditedFeatures`: the features whose
     `modules` have a file of `changedFiles` of the status; the box, the search, the panel and the
     header show «✎ edited»; the map does not change, S23b; `markEditedFeatures`: the marks only
-    while «Live changes» is on, S30; an amber glow pulses around the box, the card and the line of
+    while «Live changes» is on, S30; `findOutsideEdits`, S39a: a changed file that is in no feature marks the
+    top features with files of its folder, or «Not reached» without them; only a file with an extension of
+    the map; the panel and the tooltip name it «in no feature»; an amber glow pulses around the box, the card and the line of
     the list, and stays without the pulse with `prefers-reduced-motion`),
     `find-search-lights.ts` (S31b: the violet light of the searches of the agents; a search pulses
     for its real time, then its files with a match keep a trace that fades in 5 steps of 2 s;

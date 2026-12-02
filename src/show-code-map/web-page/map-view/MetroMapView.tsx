@@ -10,7 +10,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react';
-import { UNREACHED_ID } from './add-unreached-branch.ts';
+import { UNREACHED_ID, type UnreachedItem } from './add-unreached-branch.ts';
 import { FeatureTags } from './FeatureTags.tsx';
 import { FeatureTooltip } from './FeatureTooltip.tsx';
 import type { SearchLight } from './find-search-lights.ts';
@@ -26,7 +26,7 @@ import {
   type MetroStation,
   SYMBOL_X,
 } from './layout-metro-map.ts';
-import type { FeatureListItem } from './list-features.ts';
+import type { FeatureListItem, TooltipItem } from './list-features.ts';
 import type { FitRequest } from './MapView.tsx';
 import { MetroMapList } from './MetroMapList.tsx';
 import { measurePanel } from './measure-panel.ts';
@@ -50,8 +50,10 @@ interface Props {
   anchor?: string | undefined;
   /** Move the view to these stations after this layout. */
   fit?: FitRequest | undefined;
-  /** The number of the functions that no code reaches: their card (S40c). */
-  unreachedCount: number;
+  /** The features with a tooltip, and «Not reached» with edits. */
+  tooltipItems: readonly TooltipItem[];
+  /** The functions that no code reaches: their card (S40c). Absent: no card. */
+  unreachedItem: UnreachedItem | undefined;
   /** A click on a station, or Enter or Space on it: select the feature, and open or close its branch. */
   onStationSelect: (featureId: string) => void;
   /** A click on the card of the functions that no code reaches: «Classic» shows them. */
@@ -87,7 +89,7 @@ export function MetroMapView(props: Props) {
 
 function MetroMapCanvas({
   layout,
-  features,
+  tooltipItems,
   selectedId,
   searchLights,
   anchor,
@@ -95,7 +97,7 @@ function MetroMapCanvas({
   onStationSelect,
   onUnreachedSelect,
 }: Props) {
-  const { hovered, hoverHandlers, tooltipHandlers } = useHoveredFeature(features, layout, selectedId);
+  const { hovered, hoverHandlers, tooltipHandlers } = useHoveredFeature(tooltipItems, layout, selectedId);
   const onStationActivate = (id: string): void => {
     if (id === UNREACHED_ID) onUnreachedSelect();
     else if (id !== APP_CARD_ID) onStationSelect(id);
@@ -211,6 +213,11 @@ function UnreachedCard({ data }: NodeProps<MetroStation>) {
     <div className="metro-unreached">
       <span className="metro-unreached__name">{data.name}</span>
       <span className="metro-unreached__summary">{data.summary}</span>
+      {data.tags.length > 0 && (
+        <span className="metro-station__meta">
+          <FeatureTags feature={data.feature} />
+        </span>
+      )}
     </div>
   );
 }

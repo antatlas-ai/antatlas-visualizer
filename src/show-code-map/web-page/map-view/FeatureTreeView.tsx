@@ -10,7 +10,7 @@ import {
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useMemo } from 'react';
-import { formatUnreachedLabel, UNREACHED_ID } from './add-unreached-branch.ts';
+import { formatUnreachedLabel, UNREACHED_ID, type UnreachedItem } from './add-unreached-branch.ts';
 import { FeatureTags } from './FeatureTags.tsx';
 import { FeatureTooltip } from './FeatureTooltip.tsx';
 import { FeatureTreeList } from './FeatureTreeList.tsx';
@@ -23,7 +23,7 @@ import {
   formatActionCount,
   listFeatureTags,
 } from './layout-feature-tree.ts';
-import type { FeatureListItem } from './list-features.ts';
+import type { FeatureListItem, TooltipItem } from './list-features.ts';
 import type { FitRequest } from './MapView.tsx';
 import { SIDES_NEXT_FIRST } from './place-feature-tooltip.ts';
 import { useFeatureView, type ViewSize } from './use-feature-view.ts';
@@ -45,8 +45,10 @@ interface Props {
   anchor?: string | undefined;
   /** Move the view to these cards after this layout. */
   fit?: FitRequest | undefined;
-  /** The number of the functions that no code reaches: their card (S40c). */
-  unreachedCount: number;
+  /** The features with a tooltip, and «Not reached» with edits. */
+  tooltipItems: readonly TooltipItem[];
+  /** The functions that no code reaches: their card (S40c). Absent: no card. */
+  unreachedItem: UnreachedItem | undefined;
   /** A click on a card, or Enter or Space on it: select the feature, and open or close its group. */
   onCardSelect: (featureId: string) => void;
   /** A click on the card of the functions that no code reaches: «Classic» shows them. */
@@ -70,7 +72,7 @@ export function FeatureTreeView(props: Props) {
 
 function FeatureTreeCanvas({
   layout,
-  features,
+  tooltipItems,
   pathIds,
   selectedId,
   searchLights,
@@ -79,7 +81,7 @@ function FeatureTreeCanvas({
   onCardSelect,
   onUnreachedSelect,
 }: Props) {
-  const { hovered, hoverHandlers, tooltipHandlers } = useHoveredFeature(features, layout, selectedId);
+  const { hovered, hoverHandlers, tooltipHandlers } = useHoveredFeature(tooltipItems, layout, selectedId);
   const onCardActivate = (id: string): void => {
     if (id === UNREACHED_ID) onUnreachedSelect();
     else if (id !== APP_CARD_ID) onCardSelect(id);
@@ -176,6 +178,7 @@ function UnreachedCard({ data }: NodeProps<Node<FeatureCardData>>) {
     <div className="feature-card feature-card--unreached">
       <span className="feature-card__name">{data.name}</span>
       <span className="feature-card__summary">{data.summary}</span>
+      <CardFooter data={data} />
     </div>
   );
 }
@@ -221,8 +224,8 @@ function formatCardClassName(isSelected: boolean, isEdited: boolean): string {
 /** The text of a card for a screen reader: its name, its marks, and the state of its actions. */
 function formatCardAriaLabel(data: FeatureCardData): string {
   if (data.kind === 'app') return `${data.name}, ${data.summary ?? ''}`;
-  if (data.kind === 'unreached') return formatUnreachedLabel(data.summary ?? '');
   const marks = listFeatureTags(data.feature).map((tag) => tag.word);
+  if (data.kind === 'unreached') return formatUnreachedLabel(data.summary ?? '', marks);
   const actions =
     data.actionCount === 0
       ? 'no actions'

@@ -1,7 +1,7 @@
 import type { Edge, Node } from '@xyflow/react';
-import { formatUnreachedSummary, UNREACHED_ID, UNREACHED_NAME } from './add-unreached-branch.ts';
+import type { UnreachedItem } from './add-unreached-branch.ts';
 import { groupChildren } from './group-features.ts';
-import type { FeatureListItem } from './list-features.ts';
+import type { FeatureListItem, MarkedItem } from './list-features.ts';
 
 /** The id of the card of the app: the root of the feature tree. No feature has this id: a feature has the id of a node. */
 export const APP_CARD_ID = 'feature-tree-app';
@@ -44,8 +44,8 @@ export interface FeatureCardData extends Record<string, unknown> {
   actionCount: number;
   /** The cards below this card are visible. */
   isExpanded: boolean;
-  /** The feature of the card, with its marks. Absent on the card of the app. */
-  feature?: FeatureListItem;
+  /** The marks of the feature of the card, or of «Not reached». Absent on the card of the app. */
+  feature?: MarkedItem;
 }
 
 /** The cards and the lines that React Flow draws. */
@@ -66,7 +66,7 @@ export function layoutFeatureTree(
   features: readonly FeatureListItem[],
   repoName: string,
   expandedIds: ReadonlySet<string>,
-  unreachedCount = 0,
+  unreachedItem?: UnreachedItem,
 ): FeatureTreeLayout {
   const childrenById = groupChildren(features);
   const topFeatures = childrenById.get(undefined) ?? [];
@@ -130,11 +130,11 @@ export function layoutFeatureTree(
     0,
     topFeatures,
   );
-  if (unreachedCount > 0) {
+  if (unreachedItem) {
     // The app is the only card of its column.
     const appCard = cards[0];
     const appBottom = (appCard?.position.y ?? 0) + Number(appCard?.style?.height ?? 0);
-    const card = createCard(UNREACHED_ID, createUnreachedData(unreachedCount));
+    const card = createCard(unreachedItem.id, createUnreachedData(unreachedItem));
     card.position = { x: 0, y: appBottom + CARD_SPACE };
     cards.push(card);
   }
@@ -159,13 +159,14 @@ function createFeatureData(
   };
 }
 
-function createUnreachedData(count: number): FeatureCardData {
+function createUnreachedData(item: UnreachedItem): FeatureCardData {
   return {
     kind: 'unreached',
-    name: UNREACHED_NAME,
-    summary: formatUnreachedSummary(count),
+    name: item.name,
+    summary: item.summary,
     actionCount: 0,
     isExpanded: false,
+    feature: item,
   };
 }
 
@@ -219,7 +220,7 @@ export interface FeatureTag {
 }
 
 /** The marks of a feature as tags on its card: new, changed, edited, and an old description. */
-export function listFeatureTags(feature: FeatureListItem | undefined): FeatureTag[] {
+export function listFeatureTags(feature: MarkedItem | undefined): FeatureTag[] {
   if (!feature) return [];
   const tags: FeatureTag[] = [];
   if (feature.change === 'new') tags.push({ sign: '●', word: 'New', className: 'change-mark--new' });
@@ -254,7 +255,7 @@ function computeCardHeight({ kind, name, summary, actionCount, feature }: Featur
     summary === undefined ? 1 : Math.min(2, Math.max(1, Math.ceil(summary.length / SUMMARY_LINE_CHARACTERS)));
   // The card of the app tells the number of its features in its summary: it has no footer.
   const tags = listFeatureTags(feature);
-  const hasFooter = kind === 'feature' && (actionCount > 0 || tags.length > 0);
+  const hasFooter = kind !== 'app' && (actionCount > 0 || tags.length > 0);
   const footerHeight = FOOTER_HEIGHT + (countTagLines(tags, actionCount) - 1) * TAG_LINE_HEIGHT;
   return (
     CARD_PADDING +

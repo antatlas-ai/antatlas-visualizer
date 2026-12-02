@@ -1,6 +1,6 @@
 import type { ReactFlowProps } from '@xyflow/react';
 import { type HTMLAttributes, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { FeatureListItem } from './list-features.ts';
+import type { TooltipItem } from './list-features.ts';
 
 /** The time that the pointer stays on a feature before its tooltip shows. */
 const HOVER_DELAY_MS = 300;
@@ -9,7 +9,7 @@ const LEAVE_DELAY_MS = 150;
 
 /** The feature below the pointer, or with the keyboard focus, and its node on the map. */
 export interface HoveredFeature {
-  feature: FeatureListItem;
+  feature: TooltipItem;
   nodeElement: Element;
 }
 
@@ -42,7 +42,8 @@ export type TooltipHandlers = Pick<
 
 /**
  * The feature that shows its tooltip (S38), and the handlers for React Flow and for the tooltip. A node
- * has the id of its feature; a node of the code and the app have no feature, thus no tooltip. The
+ * has the id of its feature; a node of the code and the app have no feature, thus no tooltip. «Not
+ * reached» has one only with edits: it is then in `features` (S39a). The
  * feature of the open panel has none too: the panel tells the same text.
  * The tooltip comes after a delay. It stays while the pointer is on its node or on the tooltip. It goes
  * on a click, when the map moves or changes its size, and on Escape, Enter and Space: these also stop a
@@ -50,7 +51,7 @@ export type TooltipHandlers = Pick<
  * removes them.
  */
 export function useHoveredFeature(
-  features: readonly FeatureListItem[],
+  features: readonly TooltipItem[],
   layout: unknown,
   selectedId: string | undefined,
 ): { hovered: HoveredFeature | undefined; hoverHandlers: HoverHandlers; tooltipHandlers: TooltipHandlers } {

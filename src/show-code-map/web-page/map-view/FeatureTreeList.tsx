@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { formatUnreachedSummary, UNREACHED_NAME } from './add-unreached-branch.ts';
+import type { UnreachedItem } from './add-unreached-branch.ts';
 import { FeatureTags } from './FeatureTags.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
@@ -18,8 +18,8 @@ interface FeatureTreeListProps {
   searchLights: ReadonlyMap<string, SearchLight>;
   /** Scroll to the line of this feature. */
   fit?: FitRequest | undefined;
-  /** The number of the functions that no code reaches: their card is the last line (S40c). */
-  unreachedCount: number;
+  /** The functions that no code reaches: their card is the last line (S40c). Absent: no card. */
+  unreachedItem: UnreachedItem | undefined;
   /** A click on a line: select the feature, and open or close its group. */
   onCardSelect: (featureId: string) => void;
   /** A click on the last line: «Classic» shows the functions that no code reaches. */
@@ -36,7 +36,7 @@ export function FeatureTreeList({
   selectedId,
   searchLights,
   fit,
-  unreachedCount,
+  unreachedItem,
   onCardSelect,
   onUnreachedSelect,
 }: FeatureTreeListProps) {
@@ -88,15 +88,22 @@ export function FeatureTreeList({
             </li>
           );
         })}
-        {unreachedCount > 0 && (
+        {unreachedItem && (
           <li className="feature-list__line">
             <button
               type="button"
-              className="feature-list__button feature-list__button--unreached"
+              className={`feature-list__button feature-list__button--unreached${unreachedItem.editedFiles ? ' feature-list__button--edited' : ''}`}
               onClick={onUnreachedSelect}
             >
-              <span className="feature-card__name">{UNREACHED_NAME}</span>
-              <span className="feature-card__summary">{formatUnreachedSummary(unreachedCount)}</span>
+              <span className="feature-card__name">{unreachedItem.name}</span>
+              <span className="feature-card__summary">{unreachedItem.summary}</span>
+              {listFeatureTags(unreachedItem).length > 0 && (
+                <span className="feature-card__footer">
+                  <span className="feature-card__tags">
+                    <FeatureTags feature={unreachedItem} />
+                  </span>
+                </span>
+              )}
             </button>
           </li>
         )}

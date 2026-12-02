@@ -1,5 +1,5 @@
 import { type CSSProperties, useMemo } from 'react';
-import { formatUnreachedSummary, UNREACHED_NAME } from './add-unreached-branch.ts';
+import type { UnreachedItem } from './add-unreached-branch.ts';
 import { FeatureTags } from './FeatureTags.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
@@ -20,8 +20,8 @@ interface Props {
   searchLights: ReadonlyMap<string, SearchLight>;
   /** Scroll to the row of this feature. */
   fit?: FitRequest | undefined;
-  /** The number of the functions that no code reaches: their card is the last row (S40c). */
-  unreachedCount: number;
+  /** The functions that no code reaches: their card is the last row (S40c). Absent: no card. */
+  unreachedItem: UnreachedItem | undefined;
   /** A click on a row: select the feature, and open or close its actions. */
   onStationSelect: (featureId: string) => void;
   /** A click on the last row: «Classic» shows the functions that no code reaches. */
@@ -44,7 +44,7 @@ export function MetroMapList({
   selectedId,
   searchLights,
   fit,
-  unreachedCount,
+  unreachedItem,
   onStationSelect,
   onUnreachedSelect,
 }: Props) {
@@ -79,10 +79,19 @@ export function MetroMapList({
           ))}
         </ul>
       ))}
-      {unreachedCount > 0 && (
-        <button type="button" className="metro-unreached metro-unreached--row" onClick={onUnreachedSelect}>
-          <span className="metro-unreached__name">{UNREACHED_NAME}</span>
-          <span className="metro-unreached__summary">{formatUnreachedSummary(unreachedCount)}</span>
+      {unreachedItem && (
+        <button
+          type="button"
+          className={`metro-unreached metro-unreached--row${unreachedItem.editedFiles ? ' metro-unreached--edited' : ''}`}
+          onClick={onUnreachedSelect}
+        >
+          <span className="metro-unreached__name">{unreachedItem.name}</span>
+          <span className="metro-unreached__summary">{unreachedItem.summary}</span>
+          {unreachedItem.editedFiles && (
+            <span className="metro-station__meta">
+              <FeatureTags feature={unreachedItem} />
+            </span>
+          )}
         </button>
       )}
     </div>

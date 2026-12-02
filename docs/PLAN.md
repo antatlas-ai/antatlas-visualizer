@@ -2,7 +2,7 @@
 
 The owner's plan. The owner gives the details of each stage when it starts.
 
-> **S39**
+> **S39a–S39b**
 >
 > - **Goal** — The live view shows the work that it does not show now.
 > - **Context** — The read of a file by an agent is not visible. A new file without imports goes into
@@ -68,7 +68,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S40a | The map shows all of the functions of the repo: the functions that the code names without a call | Claude proposes | done |
 | S40b | The map shows all of the functions of the repo: the engine gives the functions that no code reaches, and `check` compares the code with the map | Claude proposes | done |
 | S40c | The map shows all of the functions of the repo: the page shows the functions that no code reaches | Claude proposes | done |
-| S39 | Live shows the read of a file by an agent, and a new file that is in no feature | — | todo |
+| S39a | Live shows the edit of a file that is in no feature | — | done |
+| S39b | Live shows the read of a file by an agent | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -2108,6 +2109,40 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - the first view of this repo has all of the boxes open (1020, and 1019 before this stage): the 90 marks
     that the user did not view open their branches (S24).
 
+### S39a — Live shows the edit of a file that is in no feature
+
+- Details: the card that the owner accepted («Go», with the split):
+  - `find-edited-features.ts`: a changed file that is in no feature gives «✎ edited» to the features that
+    have files in the same folder.
+  - Without such a feature (for example, `tests/`), «Not reached» gets the mark: the branch and the cards.
+  - The panel and the tooltip name the file.
+  - After the commit, a file that no code calls stays in no feature: only the live marks change.
+  - The map, the engine and the server do not change. Tests, the legend and `CLAUDE.md`.
+- Done when:
+  - A new file without imports in the folder of a feature gives it «✎ edited» at once. A new test marks
+    «Not reached». The marks go when the file goes.
+  - `scripts/gate.sh` passes.
+- Result: `findOutsideEdits`, the mark of «Not reached» (its box, its cards and its tooltip), and the names of
+  the files in the panel and the tooltip; 9 new tests. A real run on a clone of this repo and on a small repo
+  (ports 4895 and 4897):
+  - a new file in `src/watch-code-changes/` marked «Live code changes» and «Project change filter» at once. A
+    new test marked «Not reached», and a new file in `map-view/` marked «Interactive map page». The marks went
+    when the files went. `tsconfig.extra.json` and `notes.md` gave no mark;
+  - the three themes and the two lists at 375 px show the marks. «Live changes» off hides them, on shows them;
+  - the tooltip and the panel tell «src/watch-code-changes/new-helper.ts — in no feature»;
+  - in the small repo, a file in a new folder showed «Not reached · 0 functions ✎ edited» until it went. No
+    error in the console during the checks.
+- Two points differ from the card. Only the top features of the folder get the mark: all of them are 110 for
+  `map-view/` and 41 of 41 for `services/` of `cc_api`; the top ones are 1 and 8. The text is «in no
+  feature», not «new file, not on the map yet»: the status does not tell if a file is new.
+
+### S39b — Live shows the read of a file by an agent
+
+- Details: the card that the owner accepted with the split; show it again before the build:
+  - Claude Code: `Read`, and `cat`, `head`, `tail` and `sed -n` in `Bash`. Codex: the same commands.
+  - The event has a new field `kind`: `search` or `read`. A read has a color of its own, and the line at the
+    top tells it: «Claude Code: reads src/log.ts».
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2522,6 +2557,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S40b** — the functions that no code reaches are in the field `unreached` of the map, next to the tree:
   the tree and the features do not change, and an old map stays correct. The namer does not read it: a
   text for each test costs tokens — accepted by the owner.
+- **S39a** — a changed file in no feature marks only the top features of its folder, not the features below
+  them — all of the features of a folder are most of the map (110 for `map-view/`). Revisit if the user wants
+  a more exact place.
 - **S40c** — the branch «Not reached» is only on the page (`PageNode`, the kind `group`): the map and its schema
   stay, and the namer, `check` and an AI agent read `unreached`. Its number counts the functions with code,
   as `check` does — revisit when an AI agent needs the folders.
@@ -2630,9 +2668,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   light of a search of Codex comes later than the light of a search of Claude Code.
 - S31a: the reader does not know the value of a variable or of `~` in a shell command. A search in
   `$dir` or after `cd "$dir"` gives no light, also when it is in the repo.
-- S31b: a new file that no code of the map imports is in no feature. Thus «✎ edited» does not
-  show the work on a new file (the owner saw it during S31b). A new file can light the features of
-  the files of its folder.
 - S31b: Claude Code writes the result of a background command (`run_in_background`) at once, and
   writes the results of the calls of one message after the last call. Then the end of a search in
   the log is not the end of the command.

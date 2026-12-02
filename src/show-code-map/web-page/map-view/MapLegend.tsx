@@ -107,7 +107,7 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     kind: 'edited',
     sample: '✎ edited',
     meaning:
-      'A file of this feature has changes that are not in a commit yet. The box pulses in amber. The switch «Live changes» hides this sign.',
+      'A file of this feature has changes that are not in a commit yet. The box pulses in amber. A file that is in no feature marks the features of its folder, or «Not reached». The switch «Live changes» hides this sign.',
     themes: CLASSIC,
     isLiveChange: true,
   },
@@ -115,7 +115,7 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     kind: 'tag-edited',
     sample: '✎ Edited',
     meaning:
-      'A file of this feature has changes that are not in a commit yet. The card pulses in amber. The switch «Live changes» hides this sign.',
+      'A file of this feature has changes that are not in a commit yet. The card pulses in amber. A file that is in no feature marks the features of its folder, or «Not reached». The switch «Live changes» hides this sign.',
     themes: FEATURE_TREE,
     isLiveChange: true,
   },
@@ -123,7 +123,7 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     kind: 'tag-edited',
     sample: '✎ Edited',
     meaning:
-      'A file of this feature has changes that are not in a commit yet. The station pulses in amber. The switch «Live changes» hides this sign.',
+      'A file of this feature has changes that are not in a commit yet. The station pulses in amber. A file that is in no feature marks the features of its folder, or «Not reached». The switch «Live changes» hides this sign.',
     themes: METRO_MAP,
     isLiveChange: true,
   },

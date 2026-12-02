@@ -11,6 +11,7 @@ import { AgentSearchStatus } from './map-view/AgentSearchStatus.tsx';
 import {
   addUnreachedBranch,
   countUnreachedFunctions,
+  createUnreachedItem,
   findUnreachedGroups,
   UNREACHED_ID,
 } from './map-view/add-unreached-branch.ts';
@@ -27,7 +28,7 @@ import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch, type MarkRequest } from './map-view/FeatureSearch.tsx';
 import { FeatureTreeView } from './map-view/FeatureTreeView.tsx';
 import { findChangedBranches, findNewlyMarkedFeatures } from './map-view/find-changed-branches.ts';
-import { markEditedFeatures } from './map-view/find-edited-features.ts';
+import { findOutsideEdits, markEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
 import { findSearchedFeatures, findSearchedNodes } from './map-view/find-searched-features.ts';
 import { findAncestorIds } from './map-view/group-features.ts';
@@ -250,11 +251,23 @@ export function App() {
   const unreached = state.kind === 'ready' ? state.unreached : undefined;
   const mapFeatures = state.kind === 'ready' ? state.features : undefined;
   const repoName = state.kind === 'ready' ? state.title.name : undefined;
-  // The features with the marks «✎ edited now»: the same items when no module of a feature changed,
-  // and when the switch «Live changes» is off (S30).
+  const mapFiles = useMemo(
+    () =>
+      mapRoot && unreached
+        ? new Set([...flattenTree(mapRoot).nodes, ...unreached].map(({ file }) => file))
+        : new Set<string>(),
+    [mapRoot, unreached],
+  );
+  // The changed files that are in no feature: the features of their folder show them, or «Not reached» (S39a).
+  const outsideEdits = useMemo(
+    () => findOutsideEdits(mapFeatures ?? [], isLiveChangesOn ? (changedFiles ?? []) : [], mapFiles),
+    [mapFeatures, changedFiles, isLiveChangesOn, mapFiles],
+  );
+  // The features with the marks «✎ edited now»: the same items when no module of a feature and no file
+  // near it changed, and when the switch «Live changes» is off (S30).
   const features = useMemo(
-    () => mapFeatures && markEditedFeatures(mapFeatures, changedFiles ?? [], isLiveChangesOn),
-    [mapFeatures, changedFiles, isLiveChangesOn],
+    () => mapFeatures && markEditedFeatures(mapFeatures, changedFiles ?? [], isLiveChangesOn, outsideEdits.filesById),
+    [mapFeatures, changedFiles, isLiveChangesOn, outsideEdits],
   );
   // The status of the map comes after the map: the first status of a map opens the branches above the
   // edited features in the themes of the features (S24, qa of S37).
@@ -276,9 +289,21 @@ export function App() {
   const mapIndex = useMemo(() => (mapRoot ? indexNodes(mapRoot) : undefined), [mapRoot]);
   const nestedIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
   // The tree of «Classic»: with the branch of the functions that no code reaches (S40c).
-  const classicRoot = useMemo(() => root && unreached && addUnreachedBranch(root, unreached), [root, unreached]);
+  const isUnreachedEdited = outsideEdits.unreachedFiles.length > 0;
+  const classicRoot = useMemo(
+    () => root && unreached && addUnreachedBranch(root, unreached, isUnreachedEdited),
+    [root, unreached, isUnreachedEdited],
+  );
   const classicNodes = useMemo(() => (classicRoot ? flattenTree(classicRoot).nodes : []), [classicRoot]);
-  const unreachedCount = useMemo(() => countUnreachedFunctions(unreached ?? []), [unreached]);
+  const unreachedItem = useMemo(
+    () => createUnreachedItem(countUnreachedFunctions(unreached ?? []), outsideEdits.unreachedFiles),
+    [unreached, outsideEdits],
+  );
+  // «Not reached» has a tooltip only with edits: it names the files.
+  const tooltipItems = useMemo(
+    () => (unreachedItem?.editedFiles ? [...(features ?? []), unreachedItem] : (features ?? [])),
+    [features, unreachedItem],
+  );
   // The violet light of the searches of the agents, only while «Live changes» is on (S31b). It adds
   // a class to the boxes and the cards: ELK does not compute the layout again for each search.
   const searchLights = useAgentSearches(isLiveChangesOn);
@@ -396,15 +421,15 @@ export function App() {
   const treeLayout = useMemo(() => {
     if (theme !== 'feature-tree' || !features || repoName === undefined) return undefined;
     const { expandedIds, anchor, fit } = treeState;
-    return { ...layoutFeatureTree(features, repoName, expandedIds, unreachedCount), anchor, fit };
-  }, [theme, features, repoName, treeState, unreachedCount]);
+    return { ...layoutFeatureTree(features, repoName, expandedIds, unreachedItem), anchor, fit };
+  }, [theme, features, repoName, treeState, unreachedItem]);
 
   // The layout of «Experimental» comes from the features of the map too (S37a).
   const metroState = featureViews.experimental;
   const metroLayout = useMemo(() => {
     if (theme !== 'experimental' || !features || repoName === undefined) return undefined;
-    return layoutMetroMap(features, repoName, metroState.expandedIds, measureTextWidth, unreachedCount);
-  }, [theme, features, repoName, metroState.expandedIds, unreachedCount]);
+    return layoutMetroMap(features, repoName, metroState.expandedIds, measureTextWidth, unreachedItem);
+  }, [theme, features, repoName, metroState.expandedIds, unreachedItem]);
 
   // A theme of the features changes the colors of the page through `data-theme` on `<html>`.
   useEffect(() => {
@@ -677,7 +702,7 @@ export function App() {
           <MapView
             nodes={shownLayout.nodes}
             edges={shownLayout.edges}
-            features={features ?? state.features}
+            tooltipItems={tooltipItems}
             anchor={shownLayout.anchor}
             fit={shownLayout.fit}
             featureBranch={featureBranch}
@@ -699,7 +724,8 @@ export function App() {
             searchLights={featureSearchLights}
             anchor={treeLayout.anchor}
             fit={treeLayout.fit}
-            unreachedCount={unreachedCount}
+            tooltipItems={tooltipItems}
+            unreachedItem={unreachedItem}
             onCardSelect={onFeatureClick}
             onUnreachedSelect={onUnreachedSelect}
           />
@@ -714,7 +740,8 @@ export function App() {
             searchLights={featureSearchLights}
             anchor={metroState.anchor}
             fit={metroState.fit}
-            unreachedCount={unreachedCount}
+            tooltipItems={tooltipItems}
+            unreachedItem={unreachedItem}
             onStationSelect={onFeatureClick}
             onUnreachedSelect={onUnreachedSelect}
           />

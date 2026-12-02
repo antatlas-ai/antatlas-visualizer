@@ -31,7 +31,7 @@ export interface MapNodeData extends Record<string, unknown> {
   baseClassName: string;
   /** The node has children: a click collapses or expands it. */
   isBranch: boolean;
-  /** The node of a feature whose modules have uncommitted changes: the mark `✎ edited` (S23b). */
+  /** The node of a feature with uncommitted changes, or «Not reached» with them: the mark `✎ edited` (S23b, S39a). */
   isEdited: boolean;
 }
 
@@ -119,7 +119,7 @@ export async function layoutTree(
         isStale: feature?.isStale === true,
         change: feature?.change,
         codeChange: findCodeChange(node.id),
-        isEdited: feature?.editedFiles !== undefined,
+        isEdited: feature?.editedFiles !== undefined || node.isEdited === true,
         isBranch,
         isCollapsed,
       };
@@ -160,7 +160,7 @@ export function hideEditedMarks<Layout extends TreeLayout>(layout: Layout): Layo
     ...layout,
     nodes: layout.nodes.map((node) => {
       if (!node.data.isEdited) return node;
-      // The mark is the end of the first line: the line of the feature.
+      // The mark is the end of the first line: the line of the feature, or of «Not reached».
       const [featureLine = '', ...otherLines] = node.data.label.split('\n');
       const label = [featureLine.slice(0, -EDITED_MARK.length), ...otherLines].join('\n');
       const baseClassName = node.data.baseClassName
@@ -240,7 +240,7 @@ function buildNodeClassName(
 // A marked node is not expanded here: `repeat` — another branch expands it; `recursion` — a node above it does.
 // A file node shows its path one time: the name of a file node is its path. The node `repo` shows
 // only the name of the repo. A group shows its path, or the number of the functions that no code reaches:
-// this one shows no other number when it is collapsed (S40c).
+// this one shows no other number when it is collapsed (S40c), and `✎ edited` for a file in no feature (S39a).
 // The node of a feature shows the name of the feature on the first line, with `⚠` when its
 // description is older than its code, with `● new` or `● changed` until the user reviews it, and
 // with `✎ edited` while its modules have uncommitted changes.
@@ -260,7 +260,8 @@ function formatNodeLabel(
   const noteText = notes.map((note) => ` · ${note}`).join('');
   const hiddenText = node.id === UNREACHED_ID ? '▸' : `▸ +${hiddenCount}`;
   const hiddenLine = hiddenCount === undefined ? '' : `\n${hiddenText}`;
-  return `${featureLine}${node.name}${locationLine}${noteText}${hiddenLine}`;
+  const nodeMark = node.isEdited ? EDITED_MARK : '';
+  return `${featureLine}${node.name}${nodeMark}${locationLine}${noteText}${hiddenLine}`;
 }
 
 /** The text of a box for a screen reader: its lines, and what Enter does on a branch. */

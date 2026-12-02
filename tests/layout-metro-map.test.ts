@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createUnreachedItem } from '../src/show-code-map/web-page/map-view/add-unreached-branch.ts';
 import { APP_CARD_ID, listFeatureGroups } from '../src/show-code-map/web-page/map-view/layout-feature-tree.ts';
 import {
   findFirstOpenStations,
@@ -124,7 +125,7 @@ describe('the layout of the metro map', () => {
 
   it('has the card of the functions that no code reaches below the hub, without a pipe', () => {
     const withoutCard = layoutMetroMap(appFeatures(), 'shop', new Set(), measureText);
-    const layout = layoutMetroMap(appFeatures(), 'shop', new Set(), measureText, 12);
+    const layout = layoutMetroMap(appFeatures(), 'shop', new Set(), measureText, createUnreachedItem(12, []));
     const hub = findNode(layout, APP_CARD_ID);
     const card = findNode(layout, 'unreached');
     expect(card.data).toMatchObject({ kind: 'unreached', summary: '12 functions that the app does not call' });
@@ -135,6 +136,11 @@ describe('the layout of the metro map', () => {
     expect(formatStationLabel(card.data)).toBe(
       'Not reached, 12 functions that the app does not call. Enter shows them in «Classic».',
     );
+    // A changed file in no feature (S39a): the card has the tag, and the space for it.
+    const item = createUnreachedItem(12, ['tests/new.test.ts']);
+    const editedCard = findNode(layoutMetroMap(appFeatures(), 'shop', new Set(), measureText, item), 'unreached');
+    expect(editedCard.data.tags.map((tag) => tag.word)).toEqual(['Edited']);
+    expect(Number(editedCard.style?.height)).toBeGreaterThan(Number(card.style?.height));
   });
 
   it('shows only the hub when the map has no features', () => {
@@ -152,7 +158,13 @@ describe('the layout of the metro map', () => {
     'draws no pipe over a pipe or a label, and no label over a label, in a large map of %s letters',
     (_, measureWidth, unreachedCount) => {
       const features = largeFeatures();
-      const layout = layoutMetroMap(features, 'large', listFeatureGroups(features), measureWidth, unreachedCount);
+      const layout = layoutMetroMap(
+        features,
+        'large',
+        listFeatureGroups(features),
+        measureWidth,
+        createUnreachedItem(unreachedCount, []),
+      );
       expect(layout.nodes).toHaveLength(features.length + (unreachedCount > 0 ? 2 : 1));
       const stations = layout.nodes.filter(({ data }) => data.kind !== 'hub');
       const boxes = stations.map(({ id, position, style }) => ({

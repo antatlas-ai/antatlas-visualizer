@@ -1,4 +1,5 @@
 import type { TreeNode, TreeNodeKind, UnreachedFile } from '../../../code-map-contract/code-map-schema.ts';
+import type { TooltipItem } from './list-features.ts';
 
 // The functions that no code of the tree reaches (S40b) are next to the tree in the map. «Classic» shows
 // them in a branch of their own, below the root (S40c): the folders, the files, then the functions with
@@ -11,6 +12,8 @@ import type { TreeNode, TreeNodeKind, UnreachedFile } from '../../../code-map-co
  */
 export interface PageNode extends Omit<TreeNode, 'kind' | 'children'> {
   kind: TreeNodeKind | 'group';
+  /** The branch of the functions that no code reaches, with a changed file that is in no feature (S39a). */
+  isEdited?: boolean | undefined;
   children: PageNode[];
 }
 
@@ -19,12 +22,38 @@ export const UNREACHED_ID = 'unreached';
 
 export const UNREACHED_NAME = 'Not reached';
 
-/** The tree with the branch of the functions that no code reaches as the last child of the root. */
-export function addUnreachedBranch(root: PageNode, unreached: readonly UnreachedFile[]): PageNode {
-  if (unreached.length === 0) return root;
+/**
+ * The tree with the branch of the functions that no code reaches as the last child of the root. With an
+ * edit (`isEdited`), a map without these functions has the branch too: it shows the mark.
+ */
+export function addUnreachedBranch(root: PageNode, unreached: readonly UnreachedFile[], isEdited = false): PageNode {
+  if (unreached.length === 0 && !isEdited) return root;
   const name = `${UNREACHED_NAME} · ${formatFunctionCount(countUnreachedFunctions(unreached))}`;
   const branch = createGroup(UNREACHED_ID, name, '.', groupFilesByFolder(unreached));
-  return { ...root, children: [...root.children, branch] };
+  return { ...root, children: [...root.children, isEdited ? { ...branch, isEdited } : branch] };
+}
+
+/** «Not reached» on the card of the themes of the features, and in the tooltip. */
+export interface UnreachedItem extends TooltipItem {
+  /** The number of the functions, as the text of the card. */
+  summary: string;
+}
+
+/**
+ * The item of the functions that no code reaches. `editedFiles` are the changed files of the folders
+ * without a feature. Absent: the map has no such functions, and no such file changed.
+ */
+export function createUnreachedItem(count: number, editedFiles: readonly string[]): UnreachedItem | undefined {
+  if (count === 0 && editedFiles.length === 0) return undefined;
+  const summary = `${formatFunctionCount(count)} that the app does not call`;
+  return {
+    id: UNREACHED_ID,
+    name: UNREACHED_NAME,
+    namePath: [UNREACHED_NAME],
+    summary,
+    description: `${summary}.`,
+    ...(editedFiles.length > 0 && { editedFiles, outsideFiles: editedFiles }),
+  };
 }
 
 /** The ids of the branch, its folders and its files: they are closed when the map opens. */
@@ -49,14 +78,9 @@ export function countUnreachedFunctions(unreached: readonly UnreachedFile[]): nu
   return unreached.flatMap(({ nodes }) => nodes).reduce((sum, node) => sum + countFunctions(node), 0);
 }
 
-/** The text of the card of the themes of the features. */
-export function formatUnreachedSummary(count: number): string {
-  return `${formatFunctionCount(count)} that the app does not call`;
-}
-
-/** The text of the card for a screen reader: what it tells, and what Enter does. */
-export function formatUnreachedLabel(summary: string): string {
-  return `${UNREACHED_NAME}, ${summary}. Enter shows them in «Classic».`;
+/** The text of the card for a screen reader: what it tells, its marks, and what Enter does. */
+export function formatUnreachedLabel(summary: string, marks: readonly string[]): string {
+  return `${[UNREACHED_NAME, summary, ...marks].join(', ')}. Enter shows them in «Classic».`;
 }
 
 function formatFunctionCount(count: number): string {

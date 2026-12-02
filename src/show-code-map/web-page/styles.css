@@ -649,6 +649,12 @@ body {
   color: var(--muted);
 }
 
+/* The changed files that are in no feature (S39a). */
+.feature-tooltip__files {
+  display: flex;
+  flex-direction: column;
+}
+
 .feature-search__node,
 .feature-search__empty {
   color: var(--muted);
@@ -715,6 +721,7 @@ body {
 .feature-card-node--edited::after,
 .feature-list__button--edited::after,
 .metro-node--edited::after,
+.metro-unreached--edited::after,
 .map-legend__sign--edited::after,
 .map-legend__sign--tag-edited::after {
   content: "";
@@ -750,6 +757,7 @@ body {
   .feature-card-node--edited::after,
   .feature-list__button--edited::after,
   .metro-node--edited::after,
+  .metro-unreached--edited::after,
   .map-legend__sign--edited::after,
   .map-legend__sign--tag-edited::after {
     animation: none;
@@ -1641,8 +1649,23 @@ body {
 }
 
 .metro-unreached--row {
+  position: relative;
   height: auto;
   min-height: 44px;
+}
+
+/* The card with a changed file that is in no feature (S39a): the glow is around the card. */
+.metro-node--unreached.metro-node--edited::after,
+.metro-unreached--edited::after {
+  inset: -4px;
+  width: auto;
+  height: auto;
+  border-radius: 14px;
+}
+
+.metro-node--unreached.metro-node--edited .metro-unreached,
+.metro-unreached--edited {
+  background: var(--edited-bg);
 }
 
 .metro-unreached--row:focus-visible {

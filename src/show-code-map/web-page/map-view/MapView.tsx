@@ -16,7 +16,7 @@ import { FeatureTooltip } from './FeatureTooltip.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
 import { type MapNodeData, MIN_READABLE_ZOOM } from './layout-tree.ts';
-import type { FeatureListItem } from './list-features.ts';
+import type { TooltipItem } from './list-features.ts';
 import { SIDES_ABOVE_FIRST } from './place-feature-tooltip.ts';
 import { useHoveredFeature } from './use-hovered-feature.ts';
 
@@ -32,8 +32,8 @@ export interface FitRequest {
 interface Props {
   nodes: Node<MapNodeData>[];
   edges: Edge[];
-  /** The features of the map: the box of a feature shows its tooltip (S38). */
-  features: readonly FeatureListItem[];
+  /** The features of the map, and «Not reached» with edits: their boxes show their tooltip (S38, S39a). */
+  tooltipItems: readonly TooltipItem[];
   /** The node that stays at the same place on the screen when the layout changes: the clicked node. */
   anchor?: string | undefined;
   /** Move the view to these nodes after this layout. */
@@ -58,7 +58,7 @@ const ARIA_LABELS = {
 export function MapView({
   nodes,
   edges,
-  features,
+  tooltipItems,
   anchor,
   fit,
   featureBranch,
@@ -66,7 +66,7 @@ export function MapView({
   searchLights,
   onNodeToggle,
 }: Props) {
-  const { hovered, hoverHandlers, tooltipHandlers } = useHoveredFeature(features, nodes, selectedId);
+  const { hovered, hoverHandlers, tooltipHandlers } = useHoveredFeature(tooltipItems, nodes, selectedId);
   // React Flow lets the user move to a node with Tab. Enter or Space on a branch collapses or expands it.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -157,7 +157,7 @@ function TreeViewSync({
   fit,
   featureBranch,
   searchLights,
-}: Omit<Props, 'features' | 'selectedId' | 'onNodeToggle'>) {
+}: Omit<Props, 'tooltipItems' | 'selectedId' | 'onNodeToggle'>) {
   const flow = useReactFlow<Node<MapNodeData>>();
   const { optionsStore } = useReactFlowStoreApi();
   const lastFitKey = useRef<number | undefined>(undefined);

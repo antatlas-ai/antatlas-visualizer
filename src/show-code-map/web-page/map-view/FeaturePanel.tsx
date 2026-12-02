@@ -25,7 +25,8 @@ const CHANGE_TEXTS = {
 // top. A feature without a description tells the command that writes one, and an old description
 // tells it too. A click on the number shows the list of the files. A new or changed feature has the
 // «Mark as viewed» button: the user reviewed it. A feature whose modules have uncommitted changes
-// lists the edited files: the map does not show these changes before the commit. «Close» and
+// lists the edited files, and tells the files that are in no feature (S39a): the map does not show these
+// changes before the commit. «Close» and
 // Escape close the panel (S29a).
 export function FeaturePanel({ feature, onReview, onClose, onShowCode, isReviewing, reviewError }: Props) {
   const { modules } = feature;
@@ -52,7 +53,10 @@ export function FeaturePanel({ feature, onReview, onClose, onShowCode, isReviewi
           <span>✎ Edited now, not in a commit:</span>
           <ul>
             {feature.editedFiles.map((file) => (
-              <li key={file}>{file}</li>
+              <li key={file}>
+                {file}
+                {feature.outsideFiles?.includes(file) && ' — in no feature'}
+              </li>
             ))}
           </ul>
         </div>

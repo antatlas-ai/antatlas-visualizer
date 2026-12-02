@@ -11,6 +11,13 @@ export interface FeatureListItem extends Feature, FeatureEdits {
   location: string;
 }
 
+/** The marks of an item of the map that the page shows as words: a feature, or «Not reached». */
+export type MarkedItem = Pick<FeatureListItem, 'change' | 'isStale' | 'editedFiles'>;
+
+/** An item of the map with a tooltip: a feature, or «Not reached» with edits (S39a). */
+export type TooltipItem = MarkedItem &
+  Pick<FeatureListItem, 'id' | 'name' | 'namePath' | 'description' | 'outsideFiles'>;
+
 /** The features of the map, in the order of the tree, with the path of their names. */
 export function listFeatures(root: TreeNode, features: readonly Feature[]): FeatureListItem[] {
   const nodeById = new Map<string, TreeNode>();

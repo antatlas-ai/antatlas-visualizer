@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { createUnreachedItem } from '../src/show-code-map/web-page/map-view/add-unreached-branch.ts';
 import {
   APP_CARD_ID,
   findFirstExpandedGroups,
@@ -52,7 +53,7 @@ function featureItems(): FeatureListItem[] {
 describe('the layout of the feature tree', () => {
   it('has the card of the functions that no code reaches below the card of the app, without a line', () => {
     const withoutCard = layoutFeatureTree(featureItems(), 'cc_api', new Set());
-    const { nodes, edges } = layoutFeatureTree(featureItems(), 'cc_api', new Set(), 12);
+    const { nodes, edges } = layoutFeatureTree(featureItems(), 'cc_api', new Set(), createUnreachedItem(12, []));
     const app = nodes[0];
     const card = nodes[nodes.length - 1];
     expect(card).toMatchObject({
@@ -64,6 +65,14 @@ describe('the layout of the feature tree', () => {
     expect(card?.position.y).toBeGreaterThan(Number(app?.position.y) + Number(app?.style?.height));
     expect(edges).toEqual(withoutCard.edges);
     expect(nodes.slice(0, -1)).toEqual(withoutCard.nodes);
+  });
+
+  it('gives the card of the functions that no code reaches the space of its mark (S39a)', () => {
+    const findHeight = (editedFiles: string[]) => {
+      const { nodes } = layoutFeatureTree([], 'cc_api', new Set(), createUnreachedItem(12, editedFiles));
+      return Number(nodes[nodes.length - 1]?.style?.height);
+    };
+    expect(findHeight(['tests/new.test.ts'])).toBeGreaterThan(findHeight([]));
   });
 
   it('starts at the card of the app, then the features at the top, without the nodes of the code', () => {
