@@ -69,7 +69,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S40b | The map shows all of the functions of the repo: the engine gives the functions that no code reaches, and `check` compares the code with the map | Claude proposes | done |
 | S40c | The map shows all of the functions of the repo: the page shows the functions that no code reaches | Claude proposes | done |
 | S39a | Live shows the edit of a file that is in no feature | — | done |
-| S39b | Live shows the read of a file by an agent | — | todo |
+| S39b | Live shows the read of a file by an agent | — | talk |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
