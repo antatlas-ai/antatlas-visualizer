@@ -231,10 +231,8 @@ class TypeScriptCallGraph implements CallGraph {
       return namedFunction ? [namedFunction] : [];
     }
     return classes
-      .flatMap((classNode) => classNode.members ?? [])
-      .filter((member) => findFunctionBody(member) !== undefined)
-      .map((member) => this.toCodeFunction(project, member))
-      .filter((codeFunction) => codeFunction !== undefined);
+      .flatMap(findClassFunctions)
+      .flatMap((declaration) => this.toCodeFunction(project, declaration) ?? []);
   }
 
   private followAlias(project: Project, symbol: TsSymbol): TsSymbol {
@@ -421,6 +419,11 @@ function findFunctionBody(node: LooseNode): Node | undefined {
   }
 }
 
+/** The functions with code of a class: its constructor, its methods, its accessors and its function fields. */
+function findClassFunctions(classNode: LooseNode): LooseNode[] {
+  return (classNode.members ?? []).filter((member) => findFunctionBody(member) !== undefined);
+}
+
 /** The function expression that a variable, a property, an assignment or an export holds. */
 function findHeldFunction(holder: LooseNode): LooseNode | undefined {
   const value = findHeldValue(holder);
@@ -524,9 +527,10 @@ type NamedFunctionReference = { name: Node } | { declaration: LooseNode };
 
 /**
  * The functions that a body names without a call, in source order: each identifier that is not the
- * name of a declaration, and each function that the body puts into an object or into a variable. The
- * walk does not go into the functions with a name of their own: they tell their names themselves. A
- * type is not code that runs, and an import or an export does not use the function.
+ * name of a declaration, each function that the body puts into an object or into a variable, and the
+ * functions of a class that the body makes and that no name leads to. The walk does not go into the
+ * functions with a name of their own: they tell their names themselves. A type is not code that runs,
+ * and an import or an export does not use the function.
  */
 function collectNamedFunctions(body: Node): NamedFunctionReference[] {
   const references: NamedFunctionReference[] = [];
@@ -554,6 +558,8 @@ function collectNamedFunctions(body: Node): NamedFunctionReference[] {
     }
     if (isFunctionExpression(node) && isNamedFunctionValue(node)) return;
     if (node.kind === SyntaxKind.ClassDeclaration || node.kind === SyntaxKind.ClassExpression) {
+      if (node.kind === SyntaxKind.ClassExpression && !isNamedClassValue(node))
+        references.push(...findClassFunctions(loose).map((declaration) => ({ declaration })));
       visitClass(loose);
       return;
     }
@@ -701,6 +707,24 @@ function isNamedFunctionValue(node: Node): boolean {
         parent.operatorToken?.kind === SyntaxKind.EqualsToken &&
         parent.left?.kind === SyntaxKind.PropertyAccessExpression
       );
+    default:
+      return false;
+  }
+}
+
+/**
+ * True for a class expression that a name leads to: `const Worker = class {}`, a field of a class, an
+ * export. `findFunctionsOfName` finds its functions from the name.
+ */
+function isNamedClassValue(node: Node): boolean {
+  const holder = findOutermostValue(node).parent as LooseNode | undefined;
+  switch (holder?.kind) {
+    case SyntaxKind.VariableDeclaration:
+    case SyntaxKind.PropertyDeclaration:
+    case SyntaxKind.ExportAssignment:
+      return true;
+    case SyntaxKind.BinaryExpression:
+      return isAssignment(holder) && isExport(holder.left);
     default:
       return false;
   }

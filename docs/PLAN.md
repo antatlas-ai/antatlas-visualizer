@@ -2057,6 +2057,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   than the map (before: exit code 0 without the comparison); a function in parentheses or with `as`,
   `satisfies` or a type before it is a function with a name. 2 new tests for S40a and S40b, and one more case in the
   test of `check`. The old and the new engine give the same maps of this repo and of `cc_api`.
+- qa: the second Codex review, only of S40a, S40b and the first qa, gave 5 findings. Two are fixed: the functions
+  of a class that no name leads to (`new (class { … })()`, `return class { … }`) are below the code that makes
+  it (the first qa did not see this form); `check` compares the commit of the map that it reads for the
+  functions. One is a decision (see `## Decisions`). One is dropped (low): a file that the system cannot read
+  is not in the list of the functions. One was in `## Later` before: a callback with a name. 1 new test and 6
+  new cases. The maps of this repo and of `cc_api` do not change.
 
 ### S40c — The map shows all of the functions of the repo: the page shows the functions that no code reaches
 
@@ -2482,6 +2488,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S40b** — the functions that no code reaches are in the field `unreached` of the map, next to the tree:
   the tree and the features do not change, and an old map stays correct. The namer does not read it: a
   text for each test costs tokens — accepted by the owner.
+- **S40b (qa)** — `const save = (() => run())` is a function of its own, as without the parentheses: its calls
+  move below it in the tree of the calls. A function of a class expression has the prefix of its holder
+  (`Worker.run`, before `run`): an entry of the feature file with the old name finds no node. The two changes
+  are only for code of this form, and this repo and `cc_api` have none — accepted by the owner.
 
 ## Later
 

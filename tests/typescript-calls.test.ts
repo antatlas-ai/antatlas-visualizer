@@ -349,8 +349,15 @@ describe('the functions that no code reaches (S40b)', () => {
         'job.run();',
         'const jobs = { Slow: class { wait(): void {} } };',
         'new jobs.Slow();',
-        // A class that no single holder has: its functions have no prefix.
+        // Classes that no name leads to: the functions without a holder have no prefix.
         'export const Chosen = jobs.Slow || class { rest(): void {} };',
+        'const hidden: Job = new (class { run(): void {} })();',
+        'const inner: Job = new (class Inner { run(): void {} })();',
+        'function mix() { return class { mixed(): void {} }; }',
+        'mix();',
+        'let Late: unknown;',
+        'Late = class { wake(): void {} };',
+        'Object.assign(hidden, { Table: class { list(): void {} } }, inner, Late);',
       ].join('\n'),
       'job.ts': 'export interface Job {\n  run(): void;\n}\n',
       'worker.ts': 'export const Worker = class {\n  run(): void {}\n  idle(): void {}\n};\n',
@@ -361,13 +368,19 @@ describe('the functions that no code reaches (S40b)', () => {
       expect(renderTree(map.root)).toEqual([
         'cli.ts file cli.ts:1',
         '  Job.run method job.ts:2 (abstract)',
+        '  mix function cli.ts:10',
+        '    mixed method cli.ts:10',
         '  Worker.run method worker.ts:2',
         '  Worker.idle method worker.ts:3',
         '  Slow.wait method cli.ts:5',
+        '  rest method cli.ts:7',
+        '  run method cli.ts:8',
+        '  Inner.run method cli.ts:9',
+        '  Late.wake method cli.ts:13',
+        '  Table.list method cli.ts:14',
       ]);
-      const unreached = map.unreached?.flatMap(({ nodes }) => nodes.map((node) => node.name));
-      expect(unreached).toEqual(['rest']);
-      expect(await findMissingFunctions(target, map)).toEqual({ functionCount: 4, missing: [] });
+      expect(map).not.toHaveProperty('unreached');
+      expect(await findMissingFunctions(target, map)).toEqual({ functionCount: 10, missing: [] });
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }

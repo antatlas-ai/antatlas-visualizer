@@ -13,15 +13,15 @@ const NAMED_FUNCTION_COUNT = 20;
  */
 export async function runFunctionCheck(
   target: Target,
-  mapStatus: Pick<MapUpdateStatus, 'mapCommit' | 'branchCommit' | 'reasons' | 'blockers'>,
+  mapStatus: Pick<MapUpdateStatus, 'branchCommit' | 'reasons' | 'blockers'>,
   output: { info: (text: string) => void; error: (text: string) => void },
 ): Promise<number> {
   const map = readMapFile(target.repoPath);
   if (!map) return 0;
-  if (mapStatus.mapCommit !== mapStatus.branchCommit || mapStatus.blockers.length > 0) {
-    output.error(
-      `antatlas-viz: ⚠ the functions of the code are not compared with the map: ${[...mapStatus.reasons, ...mapStatus.blockers].join(' ')}`,
-    );
+  // The status comes from an earlier read of the map: the server can store another map after it.
+  if (map.commit !== mapStatus.branchCommit || mapStatus.blockers.length > 0) {
+    const problems = [...mapStatus.reasons, ...mapStatus.blockers].join(' ') || 'The map changed during the check.';
+    output.error(`antatlas-viz: ⚠ the functions of the code are not compared with the map: ${problems}`);
     return 0;
   }
   const { functionCount, missing } = await findMissingFunctions(target, map);

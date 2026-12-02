@@ -9,7 +9,7 @@ import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH } from '../src/analysed-repo/map-file.ts';
 import { findTarget } from '../src/build-code-map/index.ts';
 import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
-import { updateMap } from '../src/update-code-map/index.ts';
+import { runFunctionCheck, updateMap } from '../src/update-code-map/index.ts';
 
 // The tests start the server of the CLI on a temporary repo and read its routes.
 
@@ -163,6 +163,17 @@ describe('antatlas-viz check: the functions (S40b)', () => {
     },
     START_TIMEOUT,
   );
+
+  it('does not compare a map that another process stored at another commit during the check (qa of S40b)', async () => {
+    const repo = makeGitRepo();
+    await updateMap(findTarget(repo), 'main');
+    const errors: string[] = [];
+    const output = { info: () => {}, error: (text: string) => errors.push(text) };
+    // The status is from the earlier read: the map of that time was at the last commit.
+    const mapStatus = { branchCommit: 'earlier', reasons: [], blockers: [] };
+    expect(await runFunctionCheck(findTarget(repo), mapStatus, output)).toBe(0);
+    expect(errors).toEqual([expect.stringContaining('The map changed during the check.')]);
+  });
 });
 
 describe('antatlas-viz check (S34)', () => {
