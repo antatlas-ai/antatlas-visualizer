@@ -2,7 +2,7 @@
   "features": [
     {
       "name": "Code map engine",
-      "description": "This feature builds the code map of a repository. It selects the language and the entry files, finds the calls, and gives a checked map with its features. The map also shows the functions that no code reaches. It uses the map format of Stored map file and the TypeScript compiler.",
+      "description": "This feature makes the code map of a repository. It selects the language and the entry files, and follows the calls through the code. It groups the calls into features, adds the functions that no code reaches, and checks the map against the rules of Stored map file. It also finds the functions that a map does not have.",
       "file": "src/build-code-map/index.ts"
     },
     {
@@ -12,12 +12,12 @@
     },
     {
       "name": "Select the language and entry file",
-      "description": "This feature gives the language and the entry files of a repository. The user can give one entry file, which must be a source file inside the repository. Without it, the first language with a main entry file wins. Web page scripts count next. If no language fits, the user gets an error.",
+      "description": "This feature selects the language and the entry files of a repository. The user can give one entry file. Without it, the first language with a main program wins, and the scripts of web pages become more entries. The user gets an error for an entry file outside the repository or an unsupported language. The selected language can then open all of the code files and find their functions.",
       "file": "src/build-code-map/read-call-graph/find-target.ts"
     },
     {
       "name": "Feature naming with AI",
-      "description": "This feature gives names and descriptions to the features of a code map with Claude Code, and splits large features. It works in rounds, and a failed request gets at most three attempts. It first moves features from loads without code. It checks that the code did not change and writes the feature file. It uses Stored map file and Code map engine.",
+      "description": "This feature uses Claude Code to give names and descriptions to features, and to split large features. It works in rounds and asks at most three times for each group. It writes the texts only if the code did not change. It also shows and counts the features that need a split. It uses Code map engine and Stored map file.",
       "file": "src/name-and-describe-features/index.ts"
     },
     {
@@ -58,7 +58,7 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature runs a local web server that shows the code map of a repository in the browser. It gives the map and its status, and sends code changes and agent searches to the open pages. A page can also start a map update or mark features as reviewed. It uses Stored map file and Code map engine, and it refuses requests from other hosts.",
+      "description": "This feature shows the code map in a local web page and sends live code changes and agent searches to it. It gives the stored map, or a new map from Code map engine when it cannot read one. The page can start a map update or mark one or all features as viewed. It refuses requests from other sites, and uses Stored map file, Feature change review and Stored map updates.",
       "file": "src/show-code-map/index.ts"
     },
     {
@@ -68,7 +68,7 @@
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map at the last commit of the target branch. It compares the map with Git and the project files, and tells why an update is necessary or blocked. It builds a new map with the Code map engine, marks old descriptions and changed features, and writes the Stored map file. It also finds code functions that are not on the map, and can start the AI naming.",
+      "description": "This feature keeps the stored map at the last commit of the target branch. It compares the map with the branch and the project files, and gives the reasons and blockers of an update. Without a blocker, it builds and stores the map, and marks old descriptions and changed features. It uses Code map engine and Stored map file, and the command gives it Feature naming with AI.",
       "file": "src/update-code-map/index.ts"
     },
     {
@@ -1070,25 +1070,25 @@
     },
     {
       "name": "Prepare the map roots",
-      "description": "This feature makes one root of the map for each entry file. It keeps the code of each entry file and the compiler project that reads it. It also keeps the means to open all of the code files of the repository for a later search.",
+      "description": "This feature makes one root of the map for each entry file. Each root has the path of its file and starts at line 1. It keeps the code of each root with its TypeScript project, so that the next steps can find the calls in it. It also keeps the means to open all of the code files of the repository.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.constructor"
     },
     {
       "name": "Collect calls in a code body",
-      "description": "This feature reads a code body and lists its references in source order. The list has calls, new objects, loaded modules, page components, and names that a call or a component gets as arguments. Inline callbacks are part of the body. It ignores imports of types only and the code of separate functions.",
+      "description": "This feature finds the references in the code of one function or file, in source order. It collects calls, new objects, loaded modules, page components, and the names that a call gets as arguments. It includes inline functions, but not the code of named functions or class methods. It ignores imports that load only types.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "collectReferences"
     },
     {
       "name": "Find the function behind a reference",
-      "description": "This feature finds the repository function behind a reference. It follows imports, variables and properties to the true declaration, and prefers a declaration with a body. An accessor counts only as a name. An argument or a name counts only when its function has a body.",
+      "description": "This feature finds the repository function that a reference points to. It follows imports, and it uses the type of a variable or property that holds a function from another place. For a new object, it finds the constructor. It prefers a declaration with code, and an argument or a plain name must have code. Only a plain name can lead to a property accessor.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findReferencedFunction"
     },
     {
       "name": "Find functions named without a call",
-      "description": "This feature finds the repository functions that a code body names but does not call. It also finds the functions that the body puts into an object or assigns to a name. A named class gives each of its members with code. It ignores types, imports and exports.",
+      "description": "This feature finds the functions that a code body names but does not call. It reads the names in the code, and the functions that the code puts into objects or assigns. The name of a class gives all of its members with code. It ignores types, imports and plain exports. The result is a list of map entries for the functions of the repository.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findNamedFunctions"
     },
@@ -1196,37 +1196,37 @@
     },
     {
       "name": "Turn a loaded module into a file",
-      "description": "This feature gives a map entry for the top-level code of a loaded module. The module must be a code file inside the repository and not a dependency. It keeps the code of the file for the next search of calls.",
+      "description": "This feature changes a loaded module into a file entry of the map. It accepts only a code file inside the repository, and ignores dependencies and declaration files. It keeps the code of the file for the next search of calls. The result has the path of the file and line 1.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.toFileFunction"
     },
     {
       "name": "Locate declarations in the repository",
-      "description": "This feature finds the places in the repository code that declare a name. It ignores dependencies, declaration files and the code of the runtime. It uses the TypeScript compiler to open each declaration.",
+      "description": "This feature finds the places in the repository that declare a name. It keeps only TypeScript and JavaScript code files outside the dependency folder. It does not read the large files of dependencies and of the runtime. The result is a list of declarations, which can be empty.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findRepoDeclarations"
     },
     {
       "name": "Recognize and name a function",
-      "description": "This feature checks if a piece of code declares a function and gives its name and kind. It knows functions, methods, constructors, accessors, interface members and assigned functions. A member gets the name of its owner before its own name. A function without a name gets the name of its file.",
+      "description": "This feature checks if a declaration is a function or a method, and gives its name and kind. A method gets the name of its class or interface as a prefix, also when a variable holds the class. A function without a name gets the name of its file. A variable, property, assignment or export counts only when it holds a function.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "findFunctionShape"
     },
     {
       "name": "Find the constructor of a class",
-      "description": "This feature finds the constructor that a new object runs. It looks at the class first and then at its base classes, up to 50 levels. It gives no result when no class has a constructor.",
+      "description": "This feature finds the constructor that runs when the code makes a new object. It looks first in the class, then in each base class, and gives the nearest constructor. It stops after 50 levels, so that a broken class hierarchy does not cause an endless loop. It gives no result when no class has a constructor.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findConstructor"
     },
     {
       "name": "Select the code that runs",
-      "description": "This feature selects the part of a declaration that holds the code of a function. For a variable, a property, an assignment or a default export, it selects the function value. It gives no result when the declaration has no code, for example an interface member.",
+      "description": "This feature selects the code that runs for a declaration. A function, method, accessor or constructor gives its own code. A variable, property, assignment or export gives the function that it holds, without the parentheses and types around it. It gives no result for a declaration without code, for example an interface member.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "findFunctionBody"
     },
     {
       "name": "Create the map entry of a function",
-      "description": "This feature makes a map entry from a function declaration in the repository. The entry has an identifier, a name, a kind, a file and a line. It keeps the code of the function for the next search of calls. It marks a function without code as abstract.",
+      "description": "This feature makes the map entry of a function in the repository. The entry has an id, a name, a kind, a file and a line. It keeps the code of the function for the next search of calls. It marks a function without code as abstract. It gives no result when the declaration is not a function or its file is not repository code.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.toCodeFunction"
     },
@@ -1292,9 +1292,39 @@
     },
     {
       "name": "Map completeness check",
-      "description": "This feature finds the functions of the code that are not on the stored map. The user starts it with the check command. It reads the Stored map file and uses the Code map engine to list the functions. If the map is old or the update is blocked, it does not compare them and tells the reason. It shows up to 20 missing functions with the file and the line.",
+      "description": "The check command compares each named function of the code with the stored map and changes no file. It skips the comparison when the map is not at the last branch commit or the update has a blocker, and it tells why. It shows up to 20 missing functions with their file and line, and gives exit code 1 if one is missing. It uses Stored map file and Code map engine.",
       "file": "src/update-code-map/check-map-functions.ts",
       "function": "runFunctionCheck"
+    },
+    {
+      "name": "Find loaded modules",
+      "description": "This feature finds the module that an import, a re-export or a require loads. It checks if the statement loads only types, because such a load does not run code. It gives the module name, or it tells that nothing loads at run time.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "findLoadedModuleName"
+    },
+    {
+      "name": "Detect functions with own names",
+      "description": "This feature checks if a function value has its own name, for example in a variable, a class field or an export. It ignores the parentheses and the types around the value. The walk of the code then skips such a function, because its code runs only when something calls it.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "isNamedFunctionValue"
+    },
+    {
+      "name": "Detect static class members",
+      "description": "This feature checks if a class member has the static mark. The walk of the code uses the result to include the start value of a static field, because that code runs where the class is declared.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "isStatic"
+    },
+    {
+      "name": "Find called names",
+      "description": "This feature finds the name that an expression uses for a function, for example a plain name, a property or a text key in brackets. It gives no name for other expressions. The walk of the code uses it for calls, for new objects and for their arguments.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "findReferencedName"
+    },
+    {
+      "name": "Find page components in tags",
+      "description": "This feature finds the component that a tag in the page code names. It skips plain HTML tags, whose names start with a small letter or have a hyphen. The walk of the code records the component as a call.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "findComponentName"
     }
   ]
 }
