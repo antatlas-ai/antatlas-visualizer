@@ -32,6 +32,7 @@ function fakeGraph(
     },
     findNamedFunctions: async (caller) => (names[caller.id] ?? []).map(codeFunction),
     listFunctions: async () => functions.map(codeFunction),
+    listTests: async () => [],
     close: () => {},
   };
 }
@@ -48,6 +49,7 @@ function fakeGraphWithEntries(
     findCallees: async (caller) => (calls[caller.id] ?? []).map(codeFunction),
     findNamedFunctions: async (caller) => (names[caller.id] ?? []).map(codeFunction),
     listFunctions: async () => functions.map(codeFunction),
+    listTests: async () => [],
     close: () => {},
   };
 }
@@ -123,6 +125,7 @@ describe('walkCallTree', () => {
           : [],
       findNamedFunctions: async () => [],
       listFunctions: async () => [],
+      listTests: async () => [],
       close: () => {},
     };
     const { root: tree } = await walkCallTree(graph, 'app');

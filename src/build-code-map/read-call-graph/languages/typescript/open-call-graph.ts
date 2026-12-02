@@ -2,9 +2,10 @@ import { basename, extname, isAbsolute, join, relative } from 'node:path';
 import { InternalSymbolName, isTypeNode, type Node, type SourceFile, SyntaxKind } from 'typescript/unstable/ast';
 import { API, type Project, SymbolFlags, type Symbol as TsSymbol } from 'typescript/unstable/sync';
 import { listRepoFiles, toRepoPath } from '../../../../analysed-repo/repo-files.ts';
-import type { CallGraph, CodeFunction } from '../../language.ts';
-import { isSkippedFolder, isTestFile } from './excluded-code.ts';
+import type { CallGraph, CodeFunction, TestCode } from '../../language.ts';
+import { isFolderWithoutSource, isSkippedFolder, isTestFile, isTestFileName } from './excluded-code.ts';
 import { isCodeFile } from './find-entry-files.ts';
+import { findTestType, hasTests, type TestTraits } from './find-test-type.ts';
 
 // The call graph of a TypeScript or JavaScript repo, from the checker of TypeScript 7
 // (`typescript/unstable/sync`). The checker finds the true declaration behind each call, also across
@@ -20,7 +21,8 @@ import { isCodeFile } from './find-entry-files.ts';
 // The functions that the code names without a call are not branches (S40a): the walk asks for them
 // after all of the branches, and adds only a function that no branch has. Then it asks for all of the
 // functions of the repo, and keeps the ones that no code reaches (S40b).
-// The code of the tests is not on the map (S41): it is as the code of a dependency.
+// The code of the tests is not on the map (S41): for the code of the product, it is as the code of a
+// dependency. The code of a test has its calls: they tell what the test tests (S42a).
 
 // `node.name` and other fields differ for each kind of node. This file reads them through this
 // loose type and checks `kind` first.
@@ -95,7 +97,9 @@ export async function openTypeScriptCallGraph(repoPath: string, entryFiles: read
     const entryPaths = entryFiles.map((entryFile) => join(repoPath, entryFile));
     const isSearchedFile = (name: string) => isCodeFile(name) && !isTestFile(name);
     const codeFiles = listRepoFiles(repoPath, isSearchedFile, isSkippedFolder);
-    const openFiles = [...new Set([...entryPaths, ...codeFiles.map((file) => join(repoPath, file))])];
+    const testFiles = listRepoFiles(repoPath, isCodeFile, isFolderWithoutSource).filter(isTestFile);
+    const searchedPaths = [...codeFiles, ...testFiles].map((file) => join(repoPath, file));
+    const openFiles = [...new Set([...entryPaths, ...searchedPaths])];
     const snapshot = api.updateSnapshot({ openFiles });
     // Each entry file has its own project of the checker: for example, the server and the web page
     // have different `tsconfig` files, or the page is in no `tsconfig`.
@@ -106,12 +110,15 @@ export async function openTypeScriptCallGraph(repoPath: string, entryFiles: read
       if (!project || !source) throw new Error(`TypeScript cannot open the entry file: ${entryFile}`);
       return { entryFile, project, source };
     });
-    const findOpenedFile = (file: string): OpenedFile | undefined => {
+    const findOpenedFile = (file: string): OpenedFile[] => {
       const project = snapshot.getDefaultProjectForFile(join(repoPath, file));
       const source = project?.program.getSourceFile(join(repoPath, file));
-      return project && source && { project, source };
+      return project && source ? [{ project, source }] : [];
     };
-    return new TypeScriptCallGraph(api, repoPath, entries, () => codeFiles.map(findOpenedFile));
+    return new TypeScriptCallGraph(api, repoPath, entries, {
+      openCodeFiles: () => codeFiles.flatMap(findOpenedFile),
+      openTestFiles: () => testFiles.flatMap(findOpenedFile),
+    });
   } catch (error) {
     api.close();
     throw error;
@@ -122,6 +129,14 @@ export async function openTypeScriptCallGraph(repoPath: string, entryFiles: read
 interface OpenedFile {
   project: Project;
   source: SourceFile;
+}
+
+/** The files of the repo, without a file that the checker cannot open. */
+interface RepoFiles {
+  /** All of the code files of the product. */
+  openCodeFiles: () => OpenedFile[];
+  /** All of the code files of the tests, with the helpers of the tests. */
+  openTestFiles: () => OpenedFile[];
 }
 
 interface OpenedEntry extends OpenedFile {
@@ -149,19 +164,13 @@ class TypeScriptCallGraph implements CallGraph {
   private readonly repoPath: string;
   /** An entry file is on the map, also when it is a file of the tests. */
   private readonly entryFiles: ReadonlySet<string>;
-  /** All of the code files of the repo; `undefined` for a file that the checker cannot open. */
-  private readonly openCodeFiles: () => (OpenedFile | undefined)[];
+  private readonly repoFiles: RepoFiles;
 
-  constructor(
-    api: API,
-    repoPath: string,
-    entries: readonly OpenedEntry[],
-    openCodeFiles: () => (OpenedFile | undefined)[],
-  ) {
+  constructor(api: API, repoPath: string, entries: readonly OpenedEntry[], repoFiles: RepoFiles) {
     this.api = api;
     this.repoPath = repoPath;
     this.entryFiles = new Set(entries.map(({ entryFile }) => entryFile));
-    this.openCodeFiles = openCodeFiles;
+    this.repoFiles = repoFiles;
     this.roots = entries.map(({ entryFile, project, source }) => {
       const root: CodeFunction = { id: `${entryFile}#file`, name: entryFile, kind: 'file', file: entryFile, line: 1 };
       this.rememberBody(root.id, source, project);
@@ -180,7 +189,7 @@ class TypeScriptCallGraph implements CallGraph {
     references.forEach((reference, index) => {
       const symbol = symbols[index];
       const callee = symbol && this.findReferencedFunction(project, symbol, reference.kind);
-      if (callee) callees.push(callee);
+      if (callee && this.isVisibleFrom(caller, callee)) callees.push(callee);
     });
     return callees;
   }
@@ -193,7 +202,7 @@ class TypeScriptCallGraph implements CallGraph {
     const names = references.flatMap((reference) => ('name' in reference ? [reference.name] : []));
     const symbols = names.length === 0 ? [] : project.checker.getSymbolAtLocation(names);
     const symbolByName = new Map(names.map((name, index) => [name, symbols[index]]));
-    return references.flatMap((reference) => {
+    const namedFunctions = references.flatMap((reference) => {
       if ('declaration' in reference) return this.toCodeFunction(project, reference.declaration) ?? [];
       const { name } = reference;
       // `{ save }`: the symbol of the name is the property. The function is the value of the property.
@@ -203,20 +212,46 @@ class TypeScriptCallGraph implements CallGraph {
           : symbolByName.get(name);
       return symbol ? this.findFunctionsOfName(project, symbol) : [];
     });
+    return namedFunctions.filter((namedFunction) => this.isVisibleFrom(caller, namedFunction));
   }
 
   async listFunctions(): Promise<CodeFunction[]> {
-    return this.openCodeFiles().flatMap((opened) =>
-      opened
-        ? findFunctionDeclarations(opened.source).flatMap(
-            (declaration) => this.toCodeFunction(opened.project, declaration) ?? [],
-          )
-        : [],
-    );
+    return this.repoFiles
+      .openCodeFiles()
+      .flatMap(({ source, project }) =>
+        findFunctionDeclarations(source).flatMap((declaration) => this.toCodeFunction(project, declaration) ?? []),
+      );
+  }
+
+  async listTests(): Promise<TestCode[]> {
+    const tests: TestCode[] = [];
+    for (const { source, project } of this.repoFiles.openTestFiles()) {
+      const code = this.toFileCode(source, project);
+      if (!code || !(isTestFileName(code.file) || hasTests(collectTestTraits([source])))) continue;
+      const traits = collectTestTraits(await this.findLoadedTestSources(code));
+      tests.push({ code, type: findTestType(code.file, traits) });
+    }
+    return tests;
   }
 
   close(): void {
     this.api.close();
+  }
+
+  /** The code of a test file and of the test code that it loads, also through other test code. */
+  private async findLoadedTestSources(code: CodeFunction): Promise<Node[]> {
+    const loaded = new Map([[code.id, code]]);
+    // The map grows during the loop.
+    for (const file of loaded.values()) {
+      for (const callee of await this.findCallees(file))
+        if (callee.kind === 'file' && isTestFile(callee.file)) loaded.set(callee.id, callee);
+    }
+    return [...loaded.keys()].flatMap((id) => this.bodyByFunctionId.get(id)?.body ?? []);
+  }
+
+  /** The code of the product does not see the tests (S41), only an entry file. The code of a test sees all of the code. */
+  private isVisibleFrom(caller: CodeFunction, callee: CodeFunction): boolean {
+    return isTestFile(caller.file) || !isTestFile(callee.file) || this.entryFiles.has(callee.file);
   }
 
   private rememberBody(id: string, body: Node | undefined, project: Project): void {
@@ -307,20 +342,25 @@ class TypeScriptCallGraph implements CallGraph {
     const handle = symbol.declarations.find((candidate) => isRepoCode(candidate.path));
     const source = handle?.resolve(project);
     if (source?.kind !== SyntaxKind.SourceFile) return undefined;
-    const file = this.findRepoPath(source as SourceFile);
+    return this.toFileCode(source as SourceFile, project);
+  }
+
+  /** The top-level code of a source file of the repo, or `undefined` when the file is not code of the repo. */
+  private toFileCode(source: SourceFile, project: Project): CodeFunction | undefined {
+    const file = this.findRepoPath(source);
     if (!file) return undefined;
     const id = `${file}#file`;
     this.rememberBody(id, source, project);
     return { id, name: file, kind: 'file', file, line: 1 };
   }
 
-  /** The path of a source file from the repo root, or `undefined` when the file is not code of the repo or is a test. */
+  /** The path of a source file from the repo root, or `undefined` when the file is not code of the repo. */
   private findRepoPath(source: SourceFile): string | undefined {
     if (source.isDeclarationFile) return undefined;
     const path = relative(this.repoPath, source.fileName);
     if (path === '' || path.startsWith('..') || isAbsolute(path)) return undefined;
     const file = toRepoPath(path);
-    return isRepoCode(file) && (this.entryFiles.has(file) || !isTestFile(file)) ? file : undefined;
+    return isRepoCode(file) ? file : undefined;
   }
 
   /** A `CodeFunction` for a declaration of the repo, or `undefined` when it is not a function of the repo. */
@@ -525,6 +565,37 @@ function collectReferences(body: Node): SymbolReference[] {
   };
   body.forEachChild(visit);
   return references;
+}
+
+/** The modules and the calls of the code of a test, also in its functions. */
+function collectTestTraits(sources: readonly Node[]): TestTraits {
+  const moduleNames = new Set<string>();
+  const callerNames = new Set<string>();
+  const methodNames = new Set<string>();
+  const visit = (node: Node): void => {
+    const loose = node as LooseNode;
+    const moduleName = findLoadedModuleName(loose);
+    if (moduleName) moduleNames.add(moduleName.getText().slice(1, -1));
+    if (node.kind === SyntaxKind.CallExpression) {
+      const callee = loose.expression;
+      if (callee?.kind === SyntaxKind.PropertyAccessExpression) {
+        methodNames.add((callee as LooseNode).name?.getText() ?? '');
+      }
+      const caller = findCallerName(loose);
+      if (caller) callerNames.add(caller);
+    }
+    node.forEachChild(visit);
+  };
+  for (const source of sources) source.forEachChild(visit);
+  return { moduleNames, callerNames, methodNames };
+}
+
+/** The name at the start of a call: `it` for `it.skip('…')` and for `it.each(…)('…')`. */
+function findCallerName(call: LooseNode): string | undefined {
+  let caller: Node | undefined = call;
+  while (caller && (caller.kind === SyntaxKind.CallExpression || caller.kind === SyntaxKind.PropertyAccessExpression))
+    caller = (caller as LooseNode).expression;
+  return caller?.kind === SyntaxKind.Identifier ? caller.getText() : undefined;
 }
 
 /** A name that can name a function, or a function that the body makes: a part of an object, or a new value. */

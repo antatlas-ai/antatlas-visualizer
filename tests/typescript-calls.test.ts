@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -318,7 +318,7 @@ describe('the functions that no code reaches (S40b)', () => {
     }
   });
 
-  it('keeps an entry file that is a file of the tests on the map (S41)', async () => {
+  it('keeps an entry file that is a file of the tests on the map, with its calls (S41)', async () => {
     const repo = makeRepo({
       'tests/run.test.ts': "import { help } from './help.ts';\n\nfunction run(): void {}\n\nrun();\nhelp();\n",
       'tests/help.ts': 'export function help(): void {}\n',
@@ -328,7 +328,71 @@ describe('the functions that no code reaches (S40b)', () => {
       expect(renderTree(map.root)).toEqual([
         'tests/run.test.ts file tests/run.test.ts:1',
         '  run function tests/run.test.ts:3',
+        '  help function tests/help.ts:1',
       ]);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
+  it('gives the test files with the functions that they call, also through a helper (S42a)', async () => {
+    const repo = makeRepo({
+      'package.json': '{ "type": "module", "bin": "cli.ts" }',
+      'cli.ts': "import { run } from './run.ts';\n\nrun();\n",
+      'run.ts': [
+        'export interface Store {\n  save(): void;\n}',
+        'export function run(): void {\n  step();\n}',
+        'export function step(): void {}',
+        'export function dead(): void {}',
+        'export function untested(): void {}',
+      ].join('\n'),
+      'tests/support/start.ts': [
+        "import { mkdtempSync } from 'node:fs';",
+        "import { run } from '../../run.ts';",
+        'export const start = (): void => run();',
+        "export const makeFolder = (): string => mkdtempSync('/tmp/a');",
+      ].join('\n'),
+      'tests/run.test.ts': [
+        "import { run, type Store } from '../run.ts';",
+        "import { start } from './support/start.ts';",
+        "describe('run', () => {",
+        "  it('runs', () => {",
+        '    const save = (store: Store): void => store.save();',
+        '    save({ save: () => run() });',
+        '    start();',
+        '  });',
+        '});',
+      ].join('\n'),
+      // A file of the tests without the name of a test: its code tells it.
+      'test/dead.ts': "import { dead } from '../run.ts';\n\ntest.each([1])('is dead', () => dead());\n",
+      'e2e/open.ts': "test('opens', async () => {});\n",
+      'src/page.spec.ts': "import { chromium } from 'playwright';\n\nchromium;\n",
+      'tests/empty.test.ts': '',
+    });
+    try {
+      const target = findTarget(repo);
+      const map = await buildMap(target, []);
+      const nameById = new Map<string, string>();
+      const visit = (node: (typeof map)['root']): void => {
+        if (!node.mark) nameById.set(node.id, node.name);
+        node.children.forEach(visit);
+      };
+      visit(map.root);
+      for (const { nodes } of map.unreached ?? []) nodes.forEach(visit);
+      expect(map.tests?.map(({ file, type, nodes }) => [file, type, ...nodes.map((id) => nameById.get(id))])).toEqual([
+        ['e2e/open.ts', 'e2e'],
+        ['src/page.spec.ts', 'e2e'],
+        ['test/dead.ts', 'unit', 'dead'],
+        ['tests/empty.test.ts', 'unit'],
+        ['tests/run.test.ts', 'integration', 'run'],
+      ]);
+      expect(renderTree(map.root)).toEqual([
+        'cli.ts file cli.ts:1',
+        '  run function run.ts:4',
+        '    step function run.ts:7',
+      ]);
+      expect(map.unreached?.map(({ file }) => file)).toEqual(['run.ts']);
+      expect(CodeMapSchema.safeParse(map).success).toBe(true);
     } finally {
       rmSync(repo, { recursive: true, force: true });
     }
@@ -443,6 +507,8 @@ describe('the TypeScript engine on this repo', () => {
     expect(missing).toEqual([]);
     expect(functionCount).toBeGreaterThan(500);
     expect(map.unreached?.filter(({ file }) => file.startsWith('tests/')) ?? []).toEqual([]);
+    const testFiles = readdirSync(join(THIS_REPO, 'tests')).filter((file) => file.endsWith('.test.ts'));
+    expect(map.tests?.map(({ file }) => file)).toEqual(testFiles.map((file) => `tests/${file}`).toSorted());
   });
 
   it('starts at bin/antatlas-viz.ts and at the page of index.html, and finds the server below the CLI', async () => {

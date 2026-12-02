@@ -81,7 +81,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S39a | Live shows the edit of a file that is in no feature | — | done |
 | S39b | Live shows the read of a file by an agent | — | done |
 | S41 | A list of exclusions: the code of the tests is not on the map | — | done |
-| S42 | A separate list on the map: what already has tests, and the type of these tests | — | todo |
+| S42a | A separate list on the map: the engine gives what the tests call, and the type of each test file | — | done |
+| S42b | A separate list on the map: the page shows what already has tests, and the type of these tests | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -2224,6 +2225,34 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   change of what the user sees.
 - The list also skips the pages of the test fixtures: an item of `## Later` from S28b is gone.
 
+### S42a — A separate list on the map: the engine gives what the tests call, and the type of each test file
+
+- Details: the card that the owner accepted («Go», with the split):
+  - For each test file, the engine finds the functions of the product that the test calls, also through the
+    test code that it loads (`tests/support`).
+  - The type: `e2e` (Playwright, Puppeteer, Cypress or a folder `e2e`), `integration` (a process, a server, the
+    network or files on disk), `unit` (each other test). The name of a folder or of a file wins over the code.
+  - The map has the optional field `tests`: the file, the type and the functions. The tree and the features do
+    not change.
+  - An uncommitted change of a test stops the update of the map again, and it does not mark «Not reached».
+- Done when:
+  - `/api/map` gives the 53 test files of this repo with their type. The tree and the features are the same.
+  - An uncommitted change of a test is a reason and a blocker, and not a changed file of the status.
+  - `scripts/gate.sh` passes.
+- Result: `listTests` of the call graph, `find-test-type.ts`, `find-tests.ts` and the field `tests` of the map;
+  30 new tests and cases. A real run on a clone of this repo (port 4895):
+  - `/api/map` gave 55 test files: the 53 of before and the 2 new ones. 37 are `unit` and 18 `integration`. Only
+    `tests/architecture.test.ts` calls no function of the product;
+  - the old and the new engine give the same tree and the same 239 features of this repo, and the same map of
+    `cc_api`, without `tests`. The build of this repo takes 1.46 s (1.02 s before);
+  - `check` tells that all of the 620 functions are on the map. Its exit code is 1: the new code made one feature
+    large, and the namer splits it;
+  - an uncommitted test stopped the update with its reason. The page showed the reason and no «✎ edited» in
+    «Classic». No error in the console.
+- Two points differ from the card of S41 and S42: the list of the exclusions also has the folder `e2e` and the
+  files `*.e2e.*` and `*.cy.*` (else the engine cannot find the tests of Cypress); an entry file that is a test
+  has its calls on the map too.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2651,12 +2680,20 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   adapter: it changes the decision of S40 that the tests go into «Not reached» — accepted by the owner. A call
   from the product into a folder `test` is not a branch. Revisit when a repo has product code in such a folder,
   or when the owner wants to change the list without a change of the code.
+- **S42a** — the list of the tests is in the map at its commit, thus an uncommitted test stops the update again
+  (S41 removed this) — the list tells the truth only for committed tests — accepted by the owner with the card.
+- **S42a** — the list of the tests points to the functions that a test calls itself, and not to the code that they
+  call: else each test covers most of the app. A test that starts the CLI as a process is in no list of a
+  feature. Revisit when the owner wants the coverage of the lines.
 - **S40b (qa)** — `const save = (() => run())` is a function of its own, as without the parentheses: its calls
   move below it in the tree of the calls. A function of a class expression has the prefix of its holder
   (`Worker.run`, before `run`): an entry of the feature file with the old name finds no node. The two changes
   are only for code of this form, and this repo and `cc_api` have none — accepted by the owner.
 
 ## Later
+
+- S42a: a test of a function that a call makes (`const findEntry = createFinder()`) does not point to it: the
+  engine has no function with this name. The tests of `findTypeScriptEntryFiles` show only `isProjectFile`.
 
 - S39b: the folder `watch-agent-searches`, `SearchCommand` and `findSearchCommands` hold the reads too. A
   rename (for example `watch-agent-activity`) is a stage of its own.

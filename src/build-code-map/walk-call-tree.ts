@@ -23,6 +23,8 @@ import type { CallGraph, CodeFunction } from './read-call-graph/language.ts';
 export interface CallTree {
   root: TreeNode;
   unreached: UnreachedFile[];
+  /** The id of the node without a mark of each function of the tree and of `unreached`. */
+  nodeIdByFunctionId: ReadonlyMap<string, string>;
 }
 
 /** A function that the walk expanded, its node, and the function whose branch holds it. */
@@ -150,7 +152,7 @@ export async function walkCallTree(graph: CallGraph, repoName: string): Promise<
     await addAllNamedFunctions();
     const unreached = await findUnreachedFiles();
     removeEmptyFiles();
-    return { root, unreached };
+    return { root, unreached, nodeIdByFunctionId: expandedNodeIds };
   };
 
   const [onlyRoot] = graph.roots;

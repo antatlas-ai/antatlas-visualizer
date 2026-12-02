@@ -80,6 +80,32 @@ describe('the functions that no code reaches in the map schema (S40b)', () => {
   });
 });
 
+describe('the list of the tests in the map schema (S42a)', () => {
+  const root = node('n0', { kind: 'file', children: [node('n1'), node('n2', { mark: 'repeat', ref: 'n1' })] });
+  const withTests = (...tests: unknown[]) => ({
+    ...map(root),
+    unreached: [{ file: 'b.ts', nodes: [node('n3')] }],
+    tests,
+  });
+  const testFile = (nodes: string[], type = 'unit') => ({ file: 'a.test.ts', type, nodes });
+
+  it('accepts a test of a function of the tree, of an unreached function and of no function', () => {
+    expect(CodeMapSchema.safeParse(withTests(testFile(['n1', 'n3']))).success).toBe(true);
+    expect(CodeMapSchema.safeParse(withTests(testFile([], 'e2e'))).success).toBe(true);
+    expect(CodeMapSchema.safeParse(map(root)).success).toBe(true);
+  });
+
+  it.each([
+    ['a node id that does not exist', withTests(testFile(['n9']))],
+    ['a node with a mark', withTests(testFile(['n2']))],
+    ['an unknown type', withTests(testFile([], 'smoke'))],
+    ['two tests of one file', withTests(testFile([]), testFile([]))],
+    ['an empty list', withTests()],
+  ])('refuses %s', (_name, wrongMap) => {
+    expect(CodeMapSchema.safeParse(wrongMap).success).toBe(false);
+  });
+});
+
 describe('the list of the features in the map schema', () => {
   // n1 is a feature with the part n2; n3 is below n1. n4 is the load of another module.
   const tree = () =>

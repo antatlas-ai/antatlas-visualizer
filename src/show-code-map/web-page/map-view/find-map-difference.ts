@@ -19,10 +19,16 @@ export function findMapDifference(shownMap: CodeMap, newMap: CodeMap): MapDiffer
 }
 
 /**
- * The map without the parts that the page can change in place: the commit, the texts of the features and
- * the functions that no code reaches (S40c).
+ * The map without the parts that the page can change in place: the commit, the texts of the features,
+ * the functions that no code reaches (S40c) and the list of the tests (S42a).
  */
-function removeChangeableParts({ branch: _branch, commit: _commit, unreached: _unreached, ...map }: CodeMap): unknown {
+function removeChangeableParts({
+  branch: _branch,
+  commit: _commit,
+  unreached: _unreached,
+  tests: _tests,
+  ...map
+}: CodeMap): unknown {
   return {
     ...map,
     features: map.features.map((feature) => ({ id: feature.id, nodes: feature.nodes, parent: feature.parent })),

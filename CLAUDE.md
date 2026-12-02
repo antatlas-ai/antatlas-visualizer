@@ -44,13 +44,14 @@ feature imports only the `index.ts` of a feature.
   starts the CLI). The command `name` runs the namer instead; the command `build` stores the map; the command
   `check` reads the stored map, also without the entry file.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
-  (`findTarget`, `buildMap`, `findMissingFunctions`). `build-map.ts`: the call graph → the walk → the
+  (`findTarget`, `buildMap`, `findMissingFunctions`). `build-map.ts`: the call graph → the walk → the tests → the
   features → the list of the features → `CodeMapSchema.parse`; the caller gives the named features.
   `find-missing-functions.ts`: the functions of the code that are not on a map (S40b). The steps:
   - `read-call-graph/` — the repo and its language give the functions and their calls.
     `language.ts` (the contract of a language: `Language`, `CallGraph`, `CodeFunction`,
     `EntryFiles` (the main entry file and the other entry files); `canChangeMap` tells the files
-    that `build` checks for uncommitted changes), `find-target.ts` (selects the language by its main
+    that `build` checks for uncommitted changes; `isTestFile`: a file that the page does not mark as
+    edited, S42a), `find-target.ts` (selects the language by its main
     entry file, then adds its other entry files), `languages/index.ts` (the list of
     languages), `languages/typescript/` (the adapter on the checker of `typescript/unstable/sync`;
     it reads TypeScript and JavaScript: `open-call-graph.ts` (one project of the checker for each
@@ -61,14 +62,19 @@ feature imports only the `index.ts` of a feature.
     condition, and the functions of a class that it creates or names, S40a; `listFunctions`: all of the
     functions with a name of the repo, S40b; `excluded-code.ts`: the list of the exclusions, S41: the
     search for the functions and for the pages does not go into `node_modules`, `dist`, `build`, the
-    folders that start with a dot and the tests (`tests`, `test`, `__tests__`, `*.test.*`, `*.spec.*`).
-    The code of the tests is not on the map, also when other code calls it, and it cannot change the map
-    (`isProjectFile`); only an entry file stays on the map). The languages now: `typescript`, `javascript`.
+    folders that start with a dot and the tests (the folders `tests`, `test`, `__tests__`, `e2e`, the files
+    `*.test.*`, `*.spec.*`, `*.e2e.*`, `*.cy.*`). The code of the tests is not on the map, also when the code
+    of the product calls it; an entry file stays on the map with its calls; `listTests` and
+    `find-test-type.ts` (`findTestType`): the test files and the type of each one, S42a: the name of the
+    folder or of the file wins, then the code tells it). The languages now: `typescript`, `javascript`.
   - `walk-call-tree.ts` — the tree of the calls from the entry points down to the deepest
     function. With more than one entry point, the root is a node `repo` (S28b). A second walk then
     adds each function that no call reaches below the first code that names it: the tree of the calls
     does not change (S40a). The functions that the two walks do not reach (the migrations, dead code)
     are in `unreached`, by file, next to the tree (S40b). It does not depend on the language.
+  - `find-tests.ts` — `findTests` (S42a): the test files, and the functions of the map that each one
+    calls, also through the helpers of the tests. The code of the tests has no nodes: the list `tests`
+    of the map points to the nodes of the product. It knows only the contract of a language.
   - `find-features.ts` — finds the features in the tree, for each language, and does not change
     the tree; a feature on the load of a module gets its parts; a load without code (no parts and
     no function below it) is not a guessed feature or action (S35); an entry of the feature file
@@ -293,6 +299,8 @@ feature imports only the `index.ts` of a feature.
   `listMapEntries` gives the entry files of each map, also of an old one, and `isSameFileList`
   compares two lists of them (S28b). `unreached` has the functions that no code of the tree reaches, by
   file: they are in no feature, and the marks of the tree and the features do not point to them (S40b).
+  `tests` has the test files: the file, the type (`unit`, `integration`, `e2e`) and the ids of the nodes
+  of the functions that it calls, without the code of the test (S42a).
   A node of the
   tree has no feature. A node of a function without
   code (an interface member, an abstract method) has `isAbstract`: it is never a feature. `find-feature-branch.ts`
@@ -302,7 +310,7 @@ feature imports only the `index.ts` of a feature.
   page highlights the branch with it, and the build of the map counts the `modules`. No `node:`
   modules: the page uses this folder. `map-update-status-schema.ts`: the status of the stored map
   (the reasons for an update, what stops it now, `isUpdating`: the server runs an update,
-  `changedFiles`: the project files with uncommitted changes, and `waitingSplitCount`: the features
+  `changedFiles`: the project files with uncommitted changes, without the tests (S42a), and `waitingSplitCount`: the features
   that wait for a split; it is not a reason for an update, S36).
   `code-change-events.ts`: the names of the events of `GET /api/map/events` (`map-change`,
   `code-change`). `agent-search-event-schema.ts`: an event of `GET /api/agent-searches/events`

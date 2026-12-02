@@ -73,6 +73,25 @@ export const UnreachedFileSchema = z.object({
 
 export type UnreachedFile = z.infer<typeof UnreachedFileSchema>;
 
+// The type of a test file. `unit` — it calls the code directly. `integration` — it starts a process or a
+// server, or it uses the network or the files on disk. `e2e` — it drives a browser.
+export const TestTypeSchema = z.enum(['unit', 'integration', 'e2e']);
+
+export type TestType = z.infer<typeof TestTypeSchema>;
+
+// A test file of the repo and the functions of the product that it calls, also through its helpers (S42a).
+// The code of the tests is not on the map (S41). A test that calls no function, for example a test that
+// starts the CLI as a process, has an empty list `nodes`.
+export const TestFileSchema = z.object({
+  /** The path from the repo root, with `/` as the separator. */
+  file: z.string().min(1),
+  type: TestTypeSchema,
+  /** The ids of the nodes of the functions: the nodes without a mark, in the tree or in `unreached`. */
+  nodes: z.array(z.string().min(1)),
+});
+
+export type TestFile = z.infer<typeof TestFileSchema>;
+
 // A feature: a part of the code with a name. The page, the namer and the AI agent read the list of
 // the features, not the tree, to find the features (S15).
 // `id` — the id of the feature node: the feature is this node and all of the nodes below it.
@@ -140,6 +159,8 @@ export const CodeMapSchema = z
     features: z.array(FeatureSchema),
     /** The functions that are not in the tree, in the order of the files. Absent: none, or an older map. */
     unreached: z.array(UnreachedFileSchema).min(1).optional(),
+    /** The test files, in the order of their paths. Absent: none, or an older map. */
+    tests: z.array(TestFileSchema).min(1).optional(),
   })
   .superRefine((map, context) => {
     const report = (message: string) => context.addIssue({ code: 'custom', message });
@@ -147,6 +168,8 @@ export const CodeMapSchema = z
     let refs: string[] = [];
     /** The id of the parent node of each node; the root has none. */
     const parentIdOf = new Map<string, string | undefined>([[map.root.id, undefined]]);
+    /** The nodes with a mark: a test points to the node of the function, not to a mark. */
+    const markedIds = new Set<string>();
     const visit = (node: TreeNode) => {
       if (ids.has(node.id)) context.addIssue({ code: 'custom', message: `duplicate node id: ${node.id}` });
       ids.add(node.id);
@@ -158,6 +181,7 @@ export const CodeMapSchema = z
         context.addIssue({ code: 'custom', message: `node ${node.id}: a marked node has no children` });
       }
       if (node.ref !== undefined) refs.push(node.ref);
+      if (node.mark !== undefined) markedIds.add(node.id);
       if (node.kind === 'repo' && node !== map.root) report(`node ${node.id}: only the root is a node "repo"`);
       node.children.forEach(visit);
     };
@@ -212,6 +236,15 @@ export const CodeMapSchema = z
     refs = [];
     for (const { nodes } of map.unreached ?? []) nodes.forEach(visit);
     checkRefs();
+    const testFiles = new Set<string>();
+    for (const { file, nodes } of map.tests ?? []) {
+      if (testFiles.has(file)) report(`duplicate test file: ${file}`);
+      testFiles.add(file);
+      for (const nodeId of nodes) {
+        if (!ids.has(nodeId)) report(`test ${file}: unknown node id ${nodeId}`);
+        else if (markedIds.has(nodeId)) report(`test ${file}: the node ${nodeId} is a mark`);
+      }
+    }
     const featureById = new Map(map.features.map((feature) => [feature.id, feature]));
     const findParent = (feature: Feature): Feature | undefined =>
       feature.parent === undefined ? undefined : featureById.get(feature.parent);

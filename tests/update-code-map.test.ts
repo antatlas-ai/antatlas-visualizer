@@ -151,13 +151,14 @@ describe('the status of the stored map', () => {
     expect(checkMapUpdate(target, 'main').changedFiles).toEqual(['src/extra.ts', 'src/math.ts']);
   });
 
-  it('does not count a file of the tests, but counts it when it is the entry file (S41)', () => {
+  it('a test with uncommitted changes stops the update, and no feature shows it, only an entry file (S42a)', () => {
     const repo = makeGitRepo();
     mkdirSync(join(repo, 'tests'));
     writeFileSync(join(repo, 'tests/run.test.ts'), 'export const value = 1;\n');
     const status = checkMapUpdate(findTarget(repo), 'main');
     expect(status).not.toHaveProperty('changedFiles');
-    expect(status.blockers).toEqual([]);
+    expect(status.reasons).toContain('1 project file with uncommitted changes: tests/run.test.ts.');
+    expect(status.blockers).toEqual([COMMIT_FIRST]);
     expect(checkMapUpdate(findTarget(repo, 'tests/run.test.ts'), 'main').changedFiles).toEqual(['tests/run.test.ts']);
   });
 

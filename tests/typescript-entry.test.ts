@@ -226,17 +226,7 @@ describe('findTypeScriptEntryFiles: the entry files of the web pages (S28b)', ()
     expect(isProjectFile('docs/about.html')).toBe(false);
   });
 
-  it('counts no file of the tests as a project file: it is not on the map (S41)', () => {
-    const testFiles = [
-      'tests/login.ts',
-      'test/package.json',
-      'src/__tests__/index.html',
-      'src/login.test.ts',
-      'src/login.spec.mjs',
-      'src/Login.test.tsx',
-    ];
-    expect(testFiles.filter(isProjectFile)).toEqual([]);
-    const projectFiles = ['src/test.ts', 'src/latest/login.ts', 'src/contest.ts', 'tsconfig.test.json', 'src/spec.js'];
-    expect(projectFiles.filter(isProjectFile)).toEqual(projectFiles);
+  it('counts a file of the tests as a project file: the map has the list of the tests (S42a)', () => {
+    expect(['tests/login.ts', 'src/login.test.ts'].filter(isProjectFile)).toHaveLength(2);
   });
 });

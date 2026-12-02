@@ -1,6 +1,5 @@
 import { isFileInRepo, readRepoFile, toRepoPath } from '../../../../analysed-repo/repo-files.ts';
 import type { EntryFiles } from '../../language.ts';
-import { isTestFile } from './excluded-code.ts';
 import { findPageEntryFiles } from './find-page-entry-files.ts';
 
 // The TypeScript checker reads TypeScript and JavaScript. Each one is a separate language in the
@@ -22,11 +21,10 @@ export function isCodeFile(path: string): boolean {
 const PROJECT_CONFIGURATION_FILE = /(?:^|\/)(?:(?:tsconfig|jsconfig)[^/]*\.json|package\.json|index\.html)$/;
 
 /**
- * A file that can change the map: TypeScript or JavaScript (also a declaration file), or the configuration
- * of the project. A file of the tests is not on the map (S41). The path is from the repo root.
+ * A file that can change the map: TypeScript or JavaScript (also a declaration file, and the tests: the map
+ * has the list of them, S42a), or the configuration of the project.
  */
 export function isProjectFile(path: string): boolean {
-  if (isTestFile(path)) return false;
   return isCodeFile(path) || DECLARATION_FILE.test(path) || PROJECT_CONFIGURATION_FILE.test(path);
 }
 

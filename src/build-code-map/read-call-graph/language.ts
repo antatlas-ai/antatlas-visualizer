@@ -2,7 +2,9 @@
 // The walk of the tree, the map schema and the page know only this contract.
 // To add a language, write a new adapter in `languages/<language>/` and add it to `languages/index.ts`.
 
-import type { TreeNodeKind } from '../../code-map-contract/code-map-schema.ts';
+import type { TestType, TreeNodeKind } from '../../code-map-contract/code-map-schema.ts';
+
+export type { TestType };
 
 /** The kinds of a function of the repo. The node `repo` is not a function: the walk makes it. */
 export type CodeFunctionKind = Exclude<TreeNodeKind, 'repo'>;
@@ -31,12 +33,20 @@ export interface CodeFunction {
   isAbstract?: boolean;
 }
 
+/** A test file of the repo: its code is not on the map (S41), the map has the list of the test files (S42a). */
+export interface TestCode {
+  /** The top-level code of the test file. `findCallees` gives the calls of the test, also in its callbacks. */
+  code: CodeFunction;
+  type: TestType;
+}
+
 export interface CallGraph {
   /** The top-level code of each entry file, in the order of the entry files. */
   readonly roots: readonly CodeFunction[];
   /**
    * The functions of the repo that `caller` calls or gives to a call as an argument, in source order.
    * Functions from dependencies and from the runtime are not included.
+   * The code of the product has no callees in the tests (S41). The code of a test has both.
    * Async, so that an adapter can ask an external process (for example, a language server).
    */
   findCallees(caller: CodeFunction): Promise<CodeFunction[]>;
@@ -52,6 +62,8 @@ export interface CallGraph {
    * tests is not in the list (S41).
    */
   listFunctions(): Promise<CodeFunction[]>;
+  /** The test files of the repo, in the order of their paths, without the helpers of the tests (S42a). */
+  listTests(): Promise<TestCode[]>;
   close(): void;
 }
 
@@ -77,6 +89,8 @@ export interface Language {
    * The tool stores the map at a commit only when these files have no uncommitted changes.
    */
   canChangeMap(file: string): boolean;
+  /** True for a file of the tests, also for a helper of the tests. The path is from the repo root. */
+  isTestFile(file: string): boolean;
   /** The entry files of the repo for this language, from the repo root. */
   findEntryFiles(repoPath: string): EntryFiles;
   /** The call graph from one or more entry files. A function of two entry files has one id. */

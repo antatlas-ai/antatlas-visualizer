@@ -24,9 +24,10 @@ export function checkMapUpdate(
   countWaitingSplits?: WaitingSplitCounter,
 ): MapUpdateStatus {
   const { entryFiles, language } = target;
-  // An entry file is on the map, also when it is a file of the tests (S41).
-  const canChangeMap = (file: string) => entryFiles.includes(file) || language.canChangeMap(file);
-  const workingTree = { entryFiles, canChangeMap };
+  // The map has the list of the tests (S42a), but not their code (S41): a change of a test stops the
+  // update, and no feature shows it. An entry file is on the map, also when it is a file of the tests.
+  const isShownFile = (file: string) => entryFiles.includes(file) || !language.isTestFile(file);
+  const workingTree = { entryFiles, canChangeMap: language.canChangeMap, isShownFile };
   return checkStoredMap(target.repoPath, branch, workingTree, countWaitingSplits);
 }
 
@@ -53,7 +54,12 @@ export function checkStoredMapWithoutEntry(
 
 /** The working tree of the check: its entry files and its project files, or why it has no entry file. */
 type CheckedWorkingTree =
-  | { entryFiles: readonly string[]; canChangeMap: (file: string) => boolean }
+  | {
+      entryFiles: readonly string[];
+      canChangeMap: (file: string) => boolean;
+      /** False for a file that changes the map, and whose code is not on the map: a test. */
+      isShownFile: (file: string) => boolean;
+    }
   | { problem: string };
 
 function checkStoredMap(
@@ -112,6 +118,7 @@ function checkStoredMap(
     );
     blockers.push('Commit the changes in the project files first.');
   }
+  const shownFiles = 'isShownFile' in workingTree ? changedFiles.filter(workingTree.isShownFile) : changedFiles;
 
   return {
     branch,
@@ -119,7 +126,7 @@ function checkStoredMap(
     ...(git.branchCommit && { branchCommit: git.branchCommit }),
     reasons,
     blockers,
-    ...(changedFiles.length > 0 && { changedFiles }),
+    ...(shownFiles.length > 0 && { changedFiles: shownFiles }),
     ...(storedMap && countWaitingSplits && { waitingSplitCount: countWaitingSplits(storedMap) }),
   };
 }

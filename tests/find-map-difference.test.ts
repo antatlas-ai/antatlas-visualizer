@@ -50,6 +50,12 @@ describe('findMapDifference', () => {
     expect(findMapDifference({ ...MAP, unreached }, { ...MAP, unreached })).toBe('none');
   });
 
+  it('keeps the view after a commit that changes only the list of the tests (S42a)', () => {
+    expect(findMapDifference(MAP, { ...MAP, tests: [{ file: 'a.test.ts', type: 'unit', nodes: ['n1'] }] })).toBe(
+      'features',
+    );
+  });
+
   it('shows the map from the start when the entry, the tree or the nodes of a feature changed', () => {
     expect(findMapDifference(MAP, { ...MAP, entry: 'main.ts' })).toBe('tree');
     expect(findMapDifference(MAP, { ...MAP, root: { ...MAP.root, children: [] } })).toBe('tree');

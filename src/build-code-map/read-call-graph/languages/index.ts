@@ -1,4 +1,5 @@
 import type { Language } from '../language.ts';
+import { isTestFile } from './typescript/excluded-code.ts';
 import {
   findJavaScriptEntryFiles,
   findTypeScriptEntryFiles,
@@ -16,6 +17,7 @@ export const LANGUAGES: readonly Language[] = [
     id: 'typescript',
     isSourceFile: isTypeScriptFile,
     canChangeMap: isProjectFile,
+    isTestFile,
     findEntryFiles: findTypeScriptEntryFiles,
     openCallGraph: openTypeScriptCallGraph,
   },
@@ -24,6 +26,7 @@ export const LANGUAGES: readonly Language[] = [
     id: 'javascript',
     isSourceFile: isJavaScriptFile,
     canChangeMap: isProjectFile,
+    isTestFile,
     findEntryFiles: findJavaScriptEntryFiles,
     openCallGraph: openTypeScriptCallGraph,
   },

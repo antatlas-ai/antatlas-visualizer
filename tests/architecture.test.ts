@@ -38,6 +38,8 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
   adapter: { imports: [LANGUAGE_CONTRACT, 'repo-files'] },
   // The walk from the entry knows only the contract of a language.
   'walk-call-tree': { imports: ['code-map-contract', LANGUAGE_CONTRACT], isPackageAllowed: () => false },
+  // The search for the tested functions knows only the contract of a language too.
+  'find-tests': { imports: ['code-map-contract', LANGUAGE_CONTRACT], isPackageAllowed: () => false },
   // The search for the features uses only the tree and the entries of the feature file.
   'find-features': {
     imports: ['code-map-contract', FEATURE_FILE_SCHEMA, NAMED_FEATURE_NODE],
@@ -45,7 +47,14 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
   },
   // The steps → the contract. The caller reads the feature file and gives its entries.
   'build-code-map': {
-    imports: ['read-call-graph', 'walk-call-tree', 'find-features', 'code-map-contract', FEATURE_FILE_SCHEMA],
+    imports: [
+      'read-call-graph',
+      'walk-call-tree',
+      'find-tests',
+      'find-features',
+      'code-map-contract',
+      FEATURE_FILE_SCHEMA,
+    ],
   },
   // ◆ Name and describe the features. ◆ Show the code map. They do not know each other.
   'name-and-describe-features': {
@@ -80,6 +89,7 @@ const INNER_MODULES: readonly (readonly [path: string, rule: string])[] = [
   ['src/analysed-repo/repo-files.ts', 'repo-files'],
   ['src/build-code-map/read-call-graph/', 'read-call-graph'],
   ['src/build-code-map/walk-call-tree.ts', 'walk-call-tree'],
+  ['src/build-code-map/find-tests.ts', 'find-tests'],
   ['src/build-code-map/find-features.ts', 'find-features'],
   ['src/build-code-map/collect-features.ts', 'find-features'],
   ['src/show-code-map/web-page/', 'web-page'],
