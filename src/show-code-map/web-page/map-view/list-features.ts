@@ -13,10 +13,7 @@ export interface FeatureListItem extends Feature, FeatureEdits, FeatureTests {
 }
 
 /** The marks of an item of the map that the page shows as words: a feature, or «Not reached». */
-export type MarkedItem = Pick<
-  FeatureListItem,
-  'change' | 'isStale' | 'editedFiles' | 'tests' | 'testCountBelow' | 'isCovered'
->;
+export type MarkedItem = Pick<FeatureListItem, 'change' | 'isStale' | 'editedFiles' | 'tests' | 'testCountBelow'>;
 
 /** An item of the map with a tooltip: a feature, or «Not reached» with edits (S39a). */
 export type TooltipItem = MarkedItem &

@@ -14,8 +14,6 @@ interface FeatureTreeListProps {
   repoName: string;
   expandedIds: ReadonlySet<string>;
   selectedId: string | undefined;
-  /** The features that the selected test covers, or «Not reached» (S43b): they look as the selected feature. */
-  coveredIds: ReadonlySet<string>;
   /** The violet light of the searches of the agents, by the id of a feature (S31b). */
   searchLights: ReadonlyMap<string, SearchLight>;
   /** Scroll to the line of this feature. */
@@ -36,7 +34,6 @@ export function FeatureTreeList({
   repoName,
   expandedIds,
   selectedId,
-  coveredIds,
   searchLights,
   fit,
   unreachedItem,
@@ -67,7 +64,7 @@ export function FeatureTreeList({
             >
               <button
                 type="button"
-                className={`feature-list__button${feature.id === selectedId || coveredIds.has(feature.id) ? ' feature-list__button--selected' : ''}${feature.editedFiles ? ' feature-list__button--edited' : ''}${formatSearchLightClass(searchLights.get(feature.id))}`}
+                className={`feature-list__button${feature.id === selectedId ? ' feature-list__button--selected' : ''}${feature.editedFiles ? ' feature-list__button--edited' : ''}${formatSearchLightClass(searchLights.get(feature.id))}`}
                 aria-expanded={actionCount > 0 ? isExpanded : undefined}
                 aria-current={feature.id === selectedId ? 'true' : undefined}
                 onClick={() => onCardSelect(feature.id)}
@@ -93,10 +90,10 @@ export function FeatureTreeList({
           );
         })}
         {unreachedItem && (
-          <li className="feature-list__line" data-feature-id={unreachedItem.id}>
+          <li className="feature-list__line">
             <button
               type="button"
-              className={`feature-list__button feature-list__button--unreached${coveredIds.has(unreachedItem.id) ? ' feature-list__button--selected' : ''}${unreachedItem.editedFiles ? ' feature-list__button--edited' : ''}`}
+              className={`feature-list__button feature-list__button--unreached${unreachedItem.editedFiles ? ' feature-list__button--edited' : ''}`}
               onClick={onUnreachedSelect}
             >
               <span className="feature-card__name">{unreachedItem.name}</span>

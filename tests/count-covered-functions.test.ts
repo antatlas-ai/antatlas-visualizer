@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { TreeNode, UnreachedFile } from '../src/code-map-contract/code-map-schema.ts';
+import type { TestType, TreeNode, UnreachedFile } from '../src/code-map-contract/code-map-schema.ts';
 import {
   countCoveredFunctions,
+  countTestCoverage,
   formatCoveragePercent,
   formatCoveredFunctionCount,
 } from '../src/show-code-map/web-page/map-view/count-covered-functions.ts';
@@ -58,6 +59,30 @@ describe('countCoveredFunctions', () => {
   });
 });
 
+describe('countTestCoverage', () => {
+  const test = (type: TestType, ...nodes: string[]) => ({ type, nodes });
+
+  it('counts each type on its own, and a function of two types one time in the total', () => {
+    const root = node('n0', [node('n1', [node('n2')]), node('n3'), node('n4')]);
+    const tests = [test('e2e', 'n1'), test('unit', 'n2'), test('unit', 'n3'), test('unit')];
+    expect(countTestCoverage(root, [], tests)).toEqual({
+      total: { coveredCount: 3, functionCount: 5 },
+      types: [
+        { type: 'unit', testCount: 3, coveredCount: 2, functionCount: 5 },
+        { type: 'e2e', testCount: 1, coveredCount: 2, functionCount: 5 },
+      ],
+    });
+  });
+
+  it('gives a type whose tests call no function, and no type without tests', () => {
+    expect(countTestCoverage(node('n0'), [], [test('integration')])).toEqual({
+      total: { coveredCount: 0, functionCount: 1 },
+      types: [{ type: 'integration', testCount: 1, coveredCount: 0, functionCount: 1 }],
+    });
+    expect(countTestCoverage(node('n0'), [], []).types).toEqual([]);
+  });
+});
+
 describe('the words of the test coverage', () => {
   it('rounds the percent down: only full coverage is 100%', () => {
     expect(formatCoveragePercent({ coveredCount: 426, functionCount: 662 })).toBe('64%');
@@ -67,9 +92,6 @@ describe('the words of the test coverage', () => {
   });
 
   it('tells the numbers of the percent', () => {
-    expect(formatCoveredFunctionCount({ coveredCount: 426, functionCount: 662 })).toBe(
-      '426 of 662 functions run in a test',
-    );
-    expect(formatCoveredFunctionCount({ coveredCount: 1, functionCount: 1 })).toBe('1 of 1 function runs in a test');
+    expect(formatCoveredFunctionCount({ coveredCount: 426, functionCount: 662 })).toBe('426 of 662');
   });
 });

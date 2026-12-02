@@ -1,5 +1,6 @@
-import type { TestFile, TreeNode, UnreachedFile } from '../../../code-map-contract/code-map-schema.ts';
+import type { TestFile, TestType, TreeNode, UnreachedFile } from '../../../code-map-contract/code-map-schema.ts';
 import { isFunctionWithCode } from '../../../code-map-contract/find-features-to-split.ts';
+import { TEST_TYPES } from './add-feature-tests.ts';
 
 /** The functions of the map that the tests run (S44). The number comes from the code: no test runs for it. */
 export interface CoveredFunctionCount {
@@ -9,8 +10,36 @@ export interface CoveredFunctionCount {
   functionCount: number;
 }
 
+/** The functions that the tests of one type run (S45). */
+export interface TypeCoverage extends CoveredFunctionCount {
+  type: TestType;
+  /** The number of the test files of this type. */
+  testCount: number;
+}
+
+/** The test coverage of the map (S45): a function that more than one type runs counts one time in the total. */
+export interface TestCoverage {
+  total: CoveredFunctionCount;
+  /** The types with tests, in the order of the page. */
+  types: TypeCoverage[];
+}
+
+/** The total of the test coverage and the part of each type with tests (S45). */
+export function countTestCoverage(
+  root: TreeNode,
+  unreached: readonly UnreachedFile[],
+  tests: readonly Pick<TestFile, 'type' | 'nodes'>[],
+): TestCoverage {
+  const types = TEST_TYPES.flatMap((type) => {
+    const testsOfType = tests.filter((test) => test.type === type);
+    if (testsOfType.length === 0) return [];
+    return [{ type, testCount: testsOfType.length, ...countCoveredFunctions(root, unreached, testsOfType) }];
+  });
+  return { total: countCoveredFunctions(root, unreached, tests), types };
+}
+
 /**
- * The test coverage of the map. A call through an interface does not tell the code that runs: it counts nothing.
+ * The functions of the map that the tests run. A call through an interface does not tell the code that runs: it counts nothing.
  * A function that the code only names (S40a) counts: the code gives it to an interface or to a callback.
  */
 export function countCoveredFunctions(
@@ -46,7 +75,7 @@ export function formatCoveragePercent({ coveredCount, functionCount }: CoveredFu
   return `${functionCount === 0 ? 0 : Math.floor((coveredCount * 100) / functionCount)}%`;
 }
 
-/** «426 of 662 functions run in a test»: the numbers of the percent. */
+/** «426 of 662»: the numbers of the percent. */
 export function formatCoveredFunctionCount({ coveredCount, functionCount }: CoveredFunctionCount): string {
-  return `${coveredCount} of ${functionCount} ${functionCount === 1 ? 'function runs' : 'functions run'} in a test`;
+  return `${coveredCount} of ${functionCount}`;
 }

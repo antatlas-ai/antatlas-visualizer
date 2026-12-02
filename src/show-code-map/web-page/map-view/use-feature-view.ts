@@ -4,7 +4,7 @@ import {
   type ReactFlowInstance,
   useNodesInitialized,
   useReactFlow,
-  useReactFlowStoreApi,
+  useViewportStore,
 } from '@xyflow/react';
 import { useCallback, useEffect, useRef } from 'react';
 import type { FitRequest } from './MapView.tsx';
@@ -42,16 +42,13 @@ export function useFeatureView<NodeType extends Node, EdgeType extends Edge>({
 }: FeatureView<NodeType, EdgeType>): void {
   const flow = useReactFlow<NodeType, EdgeType>();
   const isInitialized = useNodesInitialized();
-  const { optionsStore } = useReactFlowStoreApi();
+  const viewWidth = useViewportStore((store) => store.width);
+  const viewHeight = useViewportStore((store) => store.height);
   const lastFitKey = useRef<number | undefined>(undefined);
   const isFirstViewDone = useRef(false);
   // A layout gives each node its size in `style`: the browser did not measure a new node yet.
   const showNodes = useCallback(
     (request: FitRequest | undefined, duration: number): void => {
-      // The list of the tests can make the map narrower in the same update: React Flow measures it later.
-      const canvas = optionsStore.getState().domNode;
-      const viewWidth = canvas?.clientWidth ?? 0;
-      const viewHeight = canvas?.clientHeight ?? 0;
       if (!request?.nodes) {
         showAll(flow, { width: viewWidth, height: viewHeight }, duration);
         return;
@@ -66,7 +63,7 @@ export function useFeatureView<NodeType extends Node, EdgeType extends Edge>({
       };
       void flow.setViewport(moveNextToPanel(centered, box, measurePanel()), { duration });
     },
-    [flow, nodes, optionsStore, showAll],
+    [flow, nodes, viewWidth, viewHeight, showAll],
   );
 
   useEffect(() => {

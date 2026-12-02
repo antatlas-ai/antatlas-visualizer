@@ -198,24 +198,6 @@ export function computeFitZoom(
   return Math.min((view.width * usedShare) / layout.width, (view.height * usedShare) / layout.height);
 }
 
-/**
- * The nodes of a fit request that the view can show together at a readable zoom: all of them, or only the
- * first one (S43b). A test can call functions in far parts of the tree.
- */
-export function findReadableNodes(
-  nodes: readonly Node<MapNodeData>[],
-  ids: readonly string[],
-  view: { width: number; height: number },
-): string[] {
-  const fitNodes = nodes.filter(({ id }) => ids.includes(id));
-  if (fitNodes.length === 0) return [...ids];
-  const left = Math.min(...fitNodes.map(({ position }) => position.x));
-  const top = Math.min(...fitNodes.map(({ position }) => position.y));
-  const width = Math.max(...fitNodes.map(({ position }) => position.x)) + NODE_WIDTH - left;
-  const height = Math.max(...fitNodes.map(({ position, data }) => position.y + computeNodeHeight(data.label))) - top;
-  return computeFitZoom({ width, height }, view) >= MIN_READABLE_ZOOM ? [...ids] : ids.slice(0, 1);
-}
-
 function formatEdgeId(link: Pick<TreeLink, 'source' | 'target'>): string {
   return `${link.source}-${link.target}`;
 }

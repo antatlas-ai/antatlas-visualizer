@@ -2,7 +2,7 @@ import type { Feature, TestFile, TestType, TreeNode } from '../../../code-map-co
 import { indexNodes } from '../../../code-map-contract/find-feature-branch.ts';
 
 /** A function of the map that a test calls itself. */
-export type TestedFunction = Pick<TreeNode, 'id' | 'name'>;
+type TestedFunction = Pick<TreeNode, 'id' | 'name'>;
 
 /** A test file that calls functions of a feature. */
 export interface FeatureTest extends Pick<TestFile, 'file' | 'type'> {
@@ -18,8 +18,6 @@ export interface FeatureTests {
   tests?: readonly FeatureTest[] | undefined;
   /** The number of the test files that call functions of the features below it. Absent: none. */
   testCountBelow?: number | undefined;
-  /** The selected test calls functions of the feature (S43b). */
-  isCovered?: boolean | undefined;
 }
 
 /** The types of the tests, in the order of the page. */
@@ -112,7 +110,7 @@ export function formatTests(count: number): string {
 }
 
 /** The name of each test file on the page: without its folder, but with it when two files have the same name. */
-export function findTestFileNames(tests: readonly Pick<TestFile, 'file'>[]): ReadonlyMap<string, string> {
+function findTestFileNames(tests: readonly Pick<TestFile, 'file'>[]): ReadonlyMap<string, string> {
   const findName = (file: string): string => file.slice(file.lastIndexOf('/') + 1);
   const counts = new Map<string, number>();
   for (const { file } of tests) counts.set(findName(file), (counts.get(findName(file)) ?? 0) + 1);

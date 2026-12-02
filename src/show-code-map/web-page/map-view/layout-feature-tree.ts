@@ -222,8 +222,7 @@ export interface FeatureTag {
 
 /**
  * The marks of a feature as tags on its card: new, changed, edited, an old description, and the number
- * of its tests. A closed group also counts the tests of the features below it (S43a). «Covered» takes the
- * place of the number while a test that calls the feature is selected (S43b).
+ * of its tests. A closed group also counts the tests of the features below it (S43a).
  */
 export function listFeatureTags(feature: MarkedItem | undefined, isClosedGroup = false): FeatureTag[] {
   if (!feature) return [];
@@ -232,7 +231,6 @@ export function listFeatureTags(feature: MarkedItem | undefined, isClosedGroup =
   if (feature.change === 'changed') tags.push({ sign: '●', word: 'Changed', className: 'change-mark--changed' });
   if (feature.editedFiles) tags.push({ sign: '✎', word: 'Edited', className: 'change-mark--edited' });
   if (feature.isStale) tags.push({ sign: '⚠', word: 'Old description', className: 'feature-tag--stale' });
-  if (feature.isCovered) return [...tags, { sign: '🧪', word: 'Covered', className: 'feature-tag--covered' }];
   const testCount = formatTestCount(feature, isClosedGroup);
   if (testCount !== undefined) tags.push({ sign: '🧪', word: testCount, className: 'feature-tag--tests' });
   return tags;

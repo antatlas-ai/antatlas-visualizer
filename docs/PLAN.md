@@ -48,6 +48,18 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >   measure of a run of the tests. «Instead of the button» can be a new text of the button, or no button and no
 >   list of the tests.
 
+> **S45**
+>
+> - **Goal** — The owner sees the test coverage in a simpler form.
+> - **Context** — The button «Test coverage · 64%» opens a list of the test files (S43b, S44).
+> - **Tasks**
+>   1. Improve how the page shows the test coverage.
+>   2. Show only the types of the tests, their quantity and the percentage.
+> - **Constraints** — Do not show the modules.
+> - **Unclear** — «Percentage» can be the part of the functions that the tests of a type run, or the part of the
+>   tests that have this type. «Quantity» can be the number of the test files or of the test cases. «Modules» can
+>   be the test files of the list, or also the features and the functions of each test.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -106,6 +118,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S43a | The tests are on the map: from a feature and a function to the tests that call it | Claude proposes | done |
 | S43b | The tests are on the map: from a test to the features and the functions that it calls | Claude proposes | done |
 | S44 | The header shows the test coverage in % instead of the button «Tests» | — | done |
+| S45 | The test coverage shows only the types of the tests, their quantity and the percentage | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -324,6 +337,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   ran. 54 more ran and the calls do not give them: the number of the calls is too low, not too high.
 - S44 changes two decisions: the card of S43a has no percent, and S42a counts only the functions that a test calls
   itself.
+- S45 changes the decision of S43b: the list of the tests goes away, and with it the place that selects a test.
+- S45: the percentages of the types overlap. At `f9ec1eb`, the unit tests run 298 of the 668 functions (44 %), the
+  integration tests 246 (36 %), and all of the tests 430 (64 %): 114 functions run in the two types.
 
 ## Stages
 
@@ -2420,6 +2436,38 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `FunctionCoverage` too, and the one of the page is now `CoveredFunctionCount`. 1 new test, and a real run on a clone
   (port 4895): 64% (430 of 668) at 1280 px and at 375 px, and a mini repo with the assertion went from 2 of 4 to 0.
 
+### S45 — The test coverage shows only the types of the tests, their quantity and the percentage
+
+- Details: the card that the owner accepted («go», with the recommendations), from the design of the designer:
+  - A small dialog with one table replaces the list of the tests (S43b). It has the pattern of the dialog «Legend».
+    The button «Test coverage · 64%» opens it.
+  - The total is the first line («64% covered · 430 of 668 functions»), not the last row: the owner read a last row as
+    a sum. The table has a row for each type with tests: the type, the number of the test files, the functions
+    («298 of 668») and the percent. Each type has its own scale of 0 to 100 %: a sum of the types is not the total.
+  - A note: «One function can run in more than one type. Estimated from the code.»
+  - The dialog names no file, no feature and no function of a test.
+  - The selected test goes away with the list: the tags «🧪 Covered», the two lines of the legend, and the code of
+    the list. The names of the tests in the panel are text.
+  - The tags «🧪 2 tests», the section «Tests» of the panel and the names of the tests on the boxes of «Classic» stay.
+    The engine, the schema and the server do not change.
+- Done when:
+  - At 1280 px and 375 px, in the three themes, the button opens the table with the correct numbers, without a file
+    name and without a horizontal scroll.
+  - With the keyboard only: Enter opens the dialog, Escape closes it, the focus is on the button again, and a selected
+    feature stays selected.
+  - A commit with a new test changes the numbers in the open dialog. `scripts/gate.sh` passes.
+- Result: `TestCoverageDialog.tsx` and `countTestCoverage`; `TestList.tsx`, `find-test-coverage.ts` and the code of the
+  selected test are gone (661 lines less in `src/`). 2 new tests; 8 tests of the removed code are gone. A real
+  run on a clone of this repo (port 4895, the namer off):
+  - at 1280 px and at 375 px, in the three themes: «64% covered · 418 of 644 functions», «Unit 39 · 286 of 644 · 44%»
+    and «Integration 18 · 246 of 644 · 38%», no file name, no scroll to the side. At 375 px, the header keeps its 160 px;
+  - with the keyboard only: Enter opened the dialog with the focus on «Close». Escape closed it, the focus was on the
+    button, and the panel of «Repository target detection» stayed open;
+  - a commit of one e2e test changed the open dialog: «65% covered · 422 of 644» and a new row «E2e 1 · 10 of 644 · 1%»;
+  - «Show the code», the path of a selected feature and the 10 names of the test files in «Classic» work as before. The
+    legend has no «Covered». No error and no warning in the console.
+- The numbers differ from the card: the removed code and its test file are not on the map.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2868,6 +2916,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S44 (qa)** — a function that the code only names (S40a) counts in the percent: 21 of the 430 functions here, for
   example the methods of an object that run through an interface. Without them the percent is 61, farther from the
   measured 65. Which of the 21 ran was not checked. Revisit when the map has many tables of functions that do not run.
+- **S45** — a dialog with one line for each type of the tests replaces the list of the tests, and the selected test of
+  S43b goes away: the owner wants only the types, their quantity and the percentage. It changes the two decisions of
+  S43b — accepted by the owner. Revisit if the user wants to see on the map what one test calls.
+- **S45** — the percent of a type is the part of all of the functions that its tests run, not the part of the tests.
+  A function can run in two types, thus the total is above the table and not a last row — accepted by the owner.
 - **S40b (qa)** — `const save = (() => run())` is a function of its own, as without the parentheses: its calls
   move below it in the tree of the calls. A function of a class expression has the prefix of its holder
   (`Worker.run`, before `run`): an entry of the feature file with the old name finds no node. The two changes

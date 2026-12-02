@@ -831,11 +831,6 @@ body {
   box-shadow: 0 0 0 1px var(--lit);
 }
 
-/* The functions that the selected test calls (S43b): the other orange boxes are the paths to them. */
-.react-flow__node.tree-node--covered {
-  background: var(--lit-bg);
-}
-
 /* Code that the feature also runs, expanded in another branch. */
 .react-flow__node.tree-node--shared {
   border-color: var(--lit);
@@ -991,7 +986,8 @@ body {
   font-size: 13px;
 }
 
-.map-legend {
+.map-legend,
+.test-coverage {
   box-sizing: border-box;
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
@@ -1003,188 +999,62 @@ body {
   font-size: 13px;
 }
 
-.map-legend::backdrop {
+.map-legend::backdrop,
+.test-coverage::backdrop {
   background: rgb(0 0 0 / 0.35);
 }
 
-.map-legend__header {
+.map-legend__header,
+.test-coverage__header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin: 0 0 12px;
 }
 
-.map-legend__title {
+.map-legend__title,
+.test-coverage__title {
   margin: 0;
   font-size: 16px;
 }
 
-/* The list of the tests (S43b): a column at the right of the map. It is before the map in the page: Tab goes
-   from the button «Test coverage» into it. On a narrow screen, it is below the map. */
-.app-content {
-  display: flex;
-  flex: 1;
-  min-height: 0;
+/* The dialog «Test coverage» (S45): one line for each type of the tests. */
+.test-coverage {
+  width: min(400px, calc(100vw - 32px));
 }
 
-.test-list {
-  box-sizing: border-box;
-  flex: none;
-  order: 1;
-  width: 320px;
-  padding: 0 12px 16px;
-  overflow-y: auto;
-  border-left: 1px solid var(--node-border);
-  background: var(--node-bg);
-  font-size: 13px;
-  overflow-wrap: anywhere;
+.test-coverage__total {
+  margin: 0 0 12px;
+  font-size: 14px;
 }
 
-@media (max-width: 640px) {
-  .app-content {
-    flex-direction: column;
-  }
-
-  .test-list {
-    width: auto;
-    max-height: 50%;
-    border-top: 4px solid var(--lit);
-    border-left: 0;
-  }
-}
-
-.test-list__header {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 0 8px;
-  background: var(--node-bg);
-}
-
-.test-list__title {
-  margin: 0;
-  font-size: 16px;
-}
-
-.test-list__summary {
-  margin: 4px 0 0;
-  color: var(--muted);
-}
-
-.test-list__group {
-  margin: 12px 0 4px;
-  font-size: 13px;
-}
-
-.test-list__rows,
-.test-list__parts,
-.test-list__functions {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* The header is over the top of the list: a row that the list scrolls to stays below it. */
-.test-list__row {
-  scroll-margin-top: 84px;
-  border-top: 1px solid var(--node-border);
-}
-
-.test-list__row--selected {
-  margin: 0 -12px;
-  padding: 0 12px 10px;
-  border-left: 4px solid var(--lit);
-  background: var(--lit-bg);
-  padding-left: 8px;
-}
-
-.test-list__test {
-  display: flex;
-  box-sizing: border-box;
-  flex-direction: column;
-  gap: 2px;
+.test-coverage__types {
   width: 100%;
-  min-height: 44px;
-  padding: 6px 0;
-  scroll-margin-top: 84px;
-  border: 0;
-  background: none;
-  color: var(--fg);
-  font: inherit;
-  text-align: start;
+  border-collapse: collapse;
 }
 
-.test-list__test--button {
-  cursor: pointer;
+.test-coverage__types th,
+.test-coverage__types td {
+  padding: 6px 0 6px 8px;
+  border-top: 1px solid var(--node-border);
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
-.test-list__name {
-  font-weight: 600;
-}
-
-.test-list__test--button:hover .test-list__name {
-  text-decoration: underline;
-}
-
-.test-list__note {
+.test-coverage__types thead th {
+  border-top: 0;
   color: var(--muted);
-  font-size: 12px;
-}
-
-.test-list__row--selected .test-list__note {
-  color: var(--fg);
-}
-
-.test-list__link,
-.feature-panel__test {
-  box-sizing: border-box;
-  min-height: 24px;
-  padding: 2px 0;
-  border: 0;
-  background: none;
-  color: var(--fg);
-  font: inherit;
-  text-align: start;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.test-list__link {
-  font-weight: 600;
-}
-
-.test-list__link--function {
   font-weight: 400;
 }
 
-.test-list__link:hover,
-.feature-panel__test:hover {
-  text-decoration: underline;
+.test-coverage__types th:first-child {
+  padding-left: 0;
+  text-align: start;
 }
 
-.test-list__test--button:focus-visible,
-.test-list__link:focus-visible,
-.feature-panel__test:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
-}
-
-.test-list__no-feature {
-  font-weight: 600;
-}
-
-.test-list__functions {
-  padding-left: 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-}
-
-.test-list__show-code {
-  margin-top: 8px;
+.test-coverage__note {
+  margin: 12px 0 0;
+  color: var(--muted);
 }
 
 .map-legend__list {
@@ -1286,11 +1156,6 @@ body {
 .map-legend__sign--unreached-card {
   border-style: dashed;
   font-weight: 600;
-}
-
-.map-legend__sign--covered {
-  border-color: var(--lit);
-  background: var(--lit-bg);
 }
 
 .map-legend__sign--selected {
@@ -1538,13 +1403,6 @@ body {
 
 .feature-tag--tests {
   color: var(--muted);
-}
-
-/* The selected test covers the feature (S43b). The orange of `--lit` has only 4.4:1 on this background. */
-.feature-tag--covered {
-  border-color: var(--lit);
-  background: var(--lit-bg);
-  color: var(--fg);
 }
 
 .feature-card__actions {

@@ -1519,12 +1519,6 @@
       "function": "listUnreachedNodeIds"
     },
     {
-      "name": "Show the features with tests",
-      "description": "This feature shows the list of the tests next to the map, with the number of functions that run in a test. Each test shows how many functions and features it covers. The user selects a test, goes to a covered feature or function, or opens the code in Classic.",
-      "file": "src/show-code-map/web-page/map-view/TestList.tsx",
-      "function": "TestList"
-    },
-    {
       "name": "Find the browser storage",
       "description": "This feature finds the local storage of the browser, where the page keeps the choices of the user. It gives no storage when the browser refuses access, and the page then uses its default choices. The theme choice and the live changes choice use it.",
       "file": "src/show-code-map/web-page/map-view/store-theme-choice.ts",
@@ -1591,42 +1585,6 @@
       "function": "findTestNames"
     },
     {
-      "name": "Find what each test covers",
-      "description": "This feature finds the features and the functions that each test file calls. It reads the code tree, the unreached code, the tests and the features with their tests. For each test, it gives the features with their tested functions. It also gives the functions that are in no feature.",
-      "file": "src/show-code-map/web-page/map-view/find-test-coverage.ts",
-      "function": "findTestCoverages"
-    },
-    {
-      "name": "Find the paths to tested code",
-      "description": "This feature finds the paths from the root of the code tree to a list of code boxes. It gives the boxes on these paths, which the page highlights for a selected test. It also gives the boxes above the listed code, which the page opens. The code below a listed box stays as it is.",
-      "file": "src/show-code-map/web-page/map-view/find-test-coverage.ts",
-      "function": "findTestBranch"
-    },
-    {
-      "name": "Open or close the test list",
-      "description": "This feature opens or closes the test list with the test coverage button. On a screen narrower than 1024 pixels, an open feature panel hides the list. When the user opens the list there, this feature clears the selected feature and the review error.",
-      "file": "src/show-code-map/web-page/App.tsx",
-      "function": "onTestListToggle"
-    },
-    {
-      "name": "Tell the coverage of a test",
-      "description": "This feature writes one sentence about the selected test for a screen reader. The sentence gives the name of the test, the number of the functions that it covers, and the number of features.",
-      "file": "src/show-code-map/web-page/map-view/find-test-coverage.ts",
-      "function": "formatCoverageStatus"
-    },
-    {
-      "name": "Select a test in the list",
-      "description": "This feature selects a test file and shows on the map what the test calls. It clears the selected feature and the review error. Classic opens the paths to the covered functions, and the other themes open the groups above the covered cards. Then the view moves to them. A choice without a test clears the selection.",
-      "file": "src/show-code-map/web-page/App.tsx",
-      "function": "onTestSelect"
-    },
-    {
-      "name": "Select a test in the panel",
-      "description": "This feature selects a test from the panel of a feature. The panel closes, and the map marks what the test calls and moves to it. Then the test list opens, and the row of the test gets the keyboard focus.",
-      "file": "src/show-code-map/web-page/App.tsx",
-      "function": "onPanelTestSelect"
-    },
-    {
       "name": "Follow the screen width",
       "description": "This feature tells if the browser window matches a screen rule, for example a maximum width. It listens to each change of the window and gives the new answer. The page uses the answer to hide the test list on a medium screen while a feature panel is open. The feature views use it to show a list on a narrow screen.",
       "file": "src/show-code-map/web-page/map-view/use-media-query.ts",
@@ -1639,52 +1597,10 @@
       "function": "findGroupsAbove"
     },
     {
-      "name": "List the cards that a test covers",
-      "description": "This feature lists the cards that the page marks for a selected test. It gives the features whose functions the test calls. It adds the \"Not reached\" card when the test calls a function that the app does not reach.",
-      "file": "src/show-code-map/web-page/App.tsx",
-      "function": "listCoveredItems"
-    },
-    {
-      "name": "Mark the covered cards",
-      "description": "This feature adds a \"covered\" mark to the features that the selected test calls. It can also mark the card \"Not reached\". The cards then show the tag \"Covered\" in place of the number of tests. It gives the same list when the test covers no card.",
-      "file": "src/show-code-map/web-page/map-view/find-test-coverage.ts",
-      "function": "markCoveredItems"
-    },
-    {
-      "name": "Show the code of a test",
-      "description": "This feature shows the code of the selected test in the Classic theme. It saves this theme as the choice, opens the paths to the covered functions and moves the view. Then it moves the keyboard focus to the row of the test in the list.",
-      "file": "src/show-code-map/web-page/App.tsx",
-      "function": "onTestShowCode"
-    },
-    {
-      "name": "Close the test list",
-      "description": "This feature closes the test list. It moves the keyboard focus back to the test coverage button in the header. The selected test stays selected.",
-      "file": "src/show-code-map/web-page/App.tsx",
-      "function": "onTestListClose"
-    },
-    {
-      "name": "Keep the selected test after updates",
-      "description": "This feature keeps the selected test when the page shows a new or updated map. It checks that the test file is still on the map and that the test calls at least one function. If a check fails, the page clears the selected test.",
-      "file": "src/show-code-map/web-page/map-view/find-test-coverage.ts",
-      "function": "keepSelectedTest"
-    },
-    {
-      "name": "Find functions newly covered by a test",
-      "description": "This feature finds the functions that the selected test calls on a new map but did not call on the earlier map. It compares the two function lists of the test file. The page then opens the paths to these functions and the groups above their features. The view does not move.",
-      "file": "src/show-code-map/web-page/map-view/find-test-coverage.ts",
-      "function": "findNewCoveredNodes"
-    },
-    {
       "name": "Count the functions that tests run",
       "description": "This feature counts the functions that run in tests, from the map and without a test run. It starts at the functions that each test calls and follows all of the code below them. It gives this number and the number of all functions with code, also the functions that the app does not reach.",
       "file": "src/show-code-map/web-page/map-view/count-covered-functions.ts",
       "function": "countCoveredFunctions"
-    },
-    {
-      "name": "List the functions that a test covers",
-      "description": "This feature lists the functions that the selected test calls. It puts the functions of the features first, then the functions that are in no feature. The page uses the list to mark their boxes in the code tree and to move the view to them.",
-      "file": "src/show-code-map/web-page/map-view/find-test-coverage.ts",
-      "function": "listCoveredNodes"
     },
     {
       "name": "Show the test coverage percent",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findReadableNodes, hideEditedMarks, layoutTree } from '../src/show-code-map/web-page/map-view/layout-tree.ts';
+import { hideEditedMarks, layoutTree } from '../src/show-code-map/web-page/map-view/layout-tree.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 const node = (id: string, extra: Partial<FeatureTreeNode> = {}): FeatureTreeNode => ({
@@ -101,15 +101,6 @@ describe('the layout of the page', () => {
     expect(labels.n2).toBe('n2\na.js:1\n🧪 a.test.ts\n🧪 b.test.ts\n🧪 c.test.ts\nand 2 more');
     expect(labels.n3).toBe('n3\na.js:1\n🧪 a.test.ts');
     expect((await findLabels(new Map([['n1', 2]]))).n1).toBe('◆ Log in\n🧪 1 test · 4 below\nn1\na.js:1\n▸ +2');
-  });
-
-  it('shows all of the nodes of a test that fit at a readable zoom, else the first one', async () => {
-    const root = node('n0', { children: ['n1', 'n2', 'n3', 'n4', 'n5', 'n6'].map((id) => node(id)) });
-    const { nodes } = await layoutTree(root, []);
-    const view = { width: 800, height: 600 };
-    expect(findReadableNodes(nodes, ['n2', 'n1'], view)).toEqual(['n2', 'n1']);
-    expect(findReadableNodes(nodes, ['n6', 'n1'], { width: 300, height: 600 })).toEqual(['n6']);
-    expect(findReadableNodes(nodes, ['absent'], view)).toEqual(['absent']);
   });
 
   it('removes the marks of the uncommitted changes from a layout at once, without ELK', async () => {
