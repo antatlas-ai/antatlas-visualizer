@@ -1,13 +1,14 @@
 import { basename, resolve } from 'node:path';
 import { SEARCH_SUMMARY_LENGTH } from '../code-map-contract/agent-search-event-schema.ts';
 
-// The search commands in the shell command of an agent: `cd src && rg -n "a|b" lib | head`. The
+// The search commands in the shell command of an agent: `cd src && rg -n "a|b" lib | head`, and the
+// commands that read a file: `sed -n '1,20p' a.ts` (S39b). The
 // reader knows the quotes, the escapes, the redirections and the here-documents of the shell. It
 // does not run the command and does not expand a variable or a glob.
 
-/** One search of an agent: a search program of a shell command, or a search tool of the agent. */
+/** One search or one read of an agent: a program of a shell command, or a tool of the agent. */
 export interface SearchCommand {
-  /** The program or the tool: `grep`, `rg`, `git grep`, `find`, `Grep`, `Glob` and more. */
+  /** The program or the tool: `grep`, `rg`, `git grep`, `find`, `Grep`, `Glob`, `cat`, `Read` and more. */
   program: string;
   /** The pattern of the search. Absent: the command has no pattern (`rg --files src`). */
   pattern?: string | undefined;
@@ -15,6 +16,8 @@ export interface SearchCommand {
   paths: readonly string[];
   /** The absolute folder where the command runs: the folder of the agent, after each `cd`. */
   folder: string;
+  /** The command only reads the files of `paths` (S39b). Absent: a search. */
+  isRead?: true;
 }
 
 /** The options of a search program that tell where its pattern is. */
@@ -29,6 +32,8 @@ interface SearchOptions {
   /** The options after which no word is the pattern: each word is a path (`rg --files`, `grep -f FILE`). */
   noPatternLetters?: string;
   noPatternNames?: readonly string[];
+  /** The program has no pattern: each word is a path (`cat FILE`). */
+  hasNoPattern?: true;
 }
 
 const GREP_OPTIONS: SearchOptions = {
@@ -156,6 +161,26 @@ const SEARCH_PROGRAMS: Readonly<Record<string, SearchOptions>> = {
   fdfind: FD_OPTIONS,
 };
 
+/** The programs that read the files that they name, and their options. */
+const READ_PROGRAMS: Readonly<Record<string, SearchOptions>> = {
+  cat: { valueLetters: '', valueNames: [], hasNoPattern: true },
+  head: { valueLetters: 'nc', valueNames: ['lines', 'bytes'], hasNoPattern: true },
+  tail: { valueLetters: 'ncbs', valueNames: ['lines', 'bytes', 'sleep-interval', 'pid'], hasNoPattern: true },
+};
+
+/** `sed` takes its script first, as a pattern. */
+const SED_OPTIONS: SearchOptions = {
+  valueLetters: 'f',
+  valueNames: ['file', 'line-length'],
+  patternLetter: 'e',
+  patternNames: ['expression'],
+  noPatternLetters: 'f',
+  noPatternNames: ['file'],
+};
+/** Only `sed -n` reads lines of a file; with `-i`, it writes the file. */
+const SED_QUIET_OPTION = /^(?:-[Ersuz]*n|--quiet$|--silent$)/;
+const SED_WRITE_OPTION = /^(?:-[nErsuz]*[iI]|--in-place)/;
+
 /**
  * The search programs that read the output of a pipe when the command names no path: `… | grep x`
  * filters a text, and searches no file.
@@ -204,7 +229,7 @@ interface ShellPart {
 }
 
 /**
- * The search commands of a shell command, in their order. A `cd` changes the folder of the next
+ * The search commands and the reads of a shell command, in their order. A `cd` changes the folder of the next
  * parts, but not after the end of its subshell `( … )`. `folder` is the absolute folder where the
  * agent runs the command.
  */
@@ -231,7 +256,9 @@ export function findSearchCommands(command: string, folder: string): SearchComma
       currentFolder = isKnownTarget ? resolve(currentFolder, target) : undefined;
       continue;
     }
-    const search = readSearchCommand(program, args, currentFolder);
+    const search = readSearchCommand(program, args, currentFolder) ?? readReadCommand(program, args, currentFolder);
+    // `… | head` and `cat <<EOF` read a text, not a file.
+    if (search?.isRead && search.paths.length === 0) continue;
     const isXargsInput = words.slice(0, programIndex).includes('xargs');
     const isTextFilter = part.isPipeInput && !isXargsInput && PIPE_FILTER_PROGRAMS.has(program);
     if (search && !(isTextFilter && search.paths.length === 0)) searches.push(search);
@@ -241,11 +268,21 @@ export function findSearchCommands(command: string, folder: string): SearchComma
 
 /** A short text of the searches: the program and the pattern, `SEARCH_SUMMARY_LENGTH` characters or fewer. */
 export function summarizeSearch(commands: readonly SearchCommand[]): string {
-  const text = commands
-    .map((command) => [command.program, command.pattern ?? command.paths.join(' ')].filter(Boolean).join(' '))
-    .join(' · ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return cutSummary(
+    commands
+      .map((command) => [command.program, command.pattern ?? command.paths.join(' ')].filter(Boolean).join(' '))
+      .join(' · ')
+      .replace(/\s+/g, ' ')
+      .trim(),
+  );
+}
+
+/** A short text of a read: its files, `SEARCH_SUMMARY_LENGTH` characters or fewer. */
+export function summarizeRead(files: readonly string[]): string {
+  return cutSummary(files.join(', '));
+}
+
+function cutSummary(text: string): string {
   return text.length <= SEARCH_SUMMARY_LENGTH ? text : `${text.slice(0, SEARCH_SUMMARY_LENGTH - 1)}…`;
 }
 
@@ -255,6 +292,17 @@ function readSearchCommand(program: string, args: readonly string[], folder: str
   if (program === 'git') return readGitGrepCommand(args, folder);
   const options = SEARCH_PROGRAMS[program];
   return options && { program, ...readPatternAndPaths(args, options), folder };
+}
+
+/** The read of a program that runs in `folder`; `undefined` when the program does not read the files that it names. */
+function readReadCommand(program: string, args: readonly string[], folder: string): SearchCommand | undefined {
+  if (program === 'sed') {
+    const isRead =
+      args.some((word) => SED_QUIET_OPTION.test(word)) && !args.some((word) => SED_WRITE_OPTION.test(word));
+    return isRead ? { program, ...readPatternAndPaths(args, SED_OPTIONS), folder, isRead } : undefined;
+  }
+  const options = READ_PROGRAMS[program];
+  return options && { program, ...readPatternAndPaths(args, options), folder, isRead: true };
 }
 
 /** `git [-C folder] [-c name=value] grep …`; `undefined` for another subcommand of git. */
@@ -280,7 +328,7 @@ function readPatternAndPaths(
 ): { pattern?: string | undefined; paths: string[] } {
   const positionalWords: string[] = [];
   let pattern: string | undefined;
-  let hasNoPositionalPattern = false;
+  let hasNoPositionalPattern = options.hasNoPattern === true;
   let isOptionEnd = false;
   for (let index = 0; index < args.length; index++) {
     const word = args[index] as string;

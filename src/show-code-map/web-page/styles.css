@@ -26,6 +26,9 @@
      background. */
   --searched: #6d28d9;
   --searched-glow: #8b5cf6;
+  /* The reads of the agents (S39b): turquoise. The text has 5.1:1 on the background. */
+  --read: #0f766e;
+  --read-glow: #14b8a6;
   --tooltip-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
   color-scheme: light;
 }
@@ -52,6 +55,8 @@
     --edited-on-lit: var(--edited);
     --searched: #c4b5fd;
     --searched-glow: #a78bfa;
+    --read: #5eead4;
+    --read-glow: #2dd4bf;
     --tooltip-shadow: 0 8px 28px rgb(0 0 0 / 0.6);
     color-scheme: dark;
   }
@@ -1939,12 +1944,21 @@ body {
   border-radius: 18px;
 }
 
+/* A read of an agent (S39b): the same light, in turquoise. */
+.search-light--read,
+.map-legend__sign--read,
+.agent-search-status--read {
+  --searched: var(--read);
+  --searched-glow: var(--read-glow);
+}
+
 .react-flow__node.search-light--searching {
   border-color: var(--searched-glow);
 }
 
 .search-light--searching::before,
-.map-legend__sign--searched::before {
+.map-legend__sign--searched::before,
+.map-legend__sign--read::before {
   opacity: 1;
   transition: none;
   animation: agent-search-pulse 0.6s ease-in-out infinite alternate;
@@ -1985,18 +1999,21 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .search-light::before,
   .search-light--searching::before,
-  .map-legend__sign--searched::before {
+  .map-legend__sign--searched::before,
+  .map-legend__sign--read::before {
     animation: none;
     transition: none;
   }
 }
 
-.map-legend__sign--searched {
+.map-legend__sign--searched,
+.map-legend__sign--read {
   position: relative;
   color: var(--searched);
 }
 
-.map-legend__sign--searched::before {
+.map-legend__sign--searched::before,
+.map-legend__sign--read::before {
   content: "";
   position: absolute;
   inset: -4px;

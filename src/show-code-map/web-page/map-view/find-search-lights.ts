@@ -1,6 +1,7 @@
 import type { Agent, AgentSearchEvent } from '../../../code-map-contract/agent-search-event-schema.ts';
 
-// The violet light of the searches of the agents (S31b). A search pulses for its real time: from
+// The violet light of the searches of the agents (S31b), and the turquoise light of their reads (S39b),
+// which has the same times. A search pulses for its real time: from
 // its start to its end in the log of the agent. Then its files with a match keep a trace that fades
 // in 10 s. The times here are the times of the page clock, in milliseconds: the caller gives `now`.
 // A folder that the command names does not light its files: `grep -r foo src/` reads each file of
@@ -16,13 +17,18 @@ const MAX_SEARCH_TIME = 120_000;
 /** The most searches that the page keeps. */
 const MAX_SHOWN_SEARCHES = 50;
 
-/** The light of a file, a box or a card: the pulse of a running search, or a step of the trace (1–5). */
-export type SearchLight = { kind: 'searching' } | { kind: 'trace'; step: number };
+/**
+ * The light of a file, a box or a card: the pulse of a running search, or a step of the trace (1–5).
+ * `isRead`: the light of a read (S39b), in turquoise.
+ */
+export type SearchLight = ({ kind: 'searching' } | { kind: 'trace'; step: number }) & { isRead?: true };
 
 /** A search of an agent on the page. */
 export interface ShownSearch {
   id: string;
   agent: Agent;
+  /** The agent reads the files (S39b). Absent: a search. */
+  isRead?: true;
   summary: string;
   /** The files that the command names: they pulse while the search runs. */
   startFiles: readonly string[];
@@ -58,6 +64,7 @@ export function addAgentSearchEvent(
     const search: ShownSearch = {
       id: event.id,
       agent: event.agent,
+      ...(event.kind === 'read' && { isRead: true }),
       summary: event.summary,
       startFiles: event.files,
       receivedAt,
@@ -69,6 +76,7 @@ export function addAgentSearchEvent(
   const start = earlier ?? {
     id: event.id,
     agent: event.agent,
+    ...(event.kind === 'read' && { isRead: true }),
     summary: event.summary,
     startFiles: [],
     receivedAt,
@@ -98,11 +106,17 @@ export function findFileLight(lights: SearchLights, file: string): SearchLight |
   return lights.files.get(file);
 }
 
-/** The brighter of two lights. */
+/** The brighter of two lights. Of two lights with the same brightness, a search wins over a read. */
 export function findBrighterLight(first: SearchLight | undefined, second: SearchLight): SearchLight {
   if (!first) return second;
-  if (first.kind === 'searching' || second.kind === 'searching') return { kind: 'searching' };
-  return first.step <= second.step ? first : second;
+  const difference = findLightAge(first) - findLightAge(second);
+  if (difference !== 0) return difference < 0 ? first : second;
+  return first.isRead ? second : first;
+}
+
+/** 0 for a pulse, then the step of the trace. */
+function findLightAge(light: SearchLight): number {
+  return light.kind === 'searching' ? 0 : light.step;
 }
 
 /** The next time when a light changes: the page shows the lights again then. `undefined`: no light changes. */
@@ -127,11 +141,12 @@ export function describeSearchResult(search: ShownSearch): string {
   return `→ ${count} ${count === 1 ? 'file' : 'files'} · ${(search.end.duration / 1000).toFixed(2)} s`;
 }
 
-/** The light of one search at the time `now`, or `undefined` when it has no light now. */
+/** The light of one search or one read at the time `now`, or `undefined` when it has no light now. */
 function findLightOfSearch(search: ShownSearch, now: number): SearchLight | undefined {
-  if (!search.end) return now - search.receivedAt < MAX_SEARCH_TIME ? { kind: 'searching' } : undefined;
+  const color = search.isRead ? { isRead: search.isRead } : {};
+  if (!search.end) return now - search.receivedAt < MAX_SEARCH_TIME ? { kind: 'searching', ...color } : undefined;
   const { pulseEndsAt } = search.end;
-  if (now < pulseEndsAt) return { kind: 'searching' };
+  if (now < pulseEndsAt) return { kind: 'searching', ...color };
   if (now >= pulseEndsAt + SEARCH_TRACE_TIME) return undefined;
-  return { kind: 'trace', step: Math.floor((now - pulseEndsAt) / SEARCH_TRACE_STEP_TIME) + 1 };
+  return { kind: 'trace', step: Math.floor((now - pulseEndsAt) / SEARCH_TRACE_STEP_TIME) + 1, ...color };
 }

@@ -39,16 +39,18 @@ describe('readCodexSearches', () => {
     });
   });
 
-  it('gives no step for a command that is not a search, or for another record', () => {
-    const read = codexCommand({
-      id: 'exec-2',
-      command: "sed -n '1,20p' a.ts",
-      cwd: CWD,
-      output: '',
-      startedAt: 1,
-      endedAt: 2,
-    });
-    expect(readCodexSearches(read)).toEqual([]);
+  it('gives the start and the end of a read (S39b)', () => {
+    const command = "sed -n '1,20p' a.ts";
+    const line = codexCommand({ id: 'exec-2', command, cwd: CWD, output: 'text', startedAt: 1, endedAt: 2 });
+    expect(readCodexSearches(line)).toMatchObject([
+      { phase: 'start', at: 1, commands: [{ program: 'sed', paths: ['a.ts'], folder: CWD, isRead: true }] },
+      { phase: 'end', at: 2 },
+    ]);
+  });
+
+  it('gives no step for a command that is not a search or a read, or for another record', () => {
+    const line = codexCommand({ id: 'exec-4', command: 'npm test', cwd: CWD, output: '', startedAt: 1, endedAt: 2 });
+    expect(readCodexSearches(line)).toEqual([]);
     expect(readCodexSearches(JSON.stringify({ type: 'event_msg', payload: { type: 'token_count' } }))).toEqual([]);
   });
 });

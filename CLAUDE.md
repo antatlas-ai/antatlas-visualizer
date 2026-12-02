@@ -140,17 +140,18 @@ feature imports only the `index.ts` of a feature.
   `find-git-folders.ts` (the git folder and the common git folder: a repo in a folder of a git
   repo and a linked worktree work too). Only the modules of Node: the entry point gives the project
   files (`canChangeMap` and the feature file; without the entry file, each file) and the stored map.
-- `src/watch-agent-searches/` — ◆ watches the searches of the agents in the repo, live (S31a). A
-  search reads the files and does not change them: the session logs of the agents tell it.
+- `src/watch-agent-searches/` — ◆ watches the searches of the agents in the repo, live (S31a), and
+  their reads of its files (S39b). A search reads the files and does not change them: the session logs of the agents tell it.
   `index.ts` (`watchAgentSearches(repoPath, { logFolders, onAgentSearch }) → { close }`,
   `findAgentLogFolders`: `$CLAUDE_CONFIG_DIR/projects` and `$CODEX_HOME/sessions`, by default in
   the home folder; a log folder that the server cannot read stops only the searches of its agent),
   `follow-log-lines.ts` (`fs.watch` with `recursive`: the new full lines of each `.jsonl` file
   after the start; a new file from its first byte), `agent-log-reader.ts` (the
   contract of a reader: a step `start` or `end` of a search), `read-claude-code-searches.ts` (the
-  tool call `Grep`, `Glob`, or `Bash` with a search, and its result: the times of the two records),
+  tool call `Grep`, `Glob`, `Read`, or `Bash` with a search or a read, and its result: the times of the two records),
   `read-codex-searches.ts` (`item_completed` of a `CommandExecution`: `started_at_ms` and
-  `completed_at_ms`), `find-search-commands.ts` (the search programs of a shell command: `grep`,
+  `completed_at_ms`), `find-search-commands.ts` (the reads of a shell command: `cat`, `head`,
+  `tail` and `sed -n` with a file, `isRead`; the search programs: `grep`,
   `rg`, `git grep`, `ag`, `ack`, `find`, `fd`; the quotes, the escapes, the redirections, the
   here-documents (only at a `<<` outside the quotes) and each `cd` (until the end of its subshell);
   a filter of a pipe without a path and a folder with a variable are not searches),
@@ -267,8 +268,9 @@ feature imports only the `index.ts` of a feature.
     with a match; `now` is an argument), `find-searched-features.ts` (the light of each feature and each box; a
     class after the layout, ELK does not compute the layout again), `use-agent-searches.ts` (only
     while «Live changes» is on), `listen-to-agent-searches.ts` (`EventSource` on
-    `GET /api/agent-searches/events`), `AgentSearchStatus.tsx` (the line of the last search at the
-    top of the map), `find-changed-branches.ts`
+    `GET /api/agent-searches/events`), `AgentSearchStatus.tsx` (the line of the last search or
+    read at the top of the map; a read has a turquoise light with the times of a search, and a search wins
+    over a read of the same brightness, S39b), `find-changed-branches.ts`
     (`findChangedBranches`: the green nodes of new code, the blue nodes of changed code that
     existed, and the branches that the page opens, S24, S25: the nodes of the `changedModules` of a
     marked feature, in its own branch (without the branches of the features below it, which have
@@ -300,7 +302,8 @@ feature imports only the `index.ts` of a feature.
   that wait for a split; it is not a reason for an update, S36).
   `code-change-events.ts`: the names of the events of `GET /api/map/events` (`map-change`,
   `code-change`). `agent-search-event-schema.ts`: an event of `GET /api/agent-searches/events`
-  (`id`, `agent`, `phase`, `startedAt`, `endedAt`, `summary`, `files`, `folders`; no output of a
+  (`id`, `agent`, `phase`, `kind`: `read`, absent for a search (S39b), `startedAt`, `endedAt`,
+  `summary`, `files`, `folders`; no output of a
   command). `mark-stale-features.ts` (`markStaleFeatures`:
   `isStale` on a feature whose description is older than its code; `build` and the namer use it.
   `findFeatureAnchors`: the anchor of a feature from one build to the next: the file and the name

@@ -57,6 +57,9 @@ describe('formatSearchLightClass', () => {
   it('gives the classes of the pulse and of a step of the trace', () => {
     expect(formatSearchLightClass({ kind: 'searching' })).toBe(' search-light search-light--searching');
     expect(formatSearchLightClass({ kind: 'trace', step: 2 })).toBe(' search-light search-light--trace-2');
+    expect(formatSearchLightClass({ kind: 'trace', step: 2, isRead: true })).toBe(
+      ' search-light search-light--trace-2 search-light--read',
+    );
     expect(formatSearchLightClass(undefined)).toBe('');
   });
 });

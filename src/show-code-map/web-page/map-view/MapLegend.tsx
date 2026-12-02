@@ -135,6 +135,13 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     isLiveChange: true,
   },
   {
+    kind: 'read',
+    sample: '📖 src/log.ts',
+    meaning:
+      'Claude Code or Codex reads a file of this feature. The turquoise light pulses for the real time of the read, then it fades in 10 s. The switch «Live changes» hides this sign.',
+    isLiveChange: true,
+  },
+  {
     kind: 'stale',
     sample: '⚠',
     meaning: 'The description is older than the code. Run antatlas-viz name to write a new one.',
@@ -161,7 +168,7 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
   },
   {
     kind: 'unreached-branch',
-    sample: 'Not reached · 12 functions',
+    sample: 'Not reached',
     meaning:
       'Functions that the app does not call: for example tests, migrations or unused code. A dashed line is not a call.',
     themes: CLASSIC,

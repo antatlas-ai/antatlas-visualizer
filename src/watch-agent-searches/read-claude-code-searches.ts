@@ -28,7 +28,7 @@ const ToolResultSchema = z.object({
   content: z.union([z.string(), z.array(z.object({ type: z.string(), text: z.string().optional() }))]).optional(),
 });
 
-/** The search tools of Claude Code. `Bash` is a search only when its command runs a search program. */
+/** The search tools of Claude Code. `Bash` is a search only when its command runs a search program, or a read. */
 const SEARCH_TOOLS = new Set(['Grep', 'Glob']);
 
 export function readClaudeCodeSearches(line: string): LogSearchStep[] {
@@ -55,9 +55,14 @@ export function readClaudeCodeSearches(line: string): LogSearchStep[] {
   return steps;
 }
 
-/** The searches of a tool call. `folder` is the folder of the session. */
+/** The searches and the reads (S39b) of a tool call. `folder` is the folder of the session. */
 function findToolSearchCommands(tool: string, input: Record<string, unknown>, folder: string): SearchCommand[] {
   if (tool === 'Bash') return typeof input.command === 'string' ? findSearchCommands(input.command, folder) : [];
+  if (tool === 'Read') {
+    return typeof input.file_path === 'string'
+      ? [{ program: tool, paths: [input.file_path], folder, isRead: true }]
+      : [];
+  }
   if (!SEARCH_TOOLS.has(tool) || typeof input.pattern !== 'string') return [];
   const paths = typeof input.path === 'string' ? [input.path] : [];
   return [{ program: tool, pattern: input.pattern, paths, folder }];

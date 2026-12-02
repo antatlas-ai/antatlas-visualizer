@@ -1,7 +1,7 @@
 import type { Feature, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
 import { findBrighterLight, findFileLight, type SearchLight, type SearchLights } from './find-search-lights.ts';
 
-// The boxes and the cards with the violet light of a search (S31b). The light does not change the
+// The boxes and the cards with the light of a search (S31b) or of a read (S39b). The light does not change the
 // features or the tree: the page adds a class to the boxes after the layout, and ELK does not
 // compute the layout again for each search.
 
@@ -44,10 +44,11 @@ export function findSearchedNodes(
   return lightById;
 }
 
-/** The classes of the violet light: ` search-light search-light--searching`, or `--trace-<step>`. */
+/** The classes of a light: ` search-light search-light--searching`, or `--trace-<step>`; a read has `--read` too. */
 export function formatSearchLightClass(light: SearchLight | undefined): string {
   if (!light) return '';
-  return ` search-light search-light--${light.kind === 'searching' ? 'searching' : `trace-${light.step}`}`;
+  const phaseClass = light.kind === 'searching' ? 'searching' : `trace-${light.step}`;
+  return ` search-light search-light--${phaseClass}${light.isRead ? ' search-light--read' : ''}`;
 }
 
 function hasLight(lights: SearchLights): boolean {

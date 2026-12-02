@@ -69,7 +69,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S40b | The map shows all of the functions of the repo: the engine gives the functions that no code reaches, and `check` compares the code with the map | Claude proposes | done |
 | S40c | The map shows all of the functions of the repo: the page shows the functions that no code reaches | Claude proposes | done |
 | S39a | Live shows the edit of a file that is in no feature | — | done |
-| S39b | Live shows the read of a file by an agent | — | talk |
+| S39b | Live shows the read of a file by an agent | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -2138,10 +2138,33 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S39b — Live shows the read of a file by an agent
 
-- Details: the card that the owner accepted with the split; show it again before the build:
-  - Claude Code: `Read`, and `cat`, `head`, `tail` and `sed -n` in `Bash`. Codex: the same commands.
-  - The event has a new field `kind`: `search` or `read`. A read has a color of its own, and the line at the
-    top tells it: «Claude Code: reads src/log.ts».
+- Details: the card that the owner accepted («go»):
+  - Claude Code: the tool `Read`, and `cat`, `head`, `tail` and `sed -n` with a file in `Bash`. Codex: the
+    same commands. A filter of a pipe and a write (`sed -i`, `cat > f`) are not reads.
+  - The event has a new field `kind`: `search` or `read`. Without it: `search`. The output of a command does
+    not go to the page.
+  - A call with a search and a read is a search, and the files of the read light with it.
+  - A read lights its file and its features in turquoise, with the pulse and the fade of a search. A search
+    wins over a read of the same file.
+  - The line at the top: «📖 Claude Code: reads src/log.ts», without the number of the files.
+  - The legend, the switch «Live changes» (off hides the reads too), tests on the lines of the logs.
+- Done when:
+  - `Read` and `cat` of a file of the repo in Claude Code, and `cat` in Codex, light the file and its
+    features. A read outside the repo gives no light. A search is violet as before.
+  - `scripts/gate.sh` passes.
+- Result: the reads in `find-search-commands.ts`, the readers, `track-agent-searches.ts` and the page; 15 new
+  tests. A real run on a clone of this repo (port 4895):
+  - `Read` and `cat` of a real session of Claude Code lit 4 features in turquoise, and the light faded in
+    10 s. A read of the same file outside the clone gave no light. A `rg` was violet, with its 2 files;
+  - Codex: the reader found 247 reads and 110 searches in 238 real commands of its logs, with no error. The
+    live light came from a record in that format, not from a live session of Codex;
+  - the three themes, 375 px and the dark scheme show the light and the line. «Live changes» off hides them.
+    No error in the console during the checks;
+  - the run found 1 defect of S40c, now fixed: the sample of «Not reached» in the legend of «Classic» was
+    wider than its column.
+- One point differs from the card: a search wins over a read only with the same brightness. Else a read after
+  a search of the same file had no light until the end of the trace of the search.
+- The server on 4747 needs a restart: the server and the events changed.
 
 ## Decisions
 
@@ -2557,6 +2580,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S40b** — the functions that no code reaches are in the field `unreached` of the map, next to the tree:
   the tree and the features do not change, and an old map stays correct. The namer does not read it: a
   text for each test costs tokens — accepted by the owner.
+- **S39b** — a read is an event of the searches with `kind` `read`, not a stream of its own: the same log, the
+  same times and the same light — one more stream doubles the server and the page. Revisit when the reads
+  need other data.
 - **S39a** — a changed file in no feature marks only the top features of its folder, not the features below
   them — all of the features of a folder are most of the map (110 for `map-view/`). Revisit if the user wants
   a more exact place.
@@ -2570,6 +2596,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ## Later
 
+- S39b: the folder `watch-agent-searches`, `SearchCommand` and `findSearchCommands` hold the reads too. A
+  rename (for example `watch-agent-activity`) is a stage of its own.
+- S39b: a path with `$` of the tools `Read` and `Grep` (`routes/$id.tsx`) gives no light: the reader takes it
+  as a variable of the shell. `awk`, `nl`, `less` and `bat` are not reads.
 - S40c: on a large map, the card of the app in «Feature tree» is in the middle of a high column (this repo:
   8000 px below the top), thus the first view does not show the card «Not reached». It can be at the top.
 
@@ -2662,8 +2692,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S29: «Feature tree» can show the relations between the features that use the same files, for
   example as dashed lines, without the files that each feature uses.
 - S29: one theme for all of the ports of the tool: a setting that the server keeps.
-- S31: the read of a file by an agent (`Read`, `cat`, `sed -n`) is not a search. The page can show
-  it too, in a light of its own.
 - S31a: Codex writes the record of a command about 3 s after its end (the real run). Thus the
   light of a search of Codex comes later than the light of a search of Claude Code.
 - S31a: the reader does not know the value of a variable or of `~` in a shell command. A search in

@@ -42,16 +42,25 @@ describe('readClaudeCodeSearches', () => {
     });
   });
 
-  it('gives no start for a call that is not a search', () => {
-    const read = claudeCodeCall({
-      id: 'call-4',
-      tool: 'Read',
-      input: { file_path: `${CWD}/a.ts` },
-      cwd: CWD,
-      at: START,
-    });
+  it('gives the start of a read: the Read tool, and a command that reads a file (S39b)', () => {
+    const input = { file_path: `${CWD}/a.ts`, offset: 10, limit: 5 };
+    const read = claudeCodeCall({ id: 'call-4', tool: 'Read', input, cwd: CWD, at: START });
+    expect(readClaudeCodeSearches(read)).toEqual([
+      {
+        phase: 'start',
+        id: 'call-4',
+        at: Date.parse(START),
+        commands: [{ program: 'Read', paths: [`${CWD}/a.ts`], folder: CWD, isRead: true }],
+      },
+    ]);
     const bash = claudeCodeCall({ id: 'call-5', tool: 'Bash', input: { command: 'cat a.ts' }, cwd: CWD, at: START });
-    expect(readClaudeCodeSearches(read)).toEqual([]);
+    expect(readClaudeCodeSearches(bash)).toMatchObject([{ commands: [{ program: 'cat', isRead: true }] }]);
+  });
+
+  it('gives no start for a call that is not a search or a read', () => {
+    const edit = claudeCodeCall({ id: 'call-6', tool: 'Edit', input: { file_path: 'a.ts' }, cwd: CWD, at: START });
+    const bash = claudeCodeCall({ id: 'call-7', tool: 'Bash', input: { command: 'npm test' }, cwd: CWD, at: START });
+    expect(readClaudeCodeSearches(edit)).toEqual([]);
     expect(readClaudeCodeSearches(bash)).toEqual([]);
   });
 

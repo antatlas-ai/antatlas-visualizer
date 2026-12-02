@@ -6,7 +6,7 @@ import { readClaudeCodeSearches } from './read-claude-code-searches.ts';
 import { readCodexSearches } from './read-codex-searches.ts';
 import { trackAgentSearches } from './track-agent-searches.ts';
 
-// The observer of the searches of the agents (S31). A search reads the files and does not change
+// The observer of the searches of the agents (S31), and of their reads of the files (S39b). A search reads the files and does not change
 // them: the observer of the code does not see it. The session logs of the agents tell each search.
 
 /** The reader of the log of each agent. */
@@ -30,7 +30,7 @@ export interface AgentSearchWatch {
 
 /**
  * Watches the logs of the agents, and gives each search in the repo: its start, then its end with
- * the files with a match. Only the searches after the start of the observer count.
+ * the files with a match; and each read of a file of the repo. Only the searches and the reads after the start of the observer count.
  */
 export function watchAgentSearches(repoPath: string, options: AgentSearchWatchOptions): AgentSearchWatch {
   const onSearchStep = trackAgentSearches(repoPath, options.onAgentSearch, options.now ?? Date.now);

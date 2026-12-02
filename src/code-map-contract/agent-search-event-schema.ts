@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// The searches of a coding agent in the repo (S31). The server reads them from the session logs of
+// The searches of a coding agent in the repo (S31), and its reads of the files (S39b). The server reads them from the session logs of
 // the agents and sends them to the page, live: `GET /api/agent-searches/events`. The output of a
 // command does not go to the page: only the paths of the files of the repo.
 
@@ -27,11 +27,13 @@ export const AgentSearchEventSchema = z.object({
   startedAt: z.number(),
   /** The end of the search, from the log. Only in an `end` event. */
   endedAt: z.number().optional(),
-  /** The tool and the pattern of the search, for example `rg findFeature`. */
+  /** `read`: the agent reads the files of `files`. Absent: `search`. */
+  kind: z.enum(['search', 'read']).optional(),
+  /** The tool and the pattern of the search, for example `rg findFeature`. Of a read: its files. */
   summary: z.string().max(SEARCH_SUMMARY_LENGTH),
   /**
    * Files from the repo root, with `/` as the separator. Start: the files that the command names.
-   * End: the files with a match, and the files that the command names.
+   * End: the files with a match, and the files that the command names. Of a read: the read files.
    */
   files: z.array(z.string()),
   /** Folders from the repo root that the command names (not the repo root). Only in a `start` event. */

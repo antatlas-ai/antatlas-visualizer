@@ -1,16 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { findSearchCommands, summarizeSearch } from '../src/watch-agent-searches/find-search-commands.ts';
+import {
+  findSearchCommands,
+  summarizeRead,
+  summarizeSearch,
+} from '../src/watch-agent-searches/find-search-commands.ts';
 
 const FOLDER = '/work/repo';
 
 /** The program, the pattern, the paths and the folder of each search. */
 function readSearches(command: string) {
-  return findSearchCommands(command, FOLDER).map(({ program, pattern, paths, folder }) => ({
-    program,
-    pattern,
-    paths,
-    folder,
-  }));
+  return findSearchCommands(command, FOLDER)
+    .filter(({ isRead }) => !isRead)
+    .map(({ program, pattern, paths, folder }) => ({ program, pattern, paths, folder }));
+}
+
+/** The program and the paths of each read (S39b). */
+function listReads(command: string): string[] {
+  return findSearchCommands(command, FOLDER)
+    .filter(({ isRead }) => isRead)
+    .map(({ program, paths, folder }) => [program, ...paths, ...(folder === FOLDER ? [] : [`in ${folder}`])].join(' '));
 }
 
 describe('findSearchCommands', () => {
@@ -129,6 +137,47 @@ describe('findSearchCommands', () => {
     expect(readSearches("rg '<<EOF' src\nrg foo lib").map((search) => search.paths)).toEqual([['src'], ['lib']]);
     expect(readSearches('grep "a<<b" src\nrg c lib').map((search) => search.paths)).toEqual([['src'], ['lib']]);
     expect(readSearches('echo \\<<x\nrg c lib').map((search) => search.paths)).toEqual([['lib']]);
+  });
+});
+
+describe('the reads of findSearchCommands', () => {
+  it('finds the files of cat, head, tail and sed -n', () => {
+    expect(listReads('cat -n a.ts b.ts')).toEqual(['cat a.ts b.ts']);
+    expect(listReads('head -20 a.ts; head -n 5 b.ts; head -c100 c.ts')).toEqual([
+      'head a.ts',
+      'head b.ts',
+      'head c.ts',
+    ]);
+    expect(listReads('tail -n +5 a.ts && tail -f b.ts')).toEqual(['tail a.ts', 'tail b.ts']);
+    expect(listReads("sed -n '1,20p' a.ts")).toEqual(['sed a.ts']);
+    expect(listReads("sed -nE -e '1p' -e '2p' a.ts b.ts")).toEqual(['sed a.ts b.ts']);
+  });
+
+  it('starts a path from the folder of a cd', () => {
+    expect(listReads('cd src && cat a.ts')).toEqual(['cat a.ts in /work/repo/src']);
+  });
+
+  it('finds no read in a filter of a pipe, a write or a here-document', () => {
+    expect(listReads('rg foo src | head -5')).toEqual([]);
+    expect(listReads('ls | cat')).toEqual([]);
+    expect(listReads("cat > a.ts <<'EOF'\ntext\nEOF")).toEqual([]);
+    expect(listReads("sed -i '' 's/a/b/' a.ts; sed -i.bak -n 1p a.ts; sed -n -i 1p a.ts")).toEqual([]);
+    expect(listReads("sed 's/a/b/' a.ts")).toEqual([]);
+    expect(listReads('echo cat a.ts; less a.ts')).toEqual([]);
+  });
+
+  it('finds a search and a read in one command, in their order', () => {
+    expect(findSearchCommands('rg foo src && cat a.ts', FOLDER)).toMatchObject([
+      { program: 'rg', paths: ['src'] },
+      { program: 'cat', paths: ['a.ts'], isRead: true },
+    ]);
+  });
+});
+
+describe('summarizeRead', () => {
+  it('gives the files, 80 characters or fewer', () => {
+    expect(summarizeRead(['src/a.ts', 'src/b.ts'])).toBe('src/a.ts, src/b.ts');
+    expect(summarizeRead(['a'.repeat(200)])).toHaveLength(80);
   });
 });
 

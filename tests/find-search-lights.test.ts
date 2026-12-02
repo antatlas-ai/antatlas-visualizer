@@ -83,6 +83,34 @@ describe('findSearchLights', () => {
   });
 });
 
+describe('the light of a read (S39b)', () => {
+  const readStart: AgentSearchEvent = { ...START, id: 'claude-code:read-1', kind: 'read', summary: 'src/log.ts' };
+  const readEnd: AgentSearchEvent = { ...readStart, phase: 'end', endedAt: 1_010, files: ['src/log.ts'] };
+  const lightAt = (searches: readonly ShownSearch[], now: number) =>
+    findFileLight(findSearchLights(searches, now), 'src/log.ts');
+
+  it('has the times of a search, and a color of its own', () => {
+    const searches = receive([readStart, 50_000], [readEnd, 50_010]);
+    expect(lightAt(searches, 50_005)).toEqual({ kind: 'searching', isRead: true });
+    expect(lightAt(searches, 50_010)).toEqual({ kind: 'trace', step: 1, isRead: true });
+    expect(lightAt(searches, 60_010)).toBeUndefined();
+    expect(findSearchLights(searches, 50_010).lastSearch).toMatchObject({ isRead: true, summary: 'src/log.ts' });
+  });
+
+  it('is the color of a read that the page gets with only its end', () => {
+    expect(lightAt(receive([readEnd, 50_000]), 50_000)).toEqual({ kind: 'searching', isRead: true });
+  });
+
+  it('shows a search and not a read with the same brightness, else the brighter light', () => {
+    const searchStart: AgentSearchEvent = { ...START, id: 'claude-code:search-1' };
+    expect(lightAt(receive([searchStart, 50_000], [readStart, 50_000]), 50_100)).toEqual({ kind: 'searching' });
+    expect(lightAt(receive([readStart, 50_000], [searchStart, 50_000]), 50_100)).toEqual({ kind: 'searching' });
+    const searchEnd: AgentSearchEvent = { ...END, id: 'claude-code:search-1' };
+    const oldSearch = receive([searchStart, 50_000], [searchEnd, 50_840], [readStart, 55_000], [readEnd, 55_010]);
+    expect(lightAt(oldSearch, 55_100)).toEqual({ kind: 'trace', step: 1, isRead: true });
+  });
+});
+
 describe('findNextLightChange', () => {
   it('gives the end of the pulse, then each step of the trace, then nothing', () => {
     const searches = receive([START, 50_000], [END, 50_000]);
