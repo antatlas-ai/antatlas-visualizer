@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { formatTestTypeCounts } from './add-feature-tests.ts';
 import { FeatureTags } from './FeatureTags.tsx';
-import { formatTestTypeCounts } from './find-tested-features.ts';
 import { listFeatureTags } from './layout-feature-tree.ts';
 import type { TooltipItem } from './list-features.ts';
 import { measurePanel } from './measure-panel.ts';

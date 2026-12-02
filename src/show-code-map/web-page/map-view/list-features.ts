@@ -1,6 +1,6 @@
 import type { Feature, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
+import type { FeatureTests } from './add-feature-tests.ts';
 import type { FeatureEdits } from './find-edited-features.ts';
-import type { FeatureTests } from './find-tested-features.ts';
 
 /** One line of the feature list: a feature of the map and the text that the page shows for it. */
 export interface FeatureListItem extends Feature, FeatureEdits, FeatureTests {
@@ -13,7 +13,10 @@ export interface FeatureListItem extends Feature, FeatureEdits, FeatureTests {
 }
 
 /** The marks of an item of the map that the page shows as words: a feature, or «Not reached». */
-export type MarkedItem = Pick<FeatureListItem, 'change' | 'isStale' | 'editedFiles' | 'tests' | 'testCountBelow'>;
+export type MarkedItem = Pick<
+  FeatureListItem,
+  'change' | 'isStale' | 'editedFiles' | 'tests' | 'testCountBelow' | 'isCovered'
+>;
 
 /** An item of the map with a tooltip: a feature, or «Not reached» with edits (S39a). */
 export type TooltipItem = MarkedItem &

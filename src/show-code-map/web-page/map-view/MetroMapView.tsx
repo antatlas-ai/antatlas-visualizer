@@ -44,6 +44,8 @@ interface Props {
   repoName: string;
   expandedIds: ReadonlySet<string>;
   selectedId: string | undefined;
+  /** The features that the selected test covers, or «Not reached» (S43b): they look as the selected feature. */
+  coveredIds: ReadonlySet<string>;
   /** The violet light of the searches of the agents, by the id of a feature (S31b). */
   searchLights: ReadonlyMap<string, SearchLight>;
   /** The station that stays at the same place on the screen when the layout changes: the clicked one. */
@@ -91,6 +93,7 @@ function MetroMapCanvas({
   layout,
   tooltipItems,
   selectedId,
+  coveredIds,
   searchLights,
   anchor,
   fit,
@@ -130,7 +133,14 @@ function MetroMapCanvas({
         {...hoverHandlers}
       >
         <Controls showInteractive={false} />
-        <MetroMapSync layout={layout} selectedId={selectedId} searchLights={searchLights} anchor={anchor} fit={fit} />
+        <MetroMapSync
+          layout={layout}
+          selectedId={selectedId}
+          coveredIds={coveredIds}
+          searchLights={searchLights}
+          anchor={anchor}
+          fit={fit}
+        />
       </ReactFlow>
       <FeatureTooltip hovered={hovered} sides={SIDES_NEXT_FIRST} handlers={tooltipHandlers} />
     </>
@@ -142,31 +152,32 @@ function MetroMapCanvas({
 function MetroMapSync({
   layout,
   selectedId,
+  coveredIds,
   searchLights,
   anchor,
   fit,
-}: Pick<Props, 'layout' | 'selectedId' | 'searchLights' | 'anchor' | 'fit'>) {
+}: Pick<Props, 'layout' | 'selectedId' | 'coveredIds' | 'searchLights' | 'anchor' | 'fit'>) {
   const nodes = useMemo(
     (): MetroStation[] =>
       layout.nodes.map((station) => ({
         ...station,
         // The stations are above the lit pipes (`zIndex` 1).
         zIndex: 2,
-        className: `${formatStationClassName(station, station.id === selectedId)}${formatSearchLightClass(searchLights.get(station.id))}`,
+        className: `${formatStationClassName(station, station.id === selectedId || coveredIds.has(station.id))}${formatSearchLightClass(searchLights.get(station.id))}`,
         ariaLabel: formatStationLabel(station.data),
         ...(station.data.actionCount > 0 && station.data.kind !== 'hub'
           ? { domAttributes: { 'aria-expanded': station.data.isExpanded } }
           : {}),
       })),
-    [layout, selectedId, searchLights],
+    [layout, selectedId, coveredIds, searchLights],
   );
   const edges = useMemo((): MetroPipe[] => {
-    const route = findPipeRoute(layout.edges, selectedId);
+    const route = new Set([selectedId, ...coveredIds].flatMap((id) => [...findPipeRoute(layout.edges, id)]));
     return layout.edges.map((pipe) => {
       const isOnRoute = route.has(pipe.id);
       return { ...pipe, className: isOnRoute ? 'metro-pipe--lit' : undefined, zIndex: isOnRoute ? 1 : 0 };
     });
-  }, [layout, selectedId]);
+  }, [layout, selectedId, coveredIds]);
   useFeatureView({ nodes, edges, anchor, fit, showAll: showMapFromHub });
   useStationNextToPanel(layout, selectedId, anchor);
   return null;

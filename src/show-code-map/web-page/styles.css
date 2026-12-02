@@ -830,6 +830,11 @@ body {
   box-shadow: 0 0 0 1px var(--lit);
 }
 
+/* The functions that the selected test calls (S43b): the other orange boxes are the paths to them. */
+.react-flow__node.tree-node--covered {
+  background: var(--lit-bg);
+}
+
 /* Code that the feature also runs, expanded in another branch. */
 .react-flow__node.tree-node--shared {
   border-color: var(--lit);
@@ -985,8 +990,7 @@ body {
   font-size: 13px;
 }
 
-.map-legend,
-.test-list {
+.map-legend {
   box-sizing: border-box;
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
@@ -998,8 +1002,7 @@ body {
   font-size: 13px;
 }
 
-.map-legend::backdrop,
-.test-list::backdrop {
+.map-legend::backdrop {
   background: rgb(0 0 0 / 0.35);
 }
 
@@ -1010,16 +1013,43 @@ body {
   margin: 0 0 12px;
 }
 
-.map-legend__title,
-.test-list__title {
+.map-legend__title {
   margin: 0;
   font-size: 16px;
 }
 
-/* The list of the tests (S42b): its header stays at the top of the dialog. */
+/* The list of the tests (S43b): a column at the right of the map. It is before the map in the page: Tab goes
+   from the button «Tests · N» into it. On a narrow screen, it is below the map. */
+.app-content {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
 .test-list {
-  width: min(720px, calc(100vw - 32px));
-  padding: 0 16px 16px;
+  box-sizing: border-box;
+  flex: none;
+  order: 1;
+  width: 320px;
+  padding: 0 12px 16px;
+  overflow-y: auto;
+  border-left: 1px solid var(--node-border);
+  background: var(--node-bg);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 640px) {
+  .app-content {
+    flex-direction: column;
+  }
+
+  .test-list {
+    width: auto;
+    max-height: 50%;
+    border-top: 4px solid var(--lit);
+    border-left: 0;
+  }
 }
 
 .test-list__header {
@@ -1030,9 +1060,13 @@ body {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-  margin: 0 0 8px;
-  padding: 16px 0 8px;
+  padding: 12px 0 8px;
   background: var(--node-bg);
+}
+
+.test-list__title {
+  margin: 0;
+  font-size: 16px;
 }
 
 .test-list__summary {
@@ -1040,73 +1074,116 @@ body {
   color: var(--muted);
 }
 
-.test-list__features,
-.test-list__files {
+.test-list__group {
+  margin: 12px 0 4px;
+  font-size: 13px;
+}
+
+.test-list__rows,
+.test-list__parts,
+.test-list__functions {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.test-list__feature {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-  padding: 8px 0;
+/* The header is over the top of the list: a row that the list scrolls to stays below it. */
+.test-list__row {
+  scroll-margin-top: 84px;
   border-top: 1px solid var(--node-border);
 }
 
-.test-list__path {
-  padding: 0;
+.test-list__row--selected {
+  margin: 0 -12px;
+  padding: 0 12px 10px;
+  border-left: 4px solid var(--lit);
+  background: var(--lit-bg);
+  padding-left: 8px;
+}
+
+.test-list__test {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 0;
+  scroll-margin-top: 84px;
   border: 0;
   background: none;
   color: var(--fg);
   font: inherit;
-  font-weight: 600;
   text-align: start;
-  overflow-wrap: anywhere;
 }
 
-button.test-list__path {
+.test-list__test--button {
   cursor: pointer;
 }
 
-/* The button covers its line: a click on a type or on a file name selects the feature too (qa of S42b). */
-button.test-list__path::after {
-  content: "";
-  position: absolute;
-  inset: 0;
+.test-list__name {
+  font-weight: 600;
 }
 
-button.test-list__path:hover {
-  color: var(--lit);
+.test-list__test--button:hover .test-list__name {
   text-decoration: underline;
 }
 
-button.test-list__path:focus-visible {
-  outline: 2px solid var(--lit);
+.test-list__note {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.test-list__row--selected .test-list__note {
+  color: var(--fg);
+}
+
+.test-list__link,
+.feature-panel__test {
+  box-sizing: border-box;
+  min-height: 24px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.test-list__link {
+  font-weight: 600;
+}
+
+.test-list__link--function {
+  font-weight: 400;
+}
+
+.test-list__link:hover,
+.feature-panel__test:hover {
+  text-decoration: underline;
+}
+
+.test-list__test--button:focus-visible,
+.test-list__link:focus-visible,
+.feature-panel__test:focus-visible {
+  outline: 2px solid var(--fg);
   outline-offset: 2px;
 }
 
-.test-list__types {
-  display: inline-flex;
-  gap: 4px;
+.test-list__no-feature {
+  font-weight: 600;
 }
 
-.test-list__type {
-  padding: 0 8px;
-  border: 1px solid var(--node-border);
-  border-radius: 999px;
-  color: var(--muted);
+.test-list__functions {
+  padding-left: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
 }
 
-.test-list__files {
-  flex: 1 1 100%;
-  color: var(--muted);
-  font-size: 12px;
-  overflow-wrap: anywhere;
+.test-list__show-code {
+  margin-top: 8px;
 }
 
 .map-legend__list {
@@ -1208,6 +1285,11 @@ button.test-list__path:focus-visible {
 .map-legend__sign--unreached-card {
   border-style: dashed;
   font-weight: 600;
+}
+
+.map-legend__sign--covered {
+  border-color: var(--lit);
+  background: var(--lit-bg);
 }
 
 .map-legend__sign--selected {
@@ -1455,6 +1537,13 @@ button.test-list__path:focus-visible {
 
 .feature-tag--tests {
   color: var(--muted);
+}
+
+/* The selected test covers the feature (S43b). The orange of `--lit` has only 4.4:1 on this background. */
+.feature-tag--covered {
+  border-color: var(--lit);
+  background: var(--lit-bg);
+  color: var(--fg);
 }
 
 .feature-card__actions {

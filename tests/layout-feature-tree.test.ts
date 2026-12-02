@@ -163,6 +163,11 @@ describe('the layout of the feature tree', () => {
       { sign: '🧪', word: '1 test · 1200 below', className: 'feature-tag--tests' },
     ]);
     expect(listFeatureTags(account, false).map((tag) => tag.word)).toEqual(['1 test']);
+    // The selected test covers the feature (S43b).
+    const covered = { ...account, isCovered: true } as FeatureListItem;
+    expect(listFeatureTags(covered, true)).toEqual([
+      { sign: '🧪', word: 'Covered', className: 'feature-tag--covered' },
+    ]);
     const findHeight = (expandedIds: ReadonlySet<string>, list: FeatureListItem[]): number =>
       Number(
         layoutFeatureTree(list, 'cc_api', expandedIds).nodes.find((card) => card.data.name === 'Account')?.style

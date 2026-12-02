@@ -94,7 +94,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S42a | A separate list on the map: the engine gives what the tests call, and the type of each test file | — | done |
 | S42b | A separate list on the map: the page shows what already has tests, and the type of these tests | — | done |
 | S43a | The tests are on the map: from a feature and a function to the tests that call it | Claude proposes | done |
-| S43b | The tests are on the map: from a test to the features and the functions that it calls | Claude proposes | todo |
+| S43b | The tests are on the map: from a test to the features and the functions that it calls | Claude proposes | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -2350,6 +2350,22 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - `feature-file.test.ts` marks «Read the feature file» and «Save texts to the feature file» in the three themes
     and in the two lists at 375 px, without a horizontal scroll. «Classic» also marks the two functions.
   - The list, the selection of a test and the close work with the keyboard only. `scripts/gate.sh` passes.
+- Result: the new `TestList.tsx`, `find-test-coverage.ts`, `findReadableNodes` and the selected test in `App.tsx`;
+  `find-tested-features.ts` is now `add-feature-tests.ts`, without `findTestedFeatures` of the dialog. 8 new tests
+  (5 tests of the removed function are gone). A real run on a clone of this repo (port 4895, the map of `5a37b19`):
+  - `feature-file.test.ts` marked «Read the feature file» and «Save texts to the feature file» in the three themes
+    at 1280 px and in the two lists at 375 px, without a scroll to the side. «Classic» had the orange paths, and
+    `readFeatureFile` and `updateFeatureFile` were filled;
+  - `name-and-describe-features.test.ts` (17 functions in 16 features) opened all of its paths in «Classic» and
+    moved to the first one; a click on `findFeatures` in the list moved to its box;
+  - with the keyboard only: Enter on «Tests · 56», Tab to a test, Enter, Tab to its second feature, Enter, Escape.
+    The focus stayed in the list, and «Close» gave it back to the button. At 800 px, an open panel of a feature
+    hid the list. No error in the console;
+  - the run found 2 defects, now fixed: the open row went below the end of the list, and Escape in the open row lost
+    the focus. The update of the map with a selected test did not run in the browser.
+- Points that differ from the card: the sheet of a narrow screen makes the map smaller and does not cover it.
+  «Classic» fills the boxes of the covered functions: the orange border alone does not tell them from the path.
+  «Close» keeps the selected test: Escape or its row clears it.
 
 ## Decisions
 
@@ -2786,6 +2802,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S43** — the tests are labels on the features and the functions, and a list next to the map, not boxes: one
   test calls functions of up to 16 features, and 210 boxes hide the tree. S41 stays — accepted by the owner. Revisit
   if the user wants to follow a test as a branch.
+- **S43b** — the list of the tests replaces the dialog of S42b, and a feature or a test is selected, not the two:
+  the orange of a selection has one meaning. The list does not cover the map — accepted by the owner.
 - **S43** — the boxes of «Classic» get the names of the test files: it changes the decision of S29 that «Classic»
   has only its audit fixes — accepted by the owner.
 - **S43** — a test is a test file and a point is a function. Single test cases change the engine — accepted by the

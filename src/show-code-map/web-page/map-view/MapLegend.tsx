@@ -166,6 +166,18 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     themes: CLASSIC,
   },
   {
+    kind: 'covered',
+    sample: 'covered',
+    meaning: 'The selected test calls this function itself. The orange boxes above it are the path from the top.',
+    themes: CLASSIC,
+  },
+  {
+    kind: 'covered',
+    sample: '🧪 Covered',
+    meaning: 'The selected test covers this feature: it calls functions of the feature.',
+    themes: FEATURE_THEMES,
+  },
+  {
     kind: 'repeat',
     sample: 'repeat',
     meaning: 'This step runs here too. Its first place on the map shows its steps.',

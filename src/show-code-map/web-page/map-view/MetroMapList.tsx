@@ -16,6 +16,8 @@ interface Props {
   repoName: string;
   expandedIds: ReadonlySet<string>;
   selectedId: string | undefined;
+  /** The features that the selected test covers, or «Not reached» (S43b): they look as the selected feature. */
+  coveredIds: ReadonlySet<string>;
   /** The violet light of the searches of the agents, by the id of a feature (S31b). */
   searchLights: ReadonlyMap<string, SearchLight>;
   /** Scroll to the row of this feature. */
@@ -42,6 +44,7 @@ export function MetroMapList({
   repoName,
   expandedIds,
   selectedId,
+  coveredIds,
   searchLights,
   fit,
   unreachedItem,
@@ -72,6 +75,7 @@ export function MetroMapList({
                 row={row}
                 columnWidth={columnWidth}
                 isSelected={row.feature.id === selectedId}
+                isCovered={coveredIds.has(row.feature.id)}
                 searchLight={searchLights.get(row.feature.id)}
                 onStationSelect={onStationSelect}
               />
@@ -82,12 +86,13 @@ export function MetroMapList({
       {unreachedItem && (
         <button
           type="button"
-          className={`metro-unreached metro-unreached--row${unreachedItem.editedFiles ? ' metro-unreached--edited' : ''}`}
+          data-feature-id={unreachedItem.id}
+          className={`metro-unreached metro-unreached--row${coveredIds.has(unreachedItem.id) ? ' metro-row--selected' : ''}${unreachedItem.editedFiles ? ' metro-unreached--edited' : ''}`}
           onClick={onUnreachedSelect}
         >
           <span className="metro-unreached__name">{unreachedItem.name}</span>
           <span className="metro-unreached__summary">{unreachedItem.summary}</span>
-          {unreachedItem.editedFiles && (
+          {listFeatureTags(unreachedItem).length > 0 && (
             <span className="metro-station__meta">
               <FeatureTags tags={listFeatureTags(unreachedItem)} />
             </span>
@@ -103,18 +108,19 @@ interface RowProps {
   /** The space between two columns. */
   columnWidth: number;
   isSelected: boolean;
+  isCovered: boolean;
   searchLight: SearchLight | undefined;
   onStationSelect: (featureId: string) => void;
 }
 
-function MetroListRow({ row, columnWidth, isSelected, searchLight, onStationSelect }: RowProps) {
+function MetroListRow({ row, columnWidth, isSelected, isCovered, searchLight, onStationSelect }: RowProps) {
   const { feature, data } = row;
   const symbolX = findColumnX(row.column, columnWidth);
   const labelLeft = symbolX + (data.kind === 'interchange' ? INTERCHANGE_LABEL_SPACE : LABEL_SPACE);
   return (
     <button
       type="button"
-      className={formatRowClassName(row, isSelected, searchLight)}
+      className={formatRowClassName(row, isSelected || isCovered, searchLight)}
       style={{ '--symbol-x': `${symbolX}px`, paddingLeft: labelLeft } as CSSProperties}
       aria-expanded={data.actionCount > 0 ? data.isExpanded : undefined}
       aria-current={isSelected ? 'true' : undefined}

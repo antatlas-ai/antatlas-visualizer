@@ -15,7 +15,7 @@ import type { FeatureBranch } from '../../../code-map-contract/find-feature-bran
 import { FeatureTooltip } from './FeatureTooltip.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
-import { type MapNodeData, MIN_READABLE_ZOOM } from './layout-tree.ts';
+import { findReadableNodes, type MapNodeData, MIN_READABLE_ZOOM } from './layout-tree.ts';
 import type { TooltipItem } from './list-features.ts';
 import { SIDES_ABOVE_FIRST } from './place-feature-tooltip.ts';
 import { useHoveredFeature } from './use-hovered-feature.ts';
@@ -25,6 +25,8 @@ export interface FitRequest {
   key: number;
   /** The nodes to show. Without them, the view shows all of the tree. */
   nodes?: string[] | undefined;
+  /** The view shows only the first node when all of them do not fit at a readable zoom (S43b). */
+  isFirstNodeEnough?: boolean | undefined;
   /** The node that gets the keyboard focus after the move. */
   focusId?: string | undefined;
 }
@@ -38,8 +40,10 @@ interface Props {
   anchor?: string | undefined;
   /** Move the view to these nodes after this layout. */
   fit?: FitRequest | undefined;
-  /** The branch of the selected feature (see `findFeatureBranch`): the page highlights it. */
+  /** The branch of the selected feature (see `findFeatureBranch`) or of the selected test: the page highlights it. */
   featureBranch?: FeatureBranch | undefined;
+  /** The functions that the selected test calls (S43b). */
+  coveredNodes?: ReadonlySet<string> | undefined;
   /** The feature of the open panel: it shows no tooltip. */
   selectedId?: string | undefined;
   /** The violet light of the searches of the agents on the boxes, by the id of a box (S31b). */
@@ -62,6 +66,7 @@ export function MapView({
   anchor,
   fit,
   featureBranch,
+  coveredNodes,
   selectedId,
   searchLights,
   onNodeToggle,
@@ -105,6 +110,7 @@ export function MapView({
           anchor={anchor}
           fit={fit}
           featureBranch={featureBranch}
+          coveredNodes={coveredNodes}
           searchLights={searchLights}
         />
       </ReactFlow>
@@ -156,6 +162,7 @@ function TreeViewSync({
   anchor,
   fit,
   featureBranch,
+  coveredNodes,
   searchLights,
 }: Omit<Props, 'tooltipItems' | 'selectedId' | 'onNodeToggle'>) {
   const flow = useReactFlow<Node<MapNodeData>>();
@@ -184,7 +191,7 @@ function TreeViewSync({
       nodes.map((node) => ({
         ...node,
         measured: measuredSizeById.get(node.id),
-        className: `${node.data.baseClassName}${formatHighlightClass(node.id)}${formatSearchLightClass(searchLights?.get(node.id))}`,
+        className: `${node.data.baseClassName}${formatHighlightClass(node.id)}${coveredNodes?.has(node.id) ? ' tree-node--covered' : ''}${formatSearchLightClass(searchLights?.get(node.id))}`,
       })),
     );
     flow.setEdges(
@@ -199,7 +206,12 @@ function TreeViewSync({
     if (fit && fit.key !== lastFitKey.current) {
       lastFitKey.current = fit.key;
       const { focusId } = fit;
-      void flow.fitView({ nodes: fit.nodes?.map((id) => ({ id })), duration: 400, maxZoom: 1 }).then(() => {
+      const canvas = optionsStore.getState().domNode;
+      const fitNodes =
+        fit.nodes && fit.isFirstNodeEnough && canvas
+          ? findReadableNodes(nodes, fit.nodes, { width: canvas.clientWidth, height: canvas.clientHeight })
+          : fit.nodes;
+      void flow.fitView({ nodes: fitNodes?.map((id) => ({ id })), duration: 400, maxZoom: 1 }).then(() => {
         if (focusId === undefined || lastFitKey.current !== fit.key) return;
         const nodeElement = optionsStore
           .getState()
@@ -207,6 +219,6 @@ function TreeViewSync({
         nodeElement?.focus({ preventScroll: true });
       });
     }
-  }, [nodes, edges, anchor, fit, featureBranch, searchLights, flow, optionsStore]);
+  }, [nodes, edges, anchor, fit, featureBranch, coveredNodes, searchLights, flow, optionsStore]);
   return null;
 }

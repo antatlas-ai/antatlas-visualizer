@@ -1,6 +1,6 @@
 import type { Edge, Node } from '@xyflow/react';
+import { formatTestCount } from './add-feature-tests.ts';
 import type { UnreachedItem } from './add-unreached-branch.ts';
-import { formatTestCount } from './find-tested-features.ts';
 import { groupChildren } from './group-features.ts';
 import type { FeatureListItem, MarkedItem } from './list-features.ts';
 
@@ -222,7 +222,8 @@ export interface FeatureTag {
 
 /**
  * The marks of a feature as tags on its card: new, changed, edited, an old description, and the number
- * of its tests. A closed group also counts the tests of the features below it (S43a).
+ * of its tests. A closed group also counts the tests of the features below it (S43a). «Covered» takes the
+ * place of the number while a test that calls the feature is selected (S43b).
  */
 export function listFeatureTags(feature: MarkedItem | undefined, isClosedGroup = false): FeatureTag[] {
   if (!feature) return [];
@@ -231,6 +232,7 @@ export function listFeatureTags(feature: MarkedItem | undefined, isClosedGroup =
   if (feature.change === 'changed') tags.push({ sign: '●', word: 'Changed', className: 'change-mark--changed' });
   if (feature.editedFiles) tags.push({ sign: '✎', word: 'Edited', className: 'change-mark--edited' });
   if (feature.isStale) tags.push({ sign: '⚠', word: 'Old description', className: 'feature-tag--stale' });
+  if (feature.isCovered) return [...tags, { sign: '🧪', word: 'Covered', className: 'feature-tag--covered' }];
   const testCount = formatTestCount(feature, isClosedGroup);
   if (testCount !== undefined) tags.push({ sign: '🧪', word: testCount, className: 'feature-tag--tests' });
   return tags;

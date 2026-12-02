@@ -1,20 +1,15 @@
 import type { Feature, TestFile, TestType, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
 import { indexNodes } from '../../../code-map-contract/find-feature-branch.ts';
 
-/** A feature with tests: the test files that call a function of its own code. */
-export interface TestedFeature<Item> {
-  feature: Item;
-  /** The types of the tests, in the order of `TEST_TYPES`. */
-  types: TestType[];
-  tests: TestFile[];
-}
+/** A function of the map that a test calls itself. */
+export type TestedFunction = Pick<TreeNode, 'id' | 'name'>;
 
 /** A test file that calls functions of a feature. */
 export interface FeatureTest extends Pick<TestFile, 'file' | 'type'> {
   /** The name of the file on the page (`findTestFileNames`). */
   name: string;
   /** The functions of the feature that the test calls itself, without the features below it. */
-  functions: readonly Pick<TreeNode, 'id' | 'name'>[];
+  functions: readonly TestedFunction[];
 }
 
 /** The tests of a feature on the page (S43a). */
@@ -23,69 +18,23 @@ export interface FeatureTests {
   tests?: readonly FeatureTest[] | undefined;
   /** The number of the test files that call functions of the features below it. Absent: none. */
   testCountBelow?: number | undefined;
-}
-
-export interface TestedFeatures<Item> {
-  /** The features with tests, in the order of `features`. */
-  testedFeatures: TestedFeature<Item>[];
-  /** The tests that call no function of a feature. */
-  otherTests: TestFile[];
+  /** The selected test calls functions of the feature (S43b). */
+  isCovered?: boolean | undefined;
 }
 
 /** The types of the tests, in the order of the page. */
 export const TEST_TYPES: readonly TestType[] = ['unit', 'integration', 'e2e'];
 
 /**
- * The features with tests (S42b). A function belongs to its nearest feature: a feature above it does not
- * get its tests, else a test of one function covers each feature up to the top.
- */
-export function findTestedFeatures<Item extends Pick<Feature, 'id' | 'nodes'>>(
-  root: TreeNode,
-  features: readonly Item[],
-  tests: readonly TestFile[],
-): TestedFeatures<Item> {
-  const featureIdByNodeId = findNearestFeatures(root, features);
-  const testsByFeatureId = new Map<string, TestFile[]>();
-  const otherTests: TestFile[] = [];
-  for (const test of tests) {
-    const featureIds = new Set(test.nodes.flatMap((nodeId) => featureIdByNodeId.get(nodeId) ?? []));
-    if (featureIds.size === 0) otherTests.push(test);
-    for (const id of featureIds) testsByFeatureId.set(id, [...(testsByFeatureId.get(id) ?? []), test]);
-  }
-  const testedFeatures = features.flatMap((feature) => {
-    const featureTests = testsByFeatureId.get(feature.id);
-    if (!featureTests) return [];
-    const types = TEST_TYPES.filter((type) => featureTests.some((test) => test.type === type));
-    return [{ feature, types, tests: featureTests }];
-  });
-  return { testedFeatures, otherTests };
-}
-
-/**
- * The features of the page with their tests (S43a): the same items when no test calls a function of
- * them. A function belongs to its nearest feature, as in `findTestedFeatures`.
+ * The features of the page with their tests (S43a). A function belongs to its nearest feature: a feature
+ * above it does not get its tests, else a test of one function covers each feature up to the top (S42b).
  */
 export function addFeatureTests<Item extends Pick<Feature, 'id' | 'nodes' | 'parent'>>(
   root: TreeNode,
   features: readonly Item[],
   tests: readonly TestFile[],
 ): (Item & FeatureTests)[] {
-  const { testedFeatures } = findTestedFeatures(root, features, tests);
-  const featureIdByNodeId = findNearestFeatures(root, features);
-  const nodeById = indexNodes(root).nodeById;
-  const fileNames = findTestFileNames(tests);
-  const testsById = new Map(
-    testedFeatures.map(({ feature, tests: featureTests }) => [
-      feature.id,
-      featureTests.map(({ file, type, nodes }): FeatureTest => {
-        const functions = nodes.flatMap((id) => {
-          const node = featureIdByNodeId.get(id) === feature.id ? nodeById.get(id) : undefined;
-          return node ? [{ id, name: node.name }] : [];
-        });
-        return { file, type, name: fileNames.get(file) ?? file, functions };
-      }),
-    ]),
-  );
+  const testsById = findTestsOfFeatures(root, features, tests);
   const filesBelowById = findTestFilesBelow(features, testsById);
   return features.map((feature) => {
     const featureTests = testsById.get(feature.id);
@@ -96,6 +45,32 @@ export function addFeatureTests<Item extends Pick<Feature, 'id' | 'nodes' | 'par
       ...(testCountBelow !== undefined && { testCountBelow }),
     };
   });
+}
+
+/** The tests of the own code of each feature, in the order of `tests`. */
+function findTestsOfFeatures(
+  root: TreeNode,
+  features: readonly Pick<Feature, 'id' | 'nodes'>[],
+  tests: readonly TestFile[],
+): ReadonlyMap<string, readonly FeatureTest[]> {
+  const featureIdByNodeId = findNearestFeatures(root, features);
+  const { nodeById } = indexNodes(root);
+  const fileNames = findTestFileNames(tests);
+  const testsById = new Map<string, FeatureTest[]>();
+  for (const { file, type, nodes } of tests) {
+    const functionsById = new Map<string, TestedFunction[]>();
+    for (const id of nodes) {
+      const featureId = featureIdByNodeId.get(id);
+      const node = nodeById.get(id);
+      if (featureId === undefined || !node) continue;
+      functionsById.set(featureId, [...(functionsById.get(featureId) ?? []), { id, name: node.name }]);
+    }
+    for (const [featureId, functions] of functionsById) {
+      const test: FeatureTest = { file, type, name: fileNames.get(file) ?? file, functions };
+      testsById.set(featureId, [...(testsById.get(featureId) ?? []), test]);
+    }
+  }
+  return testsById;
 }
 
 /** The names of the test files that call a function, by the id of its node: the box of the function shows them. */
@@ -137,7 +112,7 @@ export function formatTests(count: number): string {
 }
 
 /** The name of each test file on the page: without its folder, but with it when two files have the same name. */
-function findTestFileNames(tests: readonly Pick<TestFile, 'file'>[]): ReadonlyMap<string, string> {
+export function findTestFileNames(tests: readonly Pick<TestFile, 'file'>[]): ReadonlyMap<string, string> {
   const findName = (file: string): string => file.slice(file.lastIndexOf('/') + 1);
   const counts = new Map<string, number>();
   for (const { file } of tests) counts.set(findName(file), (counts.get(findName(file)) ?? 0) + 1);

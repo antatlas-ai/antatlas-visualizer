@@ -36,9 +36,11 @@ interface Props {
   features: readonly FeatureListItem[];
   repoName: string;
   expandedIds: ReadonlySet<string>;
-  /** The selected feature and the features above it: the page highlights the path to it. */
+  /** The selected feature, or the features that the selected test covers, with the features above: the path to them. */
   pathIds: ReadonlySet<string>;
   selectedId: string | undefined;
+  /** The features that the selected test covers, or «Not reached» (S43b): they look as the selected feature. */
+  coveredIds: ReadonlySet<string>;
   /** The violet light of the searches of the agents, by the id of a feature (S31b). */
   searchLights: ReadonlyMap<string, SearchLight>;
   /** The card that stays at the same place on the screen when the layout changes: the clicked card. */
@@ -75,6 +77,7 @@ function FeatureTreeCanvas({
   tooltipItems,
   pathIds,
   selectedId,
+  coveredIds,
   searchLights,
   anchor,
   fit,
@@ -117,6 +120,7 @@ function FeatureTreeCanvas({
           layout={layout}
           pathIds={pathIds}
           selectedId={selectedId}
+          coveredIds={coveredIds}
           searchLights={searchLights}
           anchor={anchor}
           fit={fit}
@@ -133,23 +137,24 @@ function FeatureTreeSync({
   layout,
   pathIds,
   selectedId,
+  coveredIds,
   searchLights,
   anchor,
   fit,
-}: Pick<Props, 'layout' | 'pathIds' | 'selectedId' | 'searchLights' | 'anchor' | 'fit'>) {
+}: Pick<Props, 'layout' | 'pathIds' | 'selectedId' | 'coveredIds' | 'searchLights' | 'anchor' | 'fit'>) {
   const nodes = useMemo(
     (): Node<FeatureCardData>[] =>
       layout.nodes.map((card) => ({
         ...card,
         className:
-          `${formatCardClassName(card.id === selectedId, card.data.feature?.editedFiles !== undefined)}${formatSearchLightClass(searchLights.get(card.id))}`.trim() ||
+          `${formatCardClassName(card.id === selectedId || coveredIds.has(card.id), card.data.feature?.editedFiles !== undefined)}${formatSearchLightClass(searchLights.get(card.id))}`.trim() ||
           undefined,
         ariaLabel: formatCardAriaLabel(card.data),
         ...(card.data.actionCount > 0 && card.data.kind === 'feature'
           ? { domAttributes: { 'aria-expanded': card.data.isExpanded } }
           : {}),
       })),
-    [layout, selectedId, searchLights],
+    [layout, selectedId, coveredIds, searchLights],
   );
   const edges = useMemo(
     (): Edge[] =>

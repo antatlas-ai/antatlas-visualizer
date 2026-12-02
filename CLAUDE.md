@@ -243,12 +243,13 @@ feature imports only the `index.ts` of a feature.
     each mark `new` and `changed`, S33; «✎ edited» stays), `MapLegend.tsx` (the button «Legend» and the
     dialog that tells each sign of the map in the current theme, S29a; without the signs of the
     uncommitted changes while «Live changes» is off),
-    `TestList.tsx` (S42b: the button «Tests · N» of the header and the dialog of the features with
-    tests, their types and their test files; a click on a line shows the feature on the map),
-    `find-tested-features.ts` (`findTestedFeatures`: a function belongs to its nearest feature; the
-    tests that call no function of a feature are in `otherTests`; `addFeatureTests`: the tests of each
-    feature with the functions that they call, and the number of the test files below it, S43a;
-    `findTestNames`: the test files on the box of a function in «Classic»; `formatTestCount`: the tag
+    `TestList.tsx` (S43b: the list of the tests at the right of the map, below it on a narrow screen; the
+    button «Tests · N» of the header opens it; a selected test marks on the map what it calls, and a feature
+    or a test is selected, not the two), `find-test-coverage.ts` (`findTestCoverages`: the features and the
+    functions that each test calls; `findTestBranch`: the paths to them in «Classic»; `markCoveredItems`: the
+    tag «🧪 Covered»), `add-feature-tests.ts` (`addFeatureTests`: a function belongs to its nearest feature;
+    the tests of each feature with the functions that they call, and the number of the test files below it,
+    S43a; `findTestNames`: the test files on the box of a function in «Classic»; `formatTestCount`: the tag
     «🧪 2 tests» of a feature, a closed group also counts the tests below it),
     `FeaturePanel.tsx` (the name, the description, the tests (S43a) and the files of the selected feature; «Close» and
     Escape close it; at the bottom of a narrow screen; «Show the code» opens «Classic» with the

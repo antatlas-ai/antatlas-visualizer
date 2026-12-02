@@ -1,5 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef } from 'react';
-import { formatTests } from './find-tested-features.ts';
+import { formatTests } from './add-feature-tests.ts';
 import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 
 interface Props {
@@ -7,6 +7,8 @@ interface Props {
   feature: FeatureListItem;
   /** The map has tests: the panel tells also that a feature has none. */
   hasTests: boolean;
+  /** A click on a test: the page marks the features and the functions that it calls (S43b). */
+  onTestSelect: (file: string) => void;
   /** The «Mark as viewed» button of a new or changed feature: the user reviewed it. */
   onReview: () => void;
   /** The «Close» button: the page clears the selected feature. */
@@ -31,7 +33,16 @@ const CHANGE_TEXTS = {
 // lists the edited files, and tells the files that are in no feature (S39a): the map does not show these
 // changes before the commit. «Close» and
 // Escape close the panel (S29a).
-export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode, isReviewing, reviewError }: Props) {
+export function FeaturePanel({
+  feature,
+  hasTests,
+  onTestSelect,
+  onReview,
+  onClose,
+  onShowCode,
+  isReviewing,
+  reviewError,
+}: Props) {
   const { modules } = feature;
   const panelElement = usePanelHeight();
   return (
@@ -77,7 +88,7 @@ export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode,
           No description. Run <code>antatlas-viz name</code> to write one.
         </p>
       )}
-      {hasTests && <PanelTests feature={feature} />}
+      {hasTests && <PanelTests feature={feature} onTestSelect={onTestSelect} />}
       <details className="feature-panel__modules">
         <summary>
           {modules.length} {modules.length === 1 ? 'file' : 'files'}
@@ -102,7 +113,10 @@ export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode,
 }
 
 /** The test files that call the functions of the feature, and these functions (S43a). */
-function PanelTests({ feature: { tests = [], testCountBelow } }: Pick<Props, 'feature'>) {
+function PanelTests({
+  feature: { tests = [], testCountBelow },
+  onTestSelect,
+}: Pick<Props, 'feature' | 'onTestSelect'>) {
   return (
     <div className="feature-panel__tests">
       <h3 className="feature-panel__tests-title">Tests</h3>
@@ -111,9 +125,9 @@ function PanelTests({ feature: { tests = [], testCountBelow } }: Pick<Props, 'fe
         <ul>
           {tests.map(({ file, name, type, functions }) => (
             <li key={file}>
-              <span className="feature-panel__test-name" title={file}>
+              <button type="button" className="feature-panel__test" title={file} onClick={() => onTestSelect(file)}>
                 {name} · {type}
-              </span>
+              </button>
               <span className="feature-panel__test-functions">
                 calls {functions.map((testedFunction) => testedFunction.name).join(', ')}
               </span>

@@ -9,6 +9,7 @@ import {
 } from '../../code-map-contract/code-map-schema.ts';
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import { AgentSearchStatus } from './map-view/AgentSearchStatus.tsx';
+import { addFeatureTests, findTestNames } from './map-view/add-feature-tests.ts';
 import {
   addUnreachedBranch,
   countUnreachedFunctions,
@@ -35,7 +36,14 @@ import { findChangedBranches, findNewlyMarkedFeatures } from './map-view/find-ch
 import { findOutsideEdits, markEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
 import { findSearchedFeatures, findSearchedNodes } from './map-view/find-searched-features.ts';
-import { addFeatureTests, findTestNames } from './map-view/find-tested-features.ts';
+import {
+  findTestBranch,
+  findTestCoverages,
+  formatCoverageStatus,
+  listCoveredNodes,
+  markCoveredItems,
+  type TestCoverage,
+} from './map-view/find-test-coverage.ts';
 import { findAncestorIds } from './map-view/group-features.ts';
 import { LiveChangesSwitch } from './map-view/LiveChangesSwitch.tsx';
 import {
@@ -78,6 +86,7 @@ import {
 import { TestList } from './map-view/TestList.tsx';
 import { ThemeSwitch } from './map-view/ThemeSwitch.tsx';
 import { useAgentSearches } from './map-view/use-agent-searches.ts';
+import { useMediaQuery } from './map-view/use-media-query.ts';
 import { useStoredMap } from './map-view/use-stored-map.ts';
 
 /**
@@ -123,6 +132,10 @@ interface FeatureViewState {
   fit?: FitRequest | undefined;
 }
 
+/** Below this width, an open panel of a feature hides the list of the tests: the map keeps its space (S43b). */
+const MEDIUM_SCREEN = '(max-width: 1023px)';
+const NO_IDS: ReadonlySet<string> = new Set();
+
 /** What «Classic» opens for a feature, and where its view moves. */
 interface ClassicReveal {
   openedIds: string[];
@@ -147,6 +160,14 @@ export function App() {
   const selectedRef = useRef<FeatureListItem | undefined>(undefined);
   selectedRef.current = selected;
   const fitRequestCount = useRef(0);
+  // The list of the tests, and the selected test (S43b): a feature or a test is selected, not the two.
+  const [isTestListOpen, setIsTestListOpen] = useState(false);
+  const [selectedTestFile, setSelectedTestFile] = useState<string | undefined>();
+  const [testFocusKey, setTestFocusKey] = useState(0);
+  const testButton = useRef<HTMLButtonElement>(null);
+  const selectedTestFileRef = useRef<string | undefined>(undefined);
+  selectedTestFileRef.current = selectedTestFile;
+  const isMediumScreen = useMediaQuery(MEDIUM_SCREEN);
 
   // The map on the page, as the server gave it. Absent until the page shows a map.
   const shownMap = useRef<CodeMap | undefined>(undefined);
@@ -177,9 +198,14 @@ export function App() {
         ...findUnreachedGroups(unreached),
       ]),
     });
+    // The same test stays selected: the groups above its features are open (S43b).
+    const groupsOfTest = findGroupsAbove(
+      features,
+      (feature) => feature.tests?.some(({ file }) => file === selectedTestFileRef.current) ?? false,
+    );
     setFeatureViews({
-      'feature-tree': { expandedIds: findFirstExpandedGroups(features) },
-      experimental: { expandedIds: findFirstOpenStations(features) },
+      'feature-tree': { expandedIds: new Set([...findFirstExpandedGroups(features), ...groupsOfTest]) },
+      experimental: { expandedIds: new Set([...findFirstOpenStations(features), ...groupsOfTest]) },
     });
     shownMap.current = map;
     setState({
@@ -310,14 +336,44 @@ export function App() {
   // The test files that call a function: the boxes of «Classic» name them (S43a).
   const testNames = useMemo(() => findTestNames(tests ?? []), [tests]);
   const classicNodes = useMemo(() => (classicRoot ? flattenTree(classicRoot).nodes : []), [classicRoot]);
-  const unreachedItem = useMemo(
-    () => createUnreachedItem(countUnreachedFunctions(unreached ?? []), outsideEdits.unreachedFiles),
-    [unreached, outsideEdits],
+  // What each test calls, and the selected test: a new map without its file clears it (S43b).
+  const coverages = useMemo(
+    () =>
+      mapRoot && unreached && mapFeatures && tests ? findTestCoverages(mapRoot, unreached, mapFeatures, tests) : [],
+    [mapRoot, unreached, mapFeatures, tests],
   );
+  const selectedCoverage = coverages.find(({ test }) => test.file === selectedTestFile);
+  const selectedCoverageRef = useRef<TestCoverage<FeatureListItem> | undefined>(undefined);
+  selectedCoverageRef.current = selectedCoverage;
+  const coveredNodes = useMemo(
+    () => (selectedCoverage ? new Set(listCoveredNodes(selectedCoverage)) : undefined),
+    [selectedCoverage],
+  );
+  const coveredIds = useMemo(
+    () => (selectedCoverage && unreached ? new Set(listCoveredItems(selectedCoverage, unreached)) : NO_IDS),
+    [selectedCoverage, unreached],
+  );
+  const testBranch = useMemo(
+    () =>
+      classicRoot && coveredNodes
+        ? {
+            highlighted: findTestBranch(classicRoot, coveredNodes).highlighted,
+            featureNodes: coveredNodes,
+            sharedNodes: new Set<string>(),
+          }
+        : undefined,
+    [classicRoot, coveredNodes],
+  );
+  // The features of the themes of the features and of the tooltips: a covered one has its tag.
+  const shownFeatures = useMemo(() => features && markCoveredItems(features, coveredIds), [features, coveredIds]);
+  const unreachedItem = useMemo(() => {
+    const item = createUnreachedItem(countUnreachedFunctions(unreached ?? []), outsideEdits.unreachedFiles);
+    return item && markCoveredItems([item], coveredIds)[0];
+  }, [unreached, outsideEdits, coveredIds]);
   // «Not reached» has a tooltip only with edits: it names the files.
   const tooltipItems = useMemo(
-    () => (unreachedItem?.editedFiles ? [...(features ?? []), unreachedItem] : (features ?? [])),
-    [features, unreachedItem],
+    () => (unreachedItem?.editedFiles ? [...(shownFeatures ?? []), unreachedItem] : (shownFeatures ?? [])),
+    [shownFeatures, unreachedItem],
   );
   // The violet light of the searches of the agents, only while «Live changes» is on (S31b). It adds
   // a class to the boxes and the cards: ELK does not compute the layout again for each search.
@@ -360,6 +416,17 @@ export function App() {
     },
     [findBranch, root],
   );
+  // «Classic» opens the paths to nodes of the code, for example to the functions of the selected test (S43b).
+  const findNodesReveal = useCallback(
+    (nodeIds: readonly string[]): ClassicReveal | undefined => {
+      if (!classicRoot || nodeIds.length === 0) return undefined;
+      return {
+        openedIds: [...findTestBranch(classicRoot, new Set(nodeIds)).openedIds],
+        fit: { key: ++fitRequestCount.current, nodes: [...nodeIds], isFirstNodeEnough: true },
+      };
+    },
+    [classicRoot],
+  );
   // The card «Not reached» opens the branch of the functions that no code reaches by one level (S40c).
   const createUnreachedFit = useCallback(
     (): FitRequest => ({ key: ++fitRequestCount.current, nodes: [UNREACHED_ID], focusId: UNREACHED_ID }),
@@ -388,11 +455,14 @@ export function App() {
         const request = requestedReveal.current;
         requestedReveal.current = undefined;
         // A feature that the user selected after the click on the card wins: the click clears the selection.
-        if (request === 'unreached' && !selectedRef.current) {
+        const selectedTest = selectedCoverageRef.current;
+        if (request === 'unreached' && !selectedRef.current && !selectedTest) {
           setCollapse({ collapsed: openUnreachedBranch(collapsed, root.id, unreached), fit: createUnreachedFit() });
           return;
         }
-        const reveal = selectedRef.current && findClassicReveal(selectedRef.current, request === 'feature');
+        const reveal = selectedRef.current
+          ? findClassicReveal(selectedRef.current, request === 'feature')
+          : selectedTest && findNodesReveal(listCoveredNodes(selectedTest));
         setCollapse(reveal ? { collapsed: removeIds(collapsed, reveal.openedIds), fit: reveal.fit } : { collapsed });
       })
       .catch((error: unknown) => {
@@ -401,7 +471,17 @@ export function App() {
     return () => {
       isCurrent = false;
     };
-  }, [theme, root, mapFeatures, unreached, pendingCollapse, testNames, findClassicReveal, createUnreachedFit]);
+  }, [
+    theme,
+    root,
+    mapFeatures,
+    unreached,
+    pendingCollapse,
+    testNames,
+    findClassicReveal,
+    findNodesReveal,
+    createUnreachedFit,
+  ]);
 
   // ELK computes the layout of the visible tree of «Classic» again after each change of the collapsed
   // nodes. The words of the new and the changed code change the height of a node: a review computes
@@ -433,17 +513,17 @@ export function App() {
   // (S29b).
   const treeState = featureViews['feature-tree'];
   const treeLayout = useMemo(() => {
-    if (theme !== 'feature-tree' || !features || repoName === undefined) return undefined;
+    if (theme !== 'feature-tree' || !shownFeatures || repoName === undefined) return undefined;
     const { expandedIds, anchor, fit } = treeState;
-    return { ...layoutFeatureTree(features, repoName, expandedIds, unreachedItem), anchor, fit };
-  }, [theme, features, repoName, treeState, unreachedItem]);
+    return { ...layoutFeatureTree(shownFeatures, repoName, expandedIds, unreachedItem), anchor, fit };
+  }, [theme, shownFeatures, repoName, treeState, unreachedItem]);
 
   // The layout of «Experimental» comes from the features of the map too (S37a).
   const metroState = featureViews.experimental;
   const metroLayout = useMemo(() => {
-    if (theme !== 'experimental' || !features || repoName === undefined) return undefined;
-    return layoutMetroMap(features, repoName, metroState.expandedIds, measureTextWidth, unreachedItem);
-  }, [theme, features, repoName, metroState.expandedIds, unreachedItem]);
+    if (theme !== 'experimental' || !shownFeatures || repoName === undefined) return undefined;
+    return layoutMetroMap(shownFeatures, repoName, metroState.expandedIds, measureTextWidth, unreachedItem);
+  }, [theme, shownFeatures, repoName, metroState.expandedIds, unreachedItem]);
 
   // A theme of the features changes the colors of the page through `data-theme` on `<html>`.
   useEffect(() => {
@@ -451,34 +531,26 @@ export function App() {
     else document.documentElement.dataset.theme = theme;
   }, [theme]);
 
-  // The path from the app to the selected feature in «Feature tree».
+  // The paths from the app to the selected feature, or to the features of the selected test, in «Feature tree».
   const treePathIds = useMemo(() => {
-    if (!selected || !features) return new Set<string>();
-    return new Set([APP_CARD_ID, ...findAncestorIds(features, selected.id), selected.id]);
-  }, [selected, features]);
+    const ids = selected ? [selected.id] : [...coveredIds];
+    if (ids.length === 0 || !features) return new Set<string>();
+    return new Set([APP_CARD_ID, ...ids.flatMap((id) => [...findAncestorIds(features, id), id])]);
+  }, [selected, coveredIds, features]);
 
-  // A theme of the features opens the groups above a feature and moves the view to it.
-  const revealInFeatureView = (featureTheme: FeatureTheme, feature: FeatureListItem): void => {
-    if (!features) return;
-    const ancestorIds = findAncestorIds(features, feature.id);
-    const fit = { key: ++fitRequestCount.current, nodes: [feature.id] };
+  // A theme of the features opens the groups above the features and moves the view to the first one.
+  const revealInFeatureView = (featureTheme: FeatureTheme, featureIds: readonly string[]): void => {
+    if (!features || featureIds.length === 0) return;
+    const ancestorIds = featureIds.flatMap((id) => findAncestorIds(features, id));
+    const fit = { key: ++fitRequestCount.current, nodes: featureIds.slice(0, 1) };
     setFeatureViews((previous) => ({
       ...previous,
       [featureTheme]: { expandedIds: new Set([...previous[featureTheme].expandedIds, ...ancestorIds]), fit },
     }));
   };
 
-  // A feature from the search: «Classic» opens its branch, the other themes open the groups above it.
-  // Then the view moves to the feature, also when the user selects the same feature again.
-  const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
-    setSelected(feature);
-    setReviewError(undefined);
-    if (!feature) return;
-    if (theme !== 'classic') {
-      revealInFeatureView(theme, feature);
-      return;
-    }
-    const reveal = findClassicReveal(feature);
+  // «Classic» opens branches and moves its view.
+  const revealInClassic = (reveal: ClassicReveal | undefined): void => {
     if (!reveal) return;
     setCollapse((previous) => ({
       ...previous,
@@ -488,12 +560,62 @@ export function App() {
     }));
   };
 
+  // A feature from the search: «Classic» opens its branch, the other themes open the groups above it.
+  // Then the view moves to the feature, also when the user selects the same feature again.
+  const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
+    setSelected(feature);
+    setReviewError(undefined);
+    if (!feature) return;
+    setSelectedTestFile(undefined);
+    if (theme !== 'classic') revealInFeatureView(theme, [feature.id]);
+    else revealInClassic(findClassicReveal(feature));
+  };
+
+  // A selected test (S43b): the map marks what it calls, and the view moves to the first of them.
+  const revealTest = (shownTheme: MapTheme, coverage: TestCoverage<FeatureListItem>): void => {
+    if (shownTheme === 'classic') revealInClassic(findNodesReveal(listCoveredNodes(coverage)));
+    else revealInFeatureView(shownTheme, listCoveredItems(coverage, unreached ?? []));
+  };
+  const onTestSelect = (file: string | undefined): void => {
+    setSelectedTestFile(file);
+    const coverage = coverages.find(({ test }) => test.file === file);
+    if (!coverage) return;
+    setSelected(undefined);
+    setReviewError(undefined);
+    revealTest(theme, coverage);
+  };
+  // A test of the panel: the panel closes, and the list opens at the row of the test.
+  const onPanelTestSelect = (file: string): void => {
+    onTestSelect(file);
+    setIsTestListOpen(true);
+    setTestFocusKey((previous) => previous + 1);
+  };
+  // «Show the code» of the list: the button is not in «Classic», thus its row gets the keyboard focus.
+  const onTestShowCode = (): void => {
+    onThemeChange('classic');
+    setTestFocusKey((previous) => previous + 1);
+  };
+  const isTestListShown = isTestListOpen && !(isMediumScreen && selected !== undefined);
+  const onTestListToggle = (): void => {
+    setIsTestListOpen(!isTestListShown);
+    // The panel hides the list: the list takes its place.
+    if (!isTestListShown && isMediumScreen) {
+      setSelected(undefined);
+      setReviewError(undefined);
+    }
+  };
+  const onTestListClose = (): void => {
+    setIsTestListOpen(false);
+    testButton.current?.focus();
+  };
+
   // A click on a card of «Feature tree» or a station of «Experimental»: the feature is selected, and
   // its group opens or closes. The clicked item stays at its place on the screen.
   const onFeatureClick = (featureId: string): void => {
     const feature = features?.find((item) => item.id === featureId);
     if (!feature || !features || theme === 'classic') return;
     setSelected(feature);
+    setSelectedTestFile(undefined);
     setReviewError(undefined);
     const isGroup = features.some((item) => item.parent === featureId);
     setFeatureViews((previous) => {
@@ -514,8 +636,9 @@ export function App() {
     if (nextTheme === 'classic') setCollapse((previous) => ({ ...previous, anchor: undefined, fit: undefined }));
     if (nextTheme !== 'classic') {
       setLayout(undefined);
-      if (selected) revealInFeatureView(nextTheme, selected);
+      if (selected) revealInFeatureView(nextTheme, [selected.id]);
     }
+    if (selectedCoverage) revealTest(nextTheme, selectedCoverage);
   };
 
   const onLiveChangesToggle = (isOn: boolean): void => {
@@ -546,6 +669,7 @@ export function App() {
   const onUnreachedSelect = (): void => {
     if (!root || !unreached) return;
     setSelected(undefined);
+    setSelectedTestFile(undefined);
     setReviewError(undefined);
     setTheme('classic');
     storeThemeChoice(findBrowserStorage(), 'classic');
@@ -557,19 +681,21 @@ export function App() {
     setCollapse((previous) => ({ collapsed: openUnreachedBranch(previous.collapsed, root.id, unreached), fit }));
   };
 
-  // Escape closes the panel of the selected feature. The search and the legend use their own
-  // Escape first: the search prevents the default of its key, and the legend is a dialog.
+  // Escape closes the panel of the selected feature, or clears the selected test: its list stays open. The
+  // search and the legend use their own Escape first: the search prevents the default of its key, and
+  // the legend is a dialog.
   useEffect(() => {
-    if (!selected) return;
+    if (!selected && selectedTestFile === undefined) return;
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (event.target instanceof Element && event.target.closest('dialog')) return;
       setSelected(undefined);
+      setSelectedTestFile(undefined);
       setReviewError(undefined);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [selected]);
+  }, [selected, selectedTestFile]);
 
   // A review: the server removes the marks from the stored map, then the page removes them from its
   // features. The selected feature, the collapsed nodes and the view stay: the box or the card of
@@ -690,12 +816,18 @@ export function App() {
                 onSelect={onFeatureSelect}
                 markRequest={markRequest}
               />
-              <TestList
-                root={state.mapRoot}
-                features={features ?? state.features}
-                tests={state.tests}
-                onFeatureSelect={onFeatureSelect}
-              />
+              {state.tests.length > 0 && (
+                <button
+                  ref={testButton}
+                  type="button"
+                  className="page-button"
+                  title="Show the tests and what they call"
+                  aria-expanded={isTestListShown}
+                  onClick={onTestListToggle}
+                >
+                  Tests · {state.tests.length}
+                </button>
+              )}
             </div>
           </>
         )}
@@ -706,81 +838,114 @@ export function App() {
         </p>
       )}
       <MapUpdateBar progress={updateProgress} />
-      <main className="app-body" ref={mapArea}>
-        {state.kind === 'loading' && <p className="status">Loading the map…</p>}
-        {state.kind === 'error' && (
-          <div className="status status--error" role="alert">
-            <p>The map did not load. Check that antatlas-viz runs, then reload the page.</p>
-            <button type="button" className="page-button" onClick={() => window.location.reload()}>
-              Reload
-            </button>
-            <p className="status__detail">{state.message}</p>
-          </div>
-        )}
-        {state.kind === 'ready' && <MapLegend theme={theme} isLiveChangesOn={isLiveChangesOn} />}
-        {state.kind === 'ready' && <AgentSearchStatus search={searchLights.lastSearch} />}
-        {state.kind === 'ready' && theme === 'classic' && shownLayout && (
-          <MapView
-            nodes={shownLayout.nodes}
-            edges={shownLayout.edges}
-            tooltipItems={tooltipItems}
-            anchor={shownLayout.anchor}
-            fit={shownLayout.fit}
-            featureBranch={featureBranch}
-            selectedId={selected?.id}
-            searchLights={nodeSearchLights}
-            onNodeToggle={(id) =>
-              setCollapse((previous) => ({ collapsed: toggleId(previous.collapsed, id), anchor: id }))
+      <p className="visually-hidden" role="status">
+        {selectedCoverage && formatCoverageStatus(selectedCoverage)}
+      </p>
+      <div className="app-content">
+        {coverages.length > 0 && isTestListShown && (
+          <TestList
+            coverages={coverages}
+            selectedFile={selectedTestFile}
+            focusKey={testFocusKey}
+            isClassic={theme === 'classic'}
+            onTestSelect={onTestSelect}
+            onFeatureShow={(feature) =>
+              theme === 'classic'
+                ? revealInClassic(findNodesReveal([feature.id]))
+                : revealInFeatureView(theme, [feature.id])
             }
+            onFunctionShow={(nodeId) => revealInClassic(findNodesReveal([nodeId]))}
+            onShowCode={onTestShowCode}
+            onClose={onTestListClose}
           />
         )}
-        {state.kind === 'ready' && theme === 'feature-tree' && treeLayout && (
-          <FeatureTreeView
-            layout={treeLayout}
-            features={features ?? state.features}
-            repoName={state.title.name}
-            expandedIds={treeState.expandedIds}
-            pathIds={treePathIds}
-            selectedId={selected?.id}
-            searchLights={featureSearchLights}
-            anchor={treeLayout.anchor}
-            fit={treeLayout.fit}
-            tooltipItems={tooltipItems}
-            unreachedItem={unreachedItem}
-            onCardSelect={onFeatureClick}
-            onUnreachedSelect={onUnreachedSelect}
-          />
-        )}
-        {state.kind === 'ready' && theme === 'experimental' && metroLayout && (
-          <MetroMapView
-            layout={metroLayout}
-            features={features ?? state.features}
-            repoName={state.title.name}
-            expandedIds={metroState.expandedIds}
-            selectedId={selected?.id}
-            searchLights={featureSearchLights}
-            anchor={metroState.anchor}
-            fit={metroState.fit}
-            tooltipItems={tooltipItems}
-            unreachedItem={unreachedItem}
-            onStationSelect={onFeatureClick}
-            onUnreachedSelect={onUnreachedSelect}
-          />
-        )}
-        {state.kind === 'ready' && selected && (
-          <FeaturePanel
-            feature={shownSelected ?? selected}
-            hasTests={state.tests.length > 0}
-            onReview={() => onFeatureReview(selected)}
-            onClose={() => onFeatureSelect(undefined)}
-            onShowCode={theme === 'classic' ? undefined : () => onShowCode(selected)}
-            isReviewing={reviewRequest !== undefined}
-            reviewError={reviewError}
-          />
-        )}
-      </main>
+        <main className="app-body" ref={mapArea}>
+          {state.kind === 'loading' && <p className="status">Loading the map…</p>}
+          {state.kind === 'error' && (
+            <div className="status status--error" role="alert">
+              <p>The map did not load. Check that antatlas-viz runs, then reload the page.</p>
+              <button type="button" className="page-button" onClick={() => window.location.reload()}>
+                Reload
+              </button>
+              <p className="status__detail">{state.message}</p>
+            </div>
+          )}
+          {state.kind === 'ready' && <MapLegend theme={theme} isLiveChangesOn={isLiveChangesOn} />}
+          {state.kind === 'ready' && <AgentSearchStatus search={searchLights.lastSearch} />}
+          {state.kind === 'ready' && theme === 'classic' && shownLayout && (
+            <MapView
+              nodes={shownLayout.nodes}
+              edges={shownLayout.edges}
+              tooltipItems={tooltipItems}
+              anchor={shownLayout.anchor}
+              fit={shownLayout.fit}
+              featureBranch={testBranch ?? featureBranch}
+              coveredNodes={coveredNodes}
+              selectedId={selected?.id}
+              searchLights={nodeSearchLights}
+              onNodeToggle={(id) =>
+                setCollapse((previous) => ({ collapsed: toggleId(previous.collapsed, id), anchor: id }))
+              }
+            />
+          )}
+          {state.kind === 'ready' && theme === 'feature-tree' && treeLayout && (
+            <FeatureTreeView
+              layout={treeLayout}
+              features={shownFeatures ?? state.features}
+              repoName={state.title.name}
+              expandedIds={treeState.expandedIds}
+              pathIds={treePathIds}
+              selectedId={selected?.id}
+              coveredIds={coveredIds}
+              searchLights={featureSearchLights}
+              anchor={treeLayout.anchor}
+              fit={treeLayout.fit}
+              tooltipItems={tooltipItems}
+              unreachedItem={unreachedItem}
+              onCardSelect={onFeatureClick}
+              onUnreachedSelect={onUnreachedSelect}
+            />
+          )}
+          {state.kind === 'ready' && theme === 'experimental' && metroLayout && (
+            <MetroMapView
+              layout={metroLayout}
+              features={shownFeatures ?? state.features}
+              repoName={state.title.name}
+              expandedIds={metroState.expandedIds}
+              selectedId={selected?.id}
+              coveredIds={coveredIds}
+              searchLights={featureSearchLights}
+              anchor={metroState.anchor}
+              fit={metroState.fit}
+              tooltipItems={tooltipItems}
+              unreachedItem={unreachedItem}
+              onStationSelect={onFeatureClick}
+              onUnreachedSelect={onUnreachedSelect}
+            />
+          )}
+          {state.kind === 'ready' && selected && (
+            <FeaturePanel
+              feature={shownSelected ?? selected}
+              hasTests={state.tests.length > 0}
+              onTestSelect={onPanelTestSelect}
+              onReview={() => onFeatureReview(selected)}
+              onClose={() => onFeatureSelect(undefined)}
+              onShowCode={theme === 'classic' ? undefined : () => onShowCode(selected)}
+              isReviewing={reviewRequest !== undefined}
+              reviewError={reviewError}
+            />
+          )}
+        </main>
+      </div>
     </div>
   );
+}
+
+/** The covered features of a test, and «Not reached» when the test calls one of its functions. */
+function listCoveredItems(coverage: TestCoverage<FeatureListItem>, unreached: readonly UnreachedFile[]): string[] {
+  const unreachedIds = listUnreachedNodeIds(unreached);
+  const isUnreachedCovered = coverage.otherFunctions.some(({ id }) => unreachedIds.has(id));
+  return [...coverage.features.map(({ feature }) => feature.id), ...(isUnreachedCovered ? [UNREACHED_ID] : [])];
 }
 
 /** Changes the state of each theme of the features in the same way. */

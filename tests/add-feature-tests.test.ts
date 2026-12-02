@@ -2,11 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { TestFile, TestType } from '../src/code-map-contract/code-map-schema.ts';
 import {
   addFeatureTests,
-  findTestedFeatures,
   findTestNames,
   formatTestCount,
   formatTestTypeCounts,
-} from '../src/show-code-map/web-page/map-view/find-tested-features.ts';
+} from '../src/show-code-map/web-page/map-view/add-feature-tests.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 const node = (id: string, children: FeatureTreeNode[] = [], name?: string): FeatureTreeNode => ({
@@ -29,62 +28,6 @@ const ROOT = node('n0', [
   node('n6'),
 ]);
 const FEATURES = collectTestFeatures(ROOT);
-
-/** The lines of the list: the name of the feature, its types and its test files. */
-function listLines(tests: TestFile[]) {
-  const { testedFeatures, otherTests } = findTestedFeatures(ROOT, FEATURES, tests);
-  return [
-    ...testedFeatures.map(({ feature, types, tests: files }) => [feature.name, types, files.map(({ file }) => file)]),
-    ['No feature', otherTests.map(({ file }) => file)],
-  ];
-}
-
-describe('findTestedFeatures', () => {
-  it('gives the test of a function to its nearest feature only', () => {
-    expect(listLines([testFile('login.test.ts', 'unit', 'n4')])).toEqual([
-      ['Log in', ['unit'], ['login.test.ts']],
-      ['No feature', []],
-    ]);
-  });
-
-  it('gives a test of the code of a feature outside its smaller features to that feature', () => {
-    expect(listLines([testFile('a.test.ts', 'unit', 'n2'), testFile('b.test.ts', 'unit', 'n1')])).toEqual([
-      ['Account', ['unit'], ['a.test.ts', 'b.test.ts']],
-      ['No feature', []],
-    ]);
-  });
-
-  it('lists the features in the order of the map, and the types in the order of the page', () => {
-    const tests = [
-      testFile('login.e2e.ts', 'e2e', 'n3'),
-      testFile('login.test.ts', 'unit', 'n4', 'n5'),
-      testFile('store.test.ts', 'integration', 'n4'),
-    ];
-    expect(listLines(tests)).toEqual([
-      ['Account', ['unit'], ['login.test.ts']],
-      ['Log in', ['unit', 'integration', 'e2e'], ['login.e2e.ts', 'login.test.ts', 'store.test.ts']],
-      ['No feature', []],
-    ]);
-  });
-
-  it('keeps the tests that call no function of a feature apart', () => {
-    const tests = [
-      testFile('cli.test.ts', 'integration'),
-      testFile('outside.test.ts', 'unit', 'n6', 'unreached'),
-      testFile('both.test.ts', 'unit', 'n6', 'n5'),
-    ];
-    expect(listLines(tests)).toEqual([
-      ['Account', ['unit'], ['both.test.ts']],
-      ['No feature', ['cli.test.ts', 'outside.test.ts']],
-    ]);
-  });
-
-  it('gives the test of a part to the feature of the part', () => {
-    const features = [{ id: 'n1', nodes: ['n1', 'n6'] }];
-    const { testedFeatures } = findTestedFeatures(ROOT, features, [testFile('part.test.ts', 'unit', 'n6')]);
-    expect(testedFeatures.map(({ feature }) => feature.id)).toEqual(['n1']);
-  });
-});
 
 describe('addFeatureTests', () => {
   const findItem = (tests: TestFile[], name: string) =>
@@ -110,6 +53,25 @@ describe('addFeatureTests', () => {
       ['all.test.ts', 1],
       ['login.test.ts', 1],
     ]);
+  });
+
+  it('gives the test of a function to its nearest feature only, in the order of the tests', () => {
+    const tests = [
+      testFile('login.e2e.ts', 'e2e', 'n3'),
+      testFile('login.test.ts', 'unit', 'n4', 'n5'),
+      testFile('cli.test.ts', 'integration'),
+      testFile('outside.test.ts', 'unit', 'n6', 'unreached'),
+    ];
+    const items = addFeatureTests(ROOT, FEATURES, tests);
+    expect(items.map((item) => [item.name, item.tests?.map(({ file }) => file)])).toEqual([
+      ['Account', ['login.test.ts']],
+      ['Log in', ['login.e2e.ts', 'login.test.ts']],
+    ]);
+  });
+
+  it('gives the test of a part to the feature of the part', () => {
+    const [item] = addFeatureTests(ROOT, [{ id: 'n1', nodes: ['n1', 'n6'] }], [testFile('part.test.ts', 'unit', 'n6')]);
+    expect(item?.tests?.map(({ file }) => file)).toEqual(['part.test.ts']);
   });
 
   it('counts each test file below a feature one time, and gives no field without tests', () => {
