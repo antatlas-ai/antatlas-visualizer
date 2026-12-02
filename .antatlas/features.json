@@ -17,7 +17,7 @@
     },
     {
       "name": "Feature naming with AI",
-      "description": "This feature gives names and descriptions to the features of the map with Claude Code. It writes them into the feature file of the repo. It works in rounds: after each write, it builds the map again and splits large features into sub-features. It also shows a split check of the stored map without the model.",
+      "description": "This feature gives names and descriptions to the features of a repository with Claude Code, and splits large features into sub-features. It works in rounds: it builds the map again after each write of the feature file. Each group gets at most three requests in one run. It also gives a check of the stored map without the model, and the check tells which features need a split. It uses Code map engine and Stored map file.",
       "file": "src/name-and-describe-features/index.ts"
     },
     {
@@ -58,7 +58,7 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature starts a local web server on the address 127.0.0.1 that shows the code map of the repository in a page. It gives the map and its status, and it starts map updates and feature reviews from the page. It sends live code changes and agent searches to each open page. It refuses requests from other hosts and changes from other pages.",
+      "description": "This feature starts a local web server on 127.0.0.1 that gives the code map page, the map, and the status of the stored map. It sends live code changes and agent searches to all open pages. It lets the page start a map update and mark changed features as viewed. It refuses requests from other hosts and changes from other pages.",
       "file": "src/show-code-map/index.ts"
     },
     {
@@ -68,7 +68,7 @@
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map file of the repository at the last commit of the target branch. The build command makes a new map, stores it and shows a summary with the counts of new, changed and old features. When the map cannot be stored, it shows the reasons and the problems. It uses the Code map engine and can start Feature naming with AI.",
+      "description": "This feature keeps the stored map at the last commit of the target branch. It uses git to compare the map with the branch, the entry files and the uncommitted changes. It builds the map with the Code map engine and writes it in the Stored map file. It shows the counts of new, changed and old features.",
       "file": "src/update-code-map/index.ts"
     },
     {
@@ -79,7 +79,7 @@
     },
     {
       "name": "Build and keep a new map",
-      "description": "This feature checks the map status, builds the map with the Code map engine and checks the status again. Then it marks the old descriptions and the new and changed features, and writes the map with the branch commit. When features need texts, it runs Feature naming with AI and stores the map again at the same commit. A naming problem only gives a warning.",
+      "description": "This feature builds the map and writes it with the last commit of the target branch. It stops when HEAD is not at that commit or when project files have uncommitted changes. It compares the map with the earlier map and marks new features, changed features and old descriptions. When features need texts, it runs Feature naming with AI and writes the map again at the same commit.",
       "file": "src/update-code-map/update-map.ts",
       "function": "updateMap"
     },
@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This browser page shows the stored code map as a tree of code steps or as a tree of feature cards. It loads the map from the local server and updates an old map. It shows the new, changed and edited features, and lights the files that coding agents search. It uses Stored map updates, Live code changes, Live agent searches and Feature change review.",
+      "description": "This feature shows the stored code map in the browser as a tree of code boxes or as a tree of feature cards. The user finds features, opens and closes branches, and marks new or changed features as viewed. It reads and updates the map through Stored map updates. It shows the marks of Live code changes and the lights of Live agent searches.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -178,7 +178,7 @@
     },
     {
       "name": "Change the map theme",
-      "description": "The user selects the Classic theme or the Feature tree theme. This feature shows the new theme and keeps the choice in the browser storage. In Classic, it removes an old request to move the view. In Feature tree, it opens the groups above the selected feature and moves the view to its card.",
+      "description": "The user chooses the «Classic» theme or the «Feature tree» theme. This feature keeps the choice in the browser storage for the next visit. In «Feature tree», it opens the groups above the selected feature and moves the view to its card. In «Classic», it removes old requests to move the view.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onThemeChange"
     },
@@ -208,7 +208,7 @@
     },
     {
       "name": "Mark a feature as viewed",
-      "description": "The user clicks \"Mark as viewed\" in the panel of a new or changed feature. This feature sends the feature and the commit and entry files of the shown map to the server. If the map stays the same, the page removes the marks of the feature and of the features below it. If the server refuses, the panel tells that the mark stays. It uses Feature change review.",
+      "description": "The user clicks «Mark as viewed» in the panel of a new or changed feature. This feature sends the feature, the commit and the entry files to the server, and the server removes the marks of the feature and the features below it. The page then removes these marks and keeps the view. If the server refuses, the panel tells that the mark stays.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureReview"
     },
@@ -249,25 +249,25 @@
     },
     {
       "name": "Copy old-description marks from the stored map",
-      "description": "This feature reads the stored map and copies its marks of old descriptions to the new map. A feature that this run described already gets no mark. When the stored map cannot be read, the namer continues without the marks.",
+      "description": "This feature reads the stored map and marks each feature whose description is older than its code. A feature that this run described already does not get a mark. If the stored map is missing or the tool cannot read it, the map stays without marks. The namer then gives new descriptions to the marked features. It uses Stored map file.",
       "file": "src/name-and-describe-features/index.ts",
       "function": "copyStaleMarks"
     },
     {
       "name": "Build the map again for each round",
-      "description": "This step builds the code map again from the code and the entries of the feature file. It makes the tree of the calls, finds the guessed and named features, and makes the list of the features. It checks the map against the map rules and gives it to the round. It uses Code map engine.",
+      "description": "This feature builds a new map from the code and the entries of the feature file before each round. It reads the calls of the code from the entry files and makes the tree of the calls. Then it finds the guessed and the named features and makes the list of the features. It checks the map against the map rules before it gives the map. It uses Code map engine.",
       "file": "src/build-code-map/build-map.ts",
       "function": "buildMap"
     },
     {
       "name": "Show the progress of each group",
-      "description": "This feature writes one progress line for each group. The line shows a cross and the error when the request failed. Otherwise it shows the number of new names and descriptions, or of new sub-features. It also shows the files that were too large to send.",
+      "description": "This feature writes one line of progress when the request of a group ends. A good result shows a check mark, the group name and counts. For a split, the counts are the new sub-features. For other requests, the counts are the names and descriptions. A failed request shows a cross and the error. The line also tells the files that are too large to send.",
       "file": "src/name-and-describe-features/index.ts",
       "function": "formatGroupProgress"
     },
     {
       "name": "Show the split status of a feature",
-      "description": "This feature writes one line for a feature in the split check. The line has an indent and the number of the level, the name and the count of functions. It adds a note when the feature needs a split or cannot have one. It also tells where the namer moves a feature without its own code.",
+      "description": "This feature writes one line of the check for one feature. The line has an indent and the level of the feature in the tree. It also shows the name of the feature and the number of its own functions. A note tells if the feature needs a split, or if it is large but has no two separate start points. Another note tells if the feature has no own code and where the namer moves it.",
       "file": "src/name-and-describe-features/index.ts",
       "function": "formatSplitCheck"
     },
@@ -309,7 +309,7 @@
     },
     {
       "name": "Load the map for the page",
-      "description": "This feature gives the map that the page shows. It reads the stored map file of the repository, and the entry file is not necessary for this. If no stored map is available or the file cannot be read, it builds the map of the working tree in memory with the Code map engine. For this map, it also uses the feature names and descriptions in the feature file.",
+      "description": "This feature gives the map that the page shows. It reads the stored map file of the repository. If the file is absent or it cannot read the file, it builds the map of the working tree in memory. For this map, it uses the Code map engine and the names and descriptions in the feature file.",
       "file": "src/show-code-map/index.ts",
       "function": "loadStoredMap"
     },
@@ -417,7 +417,7 @@
     },
     {
       "name": "Open the branches of changed code",
-      "description": "For a new map, this feature finds the steps that stay open. These are the path from the top to each feature with a new or changed mark, the branch of that feature, and the path to its changed shared code. The first collapse of a large map does not close these steps. It uses the branch search of Feature naming with AI.",
+      "description": "When a new map comes, this feature finds the boxes that stay open for each new or changed feature. It keeps open the path from the top to the feature and the full branch of the feature. It also keeps open the path to the changed shared code. The page does not close these boxes when it closes the other features of a large map.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "findOpenedNodes"
     },
@@ -435,13 +435,13 @@
     },
     {
       "name": "Mark all features as viewed",
-      "description": "The user clicks \"Mark all as viewed\" in the header. This feature sends the features with a new or changed mark, and the commit and entry files of the shown map, to the server. If the map stays the same, the page removes these marks and keeps the view. If the server refuses, a message below the header tells that the marks stay. It uses Feature change review.",
+      "description": "The user clicks one button in the header to remove all «new» and «changed» marks. This feature sends the shown marked features, the commit and the entry files to the server. If the map stays the same, the page removes the marks and keeps the view. If the server refuses, a message tells that the marks stay. It uses Feature change review.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onAllFeaturesReview"
     },
     {
       "name": "Turn live changes on or off",
-      "description": "The user moves the Live changes switch. This feature shows or hides the edited marks of features with uncommitted files, and the lights of agent searches. It keeps the choice in the browser storage for the next visit.",
+      "description": "The user turns the «Live changes» switch on or off. This feature keeps the choice in the browser storage for the next visit. When the switch is on, the page shows the marks of uncommitted files and the lights of agent searches. It uses Live code changes and Live agent searches.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLiveChangesToggle"
     },
@@ -459,7 +459,7 @@
     },
     {
       "name": "Open the code of a feature",
-      "description": "The user clicks \"Show the code\" in the panel of the Feature tree theme. This feature changes to the Classic theme and keeps this choice in the browser storage. It opens the branch of the feature, moves the view to it, and gives the keyboard focus to the feature box. For a new map, it waits for the first measure of the full tree.",
+      "description": "The user clicks «Show the code» in the panel in the «Feature tree» theme. This feature changes the theme to «Classic» and keeps this choice in the browser storage. It opens the branch of the feature, moves the view to it and gives the keyboard focus to its box. For a new map, it waits for the first measure of the full tree.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onShowCode"
     },
@@ -621,19 +621,19 @@
     },
     {
       "name": "Find the nodes of the named features",
-      "description": "This step makes an index of the nodes of the tree by their ids. It finds the node of each entry of the feature file by the file, the function name and the line. A marked node does not count as a match.",
+      "description": "This feature keeps each node of the tree by its id. For each entry of the feature file, it finds the node with the same file, function name and line. It skips nodes that another branch shows. The later steps use these nodes to add the named features.",
       "file": "src/build-code-map/find-features.ts",
       "function": "indexTree"
     },
     {
       "name": "Guess features from the code names",
-      "description": "This step guesses the features from the names of the code. Three or more calls in three or more files with a shared first or last word become features. Two or more calls in a feature with a shared word become actions. With more than one entry file, each other entry file is one feature. A module load without code is not a feature.",
+      "description": "This feature finds the features of a map with more than one entry point. In the main entry point, it uses the usual search for features from shared words in the code names. Each other entry point, for example a web page, becomes one feature. The feature has the path of its entry file as its name, and it can have its own actions.",
       "file": "src/build-code-map/find-features.ts",
       "function": "markEntryFeatures"
     },
     {
       "name": "Add the module calls to each feature",
-      "description": "This step gives each feature on a module load its parts. A part is a call of the node above into the functions of that module. A call that has a feature of its own is not a part. The step goes through all of the tree.",
+      "description": "This feature finds the calls of a parent node into the module of each feature that starts on a module load. A call goes to the nearest module that holds its function. Each call without a feature of its own becomes a part of that feature. Thus the feature holds the work of its module, not only the top-level code.",
       "file": "src/build-code-map/find-features.ts",
       "function": "addFeatureParts"
     },
@@ -687,19 +687,19 @@
     },
     {
       "name": "Expand all branches",
-      "description": "The user clicks \"Expand all\". In the Feature tree theme, this feature opens each feature group, and the card of the app stays at its place. In the Classic theme, it opens each code step, and the top step stays at its place.",
+      "description": "The user clicks «Expand all» to open all branches. In «Classic», this feature shows all of the code boxes. In «Feature tree», it opens each group of features. The top box or the app card stays at the same place on the screen.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onExpandAll"
     },
     {
       "name": "Collapse all branches",
-      "description": "The user clicks \"Collapse all\". In the Feature tree theme, this feature closes each feature group. In the Classic theme, it closes each step with steps below it, except the top step. Then the view moves to show all of the short tree.",
+      "description": "The user clicks «Collapse all» to close all branches. In «Classic», this feature closes each box with steps below it, except the top box. In «Feature tree», it closes each group of features. Then the view moves to show all of the short tree that stays.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onCollapseAll"
     },
     {
       "name": "Go to a selected feature",
-      "description": "The user selects a feature in the search list. This feature keeps the selected feature and removes an old review error. In the Feature tree theme, it opens the groups above the feature and moves the view to its card. In the Classic theme, it opens the path, the steps of the feature and its shared code, then moves the view to the feature.",
+      "description": "The user selects a feature in the search. This feature makes it the selected feature and moves the view to it, also when the user selects the same feature again. In «Classic», it opens the path to the feature, its steps and the paths to its shared code. In «Feature tree», it opens the groups above the card.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureSelect"
     },
@@ -711,7 +711,7 @@
     },
     {
       "name": "Select a feature card",
-      "description": "The user clicks a card in the Feature tree theme, or presses Enter on it. This feature selects the feature of the card and removes an old review error. If the feature has features below it, the group opens or closes. The card stays at the same place on the screen.",
+      "description": "The user clicks a card in the «Feature tree» theme, or presses Enter on it. This feature selects the feature of the card and removes an old review error. If the feature has actions, it opens or closes them. The card stays at the same place on the screen.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onCardSelect"
     },
@@ -759,7 +759,7 @@
     },
     {
       "name": "Make the map title",
-      "description": "This feature makes the title of the page header from the map. The title has the name of the repository. A small line shows the tool name, the entry files, and the branch with a short commit, or \"not stored\". It also shows the number of the features with an old description.",
+      "description": "This feature makes the header title from the map. It gives the name of the repository and a small line with the entry files, the branch and the first seven characters of the commit. A map without a commit shows «not stored». When some features have old descriptions, it also gives a warning with their number.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "formatMapTitle"
     },
@@ -783,7 +783,7 @@
     },
     {
       "name": "Close the panel with Escape",
-      "description": "When a feature is selected, the Escape key closes the panel of that feature. It also removes the review error. This feature does not act when the feature search used the key first, or when the key comes from the legend dialog.",
+      "description": "When a feature is selected, the user presses Escape to close the panel of that feature. This feature also removes the review error. It does nothing when the search list used the key first. It also does nothing when the legend window is open.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onKeyDown"
     },
@@ -849,31 +849,31 @@
     },
     {
       "name": "Move entries to the main call",
-      "description": "This feature changes each entry of the feature file that points to a module load without its own code. The entry then points to the main call into that module. It adds the line when another node has the same file and name. The name and the description of the entry stay.",
+      "description": "This feature changes the entries of the feature file that point to a module load without its own code. Each such entry now points to the main call into its module, and it keeps its name and description. It adds a line number only when another node has the same file and name. An entry stays the same when its new data finds a node other than the main call.",
       "file": "src/name-and-describe-features/move-empty-load-entries.ts",
       "function": "moveEmptyLoadEntries"
     },
     {
       "name": "Group code parts by shared name words",
-      "description": "This step splits each name into words and puts the parts that share a first word or a last word in one group. A group needs enough members and enough files. It gives each member a name from the words that the group does not share. It skips marked parts and parts without code.",
+      "description": "This feature splits the name of each node into words. Then it puts nodes into a group when they have the same first word or the same last word. A group needs a minimum number of nodes, and a group of features must also use different files. This feature gives each node a name from the words that the group does not share. It skips repeated nodes and nodes without code.",
       "file": "src/build-code-map/find-features.ts",
       "function": "findGuessedFeatures"
     },
     {
       "name": "Remove module loads without code",
-      "description": "This step removes each module load that has no function with code below it. A load stays when the parent calls functions in that module or in the files that it loads. The nearest load gets each call. Thus a feature always holds some code of its own.",
+      "description": "This feature removes some module loads from the candidates for features. It removes a load when no function with code is below it. A load stays when the parent node calls functions of that module. Calls that have their own entry in the feature file do not count. Thus a feature never starts on a load without its own code.",
       "file": "src/build-code-map/find-features.ts",
       "function": "findChildrenWithCode"
     },
     {
       "name": "Find the actions of a feature",
-      "description": "This step looks at the children of a feature and of its calls into the same module. It finds groups of two or more children that share a first word or a last word. Each member of a group becomes an action of the feature, with a guessed name.",
+      "description": "This feature finds the actions in a feature. It collects the children of the feature node and of its parts, without the module loads that have no code. Then it makes groups of two or more nodes that share a first word or a last word. Each node in a group becomes an action with a name from the code.",
       "file": "src/build-code-map/find-features.ts",
       "function": "markActions"
     },
     {
       "name": "Make the key of a group request",
-      "description": "This feature makes a key from the kind of the request and the top feature of a group. The kind is a request for texts or a request for a split. The namer uses the key to count the attempts of each group and to find the groups that failed.",
+      "description": "This feature makes a key for each request of a group. The key has two parts: the kind of the request, either a name request or a split request, and the node of the top feature. The namer uses the key to count the attempts of each group in one run. It also uses the key to find the failed groups that it asks again in the next round.",
       "file": "src/name-and-describe-features/index.ts",
       "function": "findGroupKey"
     }
