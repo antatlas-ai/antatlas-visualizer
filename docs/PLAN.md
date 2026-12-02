@@ -2413,6 +2413,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - the run found 1 defect, now fixed: at 375 px the wider button went to a line of its own, and the header was
     196 px high (160 px before). The search starts now at its smallest width of 180 px there. A wider text, for
     example «100%», goes to the next line again.
+- qa: the Codex review of S44 gave 2 findings, both true. A test that only names a function in an assertion
+  (`expect(save).toBeDefined()`) covered it and the code below it: now it does not, also in the list of the tests.
+  The list of this repo does not change. The percent also counts the functions that the code only names: the count
+  stays, and the words tell it (see the decision). The third finding is of Claude: the engine has the type
+  `FunctionCoverage` too, and the one of the page is now `CoveredFunctionCount`. 1 new test, and a real run on a clone
+  (port 4895): 64% (430 of 668) at 1280 px and at 375 px, and a mini repo with the assertion went from 2 of 4 to 0.
 
 ## Decisions
 
@@ -2855,10 +2861,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   has only its audit fixes — accepted by the owner.
 - **S43** — a test is a test file and a point is a function. Single test cases change the engine — accepted by the
   owner. Revisit when a file has the tests of many features.
-- **S44** — the test coverage is the part of the functions that the calls of the tests reach at each depth, not a
-  measure of a run — it needs no runner and no dependency, and it is near the measured 65 % of the functions. The
+- **S44** — the test coverage is the part of the functions that the calls of the tests and the code below them reach
+  on the map, not a measure of a run — it needs no runner and no dependency, and it is near the measured 65 % of the functions. The
   marks, the list and a selected test still show only what a test calls itself (S42a). It changes the decision of
   S43a that the page has no percent — accepted by the owner. Revisit when the owner wants the coverage of the lines.
+- **S44 (qa)** — a function that the code only names (S40a) counts in the percent: 21 of the 430 functions here, for
+  example the methods of an object that run through an interface. Without them the percent is 61, farther from the
+  measured 65. Which of the 21 ran was not checked. Revisit when the map has many tables of functions that do not run.
 - **S40b (qa)** — `const save = (() => run())` is a function of its own, as without the parentheses: its calls
   move below it in the tree of the calls. A function of a class expression has the prefix of its holder
   (`Worker.run`, before `run`): an entry of the feature file with the old name finds no node. The two changes
@@ -2868,8 +2877,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 - S44: the measured coverage from `coverage/lcov.info` of the analysed repo, when the file exists. Only a run of the
   tests makes it, thus it can be older than the code.
-- qa of S42a: an argument counts as a call. `expect(save).toBeDefined()` gives `save` to the test. But
-  `expect(save).toThrow()` runs `save`: a rule needs the list of the matchers of the test runner.
+- qa of S44: only the assertions of `expect` tell a name from a call. `assert.ok(save)` of `node:assert` still gives
+  `save` to the test, and a matcher of a project (`expect.extend`) that runs its value gives none.
 - S42a: a test of a function that a call makes (`const findEntry = createFinder()`) does not point to it: the
   engine has no function with this name. The tests of `findTypeScriptEntryFiles` show only `isProjectFile`.
 

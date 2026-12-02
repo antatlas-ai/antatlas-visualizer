@@ -1,14 +1,14 @@
 import { type KeyboardEvent, useEffect, useId, useRef } from 'react';
 import type { TestType } from '../../../code-map-contract/code-map-schema.ts';
 import { formatTestTypeCounts, TEST_TYPES, type TestedFunction } from './add-feature-tests.ts';
-import { type FunctionCoverage, formatFunctionCoverage } from './count-covered-functions.ts';
+import { type CoveredFunctionCount, formatCoveredFunctionCount } from './count-covered-functions.ts';
 import { formatCoverage, listCoveredNodes, type TestCoverage } from './find-test-coverage.ts';
 import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 
 interface Props {
   coverages: readonly TestCoverage<FeatureListItem>[];
   /** The numbers of the percent of the header (S44). */
-  functionCoverage: FunctionCoverage;
+  coveredFunctionCount: CoveredFunctionCount;
   /** The file of the selected test: its row is open. */
   selectedFile: string | undefined;
   /** A new number moves the keyboard focus to the row of the selected test: the panel selected it. */
@@ -32,7 +32,7 @@ const GROUP_NAMES: Readonly<Record<TestType, string>> = { unit: 'Unit', integrat
 // after the button «Test coverage» goes into it.
 export function TestList({
   coverages,
-  functionCoverage,
+  coveredFunctionCount,
   selectedFile,
   focusKey,
   isClassic,
@@ -69,7 +69,7 @@ export function TestList({
           <h2 id={titleId} className="test-list__title">
             Tests
           </h2>
-          <p className="test-list__summary">{formatFunctionCoverage(functionCoverage)}</p>
+          <p className="test-list__summary">{formatCoveredFunctionCount(coveredFunctionCount)}</p>
           <p className="test-list__summary">
             {formatTestTypeCounts(coverages.map(({ test }) => test))} · {testedCount}{' '}
             {testedCount === 1 ? 'feature has tests' : 'features have tests'}

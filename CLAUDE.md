@@ -66,7 +66,8 @@ feature imports only the `index.ts` of a feature.
     `*.test.*`, `*.spec.*`, `*.e2e.*`, `*.cy.*`). The code of the tests is not on the map, also when the code
     of the product calls it; an entry file stays on the map with its calls; `listTests` and
     `find-test-type.ts` (`findTestType`): the test files and the type of each one, S42a: the name of the
-    folder or of the file wins, then the code tells it). The languages now: `typescript`, `javascript`.
+    folder or of the file wins, then the code tells it); an assertion of `expect` that only names a function is
+    not a call of it (qa of S44). The languages now: `typescript`, `javascript`.
   - `walk-call-tree.ts` — the tree of the calls from the entry points down to the deepest
     function. With more than one entry point, the root is a node `repo` (S28b). A second walk then
     adds each function that no call reaches below the first code that names it: the tree of the calls
@@ -250,7 +251,7 @@ feature imports only the `index.ts` of a feature.
     tag «🧪 Covered»; a new map keeps the selected test only while it calls a function of the map,
     `keepSelectedTest`, and opens the paths to its new functions, `findNewCoveredNodes`), `count-covered-functions.ts`
     (`countCoveredFunctions`, S44: the percent of the header, the part of the functions with code that run in a test:
-    also the code below the functions that a test calls; from the calls, no test runs), `add-feature-tests.ts` (`addFeatureTests`: a function belongs to its nearest feature;
+    also the code below the functions that a test calls, with the functions that the code only names; no test runs), `add-feature-tests.ts` (`addFeatureTests`: a function belongs to its nearest feature;
     the tests of each feature with the functions that they call, and the number of the test files below it,
     S43a; `findTestNames`: the test files on the box of a function in «Classic»; `formatTestCount`: the tag
     «🧪 2 tests» of a feature, a closed group also counts the tests below it),

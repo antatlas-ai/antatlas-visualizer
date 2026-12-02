@@ -369,7 +369,7 @@ export function App() {
     [mapRoot, unreached, mapFeatures, tests],
   );
   // The test coverage of the header (S44): all of the code that the tests run, not only their own calls.
-  const functionCoverage = useMemo(
+  const coveredFunctionCount = useMemo(
     () => (mapRoot && unreached && tests ? countCoveredFunctions(mapRoot, unreached, tests) : undefined),
     [mapRoot, unreached, tests],
   );
@@ -847,16 +847,16 @@ export function App() {
                 onSelect={onFeatureSelect}
                 markRequest={markRequest}
               />
-              {functionCoverage && state.tests.length > 0 && (
+              {coveredFunctionCount && state.tests.length > 0 && (
                 <button
                   ref={testButton}
                   type="button"
                   className="page-button"
-                  title="The functions that run in a test, counted from the calls of the code. Show the tests and what they call."
+                  title="The functions that run in a test, estimated from the code: no test runs for it. Show the tests and what they call."
                   aria-expanded={isTestListShown}
                   onClick={onTestListToggle}
                 >
-                  Test coverage · {formatCoveragePercent(functionCoverage)}
+                  Test coverage · {formatCoveragePercent(coveredFunctionCount)}
                 </button>
               )}
             </div>
@@ -873,10 +873,10 @@ export function App() {
         {selectedCoverage && formatCoverageStatus(selectedCoverage)}
       </p>
       <div className="app-content">
-        {functionCoverage && coverages.length > 0 && isTestListShown && (
+        {coveredFunctionCount && coverages.length > 0 && isTestListShown && (
           <TestList
             coverages={coverages}
-            functionCoverage={functionCoverage}
+            coveredFunctionCount={coveredFunctionCount}
             selectedFile={selectedTestFile}
             focusKey={testFocusKey}
             isClassic={theme === 'classic'}

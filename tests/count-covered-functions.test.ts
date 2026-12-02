@@ -3,7 +3,7 @@ import type { TreeNode, UnreachedFile } from '../src/code-map-contract/code-map-
 import {
   countCoveredFunctions,
   formatCoveragePercent,
-  formatFunctionCoverage,
+  formatCoveredFunctionCount,
 } from '../src/show-code-map/web-page/map-view/count-covered-functions.ts';
 
 const node = (id: string, children: TreeNode[] = [], other: Partial<TreeNode> = {}): TreeNode => ({
@@ -67,9 +67,9 @@ describe('the words of the test coverage', () => {
   });
 
   it('tells the numbers of the percent', () => {
-    expect(formatFunctionCoverage({ coveredCount: 426, functionCount: 662 })).toBe(
+    expect(formatCoveredFunctionCount({ coveredCount: 426, functionCount: 662 })).toBe(
       '426 of 662 functions run in a test',
     );
-    expect(formatFunctionCoverage({ coveredCount: 1, functionCount: 1 })).toBe('1 of 1 function runs in a test');
+    expect(formatCoveredFunctionCount({ coveredCount: 1, functionCount: 1 })).toBe('1 of 1 function runs in a test');
   });
 });

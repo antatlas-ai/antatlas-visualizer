@@ -182,7 +182,7 @@ class TypeScriptCallGraph implements CallGraph {
     const found = this.bodyByFunctionId.get(caller.id);
     if (!found?.body) return [];
     const { body, project } = found;
-    const references = collectReferences(body);
+    const references = collectReferences(body, isTestFile(caller.file));
     if (references.length === 0) return [];
     const symbols = project.checker.getSymbolAtLocation(references.map((reference) => reference.node));
     const callees: CodeFunction[] = [];
@@ -519,8 +519,9 @@ function isFunctionExpression(node: Node | undefined): boolean {
 /**
  * The calls in a body, and the names that a call gets as arguments, in source order.
  * Inline callbacks are part of the body. Named functions and classes inside the body are not.
+ * In the code of a test, an assertion that only names a function does not run it: `expect(save).toBeDefined()`.
  */
-function collectReferences(body: Node): SymbolReference[] {
+function collectReferences(body: Node, isTestCode: boolean): SymbolReference[] {
   const references: SymbolReference[] = [];
   const visit = (node: Node): void => {
     const loose = node as LooseNode;
@@ -546,7 +547,8 @@ function collectReferences(body: Node): SymbolReference[] {
     if (node.kind === SyntaxKind.CallExpression || node.kind === SyntaxKind.NewExpression) {
       const callee = findReferencedName(loose.expression);
       if (callee) references.push({ node: callee, kind: node.kind === SyntaxKind.NewExpression ? 'new' : 'call' });
-      for (const argument of loose.arguments ?? []) {
+      const isOnlyNamed = isTestCode && isAssertionOfNames(loose);
+      for (const argument of isOnlyNamed ? [] : (loose.arguments ?? [])) {
         const argumentName = findReferencedName(argument);
         if (argumentName) references.push({ node: argumentName, kind: 'argument' });
       }
@@ -596,6 +598,35 @@ function findCallerName(call: LooseNode): string | undefined {
   while (caller && (caller.kind === SyntaxKind.CallExpression || caller.kind === SyntaxKind.PropertyAccessExpression))
     caller = (caller as LooseNode).expression;
   return caller?.kind === SyntaxKind.Identifier ? caller.getText() : undefined;
+}
+
+/** The matchers of `expect` that run the function in `expect(…)`: of Vitest, Jest and Chai. */
+const RUNNING_MATCHER_PATTERN = /^(toThrow\w*|throws?|Throw|rejects)$/;
+
+/** The methods of `expect` and of its matchers that run the function that they get. */
+const RUNNING_METHOD_NAMES = new Set(['poll', 'toSatisfy', 'satisfy']);
+
+/** True when the call is a part of `expect(…)…` that does not run the functions of its arguments (qa of S44). */
+function isAssertionOfNames(call: LooseNode): boolean {
+  if (findCallerName(call) !== 'expect') return false;
+  const callee = call.expression as LooseNode | undefined;
+  const methodName = callee?.kind === SyntaxKind.PropertyAccessExpression ? callee.name?.getText() : undefined;
+  if (methodName !== undefined && RUNNING_METHOD_NAMES.has(methodName)) return false;
+  // Only the value of `expect(save)` and `expect.soft(save)` can run: an argument of a matcher is a value.
+  if (methodName !== undefined && methodName !== 'soft') return true;
+  return !findNamesAfter(call).some((name) => RUNNING_MATCHER_PATTERN.test(name));
+}
+
+/** The names after a call: `not` and `toThrow` for `expect(save).not.toThrow()`. */
+function findNamesAfter(call: Node): string[] {
+  const names: string[] = [];
+  let node: Node = call;
+  for (let parent = node.parent as LooseNode | undefined; parent?.expression === node; parent = node.parent) {
+    if (parent.kind === SyntaxKind.PropertyAccessExpression) names.push(parent.name?.getText() ?? '');
+    else if (parent.kind !== SyntaxKind.CallExpression) break;
+    node = parent;
+  }
+  return names;
 }
 
 /** A name that can name a function, or a function that the body makes: a part of an object, or a new value. */

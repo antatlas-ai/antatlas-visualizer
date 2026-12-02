@@ -1,20 +1,23 @@
 import type { TestFile, TreeNode, UnreachedFile } from '../../../code-map-contract/code-map-schema.ts';
 import { isFunctionWithCode } from '../../../code-map-contract/find-features-to-split.ts';
 
-/** The functions of the map that the tests run (S44), counted from the calls: no test runs for it. */
-export interface FunctionCoverage {
-  /** The functions that a test calls itself, and the functions that these functions call, at each depth. */
+/** The functions of the map that the tests run (S44). The number comes from the code: no test runs for it. */
+export interface CoveredFunctionCount {
+  /** The functions that a test calls itself, and the functions below them on the map, at each depth. */
   coveredCount: number;
   /** All of the functions with code of the map, also the functions that no code reaches. */
   functionCount: number;
 }
 
-/** The test coverage of the map. A call through an interface does not tell the code that runs: it counts nothing. */
+/**
+ * The test coverage of the map. A call through an interface does not tell the code that runs: it counts nothing.
+ * A function that the code only names (S40a) counts: the code gives it to an interface or to a callback.
+ */
 export function countCoveredFunctions(
   root: TreeNode,
   unreached: readonly UnreachedFile[],
   tests: readonly Pick<TestFile, 'nodes'>[],
-): FunctionCoverage {
+): CoveredFunctionCount {
   const nodeById = new Map<string, TreeNode>();
   const addNodes = (node: TreeNode): void => {
     nodeById.set(node.id, node);
@@ -39,11 +42,11 @@ export function countCoveredFunctions(
 }
 
 /** «64%». The percent is rounded down: only full coverage is «100%». */
-export function formatCoveragePercent({ coveredCount, functionCount }: FunctionCoverage): string {
+export function formatCoveragePercent({ coveredCount, functionCount }: CoveredFunctionCount): string {
   return `${functionCount === 0 ? 0 : Math.floor((coveredCount * 100) / functionCount)}%`;
 }
 
 /** «426 of 662 functions run in a test»: the numbers of the percent. */
-export function formatFunctionCoverage({ coveredCount, functionCount }: FunctionCoverage): string {
+export function formatCoveredFunctionCount({ coveredCount, functionCount }: CoveredFunctionCount): string {
   return `${coveredCount} of ${functionCount} ${functionCount === 1 ? 'function runs' : 'functions run'} in a test`;
 }

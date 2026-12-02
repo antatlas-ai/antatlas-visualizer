@@ -398,6 +398,42 @@ describe('the functions that no code reaches (S40b)', () => {
     }
   });
 
+  it('gives a test only the functions that its assertions run, not the names in them (qa of S44)', async () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'];
+    const repo = makeRepo({
+      'package.json': '{ "type": "module", "bin": "cli.ts" }',
+      'cli.ts': names.map((name) => `export function ${name}(): void {}`).join('\n'),
+      'tests/cli.test.ts': [
+        `import { ${names.join(', ')} } from '../cli.ts';`,
+        "test('names', () => {",
+        '  expect(a).toBeDefined();',
+        '  expect.soft(b).not.toBeUndefined();',
+        '  expect([]).toEqual(c);',
+        '  expect(run).toHaveBeenCalledWith(expect.any(d));',
+        '});',
+        "test('runs', async () => {",
+        '  expect(e).toThrow();',
+        '  expect(f).not.toThrowError();',
+        '  await expect(g).rejects.toThrow();',
+        '  expect(h).to.throw();',
+        '  await expect.poll(i).toBe(1);',
+        '  expect(1).toSatisfy(j);',
+        '  expect([].map(k)).toEqual([]);',
+        '  expect(l()).toBeUndefined();',
+        '});',
+      ].join('\n'),
+    });
+    try {
+      const map = await buildMap(findTarget(repo), []);
+      const nameById = new Map(map.unreached?.flatMap(({ nodes }) => nodes.map(({ id, name }) => [id, name] as const)));
+      expect(map.tests?.map(({ nodes }) => nodes.map((id) => nameById.get(id)))).toEqual([
+        ['e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'],
+      ]);
+    } finally {
+      rmSync(repo, { recursive: true, force: true });
+    }
+  });
+
   it('finds a function in parentheses or with a type (qa of S40b)', async () => {
     const repo = makeRepo({
       'package.json': '{ "type": "module", "bin": "cli.ts" }',
