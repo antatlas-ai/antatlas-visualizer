@@ -19,6 +19,8 @@ interface LegendSign {
 
 const CLASSIC: readonly MapTheme[] = ['classic'];
 const FEATURE_TREE: readonly MapTheme[] = ['feature-tree'];
+const METRO_MAP: readonly MapTheme[] = ['experimental'];
+const FEATURE_THEMES: readonly MapTheme[] = ['feature-tree', 'experimental'];
 
 const LEGEND_SIGNS: readonly LegendSign[] = [
   { kind: 'feature', sample: '◆ Log in', meaning: 'A feature: a part of the app that does one job.', themes: CLASSIC },
@@ -42,6 +44,30 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     themes: FEATURE_TREE,
   },
   {
+    kind: 'metro-line',
+    sample: '1 Account',
+    meaning: 'A line: a feature with actions. Its branches keep its color.',
+    themes: METRO_MAP,
+  },
+  {
+    kind: 'metro-station',
+    sample: '○ Log in',
+    meaning: 'A station: a feature that does one job.',
+    themes: METRO_MAP,
+  },
+  {
+    kind: 'metro-interchange',
+    sample: '4 actions ▸',
+    meaning: 'An interchange: the feature has 4 actions. Click it or press Enter to open or close its branch.',
+    themes: METRO_MAP,
+  },
+  {
+    kind: 'metro-app-line',
+    sample: '━ Reports',
+    meaning: 'The line without a number: the features without actions.',
+    themes: METRO_MAP,
+  },
+  {
     kind: 'feature-new',
     sample: '● new',
     meaning: 'A new feature. The mark stays until you click «Mark as viewed».',
@@ -57,13 +83,13 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     kind: 'tag-new',
     sample: '● New',
     meaning: 'A new feature. The mark stays until you click «Mark as viewed».',
-    themes: FEATURE_TREE,
+    themes: FEATURE_THEMES,
   },
   {
     kind: 'tag-changed',
     sample: '● Changed',
     meaning: 'The code of this feature changed in a commit. The mark stays until you click «Mark as viewed».',
-    themes: FEATURE_TREE,
+    themes: FEATURE_THEMES,
   },
   {
     kind: 'new-code',
@@ -94,6 +120,14 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     isLiveChange: true,
   },
   {
+    kind: 'tag-edited',
+    sample: '✎ Edited',
+    meaning:
+      'A file of this feature has changes that are not in a commit yet. The station pulses in amber. The switch «Live changes» hides this sign.',
+    themes: METRO_MAP,
+    isLiveChange: true,
+  },
+  {
     kind: 'searched',
     sample: '🔍 rg findFeature',
     meaning:
@@ -110,7 +144,7 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     kind: 'tag-stale',
     sample: '⚠ Old description',
     meaning: 'The code changed after the description. Run antatlas-viz name to write a new one.',
-    themes: FEATURE_TREE,
+    themes: FEATURE_THEMES,
   },
   {
     kind: 'repeat',

@@ -1,5 +1,11 @@
-/** A theme of the map: «Classic» shows the code, «Feature tree» shows only the features (S29b). */
-export type MapTheme = 'classic' | 'feature-tree';
+/**
+ * A theme of the map: «Classic» shows the code, «Feature tree» shows only the features (S29b), and
+ * «Experimental» shows the features as a metro map (S37a).
+ */
+export type MapTheme = 'classic' | 'feature-tree' | 'experimental';
+
+/** A theme that shows only the features, with its own open groups. */
+export type FeatureTheme = Exclude<MapTheme, 'classic'>;
 
 /** The part of the storage of the browser that the choice uses. A test gives a fake. */
 export type ThemeStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -7,7 +13,7 @@ export type ThemeStorage = Pick<Storage, 'getItem' | 'setItem'>;
 /** The key of the choice in the storage: one choice for each browser, host and port. */
 export const THEME_STORAGE_KEY = 'antatlas-viz.theme';
 
-const THEMES: readonly MapTheme[] = ['classic', 'feature-tree'];
+const THEMES: readonly MapTheme[] = ['classic', 'feature-tree', 'experimental'];
 
 /** The theme that the user selected last. Without a stored choice, or when the storage fails: «Classic». */
 export function readThemeChoice(storage: ThemeStorage | undefined): MapTheme {

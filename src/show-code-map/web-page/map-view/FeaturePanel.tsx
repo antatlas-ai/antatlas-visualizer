@@ -7,7 +7,7 @@ interface Props {
   onReview: () => void;
   /** The «Close» button: the page clears the selected feature. */
   onClose: () => void;
-  /** The «Show the code» button of the theme «Feature tree»: the page shows «Classic» with this feature (S29b). */
+  /** The «Show the code» button of a theme of the features: the page shows «Classic» with this feature (S29b). */
   onShowCode?: (() => void) | undefined;
   isReviewing: boolean;
   /** Why the mark of the feature stays after a click on «Mark as viewed». */

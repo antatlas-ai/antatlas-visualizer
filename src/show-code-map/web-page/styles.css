@@ -80,6 +80,46 @@
   }
 }
 
+/* The theme «Experimental» (S37a): a metro map. The colors of the lines are apart from the colors of
+   the marks: green, blue, amber, violet and orange. Each line has 4.5:1 or more on the background,
+   and the number of a line has 4.5:1 or more on its line. */
+:root[data-theme="experimental"] {
+  --bg: #fbfbf9;
+  --fg: #1d1d1b;
+  --muted: #63635e;
+  --node-bg: #ffffff;
+  --node-border: #d5d5cf;
+  --lit-bg: #fde8d8;
+  --metro-1: #c4136a;
+  --metro-2: #0a6c84;
+  --metro-3: #4f4d10;
+  --metro-4: #b931b3;
+  --metro-5: #6f737c;
+  --metro-6: #6d1030;
+  --metro-app: #1f2a37;
+  --metro-number: #ffffff;
+  --card-shadow: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="experimental"] {
+    --bg: #15181c;
+    --fg: #ececea;
+    --muted: #a3a7ad;
+    --node-bg: #22262b;
+    --node-border: #3f444b;
+    --lit-bg: #3b2416;
+    --metro-1: #f2447f;
+    --metro-2: #1f9fae;
+    --metro-3: #bcd96a;
+    --metro-4: #cf5fe0;
+    --metro-5: #9aa0a9;
+    --metro-6: #f7a6c8;
+    --metro-app: #e8ebf0;
+    --metro-number: #15181c;
+  }
+}
+
 html,
 body,
 #root {
@@ -139,8 +179,9 @@ body {
   gap: 6px;
 }
 
-/* A narrow screen: the title and the counts on the first line, the tools below them. */
-@media (max-width: 720px) {
+/* The title and the counts on the first line, the tools below them: the tools do not cover the
+   counts (S37a). The height stays the same when the counts come. */
+@media (max-width: 1720px) {
   .app-header {
     flex-wrap: wrap;
   }
@@ -150,6 +191,12 @@ body {
     flex: 1 1 0;
   }
 
+  .app-header .app-tools {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 860px) {
   /* The counts and «Mark all as viewed» are not wider than the screen: they go to more lines. */
   .app-header .feature-marks {
     flex-wrap: wrap;
@@ -157,7 +204,6 @@ body {
   }
 
   .app-header .app-tools {
-    flex: 1 1 100%;
     flex-wrap: wrap;
     justify-content: flex-start;
   }
@@ -601,6 +647,7 @@ body {
 .react-flow__node.tree-node--edited::after,
 .feature-card-node--edited::after,
 .feature-list__button--edited::after,
+.metro-node--edited::after,
 .map-legend__sign--edited::after,
 .map-legend__sign--tag-edited::after {
   content: "";
@@ -635,6 +682,7 @@ body {
   .react-flow__node.tree-node--edited::after,
   .feature-card-node--edited::after,
   .feature-list__button--edited::after,
+  .metro-node--edited::after,
   .map-legend__sign--edited::after,
   .map-legend__sign--tag-edited::after {
     animation: none;
@@ -924,6 +972,14 @@ body {
   color: var(--edited);
 }
 
+.map-legend__sign--tag-new {
+  color: var(--new);
+}
+
+.map-legend__sign--tag-changed {
+  color: var(--changed);
+}
+
 .map-legend__sign--repeat {
   border-style: dashed;
   color: var(--muted);
@@ -956,7 +1012,7 @@ body {
   white-space: nowrap;
 }
 
-/* The radio group «Theme» of the header: two options in one frame (S29b). */
+/* The radio group «Theme» of the header: the options in one frame (S29b). */
 .theme-switch {
   display: flex;
   flex: none;
@@ -1181,6 +1237,314 @@ body {
   .feature-card {
     animation: none;
   }
+}
+
+/* The canvas of «Experimental» (S37a): a metro map, without a dot grid. */
+.react-flow.metro-map {
+  --xy-background-color-default: var(--bg);
+}
+
+.metro-map .react-flow__handle {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.metro-line--1 {
+  --line: var(--metro-1);
+}
+
+.metro-line--2 {
+  --line: var(--metro-2);
+}
+
+.metro-line--3 {
+  --line: var(--metro-3);
+}
+
+.metro-line--4 {
+  --line: var(--metro-4);
+}
+
+.metro-line--5 {
+  --line: var(--metro-5);
+}
+
+.metro-line--6 {
+  --line: var(--metro-6);
+}
+
+.metro-line--app {
+  --line: var(--metro-app);
+}
+
+/* A pipe: the casing and the gap show only on the route to the selected station. */
+.metro-pipe path {
+  --pipe: 8px;
+  fill: none;
+  stroke-linejoin: round;
+}
+
+.metro-pipe--branch path {
+  --pipe: 5px;
+}
+
+.react-flow.metro-map .metro-pipe .react-flow__edge-path {
+  stroke: var(--line);
+  stroke-width: var(--pipe);
+  stroke-linecap: round;
+}
+
+.metro-pipe__casing,
+.metro-pipe__gap {
+  display: none;
+}
+
+.metro-pipe--lit .metro-pipe__casing {
+  display: inline;
+  stroke: var(--lit);
+  stroke-width: calc(var(--pipe) + 6px);
+}
+
+.metro-pipe--lit .metro-pipe__gap {
+  display: inline;
+  stroke: var(--bg);
+  stroke-width: calc(var(--pipe) + 2px);
+}
+
+/* The hub: a capsule across the bundle of the pipes, with the name of the app above it. */
+.metro-hub {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 4px solid var(--fg);
+  border-radius: 17px;
+  background: var(--node-bg);
+  color: var(--fg);
+}
+
+.metro-hub__label {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: -4px;
+  display: flex;
+  flex-direction: column;
+  white-space: nowrap;
+}
+
+.metro-hub__name {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.metro-hub__count {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.metro-station {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.metro-symbol {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--line);
+  border-radius: 999px;
+  background: var(--node-bg);
+  transform: translate(-50%, -50%);
+}
+
+.metro-station--head .metro-symbol {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: var(--line);
+  color: var(--metro-number);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* The capsule of an interchange: the first dot is on the line, the second one on the open branch. */
+.metro-station--interchange .metro-symbol {
+  width: 34px;
+  height: 22px;
+  border-color: var(--fg);
+  transform: translate(-11px, -50%);
+}
+
+.metro-symbol__dot {
+  position: absolute;
+  left: 4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.metro-symbol__dot--branch {
+  left: 17px;
+  width: 6px;
+  height: 6px;
+}
+
+.metro-symbol--new {
+  outline: 3px solid var(--new);
+  outline-offset: 2px;
+}
+
+.metro-symbol--changed {
+  outline: 3px solid var(--changed);
+  outline-offset: 2px;
+}
+
+/* The ring of a mark has the background of the map below it: the pipe does not go through it. */
+.metro-symbol--new,
+.metro-symbol--changed {
+  box-shadow: 0 0 0 2px var(--bg);
+}
+
+.metro-station__label {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  transform: translateY(-50%);
+}
+
+.metro-station__name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  font-size: 13px;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+
+.metro-station--interchange .metro-station__name {
+  font-weight: 600;
+}
+
+.metro-station--head .metro-station__name,
+.metro-station--app-station .metro-station__name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+/* The tags and the actions: `countMetaLines` counts these lines. */
+.metro-station__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  align-items: center;
+  min-height: 22px;
+}
+
+.metro-station__actions {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.metro-map .react-flow__node.metro-node--edited .metro-station__label {
+  border-radius: 6px;
+  background: var(--edited-bg);
+}
+
+/* The selected station: a box around the symbol and the label. */
+.metro-node--selected .metro-station {
+  border-radius: 10px;
+  outline: 2px solid var(--lit);
+  outline-offset: -2px;
+  background: var(--lit-bg);
+}
+
+.metro-map .react-flow__node:focus-visible {
+  border-radius: 10px;
+  outline: 2px solid var(--fg);
+  outline-offset: 3px;
+}
+
+/* The amber glow of an edit and the violet light of a search are around the symbol only. The violet
+   light is 4 px outside the amber one: the two can show. */
+.metro-node {
+  --symbol-x: 20px;
+  --symbol-left: 7px;
+  --symbol-right: 7px;
+  --symbol-half: 7px;
+  --glow: 2px;
+}
+
+.metro-node--head {
+  --symbol-left: 14px;
+  --symbol-right: 14px;
+  --symbol-half: 14px;
+}
+
+.metro-node--interchange {
+  --symbol-left: 11px;
+  --symbol-right: 23px;
+  --symbol-half: 11px;
+}
+
+/* The ring of a mark is 5 px wide, with its space. */
+.metro-node--marked {
+  --glow: 6px;
+}
+
+.metro-node--edited::after,
+.react-flow__node.metro-node.search-light::before {
+  inset: auto;
+  top: calc(50% - var(--symbol-half) - var(--glow));
+  left: calc(var(--symbol-x) - var(--symbol-left) - var(--glow));
+  width: calc(var(--symbol-left) + var(--symbol-right) + 2 * var(--glow));
+  height: calc(2 * (var(--symbol-half) + var(--glow)));
+  border-radius: 999px;
+}
+
+.react-flow__node.metro-node.metro-node--edited.search-light::before {
+  top: calc(50% - var(--symbol-half) - var(--glow) - 4px);
+  left: calc(var(--symbol-x) - var(--symbol-left) - var(--glow) - 4px);
+  width: calc(var(--symbol-left) + var(--symbol-right) + 2 * var(--glow) + 8px);
+  height: calc(2 * (var(--symbol-half) + var(--glow) + 4px));
+}
+
+/* The signs of the metro map in the legend. */
+.map-legend__sign--metro-line {
+  border-color: var(--metro-1);
+  background: var(--metro-1);
+  color: var(--metro-number);
+  font-weight: 700;
+}
+
+.map-legend__sign--metro-station {
+  border-color: var(--metro-2);
+}
+
+.map-legend__sign--metro-interchange {
+  border: 2px solid var(--fg);
+  border-radius: 999px;
+}
+
+.map-legend__sign--metro-app-line {
+  border-left: 4px solid var(--metro-app);
+  font-weight: 700;
 }
 
 /* «Feature tree» on a narrow screen: an indented list that scrolls, with elbow lines. */

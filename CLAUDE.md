@@ -164,8 +164,10 @@ feature imports only the `index.ts` of a feature.
     `origin-guard.ts` (accepts a POST only from the page of its own Host; the proxy of Vite keeps
     the Host: `changeOrigin: false`).
   - `web-page/` — React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes the
-    layout of «Classic». Two themes (S29b): «Classic» (the default: the tree of the code) and
-    «Feature tree» (only the features; `data-theme="feature-tree"` on `<html>` gives it its colors).
+    layout of «Classic». Three themes: «Classic» (the default: the tree of the code), «Feature tree»
+    (S29b: only the features, as cards) and «Experimental» (S37a: the features as a metro map).
+    `data-theme` on `<html>` gives the last two their colors, and each of them has its own open
+    groups (`featureViews` of `App.tsx`).
     `map-view/`: `store-theme-choice.ts` (`readThemeChoice`, `storeThemeChoice`: the choice in
     `localStorage`, one for each browser, host and port; «Classic» when the storage fails),
     `ThemeSwitch.tsx` (the radio group «Theme» of the header), `store-live-changes-choice.ts` and
@@ -175,8 +177,16 @@ feature imports only the `index.ts` of a feature.
     column for each level, without ELK; `findFirstExpandedGroups`: each group of a small map, and
     the groups above a mark of a map with 40 features or more; `listFeatureTags`: the marks of a
     card as words, also for the height of the card), `FeatureTreeView.tsx` (the cards, the curved
-    lines and the path of the selected feature at the zoom 1; below 640 px an indented list that
-    scrolls to the selected feature), `layout-tree.ts` (the boxes: the label, the classes, the text for a screen
+    lines and the path of the selected feature at the zoom 1), `layout-metro-map.ts` (S37a:
+    `layoutMetroMap`: the hub, a line for each top feature with actions, its stations and
+    interchanges, one line for the top features without actions, and the pipes, without ELK; no pipe
+    crosses a pipe or a label; `findPipeRoute`: the pipes from the hub to a station;
+    `findFirstOpenStations`: each line, and the branches above a mark), `MetroMapView.tsx` (the
+    stations and the pipes at the zoom 1; a station that the panel covers moves next to it),
+    `use-feature-view.ts` (`useFeatureView`: the first view, the place of the clicked item and the
+    fit requests of the two views), `FeatureTreeList.tsx` (at 640 px or less, the two themes are an
+    indented list that scrolls to the selected feature), `FeatureTags.tsx` (the marks as words),
+    `use-media-query.ts`, `layout-tree.ts` (the boxes: the label, the classes, the text for a screen
     reader, and the words «new code» and «changed code» next to their colors; `hideEditedMarks`:
     «Live changes» off removes «✎ edited» from the boxes before the next layout of ELK), `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
     feature list and its search), `nest-feature-parts.ts` (one box for each feature: the page

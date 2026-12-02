@@ -129,6 +129,14 @@ The owner's plan. The owner gives the details of each stage when it starts.
 
 > «Хорошо, построю детальный план и возьми его в разработку.»
 
+> «Нет, я хочу с дизайнером обсудить вот это. Давай сделаем следующее. Сделаем еще одну тему.
+> Experimental. Я хочу, чтобы переключалось с Classic на фича и Experimental. Это третий пункт. Как я
+> хочу, чтобы выглядели схемы? Я хочу, чтобы они выглядели буквально как станция метро. Каждая нода —
+> это станция метро схема должна выглядеть как карта метро. Все аналогично. Такие же трубы, такие же
+> пайпы, параллельные. Каждый разветвление — это пересадки по факту это новые фичи и так далее.
+> Нарисуй мне фича трейлы так, как это все в принципе нашу схему системы как карту метро. Также учти
+> то, что я должен был сказать, но не сказал.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -173,6 +181,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S34 | Sub-features at each depth: a check of all of the features, and a split as deep as the code allows | — | done |
 | S35 | A feature on the load of a module holds the code of the module | — | done |
 | S36 | A request of the namer that fails gets more attempts, and the page tells the features that wait for a split | — | done |
+| S37a | The third theme «Experimental»: the features as a metro map, on a wide screen | Claude proposes | done |
+| S37b | The third theme «Experimental»: the metro map on a narrow screen | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -343,6 +353,16 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
      a node in them.
 - S34: the code changes only with a commit. The update of the map runs at each new commit of the
   target branch (the page and `build`). A timer between the commits finds nothing new.
+- S37: the two repos have different shapes. This repo has 148 features in 4 levels, and «Interactive
+  map page» has 40 features directly below it. `cc_api` has 41 features in 2 levels. A metro map
+  of all of the stations at one time is hard to read: the design needs a rule for what opens first.
+- S37: each feature has one parent. Thus the interchanges of a tree are only the branch points.
+  A real metro map also has lines that cross. The shared modules can give such links, but the
+  decision of S29 says that these lines hide the tree.
+- S37: the marks, the violet light of the searches, the path and the switch «Live changes» work in
+  the two themes. A third theme needs them too, or it hides what changed.
+- S37: the page has the colors of the marks (green, blue, amber, violet, orange). The colors of the
+  metro lines must not look like them.
 
 ## Stages
 
@@ -1978,6 +1998,65 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     feature waits for a split», with the tooltip. The page did not start an update;
   - `scripts/gate.sh` passed.
 
+### S37 — The third theme «Experimental»: the features as a metro map
+
+- Details: the owner's words are in the quote above:
+  - Add a third theme, «Experimental». The theme switch has «Classic», «Feature tree» and
+    «Experimental».
+  - The map looks like a real metro map. Each node is a metro station.
+  - The links are the pipes of a metro map, and they go parallel to each other.
+  - Each branch point is an interchange station: new features start there.
+  - The map shows the features of the system (the feature tree) as a metro map.
+  - The owner asks for the parts that the owner did not say but that the theme needs.
+
+  > «Возьми все 5 и go.»
+
+  - The `solo-designer` agent gave the design. A Codex review of the card gave 9 findings; 5 were
+    true, and the owner took the 5. The owner took the recommendations of Claude for the two
+    decisions (`## Decisions` → S37).
+  - The work is more than 3 hours. The owner said «go» for the split: S37a has the map on a wide
+    screen, with the live signals. S37b has the list of a narrow screen.
+
+### S37a — The third theme «Experimental»: the features as a metro map, on a wide screen
+
+- Details: the card that the owner accepted:
+  - A hub (the app) at the top left. One pipe goes from it to each top feature that has actions: a
+    line with a number, a color and a head station. The top features without actions are the
+    stations of one line without a number, in the last column.
+  - A feature below a head is a station. A feature below a head that has actions is an
+    interchange: a click opens and closes its branch. A branch is thinner and keeps the color of
+    its line. The map has no lines for shared code (S29).
+  - `map-view/layout-metro-map.ts` (`layoutMetroMap`, pure, no ELK): the pipes are horizontal,
+    vertical or at 45°; the branches go into the first free column, from the bottom to the top.
+  - `map-view/MetroMapView.tsx` on React Flow, at the zoom 1. Six colors of the lines and one color
+    of the line without a number, for the light and the dark scheme.
+  - The first view: each line is open. A branch is closed, except above a new, changed or edited
+    feature (S24). A new mark that comes with an update opens the branch above it too. The open
+    branches of «Experimental» and of «Feature tree» are separate.
+  - `App.tsx` gives the search, «Expand all», «Collapse all», «Show the code» and the review to the
+    theme. The clicked item stays at its place. When the panel covers it, the view moves.
+  - The marks «● New», «● Changed», «⚠ Old description» are tags and a ring. «✎ Edited» pulses in
+    amber and a search of an agent lights in violet, around the symbol. The path from the hub to the
+    selected feature has an orange casing.
+  - The header has two rows at 1520 px or less (1720 px after the build), in each theme. The legend has 4 new signs.
+  - At 640 px or less, the theme shows the list of «Feature tree» until S37b.
+- Done when:
+  - `cc_api` in «Experimental» at 1280 px shows 7 parallel pipes from the hub, the head of line 1 and
+    its 12 stations with readable names at the zoom 1. The user scrolls to the last stations and
+    lines. A reload keeps the theme. A new port opens «Classic».
+  - This repo after «Expand all» shows 148 features. The boxes of the labels that the browser draws
+    touch no pipe, and no pipe crosses a pipe, in the light and the dark scheme.
+  - At 1280 px with the counts, each control of the header is visible and clickable. With the
+    keyboard only: open an interchange, read its feature in the panel, and «Show the code».
+  - An edit of a file and a search of an agent light their stations. «Live changes» off hides both,
+    and `prefers-reduced-motion` stops the pulse.
+  - `scripts/gate.sh` passes.
+
+### S37b — The third theme «Experimental»: the metro map on a narrow screen
+
+- Details: at 640 px or less, the theme is a list with a pipe at the left and the same symbols. The
+  details come when the stage starts.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2359,6 +2438,18 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   its module: it adds `function` to the entry of the user — the engine keeps one simple rule for an
   entry (a file is the load), and the feature file tells where the feature is. Revisit if a person
   wants a feature on the load of a module that has no code.
+- **S37** — «Experimental» shows the features as a metro map: a line is a top feature with actions,
+  and the top features without actions share one line without a number — a line with one station
+  is not a line. Only the links from a parent to its child are pipes (S29).
+- **S37** — a branch keeps the color of its line — this repo has 21 features with actions and 6 colors:
+  a new color for each branch repeats, and the color then tells nothing. The owner took this
+  recommendation. Revisit when the user wants to tell the branches apart.
+- **S37a** — the layout of the metro map is its own code, without ELK: the branches go into the first
+  free column, from the bottom to the top. Each placed branch is below the horizontal pipe of the
+  next one, thus a free column always exists, and no pipe crosses a pipe or a label.
+- **S37a** — the header has two rows at 1720 px or less, in each theme, «Classic» too: the owner
+  accepted it. The card had 1520 px, but the counts and the tools covered each other at 1521 px.
+  S29 permits only audit fixes in «Classic»; the audit of S37 found this overlap.
 
 ## Later
 
@@ -2464,7 +2555,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S31b: Claude Code writes the result of a background command (`run_in_background`) at once, and
   writes the results of the calls of one message after the last call. Then the end of a search in
   the log is not the end of the command.
-- S31b: at 1440 px the header cuts the count «✎ 1 edited»: the theme switch covers it.
 - S31b: at 375 px the line of the last search covers the first line of the list of «Feature tree».
 - S31: the logs tell the time of a search command, not the time of each file. Only a trace of the
   system (`fs_usage` on macOS, with `sudo`) tells when a process reads each file.
@@ -2487,3 +2577,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `findFeaturesToSplit`. Thus each update of the map starts the namer for it. The namer sends no
   request, but the update builds the map two more times. The rule of `findGroupsToSplit` is in the
   namer, and `update-code-map` cannot import it.
+- S37a: the server gives `index.html` without `Cache-Control`. After an update of the tool, the
+  browser can show the old page from its cache until a reload (the run of S37a saw it on a port that
+  another build used before).

@@ -1,30 +1,30 @@
 import {
   Controls,
+  type Edge,
   Handle,
   type Node,
   type NodeProps,
   Position,
   ReactFlow,
   type ReactFlowInstance,
-  useNodesInitialized,
-  useReactFlow,
-  useViewportStore,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type KeyboardEvent, useMemo } from 'react';
+import { FeatureTags } from './FeatureTags.tsx';
+import { FeatureTreeList } from './FeatureTreeList.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
-import { groupFeatures } from './group-features.ts';
 import {
   APP_CARD_ID,
   type FeatureCardData,
   type FeatureTreeLayout,
-  findFirstSentence,
   formatActionCount,
   listFeatureTags,
 } from './layout-feature-tree.ts';
 import type { FeatureListItem } from './list-features.ts';
 import type { FitRequest } from './MapView.tsx';
+import { useFeatureView, type ViewSize } from './use-feature-view.ts';
+import { NARROW_SCREEN, useMediaQuery } from './use-media-query.ts';
 
 interface Props {
   layout: FeatureTreeLayout;
@@ -44,9 +44,6 @@ interface Props {
   /** A click on a card, or Enter or Space on it: select the feature, and open or close its group. */
   onCardSelect: (featureId: string) => void;
 }
-
-/** Below this width, the tree is an indented list: the page scrolls, and it has no zoom. */
-const NARROW_SCREEN = '(max-width: 640px)';
 
 const ARIA_LABELS = {
   'node.a11yDescription.default': 'Press Enter or Space to select a feature and to open or close its actions.',
@@ -103,9 +100,8 @@ function FeatureTreeCanvas({ layout, pathIds, selectedId, searchLights, anchor, 
   );
 }
 
-// Gives each new layout to React Flow: the clicked card stays at its place, the path to the selected
-// feature is highlighted, and a new fit request moves the view to its cards at the zoom 1. The first
-// view shows the tree at the zoom 1, or the cards of a fit request.
+// Gives the cards and the lines to React Flow: the marks of each card, and the path to the selected
+// feature.
 function FeatureTreeSync({
   layout,
   pathIds,
@@ -114,48 +110,10 @@ function FeatureTreeSync({
   anchor,
   fit,
 }: Omit<Props, 'features' | 'repoName' | 'expandedIds' | 'onCardSelect'>) {
-  const flow = useReactFlow<Node<FeatureCardData>>();
-  const isInitialized = useNodesInitialized();
-  const viewWidth = useViewportStore((store) => store.width);
-  const viewHeight = useViewportStore((store) => store.height);
-  const lastFitKey = useRef<number | undefined>(undefined);
-  const isFirstViewDone = useRef(false);
-  // A fit request moves the view to its cards at the zoom 1. Without cards, the view shows all of
-  // the tree from its top.
-  const showCards = useCallback(
-    (request: FitRequest | undefined, duration: number): void => {
-      if (request?.nodes) {
-        void flow.fitView({ nodes: request.nodes.map((id) => ({ id })), duration, minZoom: 1, maxZoom: 1 });
-        return;
-      }
-      showTreeFromTop(flow, { width: viewWidth, height: viewHeight }, duration);
-    },
-    [flow, viewWidth, viewHeight],
-  );
-
-  useEffect(() => {
-    if (!isInitialized || isFirstViewDone.current) return;
-    isFirstViewDone.current = true;
-    lastFitKey.current = fit?.key;
-    showCards(fit, 0);
-  }, [isInitialized, fit, showCards]);
-
-  useEffect(() => {
-    const anchorBefore = anchor ? flow.getNode(anchor)?.position : undefined;
-    const anchorAfter = anchor ? layout.nodes.find((card) => card.id === anchor)?.position : undefined;
-    if (anchorBefore && anchorAfter) {
-      const viewport = flow.getViewport();
-      void flow.setViewport({
-        x: viewport.x + (anchorBefore.x - anchorAfter.x) * viewport.zoom,
-        y: viewport.y + (anchorBefore.y - anchorAfter.y) * viewport.zoom,
-        zoom: viewport.zoom,
-      });
-    }
-    const measuredSizeById = new Map(flow.getNodes().map((card) => [card.id, card.measured]));
-    flow.setNodes(
+  const nodes = useMemo(
+    (): Node<FeatureCardData>[] =>
       layout.nodes.map((card) => ({
         ...card,
-        measured: measuredSizeById.get(card.id),
         className:
           `${formatCardClassName(card.id === selectedId, card.data.feature?.editedFiles !== undefined)}${formatSearchLightClass(searchLights.get(card.id))}`.trim() ||
           undefined,
@@ -164,18 +122,17 @@ function FeatureTreeSync({
           ? { domAttributes: { 'aria-expanded': card.data.isExpanded } }
           : {}),
       })),
-    );
-    flow.setEdges(
+    [layout, selectedId, searchLights],
+  );
+  const edges = useMemo(
+    (): Edge[] =>
       layout.edges.map((edge) => {
         const isOnPath = pathIds.has(edge.source) && pathIds.has(edge.target);
         return { ...edge, className: isOnPath ? 'feature-line--lit' : undefined, zIndex: isOnPath ? 1 : 0 };
       }),
-    );
-    if (fit && fit.key !== lastFitKey.current && isFirstViewDone.current) {
-      lastFitKey.current = fit.key;
-      showCards(fit, isMotionReduced() ? 0 : 400);
-    }
-  }, [layout, pathIds, selectedId, searchLights, anchor, fit, flow, showCards]);
+    [layout, pathIds],
+  );
+  useFeatureView({ nodes, edges, anchor, fit, showAll: showTreeFromTop });
   return null;
 }
 
@@ -219,85 +176,6 @@ function CardFooter({ data }: { data: FeatureCardData }) {
   );
 }
 
-/** The marks of a feature as words, each with its sign and its color. */
-function FeatureTags({ feature }: { feature: FeatureListItem | undefined }) {
-  return (
-    <>
-      {listFeatureTags(feature).map((tag) => (
-        <span key={tag.word} className={`feature-tag ${tag.className}`}>
-          {tag.sign} {tag.word}
-        </span>
-      ))}
-    </>
-  );
-}
-
-// The tree as an indented list, for a narrow screen. Each line is a button: a click selects the
-// feature, and opens or closes its actions. A fit request scrolls the list to the line of its
-// feature: a search opens the groups above a feature (qa of S29b).
-function FeatureTreeList({ features, repoName, expandedIds, selectedId, searchLights, fit, onCardSelect }: Props) {
-  const rows = useMemo(() => groupFeatures(features, '', expandedIds), [features, expandedIds]);
-  const topCount = rows.filter((row) => row.level === 1).length;
-  const listElement = useRef<HTMLDivElement>(null);
-  const lastFitKey = useRef<number | undefined>(undefined);
-  useEffect(() => {
-    const featureId = fit?.nodes?.[0];
-    if (!fit || fit.key === lastFitKey.current || featureId === undefined) return;
-    lastFitKey.current = fit.key;
-    listElement.current
-      ?.querySelector(`[data-feature-id="${CSS.escape(featureId)}"]`)
-      ?.scrollIntoView({ block: 'center', behavior: isMotionReduced() ? 'auto' : 'smooth' });
-  }, [fit]);
-  return (
-    <div className="feature-list" ref={listElement}>
-      <p className="feature-list__app">
-        <span className="feature-card__name">{repoName}</span>
-        <span className="feature-card__summary">
-          {topCount} {topCount === 1 ? 'feature' : 'features'}
-        </span>
-      </p>
-      <ul className="feature-list__lines">
-        {rows.map(({ feature, level, isExpanded }) => {
-          const actionCount = features.filter((item) => item.parent === feature.id).length;
-          return (
-            <li
-              key={feature.id}
-              data-feature-id={feature.id}
-              className={`feature-list__line${level > 1 ? ' feature-list__line--nested' : ''}`}
-              style={{ marginLeft: `${(level - 1) * 20}px` }}
-            >
-              <button
-                type="button"
-                className={`feature-list__button${feature.id === selectedId ? ' feature-list__button--selected' : ''}${feature.editedFiles ? ' feature-list__button--edited' : ''}${formatSearchLightClass(searchLights.get(feature.id))}`}
-                aria-expanded={actionCount > 0 ? isExpanded : undefined}
-                aria-current={feature.id === selectedId ? 'true' : undefined}
-                onClick={() => onCardSelect(feature.id)}
-              >
-                <span className="feature-card__name">{feature.name}</span>
-                <span className="feature-card__summary">
-                  {feature.description ? findFirstSentence(feature.description) : 'No description yet.'}
-                </span>
-                {(actionCount > 0 || listFeatureTags(feature).length > 0) && (
-                  <span className="feature-card__footer">
-                    <span className="feature-card__tags">
-                      <FeatureTags feature={feature} />
-                    </span>
-                    {actionCount > 0 && (
-                      <span className="feature-card__actions">
-                        {formatActionCount(actionCount)} {isExpanded ? '▾' : '▸'}
-                      </span>
-                    )}
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-}
-
 /** The classes of a card node: the orange ring of the selection, the amber pulse of the live changes (S30). */
 function formatCardClassName(isSelected: boolean, isEdited: boolean): string {
   const classes = [isSelected && 'feature-card-node--selected', isEdited && 'feature-card-node--edited'].filter(
@@ -321,31 +199,10 @@ function formatCardAriaLabel(data: FeatureCardData): string {
  * Shows the tree at the zoom 1. A tree that fits is in the middle of the view. A higher tree starts
  * at the top of the view: the user scrolls down to the other cards.
  */
-function showTreeFromTop(
-  flow: ReactFlowInstance<Node<FeatureCardData>>,
-  view: { width: number; height: number },
-  duration: number,
-): void {
+function showTreeFromTop(flow: ReactFlowInstance<Node<FeatureCardData>>, view: ViewSize, duration: number): void {
   const space = 24;
   const bounds = flow.getNodesBounds(flow.getNodes());
   const x = bounds.width + 2 * space <= view.width ? (view.width - bounds.width) / 2 - bounds.x : space - bounds.x;
   const y = bounds.height + 2 * space <= view.height ? (view.height - bounds.height) / 2 - bounds.y : space - bounds.y;
   void flow.setViewport({ x, y, zoom: 1 }, { duration });
-}
-
-function isMotionReduced(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-/** The media query of the browser matches now, and after each change of the window. */
-function useMediaQuery(query: string): boolean {
-  const [isMatch, setIsMatch] = useState(() => window.matchMedia(query).matches);
-  useEffect(() => {
-    const media = window.matchMedia(query);
-    const onChange = (): void => setIsMatch(media.matches);
-    media.addEventListener('change', onChange);
-    setIsMatch(media.matches);
-    return () => media.removeEventListener('change', onChange);
-  }, [query]);
-  return isMatch;
 }

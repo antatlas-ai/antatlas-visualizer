@@ -37,6 +37,8 @@ describe('the choice of the theme', () => {
     storeThemeChoice(storage, 'feature-tree');
     expect(storage.values.get(THEME_STORAGE_KEY)).toBe('feature-tree');
     expect(readThemeChoice(storage)).toBe('feature-tree');
+    storeThemeChoice(storage, 'experimental');
+    expect(readThemeChoice(storage)).toBe('experimental');
   });
 
   it('shows «Classic» for a stored value that is not a theme', () => {

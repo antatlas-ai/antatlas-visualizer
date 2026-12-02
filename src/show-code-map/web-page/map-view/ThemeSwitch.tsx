@@ -5,10 +5,15 @@ interface Props {
   onThemeChange: (theme: MapTheme) => void;
 }
 
-const THEME_NAMES: Record<MapTheme, string> = { classic: 'Classic', 'feature-tree': 'Feature tree' };
+const THEME_NAMES: Record<MapTheme, string> = {
+  classic: 'Classic',
+  'feature-tree': 'Feature tree',
+  experimental: 'Experimental',
+};
 
 // The radio group «Theme» in the header (S29b): «Classic» shows the code, «Feature tree» shows only
-// the features. The arrow keys move between the two themes, as in each radio group.
+// the features, «Experimental» shows them as a metro map (S37a). The arrow keys move between the
+// themes, as in each radio group.
 export function ThemeSwitch({ theme, onThemeChange }: Props) {
   return (
     <fieldset className="theme-switch">
