@@ -6,7 +6,9 @@ import {
   createUnreachedItem,
   findUnreachedGroups,
   formatUnreachedLabel,
+  openUnreachedBranch,
   type PageNode,
+  updateUnreachedCollapse,
 } from '../src/show-code-map/web-page/map-view/add-unreached-branch.ts';
 import { buildVisibleTree, findBranchesBelowRoot } from '../src/show-code-map/web-page/map-view/collapse-branches.ts';
 import { hideEditedMarks, layoutTree } from '../src/show-code-map/web-page/map-view/layout-tree.ts';
@@ -99,6 +101,26 @@ describe('the branch of the functions that no code reaches', () => {
   it('keeps the id of a folder and of a file when the functions change: a closed folder stays closed', () => {
     const changed = UNREACHED.map(({ file }, index) => ({ file, nodes: [node(`m${index}`)] }));
     expect(findUnreachedGroups(changed)).toEqual(findUnreachedGroups(UNREACHED));
+  });
+
+  it('opens by one level after a click on the card, also below a closed root and with open folders', () => {
+    const oneLevel = ['index.ts', '  n1', '  Not reached · 4 functions', '    tests/', '    scripts.ts'];
+    const root = addUnreachedBranch(ROOT, UNREACHED);
+    for (const collapsed of [new Set(['n0', ...findUnreachedGroups(UNREACHED)]), new Set<string>()]) {
+      const opened = openUnreachedBranch(collapsed, 'n0', UNREACHED);
+      expect(listNames(buildVisibleTree(root, opened).root)).toEqual(oneLevel);
+    }
+    // The other collapsed nodes of the map stay.
+    expect(openUnreachedBranch(new Set(['n1']), 'n0', UNREACHED)).toContain('n1');
+  });
+
+  it('closes a new folder, and no function of other code, when the functions change below the same tree', () => {
+    const next: UnreachedFile[] = [...UNREACHED, { file: 'tools/new.ts', nodes: [node('n8')] }];
+    // The user closed the function `n3` and the node `n1` of the map, and opened `tests/`.
+    const collapsed = new Set(['n1', 'n3', 'unreached:scripts.ts']);
+    expect(updateUnreachedCollapse(collapsed, UNREACHED, next)).toEqual(
+      new Set(['n1', 'unreached:scripts.ts', 'unreached:tools/', 'unreached:tools/new.ts']),
+    );
   });
 
   it('has dashed lines, which are not calls, and one number on its closed box', async () => {

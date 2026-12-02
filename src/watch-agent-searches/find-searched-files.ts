@@ -1,5 +1,5 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path';
-import { isFileInRepo, isFolderInRepo } from '../analysed-repo/repo-files.ts';
+import { isFileInRepo, isFolderInRepo, readRepoFile } from '../analysed-repo/repo-files.ts';
 import { isExpandedWord, type SearchCommand } from './find-search-commands.ts';
 
 // The files of the repo in a search of an agent. A relative path starts from the folder where the
@@ -57,16 +57,18 @@ export function findNamedPaths(
 /**
  * The files of the repo in the output of a search: a line that is a path (`rg -l`, `find`, `Glob`),
  * or a line that starts with a path and a colon (`grep -n`: `src/log.ts:12:text`). A relative path
- * starts from the folder of a command.
+ * starts from the folder of a command. A line of a file that the same call reads is not a result of the
+ * search: the log has one output for all of the commands of a call (qa of S39b).
  */
 export function findOutputFiles(output: string, commands: readonly SearchCommand[], repoFolder: string): string[] {
   const folders = [...new Set(commands.map((command) => command.folder))];
   const files = new Set<string>();
   const checkedPaths = new Set<string>();
+  const readLines = listReadLines(commands, repoFolder);
   const lines = output.split('\n');
   for (const line of lines.slice(0, MAX_OUTPUT_LINES)) {
     const text = line.trim();
-    if (text === '') continue;
+    if (text === '' || readLines.has(text)) continue;
     const colonIndex = text.indexOf(':');
     for (const path of colonIndex > 0 ? [text.slice(0, colonIndex), text] : [text]) {
       if (checkedPaths.has(path)) continue;
@@ -79,6 +81,13 @@ export function findOutputFiles(output: string, commands: readonly SearchCommand
     }
   }
   return [...files];
+}
+
+/** The lines of the files of the repo that the commands read. */
+function listReadLines(commands: readonly SearchCommand[], repoFolder: string): Set<string> {
+  const reads = commands.filter((command) => command.isRead);
+  const texts = findNamedPaths(reads, repoFolder).files.map((file) => readRepoFile(repoFolder, file) ?? '');
+  return new Set(texts.flatMap((text) => text.split('\n')).map((line) => line.trim()));
 }
 
 /** The file of the repo that a path of an output names, from the first folder where it exists. */

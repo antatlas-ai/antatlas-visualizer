@@ -191,6 +191,8 @@ const PIPE_FILTER_PROGRAMS = new Set(['grep', 'egrep', 'fgrep', 'rg', 'ag', 'ack
 const COMMAND_PREFIXES = new Set(['command', 'time', 'env', 'nice', 'nohup', 'xargs']);
 /** The options of `xargs` that take a value as the next word. */
 const XARGS_VALUE_OPTIONS = new Set(['-I', '-n', '-P', '-L', '-d', '-E', '-s', '-a']);
+/** A redirection of the output of a command into a file: `> b.ts`, `>>b.ts`, `&> log`; not `2> log` or `>&2`. */
+const OUTPUT_FILE_REDIRECTION = /^(?:1|&)?>>?(?!&)/;
 /** A redirection without its target: the next word is the target (`> out.txt`, `2>> log`). */
 const REDIRECTION_WITHOUT_TARGET = /^(?:[0-9]*[<>]+|&>>?)$/;
 /** A variable assignment before a program: `LC_ALL=C grep`. */
@@ -257,8 +259,9 @@ export function findSearchCommands(command: string, folder: string): SearchComma
       continue;
     }
     const search = readSearchCommand(program, args, currentFolder) ?? readReadCommand(program, args, currentFolder);
-    // `… | head` and `cat <<EOF` read a text, not a file.
-    if (search?.isRead && search.paths.length === 0) continue;
+    // `… | head` and `cat <<EOF` read a text, not a file. `cat a.ts > b.ts` writes a file (qa of S39b).
+    const isWrite = part.words.some((word) => word.isRedirection && OUTPUT_FILE_REDIRECTION.test(word.text));
+    if (search?.isRead && (search.paths.length === 0 || isWrite)) continue;
     const isXargsInput = words.slice(0, programIndex).includes('xargs');
     const isTextFilter = part.isPipeInput && !isXargsInput && PIPE_FILTER_PROGRAMS.has(program);
     if (search && !(isTextFilter && search.paths.length === 0)) searches.push(search);

@@ -1,4 +1,5 @@
 import type { TreeNode, TreeNodeKind, UnreachedFile } from '../../../code-map-contract/code-map-schema.ts';
+import { removeIds } from './collapse-branches.ts';
 import type { TooltipItem } from './list-features.ts';
 
 // The functions that no code of the tree reaches (S40b) are next to the tree in the map. «Classic» shows
@@ -66,6 +67,43 @@ export function findUnreachedGroups(unreached: readonly UnreachedFile[]): Set<st
     node.children.forEach(visit);
   };
   groupFilesByFolder(unreached).forEach(visit);
+  return ids;
+}
+
+/**
+ * The collapsed nodes of «Classic» after a click on the card: the branch is open by one level, also when
+ * its folders were open before, and the root does not hide it (qa of S40c).
+ */
+export function openUnreachedBranch(
+  collapsed: ReadonlySet<string>,
+  rootId: string,
+  unreached: readonly UnreachedFile[],
+): Set<string> {
+  return removeIds(new Set([...collapsed, ...findUnreachedGroups(unreached)]), [rootId, UNREACHED_ID]);
+}
+
+/**
+ * The collapsed nodes after a change of these functions on a map with the same tree: a new folder or file
+ * is closed. The ids of the functions are for other code now: each of them is open, and no other function
+ * closes (qa of S40c).
+ */
+export function updateUnreachedCollapse(
+  collapsed: ReadonlySet<string>,
+  previous: readonly UnreachedFile[],
+  next: readonly UnreachedFile[],
+): Set<string> {
+  const newGroups = removeIds(findUnreachedGroups(next), findUnreachedGroups(previous));
+  return new Set([...removeIds(collapsed, listUnreachedNodeIds(previous)), ...newGroups]);
+}
+
+/** The ids of the functions that no code reaches, and of the nodes below them. */
+export function listUnreachedNodeIds(unreached: readonly UnreachedFile[]): Set<string> {
+  const ids = new Set<string>();
+  const visit = (node: TreeNode): void => {
+    ids.add(node.id);
+    node.children.forEach(visit);
+  };
+  for (const { nodes } of unreached) nodes.forEach(visit);
   return ids;
 }
 

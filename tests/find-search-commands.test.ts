@@ -166,6 +166,21 @@ describe('the reads of findSearchCommands', () => {
     expect(listReads('echo cat a.ts; less a.ts')).toEqual([]);
   });
 
+  it('finds no read in a command that writes its output into a file', () => {
+    for (const command of [
+      'cat a.ts > b.ts',
+      'cat a.ts >> b.ts',
+      'sed -n 1p a.ts >b.ts',
+      'cat a.ts &> b.ts',
+      'cat a.ts 1> b.ts',
+    ]) {
+      expect(listReads(command)).toEqual([]);
+    }
+    for (const command of ['cat a.ts 2>/dev/null', 'cat a.ts 2>&1', 'cat a.ts >&2', 'cat a.ts | grep x > out.txt']) {
+      expect(listReads(command)).toEqual(['cat a.ts']);
+    }
+  });
+
   it('finds a search and a read in one command, in their order', () => {
     expect(findSearchCommands('rg foo src && cat a.ts', FOLDER)).toMatchObject([
       { program: 'rg', paths: ['src'] },

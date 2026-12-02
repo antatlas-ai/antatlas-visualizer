@@ -13,7 +13,10 @@ import {
   countUnreachedFunctions,
   createUnreachedItem,
   findUnreachedGroups,
+  listUnreachedNodeIds,
+  openUnreachedBranch,
   UNREACHED_ID,
+  updateUnreachedCollapse,
 } from './map-view/add-unreached-branch.ts';
 import {
   buildVisibleTree,
@@ -116,7 +119,7 @@ interface FeatureViewState {
   fit?: FitRequest | undefined;
 }
 
-/** What «Classic» opens for a feature or for the functions that no code reaches, and where its view moves. */
+/** What «Classic» opens for a feature, and where its view moves. */
 interface ClassicReveal {
   openedIds: string[];
   fit: FitRequest;
@@ -201,14 +204,18 @@ export function App() {
       // The same tree and the same nodes of the features: the boxes of the page do not change.
       const root = nestFeatureParts(map.root, map.features);
       const features = listFeatures(root, map.features);
-      // A new folder or file of the functions that no code reaches is closed, as in a new map (S40c).
+      // The functions that no code reaches can change without a change of the tree (S40c): a commit of the
+      // tests. An anchor on one of them is for other code now.
       const unreached = map.unreached ?? [];
-      const newGroups = removeIds(findUnreachedGroups(unreached), findUnreachedGroups(previousMap?.unreached ?? []));
-      if (newGroups.size > 0) {
+      const previousUnreached = previousMap?.unreached ?? [];
+      if (JSON.stringify(previousUnreached) !== JSON.stringify(unreached)) {
+        const previousIds = listUnreachedNodeIds(previousUnreached);
+        const update = (ids: ReadonlySet<string>) => updateUnreachedCollapse(ids, previousUnreached, unreached);
         setCollapse((previous) => ({
           ...previous,
-          collapsed: new Set([...previous.collapsed, ...newGroups]),
-          pendingCollapse: previous.pendingCollapse && new Set([...previous.pendingCollapse, ...newGroups]),
+          anchor: previous.anchor !== undefined && previousIds.has(previous.anchor) ? undefined : previous.anchor,
+          collapsed: update(previous.collapsed),
+          pendingCollapse: previous.pendingCollapse && update(previous.pendingCollapse),
         }));
       }
       // The full branch of each new mark opens, also a path that the user collapsed after an earlier
@@ -346,11 +353,8 @@ export function App() {
     [findBranch, root],
   );
   // The card «Not reached» opens the branch of the functions that no code reaches by one level (S40c).
-  const createUnreachedReveal = useCallback(
-    (): ClassicReveal => ({
-      openedIds: [UNREACHED_ID],
-      fit: { key: ++fitRequestCount.current, nodes: [UNREACHED_ID], focusId: UNREACHED_ID },
-    }),
+  const createUnreachedFit = useCallback(
+    (): FitRequest => ({ key: ++fitRequestCount.current, nodes: [UNREACHED_ID], focusId: UNREACHED_ID }),
     [],
   );
   // «Show the code» or the card «Not reached» on a map that «Classic» did not measure yet: the first
@@ -373,12 +377,14 @@ export function App() {
         };
         const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
         const collapsed = isTooLarge ? pendingCollapse : findUnreachedGroups(unreached);
-        // A feature that the user selected after the click on the card wins: the click clears the selection.
         const request = requestedReveal.current;
-        const reveal = selectedRef.current
-          ? findClassicReveal(selectedRef.current, request === 'feature')
-          : request === 'unreached' && createUnreachedReveal();
         requestedReveal.current = undefined;
+        // A feature that the user selected after the click on the card wins: the click clears the selection.
+        if (request === 'unreached' && !selectedRef.current) {
+          setCollapse({ collapsed: openUnreachedBranch(collapsed, root.id, unreached), fit: createUnreachedFit() });
+          return;
+        }
+        const reveal = selectedRef.current && findClassicReveal(selectedRef.current, request === 'feature');
         setCollapse(reveal ? { collapsed: removeIds(collapsed, reveal.openedIds), fit: reveal.fit } : { collapsed });
       })
       .catch((error: unknown) => {
@@ -387,7 +393,7 @@ export function App() {
     return () => {
       isCurrent = false;
     };
-  }, [theme, root, mapFeatures, unreached, pendingCollapse, findClassicReveal, createUnreachedReveal]);
+  }, [theme, root, mapFeatures, unreached, pendingCollapse, findClassicReveal, createUnreachedFit]);
 
   // ELK computes the layout of the visible tree of «Classic» again after each change of the collapsed
   // nodes. The words of the new and the changed code change the height of a node: a review computes
@@ -530,6 +536,7 @@ export function App() {
   // A click on the card «Not reached»: «Classic» opens the branch of the functions that no code reaches,
   // without a selected feature (S40c).
   const onUnreachedSelect = (): void => {
+    if (!root || !unreached) return;
     setSelected(undefined);
     setReviewError(undefined);
     setTheme('classic');
@@ -538,8 +545,8 @@ export function App() {
       requestedReveal.current = 'unreached';
       return;
     }
-    const reveal = createUnreachedReveal();
-    setCollapse((previous) => ({ collapsed: removeIds(previous.collapsed, reveal.openedIds), fit: reveal.fit }));
+    const fit = createUnreachedFit();
+    setCollapse((previous) => ({ collapsed: openUnreachedBranch(previous.collapsed, root.id, unreached), fit }));
   };
 
   // Escape closes the panel of the selected feature. The search and the legend use their own

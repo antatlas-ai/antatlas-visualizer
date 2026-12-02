@@ -78,6 +78,13 @@ describe('trackAgentSearches: the reads (S39b)', () => {
     expect(end).not.toHaveProperty('kind');
   });
 
+  it('does not take the text of a read file as a result of the search in the same call', () => {
+    writeFileSync(join(REPO, 'src/list.ts'), '// the files\n  src/store.ts\nsrc/log.ts: the log\n');
+    const output = 'src/log.ts:1:findFeature\n// the files\n  src/store.ts\nsrc/log.ts: the log';
+    const [, end] = trackCommand('rg find src; cat src/list.ts', REPO, output);
+    expect(end?.files.toSorted()).toEqual(['src/list.ts', 'src/log.ts']);
+  });
+
   it('gives only the read of a call that searches in another repo', () => {
     const [start] = trackCommand(`rg find ${OTHER_REPO}/src; cat src/log.ts`);
     expect(start).toMatchObject({ kind: 'read', summary: 'src/log.ts', files: ['src/log.ts'] });

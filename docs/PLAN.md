@@ -2108,6 +2108,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - the run found 1 defect, now fixed: the card of the list of «Feature tree» had no dashed border;
   - the first view of this repo has all of the boxes open (1020, and 1019 before this stage): the 90 marks
     that the user did not view open their branches (S24).
+- qa: the Codex review of S40c, S39a and S39b gave 5 findings, all true and all fixed. Three are of S40c: the
+  card opens the branch also below a closed root; it closes the folders and the files that were open before;
+  after a commit of the tests only, no function of other code closes (the functions of the branch are open
+  then: their ids change). 2 new tests and a run in the browser.
 
 ### S39a — Live shows the edit of a file that is in no feature
 
@@ -2164,6 +2168,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     wider than its column.
 - One point differs from the card: a search wins over a read only with the same brightness. Else a read after
   a search of the same file had no light until the end of the trace of the search.
+- qa: two findings are of S39b. A command that writes its output into a file (`cat a.ts > b.ts`) is not a read.
+  In a call with a search and a read, a line of the read file is not a result of the search (so since S31a).
+  2 new tests.
 - The server of the owner on 4747 runs with `--watch`: it restarted itself and gives the reads (seen in its
   events).
 
