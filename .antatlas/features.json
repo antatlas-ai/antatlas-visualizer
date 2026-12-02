@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This feature shows the stored code map in the browser in three themes: the code tree, the feature tree and the metro map. The user finds features, opens branches, reads descriptions and marks changes as viewed. It uses the map format of Stored map file. It asks the local server for the map, its updates and the live events.",
+      "description": "This feature shows the code map of a project in the browser as a code tree, a feature tree or a metro map. The user finds features, opens branches, reads descriptions and marks features as viewed. It reads the map from the Code map web viewer, asks for updates of old maps and keeps choices in the browser. It shows uncommitted changes and agent searches live.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -190,13 +190,13 @@
     },
     {
       "name": "Show the code tree",
-      "description": "This feature draws the code tree as boxes and lines that the user can move and zoom. A click on a box with steps below opens or closes its branch. It highlights the selected feature and shows the lights of agent searches. A feature box shows a tooltip below the pointer.",
+      "description": "This feature draws the code as a tree of boxes and lines that the user can move and zoom. A click, Enter or Space on a branch opens or closes the steps below it. It highlights the branch of the selected feature and makes the other boxes dim. A tooltip tells the feature of the box below the pointer.",
       "file": "src/show-code-map/web-page/map-view/MapView.tsx",
       "function": "MapView"
     },
     {
       "name": "Show the feature tree",
-      "description": "This feature shows the app, its features and their actions as cards from the left to the right, without code. A click on a card selects the feature and opens or closes its actions. On a narrow screen, it shows the same tree as a list with indents. On a wide screen, the pointer shows a tooltip.",
+      "description": "This feature shows the app, its features and their actions as cards from left to right, without the code. A click, Enter or Space on a card selects the feature and opens or closes its actions. It highlights the path to the selected feature, and a tooltip tells the feature below the pointer. On a narrow screen, it shows an indented list.",
       "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
       "function": "FeatureTreeView"
     },
@@ -903,7 +903,7 @@
     },
     {
       "name": "Show the metro map",
-      "description": "This feature shows the features as a metro map. The app is the hub, each top feature with actions is a line, and the actions are stations. On a narrow screen, it shows the map as a list. On a wide screen, it draws the stations and pipes.",
+      "description": "This feature shows the product as a metro map. The app is the hub, the top features with actions are lines, and their actions are stations. A click, Enter or Space on a station selects the feature and opens or closes its branch. On a narrow screen, it shows the map as a list.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "MetroMapView"
     },
@@ -951,7 +951,7 @@
     },
     {
       "name": "Draw stations and pipes on wide screens",
-      "description": "This feature draws the metro map with its hub, stations and colored pipes. A click, Enter or Space on a station selects its feature and opens or closes its branch. It highlights the route from the hub to the selected station and moves that station from below the panel. A station shows a tooltip below the pointer.",
+      "description": "This feature draws the hub, the stations and the pipes of the metro map on a wide screen. The user scrolls the map and selects a station with a click, Enter or Space. It highlights the route to the selected station and shows the marks and the light of agent searches. It moves a station that the panel covers and shows a tooltip for the feature below the pointer.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "MetroMapCanvas"
     },
@@ -981,37 +981,37 @@
     },
     {
       "name": "Open or close a branch by key",
-      "description": "The user presses Enter or Space on a box of the code tree. This feature checks that the box has steps below it. Then it opens or closes that branch.",
+      "description": "This feature lets the user open or close a branch of the code tree with the keyboard. The user moves to a box and presses Enter or Space. It checks that the box has steps below it, and then shows or hides these steps.",
       "file": "src/show-code-map/web-page/map-view/MapView.tsx",
       "function": "onKeyDown"
     },
     {
       "name": "Set the first map position",
-      "description": "This feature sets the first view of the code tree. It shows all of the tree when the text is readable. If not, it uses the smallest readable zoom with the root at the top. It does not move the view when the page must show one feature first.",
+      "description": "This feature chooses the part of the code tree that the user sees first. It shows the full tree when the text stays readable. If not, it uses the smallest readable zoom with the root at the top. It does nothing when the page already asks for a move to a feature.",
       "file": "src/show-code-map/web-page/map-view/MapView.tsx",
       "function": "InitialView"
     },
     {
       "name": "Update the tree and its highlights",
-      "description": "This feature puts each new layout of the code tree on the screen and keeps the clicked box at its place. It highlights the branch of the selected feature, dims the other boxes and adds the lights of agent searches. On a request, it moves the view to the given boxes and can give one box the keyboard focus.",
+      "description": "This feature puts each new layout of the code tree on the screen. The clicked box stays at its place. It highlights the branch of the selected feature, makes the other boxes dim and adds the light of agent searches. A new request moves the view to its boxes and can give the keyboard focus to one box.",
       "file": "src/show-code-map/web-page/map-view/MapView.tsx",
       "function": "TreeViewSync"
     },
     {
       "name": "Show the feature tooltip",
-      "description": "This feature shows a tooltip next to the feature below the pointer. The tooltip has the names of the features above, the full name, the marks and the full description. It warns about an old or absent description and tells the command that writes one. It finds a place inside the map from the positions of the panel and the other boxes.",
+      "description": "This feature shows a tooltip for the feature below the pointer. It tells the features above it, the name, the marks and the full description, or the command that writes one. It measures the map, the other boxes and the open panel to choose the place. The user can move the pointer to the tooltip and select its text, and a screen reader can read it.",
       "file": "src/show-code-map/web-page/map-view/FeatureTooltip.tsx",
       "function": "FeatureTooltip"
     },
     {
       "name": "Choose the tooltip width",
-      "description": "This feature finds the largest width that the tooltip can have. It starts with a standard width and measures the height of the text. When the text is too high for the map, it doubles the width until the text fits or the map has no more width.",
+      "description": "This feature chooses the width of the feature tooltip. It uses the size of the map and the height that the text needs at a width. The result is the maximum width of the tooltip.",
       "file": "src/show-code-map/web-page/map-view/place-feature-tooltip.ts",
       "function": "findTooltipWidth"
     },
     {
       "name": "Place the tooltip near its box",
-      "description": "This feature finds the place of the tooltip on the map. It tries the permitted sides of the box and prefers a side where the tooltip covers no other box. It keeps the tooltip inside the map and, when it can, away from the open panel. When no side has space, the tooltip can cover a part of its box.",
+      "description": "This feature finds the position of the tooltip next to the box of its feature. It checks the sides of the box in the order of the theme. It uses the size of the map, the open panel and the other boxes to find a free place. When no side has space, it uses another place. It keeps the tooltip inside the map.",
       "file": "src/show-code-map/web-page/map-view/place-feature-tooltip.ts",
       "function": "placeFeatureTooltip"
     },
