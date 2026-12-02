@@ -2130,6 +2130,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - the first run of «Classic» saw an open map that the test did not open. Four later runs did not see
     it again. The browser had a window, and the cursor of the system sent events into it (seen at a
     screenshot), but the cause of the first run is not proved.
+- qa: the Codex review gave 4 findings, all true and now fixed: a key in the first 300 ms stops the
+  tooltip; a text that is too high for the map gets a wider tooltip (2500 characters fit at 1280 × 450
+  px); a new size of the map hides the tooltip; the point of the last click counts only until the
+  pointer moves. 3 new tests of the width.
 
 ## Decisions
 

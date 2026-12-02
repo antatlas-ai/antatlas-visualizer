@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This feature shows the code map of a repository in the browser, as a code tree, a feature tree or a metro map. It reads the stored map and follows live code changes and agent searches. The user can find a feature, read its details and remove its review marks. It uses the map format of Stored map file and the data of Code map web viewer.",
+      "description": "This feature shows the code map of a repository on a web page in three themes: a code tree, a feature tree and a metro map. The user can search, select and review features, and can read their descriptions. The page loads and updates the stored map through the Code map web viewer. It also shows unsaved edits and agent searches live.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -190,13 +190,13 @@
     },
     {
       "name": "Show the code tree",
-      "description": "This feature draws the code as a tree of boxes, with the entry point at the top. A click, Enter or Space on a box opens or closes its steps. It highlights the branch of the selected feature, dims the other code and adds the light of agent searches. A tooltip gives the name and the description of a feature below the pointer or with the keyboard focus.",
+      "description": "This feature draws the code as a tree of boxes that the user can move and zoom. A click, Enter or Space on a box opens or closes the steps below it. The tree shows the branch of the selected feature and the light of agent searches. A feature box shows a tooltip when the pointer or the keyboard focus stays on it.",
       "file": "src/show-code-map/web-page/map-view/MapView.tsx",
       "function": "MapView"
     },
     {
       "name": "Show the feature tree",
-      "description": "This feature shows the app, its features and their actions as cards from the left to the right, without the code. On a narrow screen, it shows the same tree as a list. The user selects a card to open or close its actions. It highlights the path to the selected feature and shows a tooltip with the full description.",
+      "description": "This feature shows the app, its features and their actions as a tree of cards from left to right. A click, Enter or Space selects a card and opens or closes its actions. The cards show marks, the selected path, agent searches and a tooltip. On a screen of 640 pixels or less, the tree is an indented list.",
       "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
       "function": "FeatureTreeView"
     },
@@ -903,7 +903,7 @@
     },
     {
       "name": "Show the metro map",
-      "description": "This feature shows the features as a metro map. The app is the hub, a top feature with actions is a line, and its actions are stations. On a narrow screen, it shows a list of stations. The user selects a station to open or close its branch.",
+      "description": "This feature shows the features as a metro map: the app is the hub, and each top feature with actions is a line. The actions are stations, and the user can open or close the branch of an action that has its own actions. A wide screen shows the drawn map. A screen of 640 pixels or less shows a list.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "MetroMapView"
     },
@@ -951,7 +951,7 @@
     },
     {
       "name": "Draw stations and pipes on wide screens",
-      "description": "This feature draws the hub, the stations and the pipes of the metro map on a wide screen. A click, Enter or Space selects a station. It highlights the route to the selected station and shows edit marks and the light of agent searches. It moves a station that the panel covers, and shows a tooltip for the feature below the pointer.",
+      "description": "This feature draws the hub, the stations and the colored pipes on a map that the user can move and zoom. A click, Enter or Space selects a station and opens or closes its branch. The map shows the route to the station and moves a station that the panel covers. It also shows marks, agent searches and a tooltip.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "MetroMapCanvas"
     },
@@ -975,7 +975,7 @@
     },
     {
       "name": "Find the hovered feature",
-      "description": "This feature finds the feature below the pointer or with the keyboard focus. After 300 milliseconds, it gives the feature and its box to the tooltip. It clears them on a click, on a map move, when the pointer or the focus leaves, and on Escape, Enter or Space. After a new layout, it checks that the box is still on the map.",
+      "description": "This feature finds the feature below the pointer or with the keyboard focus, and gives it to the tooltip after 300 milliseconds. It ignores the code boxes and the app box. The tooltip disappears after a click, an Escape, Enter or Space key, a map move or a new map size. A pointer that does not move after a click shows no tooltip.",
       "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
       "function": "useHoveredFeature"
     },
@@ -999,7 +999,7 @@
     },
     {
       "name": "Show the feature tooltip",
-      "description": "This feature shows the full name and the description of the hovered feature. It shows a warning when the description is old, and a short note when there is no description. It puts the tooltip below the box, or above it when the space is too small. The tooltip stays inside the map.",
+      "description": "This feature shows a tooltip for the feature below the pointer or with the keyboard focus. It finds the width, measures the height and calculates a position that stays inside the available space. The code tree, the feature tree and the metro map use it.",
       "file": "src/show-code-map/web-page/map-view/FeatureTooltip.tsx",
       "function": "FeatureTooltip"
     }
