@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This page shows the stored code map of a project in the browser. The user selects a code tree, a feature tree or a metro map. The page shows features, tests, code changes and agent searches. It reads the map and sends reviews and update requests to the local program. It uses the map format of Stored map file.",
+      "description": "This feature shows the code map of a project in the browser. The user selects one of three themes, finds features and tests, reads their details, and marks changes as viewed. The page reads and updates the Stored map file through the Code map web viewer. It uses Live code changes, Live agent searches and Feature change review.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -178,7 +178,7 @@
     },
     {
       "name": "Change the map theme",
-      "description": "This feature changes the map to the code tree, the feature tree or the metro map. It keeps the choice in the browser. The new view moves to a selected test, and a feature view also moves to a selected feature.",
+      "description": "The user selects the theme \"Classic\", \"Feature tree\" or \"Experimental\" for the map. This feature shows the theme and keeps the choice in the browser storage. In a feature theme, the view opens the groups above the selected feature and moves to it. With a selected test, the new theme shows the code that the test covers.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onThemeChange"
     },
@@ -208,7 +208,7 @@
     },
     {
       "name": "Mark a feature as viewed",
-      "description": "This feature removes the new and changed marks from the selected feature and the features below it. It sends the feature, the commit and the entry files. Then it removes the marks from the same map on the page. The panel shows an error message when the review fails.",
+      "description": "The user marks the selected feature as viewed. This feature sends the feature, the commit and the entry files to Feature change review. After a good answer for the same map, the page removes the marks of the feature and of all features below it. After a problem, the marks stay and the panel shows an error.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureReview"
     },
@@ -417,7 +417,7 @@
     },
     {
       "name": "Open the branches of changed code",
-      "description": "This feature finds the branches of the code tree that the page opens for new and changed features. It reads the marks of the features. It gives the path to each marked feature, its full branch and the paths to its changed shared code.",
+      "description": "This feature finds the code boxes that a new map opens at the start. It reads the marks \"new\" and \"changed\" of the features. It gives the full branch of each marked feature and the path to its changed shared code. The code tree keeps these boxes open when it closes the other features.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "findOpenedNodes"
     },
@@ -435,13 +435,13 @@
     },
     {
       "name": "Mark all features as viewed",
-      "description": "This feature removes the new and changed marks from all of the features that the page shows with them. It sends their identifiers, the commit and the entry files. Then it removes the marks from the same map on the page. An error message appears when the review fails.",
+      "description": "The user removes all shown marks \"new\" and \"changed\" with one click. This feature sends the commit, the entry files and the marked features to Feature change review. After a good answer for the same map, the page removes the marks and keeps its view. After a problem, the marks stay and the page shows an error.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onAllFeaturesReview"
     },
     {
       "name": "Turn live changes on or off",
-      "description": "This feature starts or stops the live changes on the page. When they are on, the page shows uncommitted edits and agent searches. It keeps the choice of the user in the browser.",
+      "description": "The user turns the live changes on or off. This feature keeps the choice in the browser storage. When it is on, the page marks the features with uncommitted files and shows the light of agent searches. When it is off, the page removes these marks and does not listen to the searches.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLiveChangesToggle"
     },
@@ -459,7 +459,7 @@
     },
     {
       "name": "Open the code of a feature",
-      "description": "This feature opens the code of the selected feature in the code tree. It keeps the code tree as the view choice in the browser. It opens the branch of the feature and moves the view and the keyboard focus to its box.",
+      "description": "The user opens the code of the selected feature from its panel. This feature changes the theme to \"Classic\" and keeps this choice in the browser storage. The code tree opens the branch of the feature, and the view and the focus move to its box. For a new map, this occurs after the first measure of the tree.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onShowCode"
     },
@@ -687,19 +687,19 @@
     },
     {
       "name": "Expand all branches",
-      "description": "This feature opens all of the branches of the current view when the user clicks the button. The code tree opens all of its boxes. The feature tree and the metro map open all of the features that have actions.",
+      "description": "The user opens all branches of the shown theme with one click. In the code tree, this feature opens each box and keeps the root at its place. In a feature theme, it opens each group of features and keeps the app card at its place.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onExpandAll"
     },
     {
       "name": "Collapse all branches",
-      "description": "This feature closes the branches of the current view when the user clicks the button. The code tree then shows the root and its direct children. The feature tree and the metro map close all of their groups. The view then moves to show the result.",
+      "description": "The user closes all branches of the shown theme with one click. In the code tree, only the root and the boxes directly below it stay. The branch of the unreached code closes too. In a feature theme, all groups close. The view then moves to show the short map.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onCollapseAll"
     },
     {
       "name": "Go to a selected feature",
-      "description": "This feature selects a feature and moves the map to it. It opens the branch of the feature in the code tree, or the groups above it in the other views. It clears the selected test. An empty selection closes the feature panel.",
+      "description": "The user selects a feature in the search, and the map moves to it. This feature clears the selected test and the review error. The code tree opens the branch of the feature and the paths to its shared code. A feature theme opens the groups above it. Without a feature, the selection ends and the panel closes.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureSelect"
     },
@@ -759,7 +759,7 @@
     },
     {
       "name": "Make the map title",
-      "description": "This feature makes the title of the page header from the map. The title gives the name of the repository, the entry files, the branch and the short commit. It adds a warning with the number of old descriptions when the map has them.",
+      "description": "This feature makes the title text of the page from a map. It gives the project name, the entry files, the branch and the short commit. A map without a commit has the text \"not stored\". It also counts the features with an old description and adds a warning when there are some.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "formatMapTitle"
     },
@@ -783,7 +783,7 @@
     },
     {
       "name": "Close the panel with Escape",
-      "description": "This feature closes the feature panel or clears the selected test when the user presses Escape. The test list stays open. It does nothing when the search already used the key or when the key comes from a dialog.",
+      "description": "The user presses Escape to close the feature panel or to clear the selected test. The list of tests stays open. This feature also removes the review error. It does nothing when another part of the page already used the key, or when the focus is in a dialog.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onKeyDown"
     },
@@ -897,7 +897,7 @@
     },
     {
       "name": "Select a clicked feature",
-      "description": "This feature selects the feature that the user clicks in the feature tree or on the metro map. It opens or closes the actions of the feature. It clears the selected test. The clicked item keeps its place on the screen.",
+      "description": "The user clicks a feature card or a metro station to select the feature. This feature opens the feature panel and clears the selected test and the review error. When the feature has actions, its group opens or closes. The clicked card stays at its place on the screen.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureClick"
     },
@@ -1142,7 +1142,7 @@
     },
     {
       "name": "Show a map load error",
-      "description": "This feature shows an error message when the first map does not load. The user sees the cause and a button that loads the page again. When the page already shows a map, that map stays.",
+      "description": "This feature shows an error when the first map does not load. The page tells the user to check that the tool runs. It shows the problem and a button that loads the page again. When a map is already on the page, the map stays and no error replaces it.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLoadError"
     },
@@ -1382,7 +1382,7 @@
     },
     {
       "name": "Open the unreached code",
-      "description": "This feature opens the functions that the app does not call in the code tree. It clears the selected feature and the selected test, and it keeps the code tree as the view choice. It opens that branch by one level and moves the view and the focus to it.",
+      "description": "The user clicks the card \"Not reached\" to see the code that the app does not call. This feature clears the selected feature and test, and changes the theme to \"Classic\". It keeps this theme in the browser storage. The branch opens by one level, and the view and the focus move to it.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onUnreachedSelect"
     },
@@ -1520,7 +1520,7 @@
     },
     {
       "name": "Show the features with tests",
-      "description": "This feature shows the list of the tests with the number of tests of each type. Each test tells how many functions and features it calls. The user selects a test to highlight its code on the map. The user can also go to one feature or function.",
+      "description": "This feature shows the list of the tests next to the map. It groups the test files as unit, integration and e2e tests, and shows the number of features with tests. A test that covers code has a row that the user can open. The open row shows the covered features and functions, and links that move the map.",
       "file": "src/show-code-map/web-page/map-view/TestList.tsx",
       "function": "TestList"
     },
@@ -1538,7 +1538,7 @@
     },
     {
       "name": "Update both feature views",
-      "description": "This feature makes the same change in the state of the feature tree and the state of the metro map. The page uses it to open groups with new marks and to keep the position after a review.",
+      "description": "This feature changes the view state of the feature tree and of the metro map in the same way. The view state has the open groups, the fixed card and the next move of the view. The page uses it after new marks, live edits, new test calls and a review.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "changeFeatureViews"
     },
@@ -1592,37 +1592,37 @@
     },
     {
       "name": "Find what each test covers",
-      "description": "This feature finds the features and the functions that each test file calls. It reads the code tree, the unreached code, the features and the tests of the map. Functions that are in no feature go to a separate list. The list of tests and the map marks use the result.",
+      "description": "This feature finds the features and the functions that each test file calls. It reads the code tree, the unreached code, the tests and the features with their tests. For each test, it gives the features with their tested functions. It also gives the functions that are in no feature.",
       "file": "src/show-code-map/web-page/map-view/find-test-coverage.ts",
       "function": "findTestCoverages"
     },
     {
       "name": "Find the paths to tested code",
-      "description": "This feature finds the paths from the top of the code tree to the functions that a selected test calls. The code tree highlights the functions and the nodes above them. It also gives the branches that the page opens to show these functions.",
+      "description": "This feature finds the paths from the root of the code tree to a list of code boxes. It gives the boxes on these paths, which the page highlights for a selected test. It also gives the boxes above the listed code, which the page opens. The code below a listed box stays as it is.",
       "file": "src/show-code-map/web-page/map-view/find-test-coverage.ts",
       "function": "findTestBranch"
     },
     {
       "name": "Open or close the test list",
-      "description": "The user clicks the test button in the header, and this feature opens or closes the list of tests. On a screen of medium width or less, an open feature panel hides the list. In that case, the click clears the selected feature and the list takes its place.",
+      "description": "The user opens or closes the list of tests with a button in the header. On a medium or narrow screen, an open feature panel hides the list. There, the click closes the panel and shows the list in its place.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onTestListToggle"
     },
     {
       "name": "Tell the coverage of a test",
-      "description": "This feature makes a status text for a screen reader when the user selects a test. The text tells the name of the test, the number of functions that it calls and the number of features. It uses the coverage of the selected test.",
+      "description": "This feature writes one sentence about the selected test for a screen reader. The sentence gives the name of the test, the number of the functions that it covers, and the number of features.",
       "file": "src/show-code-map/web-page/map-view/find-test-coverage.ts",
       "function": "formatCoverageStatus"
     },
     {
       "name": "Select a test in the list",
-      "description": "The user selects a test, and this feature shows on the map what the test calls. It clears the selected feature and finds the coverage of the test. Then it opens the branches or groups above the covered code and moves the view. It shares the view move with the theme change.",
+      "description": "The user selects a test in the list, and the map marks the code that it covers. This feature ends the selection of a feature and removes the review error. Then the view opens the necessary branches or groups and moves to the covered code. A second click on the test clears it.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onTestSelect"
     },
     {
       "name": "Select a test in the panel",
-      "description": "The user clicks a test in the panel of a feature. This feature selects that test, which closes the panel, and opens the list of tests. The keyboard focus moves to the row of the test. It uses the same selection as the list of tests.",
+      "description": "The user selects a test in the feature panel. The panel closes, and the map marks the code that the test covers. The list of tests opens, and the keyboard focus moves to the row of this test.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onPanelTestSelect"
     },
@@ -1640,25 +1640,25 @@
     },
     {
       "name": "List the cards that a test covers",
-      "description": "This feature lists the features whose functions the selected test calls. It adds the unreached code card when the test calls a function that the app does not reach. The feature views use the list to mark the cards and to move to the first one.",
+      "description": "This feature gives the cards that a selected test covers. It lists each feature with its own functions that the test calls. It adds the card \"Not reached\" when the test calls a function that the app does not reach.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "listCoveredItems"
     },
     {
       "name": "Mark the covered cards",
-      "description": "This feature adds a covered mark to each feature that the selected test calls. It does the same for the unreached code card. Without covered features, it gives the same items. The feature views then show the covered tag in the place of the test count.",
+      "description": "This feature adds a \"covered\" mark to the features that the selected test calls. It can also mark the card \"Not reached\". The cards then show the tag \"Covered\" in place of the number of tests. It gives the same list when the test covers no card.",
       "file": "src/show-code-map/web-page/map-view/find-test-coverage.ts",
       "function": "markCoveredItems"
     },
     {
       "name": "Show the code of a test",
-      "description": "The user asks for the code in the test list. This feature changes the page to the code tree theme and saves this choice in the browser. The tree opens the paths to the functions that the selected test calls, and the view moves to them. The row of the test gets the keyboard focus.",
+      "description": "The user opens the code of the selected test from the list. This feature changes the theme to \"Classic\" and keeps this choice in the browser storage. The code tree then shows the functions that the test calls. The keyboard focus moves to the row of the test in the list.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onTestShowCode"
     },
     {
       "name": "Close the test list",
-      "description": "The user closes the test list. This feature hides the list and gives the keyboard focus to the tests button in the header. The selected test stays selected, and the map keeps its marks.",
+      "description": "The user closes the list of tests with its button. The list goes away, and the keyboard focus moves back to the tests button in the header. The selected test stays selected on the map.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onTestListClose"
     }
