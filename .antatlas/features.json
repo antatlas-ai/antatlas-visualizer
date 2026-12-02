@@ -2,7 +2,7 @@
   "features": [
     {
       "name": "Code map engine",
-      "description": "This feature reads the code of a repository and makes the code map of its calls, features and tests. It selects the language and the entry files, and finds the functions that each piece of code uses. It also finds the functions that no code reaches. It uses the map format of Stored map file and the type checker of TypeScript.",
+      "description": "This feature reads the source code of a repository and builds the map of its calls. It selects the language and the entry files, follows the calls, and adds the tests and the features. It also finds the functions that are not on a map. It uses the TypeScript checker to read the code and the format of Stored map file to check the map.",
       "file": "src/build-code-map/index.ts"
     },
     {
@@ -12,12 +12,12 @@
     },
     {
       "name": "Select the language and entry file",
-      "description": "This feature selects the language and the entry files of a repository. If the user gives an entry file, it checks that the file is in the repository and has a supported language. If not, it finds a main program first, and then the scripts of web pages. It gives an error message when no language agrees.",
+      "description": "This feature selects the language and the entry files of a repository. The user can give one entry file. Without it, the first language with a main entry file wins, and the scripts of the web pages follow. When the file is not in the repository or no language agrees, the user gets an error. The selected language opens the code with the TypeScript checker.",
       "file": "src/build-code-map/read-call-graph/find-target.ts"
     },
     {
       "name": "Feature naming with AI",
-      "description": "This feature gives names and descriptions to the features of a map, and divides large features, with Claude Code. It works in rounds and asks at most three times for a group. It writes the texts only when the code is unchanged. It uses Code map engine to make the map and reads Stored map file to find old descriptions and count the features that wait for a split.",
+      "description": "This feature gives names and descriptions to the features of a code map with Claude Code, and splits large features. It makes the map with the Code map engine and reads old marks from the Stored map file. It asks in rounds, at most 3 times for each group. It writes the texts into the feature file only if the code did not change. It also counts and shows the features that need a split.",
       "file": "src/name-and-describe-features/index.ts"
     },
     {
@@ -58,7 +58,7 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature gives the code map and its web page to a browser on the same computer. It sends code changes and agent searches to the open pages, and it starts map updates and reviews for the user. It refuses requests from other hosts and changes from other pages. It uses Stored map file and Code map engine, and it gets the other functions from the start of the program.",
+      "description": "This feature shows the code map on a local web page. It gives the map and its status, starts map updates, and records feature reviews in the stored map. It sends code changes and agent searches to each open page, and it accepts only local requests. It reads the Stored map file, or it uses the Code map engine when it cannot read a stored map.",
       "file": "src/show-code-map/index.ts"
     },
     {
@@ -68,7 +68,7 @@
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map at the last commit of the target branch. It compares the map with Git, the entry files and the feature texts, and tells what stops an update. An update uses the Code map engine, marks old descriptions and changed features, and writes the Stored map file. It can run Feature naming with AI, and it can find the functions that are not on the map.",
+      "description": "This feature keeps the stored map at the last commit of the target branch. It compares the map with the branch and the project files, and gives the reasons for an update and the blockers. It builds a map with Code map engine, marks old descriptions and changed features, and writes it with Stored map file. It can run a given namer for feature texts, and it finds functions that are not on the map.",
       "file": "src/update-code-map/index.ts"
     },
     {
@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This page shows the stored code map in the browser as a code tree, a feature tree or a metro map. The user finds features, reads their details and tests, and marks the changes as viewed. The page reads and updates the map through the map server, and it shows live code changes and agent searches. It uses the map format of Stored map file.",
+      "description": "This feature shows the features of a project as an interactive map in the browser. The user selects a theme, finds features and tests, reads their details and marks changes as viewed. It shows live edits, agent searches and the estimated test coverage. It uses the server of the Code map web viewer and the map format of the Stored map file.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -178,7 +178,7 @@
     },
     {
       "name": "Change the map theme",
-      "description": "The user selects the code tree, the feature tree or the metro map, and the page shows the map in that theme. This feature keeps the choice in the browser storage. In a feature theme, it moves the view to the selected feature. In each theme, it moves the view to the code or the features of the selected test.",
+      "description": "This feature changes the theme of the map to Classic, Feature tree or Experimental. It saves the choice in the browser storage. In a theme of the features, it shows the selected feature again. In each theme, it opens the paths to the code or the features of the selected test and moves the view.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onThemeChange"
     },
@@ -208,7 +208,7 @@
     },
     {
       "name": "Mark a feature as viewed",
-      "description": "The user marks one feature as viewed, and its new or changed mark goes away. This feature sends the map commit, the entry files and the feature to the map server, which changes the stored map. Then the page removes the marks of this feature and of the features below it, if it still shows the same map. An error message shows in the panel.",
+      "description": "This feature removes the \"new\" or \"changed\" marks from one feature and from all features below it. It sends the feature id, the commit and the entry files to the server, and Feature change review changes the stored map. If the map is still the same, the page removes its marks. An error shows in the panel.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureReview"
     },
@@ -417,7 +417,7 @@
     },
     {
       "name": "Open the branches of changed code",
-      "description": "This feature finds the boxes of the code tree that the page opens for features with a new or changed mark. It reads the map and gives the path to each marked feature, its full branch, and the path to its changed shared code. It uses the branch search of Automatic feature texts.",
+      "description": "This feature finds the code boxes that the page opens for new and changed features. It reads the marks of the map and the tree of the page. It gives the path to each marked feature, its full branch and the paths to its changed shared code.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "findOpenedNodes"
     },
@@ -435,13 +435,13 @@
     },
     {
       "name": "Mark all features as viewed",
-      "description": "The user removes all of the new and changed marks with one click. This feature sends the map commit, the entry files and the marked features to the map server, which removes the marks from the stored map. Then the page removes them if it still shows the same map. The view and the selection stay, and an error message shows below the header.",
+      "description": "This feature removes the \"new\" and \"changed\" marks from all features that the page shows with a mark. It sends their ids, the commit and the entry files to the server, and Feature change review changes the stored map. If the map is still the same, the page removes its marks. An error shows below the header.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onAllFeaturesReview"
     },
     {
       "name": "Turn live changes on or off",
-      "description": "The user turns the live changes on or off, and this feature keeps the choice in the browser storage. When they are on, the page marks the features with uncommitted files and shows the agent searches as lights. When they are off, the page removes these marks and lights.",
+      "description": "This feature turns the live changes on or off. It saves the choice in the browser storage. When the switch is off, the page shows no edit marks and no lights of agent searches.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLiveChangesToggle"
     },
@@ -459,7 +459,7 @@
     },
     {
       "name": "Open the code of a feature",
-      "description": "The user opens the code of the selected feature from its panel. This feature changes the page to the code tree and keeps that theme in the browser storage. It opens the branch of the feature and the paths to its shared code. The view and the keyboard focus move to the box of the feature.",
+      "description": "This feature shows the code of the selected feature in the Classic theme. It saves this theme as the choice and opens the branch of the feature and the paths to its shared code. The view and the keyboard focus move to the feature box. On a new map, this occurs after the first layout.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onShowCode"
     },
@@ -687,19 +687,19 @@
     },
     {
       "name": "Expand all branches",
-      "description": "The user opens all of the branches with one click. In the code tree, this feature opens each box, and the app box keeps its place on the screen. In the feature tree or the metro map, it opens each feature that has features below it, and the app card keeps its place.",
+      "description": "This feature opens all branches of the current theme. In Classic, it opens each box and keeps the root box at its place on the screen. In the other themes, it opens each feature that has features below it and keeps the app card at its place.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onExpandAll"
     },
     {
       "name": "Collapse all branches",
-      "description": "The user closes all of the branches with one click. In the code tree, this feature closes each branch below the app box, also the unreached code. In the feature tree or the metro map, it closes each group. Then the view moves to show the short map.",
+      "description": "This feature closes all branches of the current theme. In Classic, only the root box and the boxes directly below it stay visible. In the other themes, it closes all groups. Then it moves the view to show the short map.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onCollapseAll"
     },
     {
       "name": "Go to a selected feature",
-      "description": "The user selects a feature in the search, and the page selects it and moves the view to it. In the code tree, this feature opens its branch and the paths to its shared code. In the other themes, it opens the groups above it. It clears the selected test and the review error, and an empty choice only clears the selected feature and the error.",
+      "description": "This feature shows the feature that the user selects in the search. It clears the selected test and the review error. Classic opens the branch of the feature and the paths to its shared code, and the other themes open the groups above it. Then the view moves to the feature. An empty choice only clears the selection.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureSelect"
     },
@@ -759,7 +759,7 @@
     },
     {
       "name": "Make the map title",
-      "description": "This feature makes the title of the page header from the map. The title has the repository name, the entry files, and the branch with the short commit, or the words «not stored». It also counts the old descriptions and gives a warning when the map has one.",
+      "description": "This feature makes the title in the page header from the map. It gives the project name, the entry files, the branch and the short commit. A map without a commit shows \"not stored\". It also counts the descriptions that are older than their code and adds a warning.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "formatMapTitle"
     },
@@ -783,7 +783,7 @@
     },
     {
       "name": "Close the panel with Escape",
-      "description": "The user presses Escape, and this feature closes the panel of the selected feature or clears the selected test. It also removes the review error, and the test list stays open. It does nothing when the search already used the key or when the key comes from a dialog.",
+      "description": "This feature closes the panel of the selected feature when the user presses Escape. It also clears the selected test and the review error, but the test list stays open. It ignores the key inside a dialog, or when another part of the page already used the key.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onKeyDown"
     },
@@ -897,7 +897,7 @@
     },
     {
       "name": "Select a clicked feature",
-      "description": "The user clicks a card of the feature tree or a station of the metro map, and the page selects that feature. This feature clears the selected test and the review error. It opens or closes the group of a feature that has features below it. The clicked item keeps its place on the screen.",
+      "description": "This feature selects the feature of the card or station that the user clicks. It clears the selected test and the review error. If the feature has features below it, its group opens or closes. The clicked card stays at its place on the screen. It does nothing in Classic.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureClick"
     },
@@ -1070,25 +1070,25 @@
     },
     {
       "name": "Prepare the map roots",
-      "description": "This feature makes one root of the map for each entry file. It keeps the source of each entry file with its own checker project, because a server and a web page can have different settings. It also keeps the list of entry files, so an entry file stays on the map when it is a test file.",
+      "description": "This feature makes one root of the map for each entry file. It keeps the code of each entry file and the checker project that reads it. It also keeps the list of the entry files, because an entry file is on the map even when it is a test file.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.constructor"
     },
     {
       "name": "Collect calls in a code body",
-      "description": "This feature collects the calls in a code body in source order. It finds calls, new objects, names in call arguments, loaded modules, and page components with the values of their attributes. An inline callback is part of the body. It does not go into functions with their own names, and it reads only the code of a class that runs at its declaration.",
+      "description": "This feature finds the calls in the code of a function or a file, in source order. It gives the called names, the new objects, the loaded modules, the page components and the names that a call gets as arguments. It does not go into separate functions. In test code, it ignores the arguments of an assertion that only names a function.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "collectReferences"
     },
     {
       "name": "Find the function behind a reference",
-      "description": "This feature finds the repository function behind a name in the code. It follows imports, variables, properties and constructors to the declaration. It prefers a declaration with a body, and a name or an argument needs one. It gives the map entry of the function or file, or no result.",
+      "description": "This feature finds the function or the file behind a name in the code. It follows import names, variables and properties to the true declaration in the repository. For a new object, it finds the constructor. It prefers a declaration with code, and an argument or a plain name counts only with code. It uses the TypeScript checker.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findReferencedFunction"
     },
     {
       "name": "Find functions named without a call",
-      "description": "This feature finds the functions that a code body names but does not call. It asks the checker for the meaning of each name, and it gives the map entries of the functions. It also gives the functions that the body makes in objects, assignments and unnamed classes. It removes test code from the result for product code.",
+      "description": "This feature finds the functions that a piece of code names without a call. It collects the names and the new functions, and finds the functions behind the names with the TypeScript checker. It removes test functions when the code is code of the product.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findNamedFunctions"
     },
@@ -1142,7 +1142,7 @@
     },
     {
       "name": "Show a map load error",
-      "description": "This feature shows an error when the first map does not load. The page tells the user to check that the tool runs, and it shows the error text and a reload button. If the page already shows a map, that map stays.",
+      "description": "This feature shows an error when the first map does not load. The page tells the user to check the program and gives a reload button with the error text. If the page already shows a map, that map stays.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLoadError"
     },
@@ -1196,37 +1196,37 @@
     },
     {
       "name": "Turn a loaded module into a file",
-      "description": "This feature changes a loaded module into a map entry for the code of its file. It checks that the module is a source file inside the repository and outside the dependencies. It keeps the source of the file, so the engine can read the calls in it later. It gives no result for other modules.",
+      "description": "This feature finds the repository file of a loaded module and makes a file entry for the map. It ignores dependencies, declaration files and files outside the repository. It also keeps the code of the file for the next search for calls.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.toFileFunction"
     },
     {
       "name": "Locate declarations in the repository",
-      "description": "This feature finds the declarations of a name in the code of the repository. It ignores declaration files and all files of the dependencies before it loads them, because they are large and not on the map. It gives the list of the declarations that the checker finds.",
+      "description": "This feature finds the declarations of a name in the code of the repository. It ignores the code of the dependencies and of the runtime, because that code is large and is not on the map. It reads the declarations with the TypeScript checker.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findRepoDeclarations"
     },
     {
       "name": "Recognize and name a function",
-      "description": "This feature tells if a declaration is a function and gives its name and kind. It adds the name of the class or interface to a method name. A function without a name gets the name of its file. It also accepts functions in variables, properties, assignments and default exports.",
+      "description": "This feature decides if a declaration is a function and gives its name and its kind. A method gets the name of its class, its interface or its owner first. A function without a name gets the name of its file. Other code gives no result.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "findFunctionShape"
     },
     {
       "name": "Find the constructor of a class",
-      "description": "This feature finds the constructor that runs when code makes a new object. It looks in the class first, and then in its base classes. A limit of 50 steps stops a loop in a broken class hierarchy. It gives no result when no class has a constructor.",
+      "description": "This feature finds the constructor that runs for a new object. It takes the constructor of the class, or the nearest one of its base classes. It stops after 50 classes, thus a broken class hierarchy does not cause an endless loop.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findConstructor"
     },
     {
       "name": "Select the code that runs",
-      "description": "This feature selects the code that runs for a declaration. It gives the function or method when it has a body. For a variable, property, assignment or export, it gives the function that it holds. It gives no result for a declaration without code, for example an interface member.",
+      "description": "This feature finds the code that runs for a declaration. It accepts functions, methods, accessors and constructors with code. For a variable, a property, an assignment or an export, it gives the function inside. It gives no result for a declaration without code.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "findFunctionBody"
     },
     {
       "name": "Create the map entry of a function",
-      "description": "This feature creates the map entry of a function from its declaration. The entry has the name, the kind, the file, the line and an id from the position in the file. It keeps the body for the later search of calls, and marks a function without a body as abstract. It gives no result for code outside the repository.",
+      "description": "This feature makes the map entry of a function in the repository. The entry has an id, a name, a kind, a file and a line. It keeps the code of the function for later searches. It marks a function without code as abstract.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.toCodeFunction"
     },
@@ -1298,43 +1298,43 @@
     },
     {
       "name": "Find loaded modules",
-      "description": "This feature finds the name of the module that a line of code loads. It reads imports, exports from another module, and load calls with a fixed text. It marks a load of types only, because that load does not occur at run time. The collection of calls, of names and of test facts uses it.",
+      "description": "This feature finds the name of the module that a piece of code loads. It reads imports, exports from a module and load calls. It ignores a load of types only, because such a load does not run code.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "findLoadedModuleName"
     },
     {
       "name": "Detect functions with own names",
-      "description": "This feature tells if a function expression has its own name. It accepts a function in a variable, a class field, an export or a property assignment, also inside parentheses or types. Such a function runs only when other code calls it. A function in an object is an inline callback, so the feature does not accept it.",
+      "description": "This feature decides if a function expression has its own name. The name comes from a variable, a class field, an export or an assignment to a property. The code of such a function runs only after a call, thus it is not part of the code around it. A function in an object stays part of that code.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "isNamedFunctionValue"
     },
     {
       "name": "Detect static class members",
-      "description": "This feature tells if a member of a class is static. It checks the modifiers of the member. The collection of calls uses the result, because the value of a static field runs where the code declares the class.",
+      "description": "This feature checks if a member of a class is static. The search for calls uses the result, because the value of a static field runs at the declaration of the class.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "isStatic"
     },
     {
       "name": "Find called names",
-      "description": "This feature finds the name that an expression refers to. It accepts a plain name, the last part of a property path, and a key with a fixed text. It gives no result for other expressions. The collections of calls and of names use it.",
+      "description": "This feature finds the name that an expression refers to. It accepts a plain name, a property of an object and a text key in brackets. It gives no result for other expressions.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "findReferencedName"
     },
     {
       "name": "Find page components in tags",
-      "description": "This feature finds the name of the page component in a tag. It ignores standard HTML tags, whose names start with a small letter or contain a hyphen. For a property path, it gives the last part of the path.",
+      "description": "This feature finds the name of the page component in a tag. It ignores an HTML tag, whose name starts with a small letter or has a hyphen. The search for calls uses the result as a call of the component.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "findComponentName"
     },
     {
       "name": "Collect names and new functions",
-      "description": "This feature collects the names and the new functions in a code body, in source order. It ignores types, imports, exports and the names of declarations. It does not go into functions with their own names. For a class, it reads the decorators, the base class, the fields and the static blocks.",
+      "description": "This feature collects the names that a piece of code uses without a call, in source order. It also collects new functions in objects and assignments, and the functions of classes without a name. It ignores types, imports, exports and the code of functions with their own names.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "collectNamedFunctions"
     },
     {
       "name": "Match a name to its functions",
-      "description": "This feature finds the functions that a name refers to. For a class, it gives the constructor, the methods, the accessors and the function fields, because an object of the class can run each of them. For other names, it gives the one function behind the name, or an empty list.",
+      "description": "This feature finds the functions that a name refers to. For the name of a class, it gives each function of the class that has code, because an object of the class can run them. For another name, it gives the one function behind it. It reads the declarations with the TypeScript checker.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findFunctionsOfName"
     },
@@ -1382,7 +1382,7 @@
     },
     {
       "name": "Open the unreached code",
-      "description": "The user clicks the «Not reached» card, and the page shows the unreached code in the code tree. This feature clears the selected feature, the selected test and the review error. It keeps the theme in the browser storage and opens the unreached branch one level. The view and the keyboard focus move to that branch.",
+      "description": "This feature shows the functions that the app does not reach when the user clicks the \"Not reached\" card. It clears the selected feature and test, changes to Classic and saves this theme. It opens the branch by one level and moves the view and the focus there. On a new map, this occurs after the first layout.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onUnreachedSelect"
     },
@@ -1448,43 +1448,43 @@
     },
     {
       "name": "Select product code files",
-      "description": "This feature selects the files that the search for product code keeps. It accepts a TypeScript or JavaScript file that does not have the name of a test. It does not accept a declaration file. The result is the list of product code that the type checker opens.",
+      "description": "This feature decides if a file is code of the product. It checks the file name: the file must be TypeScript or JavaScript, and it must not be a test or a declaration file. The search for the code of the product uses the result.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "isSearchedFile"
     },
     {
       "name": "Hide test code from product code",
-      "description": "This feature decides if a called function can show below its caller on the map. Product code does not see test code, but an entry file is always visible. Test code sees all of the code. The search for calls and the search for functions named without a call use it.",
+      "description": "This feature decides if a piece of code can have a given function or file as a branch on the map. The code of the product does not see test code, except an entry file. The code of a test sees all of the code.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.isVisibleFrom"
     },
     {
       "name": "List all functions of the repository",
-      "description": "This feature gives all of the functions that have a name and code in the product files. It opens each code file in the type checker and reads its declarations, also inside other functions. It gives the name, kind, file and line of each function. The map uses the list to find the functions that no code reaches.",
+      "description": "This feature lists all functions with a name and with code in the product files of the repository. The list includes functions inside other functions. It does not include the code of the tests. The map engine uses the list to find functions that no code reaches.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.listFunctions"
     },
     {
       "name": "List tests and their types",
-      "description": "This feature gives the list of the tests of the repository, with a type for each test. It opens each test code file and keeps a file with a test name or with code that makes tests. It reads the code of the test and the test code that it loads. The result gives the code and the type: unit, integration or end-to-end.",
+      "description": "This feature lists the test files of the repository and the type of each one. It opens each file of test code and ignores the helpers without tests. It collects the traits of the test and of the test code that it loads. Then it gives the type: unit, integration or end to end.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.listTests"
     },
     {
       "name": "Close the type checker",
-      "description": "This feature stops the TypeScript checker that reads the repository. It releases the checker when the map needs no more calls or functions. It gives no data.",
+      "description": "This feature closes the TypeScript checker after the work with the code. The map engine closes it at the end of the map build, also after an error.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.close"
     },
     {
       "name": "Open product code files",
-      "description": "This feature opens each product code file of the repository in the type checker. It gives the source of the file and the checker project that reads it. It omits a file that the checker cannot open. The list of all functions uses the result.",
+      "description": "This feature opens all code files of the product in the TypeScript checker. It gives each file with the checker project that reads it. It ignores a file that the checker cannot open.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "openCodeFiles"
     },
     {
       "name": "Open test code files",
-      "description": "This feature opens each test file and each test helper of the repository in the type checker. It gives the source of the file and the checker project that reads it. It omits a file that the checker cannot open. The list of tests uses the result.",
+      "description": "This feature opens all code files of the tests in the TypeScript checker, with the helpers of the tests. It gives each file with the checker project that reads it. It ignores a file that the checker cannot open.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "openTestFiles"
     },
@@ -1496,13 +1496,13 @@
     },
     {
       "name": "Collect traits of test code",
-      "description": "This feature reads the code of a test, also inside its functions. It collects the names of the loaded modules, the names at the start of calls and the names of the called methods. The check for helper files and the choice of the test type use these traits. It uses the module search of Code map engine.",
+      "description": "This feature collects the facts that tell the type of a test. It reads the test code, also inside its functions. It gives the names of the loaded modules, the names at the start of the calls and the names of the called methods.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "collectTestTraits"
     },
     {
       "name": "Gather test code that a test loads",
-      "description": "This feature starts at one test file and follows the files that it loads. It keeps only test code, also when a test loads it through other test code. It gives the code of all these files. It uses the call search and the test file check of Code map engine.",
+      "description": "This feature collects the code of a test file and of the test code that it loads. It follows the loads from file to file and keeps only test files. The result lets the product find the type of the test.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findLoadedTestSources"
     },
@@ -1520,7 +1520,7 @@
     },
     {
       "name": "Show the features with tests",
-      "description": "This feature shows the list of the tests and the part of the functions that run in a test. Each row shows a test with the number of functions and features that it calls. The user selects a test, sees its features and functions, and moves the map to them. The user can also open the code tree or close the list.",
+      "description": "This feature shows the list of the tests next to the map, with the number of functions that run in a test. Each test shows how many functions and features it covers. The user selects a test, goes to a covered feature or function, or opens the code in Classic.",
       "file": "src/show-code-map/web-page/map-view/TestList.tsx",
       "function": "TestList"
     },
@@ -1538,7 +1538,7 @@
     },
     {
       "name": "Update both feature views",
-      "description": "This feature makes the same change to the feature tree and to the metro map. It takes the open groups and the view position of each one, and gives their new states. The page uses it after a review and when it opens the groups above marked, edited or tested features.",
+      "description": "This feature makes the same change in the Feature tree theme and in the Experimental theme. It gets the view states of the two themes and applies the change to each of them. It gives the new states, with their open groups and their view positions.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "changeFeatureViews"
     },
@@ -1604,7 +1604,7 @@
     },
     {
       "name": "Open or close the test list",
-      "description": "The user clicks the test coverage button in the header, and this feature shows or hides the test list. On a medium or narrow screen, an open feature panel hides the list. Then a click closes the panel, clears its review error and shows the list.",
+      "description": "This feature opens or closes the test list with the test coverage button. On a screen narrower than 1024 pixels, an open feature panel hides the list. When the user opens the list there, this feature clears the selected feature and the review error.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onTestListToggle"
     },
@@ -1616,13 +1616,13 @@
     },
     {
       "name": "Select a test in the list",
-      "description": "The user selects a test in the list, and the page marks the code or the features that the test calls directly. This feature clears the selected feature and the review error. It opens the paths to the covered parts and moves the view to them. An empty choice only clears the selected test.",
+      "description": "This feature selects a test file and shows on the map what the test calls. It clears the selected feature and the review error. Classic opens the paths to the covered functions, and the other themes open the groups above the covered cards. Then the view moves to them. A choice without a test clears the selection.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onTestSelect"
     },
     {
       "name": "Select a test in the panel",
-      "description": "The user selects a test in the panel of a feature. This feature selects that test, closes the panel, and moves the map to the parts that the test covers. It opens the test list and gives the keyboard focus to the row of the test.",
+      "description": "This feature selects a test from the panel of a feature. The panel closes, and the map marks what the test calls and moves to it. Then the test list opens, and the row of the test gets the keyboard focus.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onPanelTestSelect"
     },
@@ -1640,7 +1640,7 @@
     },
     {
       "name": "List the cards that a test covers",
-      "description": "This feature gives the cards that the page marks for the selected test. It takes the features that the test calls directly. It adds the «Not reached» card when the test calls a function that no app code reaches.",
+      "description": "This feature lists the cards that the page marks for a selected test. It gives the features whose functions the test calls. It adds the \"Not reached\" card when the test calls a function that the app does not reach.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "listCoveredItems"
     },
@@ -1652,13 +1652,13 @@
     },
     {
       "name": "Show the code of a test",
-      "description": "The user asks for the code of the selected test in the test list. This feature changes the page to the code tree and keeps that theme in the browser storage. It opens the paths to the functions that the test calls and moves the view to them. The row of the test gets the keyboard focus.",
+      "description": "This feature shows the code of the selected test in the Classic theme. It saves this theme as the choice, opens the paths to the covered functions and moves the view. Then it moves the keyboard focus to the row of the test in the list.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onTestShowCode"
     },
     {
       "name": "Close the test list",
-      "description": "The user closes the test list, and this feature hides it. The test coverage button in the header gets the keyboard focus. The selected test stays selected.",
+      "description": "This feature closes the test list. It moves the keyboard focus back to the test coverage button in the header. The selected test stays selected.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onTestListClose"
     },
@@ -1676,7 +1676,7 @@
     },
     {
       "name": "Count the functions that tests run",
-      "description": "This feature computes the test coverage of the code map. It starts at the functions that the tests call and follows their calls at each depth. It counts each function with code one time, also when no code of the app reaches it. It gives the number of covered functions and the number of all functions for the header and the test list.",
+      "description": "This feature counts the functions that run in tests, from the map and without a test run. It starts at the functions that each test calls and follows all of the code below them. It gives this number and the number of all functions with code, also the functions that the app does not reach.",
       "file": "src/show-code-map/web-page/map-view/count-covered-functions.ts",
       "function": "countCoveredFunctions"
     },
@@ -1688,7 +1688,7 @@
     },
     {
       "name": "Show the test coverage percent",
-      "description": "This feature makes the percent text of the test coverage button in the header. It divides the number of covered functions by the number of all functions. It rounds the result down, so only full coverage shows 100%. A map without functions shows 0%.",
+      "description": "This feature gives the percent of the functions that run in a test, for the test coverage button. It divides the covered functions by all functions with code and rounds the result down. Thus only full coverage gives 100%. A map without functions gives 0%.",
       "file": "src/show-code-map/web-page/map-view/count-covered-functions.ts",
       "function": "formatCoveragePercent"
     }
