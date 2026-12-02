@@ -54,11 +54,14 @@ feature imports only the `index.ts` of a feature.
     it reads TypeScript and JavaScript: `open-call-graph.ts` (one project of the checker for each
     entry file), `find-entry-files.ts` (the main entry file, then the pages:
     `find-page-entry-files.ts`, the `<script type="module" src>` of each `index.html`, S28b); a JSX
-    tag of a component is a call, and a name in a JSX attribute is an argument, S28a). The
+    tag of a component is a call, and a name in a JSX attribute is an argument, S28a;
+    `findNamedFunctions`: the functions that the code names without a call, in an object, a table or a
+    condition, and the functions of a class that it creates or names, S40a). The
     languages now: `typescript`, `javascript`.
   - `walk-call-tree.ts` — the tree of the calls from the entry points down to the deepest
-    function. With more than one entry point, the root is a node `repo` (S28b). It does not depend
-    on the language.
+    function. With more than one entry point, the root is a node `repo` (S28b). A second walk then
+    adds each function that no call reaches below the first code that names it: the tree of the calls
+    does not change (S40a). It does not depend on the language.
   - `find-features.ts` — finds the features in the tree, for each language, and does not change
     the tree; a feature on the load of a module gets its parts; a load without code (no parts and
     no function below it) is not a guessed feature or action (S35); an entry of the feature file

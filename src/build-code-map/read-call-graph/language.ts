@@ -40,6 +40,12 @@ export interface CallGraph {
    * Async, so that an adapter can ask an external process (for example, a language server).
    */
   findCallees(caller: CodeFunction): Promise<CodeFunction[]>;
+  /**
+   * The functions of the repo that the code of `caller` names without a call, in source order: in an
+   * object or a table, in a condition, and the functions of a class that it creates or names. A
+   * function without code is not in the list. A function of `findCallees` can be in the list too.
+   */
+  findNamedFunctions(caller: CodeFunction): Promise<CodeFunction[]>;
   close(): void;
 }
 

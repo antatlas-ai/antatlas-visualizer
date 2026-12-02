@@ -41,6 +41,9 @@ describe('the TypeScript engine on tests/fixtures/sample-app', () => {
       '    Store.constructor method src/store.ts:12',
       '      createSink function src/store.ts:28',
       '        log function src/log.ts:3',
+      // The object of `createSink` runs `write` through `Sink`: no call names it (S40a).
+      '        write method src/store.ts:29',
+      '          log function src/log.ts:3 (repeat → log)',
       '    Store.save method src/store.ts:17',
       // `Sink` is an interface: the call has no code in the repo.
       '      Sink.write method src/store.ts:4 (abstract)',
@@ -76,6 +79,49 @@ describe('the TypeScript engine on tests/fixtures/ts-cases', () => {
       // `registry['register'](…)`.
       '  Registry.register method src/registry.ts:2',
     ]);
+  });
+
+  it('adds the functions that the code names without a call, after the calls (S40a)', async () => {
+    const map = await buildMap(findTarget(TS_CASES, 'src/named-functions.ts'), []);
+    expect(renderTree(map.root)).toEqual([
+      'src/named-functions.ts file src/named-functions.ts:1',
+      // The calls come first. The call in `ownArrow` is in the code of the file: it stays there.
+      '  inOwnArrow function src/named-function-cases.ts:4',
+      '  chooseCase function src/named-functions.ts:33',
+      '    inReturn function src/named-function-cases.ts:11',
+      '  runCase function src/named-function-cases.ts:25',
+      '    Case.run method src/named-function-cases.ts:22 (abstract)',
+      // The load of a file without calls: a field of a class and a decorator name its functions.
+      '  src/named-function-cases.ts file src/named-function-cases.ts:1',
+      '    inField function src/named-function-cases.ts:13',
+      '    decorate function src/named-function-cases.ts:47',
+      '      inDecorator function src/named-function-cases.ts:14',
+      // A table, a value of an object, `{ asShorthand }`, then the functions in the object itself.
+      '  inTable function src/named-function-cases.ts:1',
+      '  inObject function src/named-function-cases.ts:2',
+      '  asShorthand function src/named-function-cases.ts:3',
+      '  ownArrow method src/named-functions.ts:20',
+      '    inOwnArrow function src/named-function-cases.ts:4 (repeat → inOwnArrow)',
+      '  ownMethod method src/named-functions.ts:21',
+      '    inOwnMethod function src/named-function-cases.ts:5',
+      '  ownAccessor method src/named-functions.ts:24',
+      '    inOwnAccessor function src/named-function-cases.ts:6',
+      '  inCondition function src/named-function-cases.ts:7',
+      '  inOtherCondition function src/named-function-cases.ts:8',
+      '  inList function src/named-function-cases.ts:9',
+      // `new InterfaceCase()`: the methods, the accessor and the field that the object can run.
+      '  InterfaceCase.run method src/named-function-cases.ts:30',
+      '    inInterfaceCase function src/named-function-cases.ts:15',
+      '  InterfaceCase.size method src/named-function-cases.ts:34',
+      '  InterfaceCase.#secret method src/named-function-cases.ts:38',
+      '  InterfaceCase.onEnd method src/named-function-cases.ts:40',
+      '    InterfaceCase.#secret method src/named-function-cases.ts:38 (repeat → InterfaceCase.#secret)',
+      // The tag of a template, and a class that the code only names. A name in a type
+      // (`TypeOnlyCase`), an export (`inExport`) and a declaration (`declaredOnly`) is not here.
+      '  mark function src/named-function-cases.ts:17',
+      '  DecoratedCase.list method src/named-function-cases.ts:53',
+    ]);
+    expect(CodeMapSchema.safeParse(map).success).toBe(true);
   });
 });
 
@@ -189,6 +235,24 @@ describe('the TypeScript engine on this repo', () => {
     expect(map.entries).toEqual(['bin/antatlas-viz.ts', 'src/show-code-map/web-page/main.tsx']);
     const names = renderTree(map.root).map((line) => line.trim().split(' ')[0]);
     expect(names).toEqual(expect.arrayContaining(['startServer', 'createRoutes', 'hostGuard', 'buildMap']));
+  });
+
+  it('shows the functions that run only through a table, an interface or a library (S40a)', async () => {
+    const map = await buildMap(findTarget(THIS_REPO), readFeatureFile(THIS_REPO));
+    const names = renderTree(map.root).map((line) => line.trim().split(' ')[0]);
+    // The adapter of a language is in the list of the languages, a reader of a log is in a table,
+    // and React Flow draws the cards and the stations.
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'openTypeScriptCallGraph',
+        'TypeScriptCallGraph.findCallees',
+        'readClaudeCodeSearches',
+        'readCodexSearches',
+        'ClaudeCodeLanguageModel.ask',
+        'FeatureCard',
+        'Station',
+      ]),
+    );
   });
 
   it('starts at the page entry and follows its components', async () => {

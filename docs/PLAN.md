@@ -11,6 +11,13 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >   1. Show the read of a file by an agent.
 >   2. Fix the new file without imports that goes into no feature.
 
+> **S40a–S40b**
+>
+> - **Goal** — The map shows all of the functions of the repo.
+> - **Context** — The map does not show some functions now.
+> - **Tasks**
+>   1. Tell how to fix this.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -58,7 +65,9 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S37a | The third theme «Experimental»: the features as a metro map, on a wide screen | Claude proposes | done |
 | S37b | The third theme «Experimental»: the metro map on a narrow screen | — | done |
 | S38 | A tooltip with the description of a feature when the pointer is on it | — | done |
-| S39 | Live shows the read of a file by an agent, and a new file that is in no feature | — | talk |
+| S40a | The map shows all of the functions of the repo: the functions that the code names without a call | Claude proposes | done |
+| S40b | The map shows all of the functions of the repo: the functions that no code reaches, and a check | Claude proposes | talk |
+| S39 | Live shows the read of a file by an agent, and a new file that is in no feature | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -249,6 +258,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   when another file imports it.
 - S39: after the commit, a file that no code calls stays in no feature. S39 changes only the live marks.
 - S39 takes two items of `## Later`: the read of a file (S31) and the new file (S31b).
+- S40: the map at `3ca981d` shows 426 of the 533 functions with a name in `src/` and `bin/`. It shows no
+  function of `tests/` (405). In `cc_api` it shows 116 of 129, and no function of the 26 of the migrations.
+- S40: the engine reads only calls and arguments. A name in an object, a table or a condition is not a
+  branch. The code of a class method that runs only through an interface is not in the tree.
+- S40: the order counts. The first prototype gave each name a branch in the first walk: 24 features moved.
+  The second one adds only the missing functions after the walk of now: no feature moved.
+- S40: a function that no code reaches (a test, a migration, dead code) needs a place of its own in the map.
 
 ## Stages
 
@@ -1973,6 +1989,38 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   space: 2 of 6 (the space above was too small there). One click on the tooltip frees the child in each
   of these cases.
 
+### S40a — The map shows all of the functions of the repo: the functions that the code names without a call
+
+- Details: the card that the owner accepted («go»):
+  - `read-call-graph/language.ts`: the contract of a language gets `findNamedFunctions(caller)`: the
+    functions that the code names and does not call.
+  - `open-call-graph.ts`: the adapter sees a function in an object, a table, a condition, an assignment
+    and a `return`; the methods and the accessors of a class that the code creates or names; the fields
+    of a class, decorators and tagged templates. A function in an object literal has a box of its own.
+  - `walk-call-tree.ts`: a second walk after the first one. A missing function goes below the first code
+    that names it, with its calls and the marks `repeat` and `recursion`.
+  - The schema of the map, the page, the rules of the features and the code of the namer do not change.
+  - Tests: new cases in `ts-cases`, the second walk in `walk-call-tree.test.ts`, and a check that the tree
+    of the first walk does not change.
+  - `CLAUDE.md`: the steps of the engine.
+- Done when:
+  - The map of this repo has all of the functions of `src/` and `bin/`. The map of `cc_api` has 126 of the
+    129 functions of the app.
+  - No feature of now is lost, and no feature has another parent.
+  - `scripts/gate.sh` passes.
+- Result: `findNamedFunctions` in the contract and the adapter, and the second walk in
+  `walk-call-tree.ts`; 10 new tests. A run of the old and the new engine on the same code, and a real run
+  on copies of the two repos (ports 4892 and 4893):
+  - the map of this repo has 543 of the 543 functions with a name in `src/` and `bin/` (10 of them are
+    new in this stage). The map of `cc_api` has 126 of 129: the other 3 are `imgService.js`, dead code;
+  - the two engines give the same tree of the calls: 771 nodes with the same ids, order and marks. The new
+    map has 974 nodes, in 0.75–0.86 s. `cc_api`: 198 and 216 nodes;
+  - no feature is lost or has another parent or other parts. 5 new guessed features wait for the namer,
+    and 4 features need a split. `cc_api`: no new feature, 1 split;
+  - «Classic» shows all of the 974 boxes after «Expand all», and the two other themes open; no error in
+    the console;
+  - the test of `sample-app` changed: `write`, a function in an object, has a node now.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2375,6 +2423,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S38** — the tooltip catches the pointer: the user can go to it and select its text (WCAG 1.4.13).
   This changes the rule «It does not catch the pointer» of the card; the owner allowed it. Revisit when
   it stops the user on the way to a node.
+- **S40** — the map gets the missing functions in a second walk, after the tree of the calls — a function
+  with a name in an object, a table, a condition or a class goes below the first code that names it. The
+  tree of the calls does not change, thus no feature moves — accepted by the owner.
+- **S40** — the functions that no code reaches (tests, migrations, dead code) go into a group of their own,
+  and `check` fails when a function of the code is not on the map — accepted by the owner.
+- **S40** — «all of the functions» are the functions with a name. The code of a function without a name
+  (`list.map(x => …)`) stays in the function that holds it — accepted by the owner.
+- **S40** — the owner accepted the split into S40a and S40b, before S39.
 
 ## Later
 
@@ -2483,9 +2539,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S31b: at 375 px the line of the last search covers the first line of the list of «Feature tree».
 - S31: the logs tell the time of a search command, not the time of each file. Only a trace of the
   system (`fs_usage` on macOS, with `sudo`) tells when a process reads each file.
-- S32: a call through a table of functions (`LOG_READERS[agent](line)` in
-  `watch-agent-searches.ts`) is not in the tree. Thus `read-claude-code-searches.ts` and
-  `read-codex-searches.ts` are in no feature.
+- S40a: a function that the code gives to a variable after its declaration (`let save; save = () => {}`)
+  has no node: its code is in the function that holds it. `src/` and `bin/` have none.
 - S32: two helper functions of one caller that share a verb are a group of guessed actions. The
   first run of S32 had `formatGroupProgress` and a new `formatTextTitle` in `runNamer`: the namer
   named them «Show progress of each group» and «Show title of a new text». S32 kept the title in
