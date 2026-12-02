@@ -2,144 +2,14 @@
 
 The owner's plan. The owner gives the details of each stage when it starts.
 
-> «выбор стека (ты можешь мне здесь предложить); затем инициализация проекта и зависимостей; затем
-> строим core engine: я расскажу как и что дальше. спроси меня когда дойдем до core engine (это
-> двигатель который рисует связи)»
-
-> «давай добавим cc_api как еще один репозиторий для теста визуализации»
-
-> «давай добавим сворачивание веток в дереве но сперва я хочу запустить cc_api и посмотреть сам»
-
-> «Давай теперь на примере CC-API мы сделаем так, что каждый раз, когда я выбираю нижнюю часть,
-> мне надо каждую ветку присвоить название фичи, если оно присутствует. Что я хочу? Чтобы все
-> приложение разделилось на фичи. Понимаешь, о чем я? Давай подумаем, как это сделать правильно.
-> И generic.»
-
-> «Да, теперь и сделай, этот список фич всех как поисковик. И чтобы я смог выбрать, допустим,
-> селектнуть из дропдауна какую-то фичу, и она мне подсветилась в самой схеме. От начала, от самого
-> высшего входа. До самого низшего.»
-
-> «Хорошо, смотри, давай напишем новый модуль. Новый сервис. который будет работать следующим
-> образом. Я открываю типа список фич, но все, что я вижу, user, профиль, create, conversation,
-> message. Ну, это, блядь, интересно, но это ни о чем не говорит. Первое, что я хочу, чтобы ты
-> придумал всем правильное название фич. Всем фичам, которые есть. Даже под саб-фичи, к примеру,
-> user, get user. Типа, они должны иметь правильное название. Второе. Каждая фича должна иметь
-> описание, что она делает, исходя из ее workflow. Из ее связей.»
-
-> «Теперь хорошо. Каждый раз, когда я селектую фичу, я хочу видеть, сколько модулей включено. в эту
-> фичу. Сколько модулей затрагивается.»
-
-> «Use ASD-STE100 for feature's descriptions.»
-
-> «теперь давай подумаем над правильной scale архитектурой директорийц antatlas-visualizer . я хочу
-> чтобы карта строилась правила, а абстракции не протекали»
-
-> «теперь давай посмотрим на naming во всем проекте antatlas-visualizer. все имена функции и тд
-> должны быть self descriptive, проверь и исправь»
-
-> «нет, давай подумаем какое лучшее решение должно быть и имплементируем его»
-
-> «теперь давай подумаем какие абстракции (самые большие ) мы можем выделить у antatlas-visualizer»
-
-> «а с теперь покажи структуру папок, затем проанализируй ее детально и пойми как их разместить
-> чтобы абстракции четко ложились и отрисовывались на схеме»
-
-> «давай, пиши и бери в прогресс»
-
-> «Смотри, ну мне вообще не нравится, как ты, блядь, разделил по директориям все файлы. Если ты
-> нажмешь типа на визуалайзер collapse all, ты увидишь дублирование naming, к примеру, одинаковые
-> фичи, которые файлы вообще не относятся к фичам. […] Ты должен нормально разделить это по
-> папкам. Сначала, прежде чем что-то делать, поговори со мной и чтобы я заапрувил новое
-> расположение папок директорий. По фичам. Смотри, к примеру, все, что относится к engine, должно
-> относиться, блядь, только к engine. […] ты должен типа, выделять большие абстракции»
-
-> «давай S17, один блок на фичу»
-
-> «давай S18, убери ложные подфичи CommandOutput»
-
-> «Хорошо, теперь я хочу чекать live состояние схем. Давай подумаем над тем, где мы создадим новую
-> сущность. И как будет устроен этот двигатель. Проверки live состояния.»
+> **S39**
 >
-> «Я хочу постоянно понимать, что все данные в схеме up-to-date, согласно последнему коммиту, ветки
-> main. К примеру, давай будет target branch всегда»
-
-> «после map update - naming feature запускается автоматически для нового функционала»
-
-> «помечай новые фичи/ изменения до тех пор пока это не “просмотрено”»
-
-> «Хорошо. Теперь, когда обновляется карта, я не хочу узнать, что в виде сообщения об ошибке, что
-> нужно карту обновить. Проект должен обновить сам себя. Ты можешь сразу, типа, есть обновление, и
-> сразу начинаю стартовать, показать, что ты начинаешь обновлять.»
-
-> «Супер. Теперь мы построим обсервер. который будет live трекать все изменения в коде real time.
-> обязательно, создай правильную сущность»
-
-> «Окей, теперь я хочу, чтобы измененные, если типа в какой-то фиче меняется, если появляется новая
-> фича, я хочу, чтобы эта ветка была открыта и горела зеленым. Все модули, которые новые. А не только
-> первый.»
-
-> «Просто для изменений Если модуль существовал, изменения должны подсвечиваться синим, как это было
-> раньше. Новые вещи должны светиться зеленым.»
-
-> «S26 — вынести запросы карты и статуса в отдельный hook»
-
-> «Хорошо, давай теперь фичи под фичи сгруппируем как-то для того, чтобы удобнее их искать было. Я
-> имею в виду про find feature список. Подумай с точки зрения UX UI для пользователя. Наш
-> пользователь девы, поэтому учти это.»
-
-> «Где подсветка, блядь, на мои ченджи? Да, карта апдейтится, но и проверю вообще апдейтится ли
-> карта.»
->
-> «Да, запиши и возьми in progress»
-
-> «мне нужно продумать теперь чтобы мои схемы и даш борд показывались так чтобы любой вайбкодер и
-> нетехнический человек понимал что происходит, сделай анализ, затем предложи варианты; лично я
-> вижу что это должно выглядеть как дерево связей, humble и немного fancy ; визуализация
-> добавляется как тема: ткущую оставь как default, и добавь еще одну»
->
-> «бери все замечания, на решения — твои рекомендации»
-
-> «Окей, теперь сделаем live tracker. Изменений. Первое, я хочу видеть, что Cloud Code делает в
-> каком модуле на фиче 3 на наших схемах. Как я это вижу? Первое, мы должны показывать
-> незакоммиченные изменения. которые идут в прогрессе. Давай мы будем подсвечивать те фичи, в
-> которых идет изменение. Желтым цветом. Оранжевым. Пусть оно типа, не знаю, подмигивает немного,
-> типа идет там изменение. То есть фича, в которой идет изменение. Которая Cloud Code что-то делает.
-> Также я хочу этот функционал включать и выключать по тоглеру.»
-
-> «Хорошо, теперь я хочу видеть не только live изменения, над которыми работается, но и когда
-> агент, к примеру, в нашем случае Cloud Code или Codex, начинают грепать, или серчить по коду, я
-> хочу это видеть, в каком модуле он серчит. Live. Я хочу видеть типа в реал-тайме. Что это
-> значит? Я хочу, чтобы ты выбрал другую подсветку для серча. И показывать файлы, в которых он
-> просерчил. Подсвечивать их, когда он серчит в этих файлах.»
-
-> «Смотри, есть фичи, такие как Interactive Map Page. Она очень большая. Ебануться какая большая.
-> Но ты не писал ее саб-фичи. Узнай почему. Пофикси. И опиши. Затем опиши остальные фичи, которые
-> ты не описал. Существующие, не переделывай. Если в этом нет нужды.»
-
-> «impplement button "viewed all" in order to marked all changes and new feat like viewed in one
-> click»
-
-> «Запусти контрольную проверку по всем фичам. на наличие подфич. Сейчас я вижу только 2 уровня
-> вложенности. Но их может быть и 3, и больше. В зависимости от функционала. Я хочу, чтобы ты
-> построил пайплайн, который будет это проверять время от времени. Я смотрю, stored map файл
-> вообще типа там нет подфич. Для меня это очень странно. Есть подфич на 2-м уровне, которые,
-> возможно, имеют 3-й вложенность или 4-ю. Но мы этого не проверяли. Нам нужно сделать так, чтобы
-> мы не ограничивались 2 или 3 вложенностями. Нам нужно типа настолько глубоко, насколько это
-> возможно. Показывать пользователю.»
-
-> «Хорошо, построю детальный план и возьми его в разработку.»
-
-> «Нет, я хочу с дизайнером обсудить вот это. Давай сделаем следующее. Сделаем еще одну тему.
-> Experimental. Я хочу, чтобы переключалось с Classic на фича и Experimental. Это третий пункт. Как я
-> хочу, чтобы выглядели схемы? Я хочу, чтобы они выглядели буквально как станция метро. Каждая нода —
-> это станция метро схема должна выглядеть как карта метро. Все аналогично. Такие же трубы, такие же
-> пайпы, параллельные. Каждый разветвление — это пересадки по факту это новые фичи и так далее.
-> Нарисуй мне фича трейлы так, как это все в принципе нашу схему системы как карту метро. Также учти
-> то, что я должен был сказать, но не сказал.»
-
-> «Хорошо, теперь я хочу, чтобы фичи когда я навожу на них, на каждую ноду, на каждый point, я хочу
-> onHover иметь tooltip, который будет рассказывать про описание проекта. Типа выводить описание,
-> которое там уже есть в принципе.»
+> - **Goal** — The live view shows the work that it does not show now.
+> - **Context** — The read of a file by an agent is not visible. A new file without imports goes into
+>   no feature.
+> - **Tasks**
+>   1. Show the read of a file by an agent.
+>   2. Fix the new file without imports that goes into no feature.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -188,6 +58,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S37a | The third theme «Experimental»: the features as a metro map, on a wide screen | Claude proposes | done |
 | S37b | The third theme «Experimental»: the metro map on a narrow screen | — | done |
 | S38 | A tooltip with the description of a feature when the pointer is on it | — | done |
+| S39 | Live shows the read of a file by an agent, and a new file that is in no feature | — | talk |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -372,6 +243,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   project. Thus the hub, the card of the app and the box `repo` have no text for a tooltip.
 - S38: a click on a box of «Classic» does not open the panel. Thus the tooltip is the first way to read
   a description there without the search.
+- S39: the two parts do not depend on each other. Together they are larger than 3 hours: the card shows
+  a split into S39a (a file that is in no feature) and S39b (the read of a file).
+- S39: the stored map is at the last commit. Thus each new file is in no feature before its commit, also
+  when another file imports it.
+- S39: after the commit, a file that no code calls stays in no feature. S39 changes only the live marks.
+- S39 takes two items of `## Later`: the read of a file (S31) and the new file (S31b).
 
 ## Stages
 
@@ -386,25 +263,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 - Details:
 
-  > «1. мы строим working tree, от точки входа до самой глубокой функции. 2. каждая нода - это
-  > разветвление 3 к примеру из index.ts мы находим точку входа, это самая крона дерева, затем мы
-  > опускаемся все ниже и ниже»
-
   - The engine builds the tree of the code workflow. The tree starts at the entry point and
     ends at the deepest function.
   - Each node is a branch point.
   - The engine finds the entry point (for example, in `index.ts`). The entry point is the top of
     the tree. The tree goes down from it, level by level.
 
-  > «я хочу иметь generic solution, и хочу, чтобы люди использовали его. То есть я не знаю, какие
-  > у них будут языки программирования, которые они хотят визуализировать»
-
   - The engine is generic: other people use it on their own repos.
   - The languages of these repos are not known. The engine must not depend on one language.
-
-  > «не усложняй. Давай сконцентрируемся пока только на MVP-шке. MVP-шка у нас только TypeScript.
-  > Но должна подразумевать, что мы можем расширить какие языки мы можем сделать. Заложи эту
-  > архитектурно»
 
   - The MVP reads TypeScript only.
   - The architecture lets us add more languages later.
@@ -516,9 +382,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 - Details:
 
-  > «Описание, которое уже лежит в feature file, не перезаписывается (так решили в S08) - сделай
-  > исключение только в этот раз»
-
   - The namer writes each description in ASD-STE100 Simplified Technical English. The names do
     not change.
   - One time only, the 41 descriptions of `cc_api` get new STE text. The S08 rule stays in the
@@ -537,7 +400,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S11 — Architecture: module boundaries and their check
 
-- Details — the proposal of Claude. The owner accepted it on 2026-11-27 («да, записывай как S11»).
+- Details — the proposal of Claude. The owner accepted it on 2026-11-27.
   - The modules and their imports:
 
     | Module | What it holds | It imports only |
@@ -632,8 +495,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S14 — Folders: one folder for each large abstraction of the map
 
-- Details — the proposal of Claude. The owner accepted it on 2026-11-27 («давай, пиши и бери в
-  прогресс»).
+- Details — the proposal of Claude. The owner accepted it on 2026-11-27.
   - The large abstractions: ① the call graph (the repo and its language give the functions and
     their calls), ② the call tree (the walk from the entry), ③ the features over the tree, ④ the
     knowledge about the code and its anchor (`file`, `function`, `line`), ⑤ the enricher (the
@@ -744,9 +606,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S16 — Folders: one folder for each feature of the product
 
-- Details — the proposal of Claude. The owner accepted it on 2026-11-27 («Мне нравится структура
-  папок, которую мы решили. Применяй.»). The owner rejected the first names of the folders
-  («Generation, naming, viewer, map, repo. Это что, self-descriptive название?»).
+- Details — the proposal of Claude. The owner accepted it on 2026-11-27. The owner rejected
+  the first names of the folders (generation, naming, viewer, map, repo): they are not
+  self-descriptive.
   - The problem: S14 made one top folder for each step of the map (`call-graph`, `call-tree`,
     `features`, `knowledge`, `engine`). The code of the map engine was in 7 top folders. After
     «Collapse all», «Code map engine» stood on `src/call-graph/find-target.ts`, and the namer and
@@ -856,26 +718,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S19 — Live check: the data of the map is current for the last commit of the target branch
 
-- Details — the owner's words in the talk:
-
-  > «Чувак, а почему просто, блядь, не запоминать последний коммит, и проверять изменения в новых
-  > коммитах? Почему не так?»
-
-  > «Поясняю. К примеру, мы сделали схему на коммите вот таком-то. Это main branch, последний
-  > коммит, на котором мы его сделали. И мы проверяем всякий раз, когда пушится в main что-то еще.»
-
-  > «Чувак, давай мы будем хранить еще в .antatlas возле features Также мы будем типа build map
-  > хранить. нашего кода. Нам нужен build map, который типа, да, пусть он собирается быстро, но нам
-  > нужно его хранить»
-
-  > «Да, он нужен. Да, мне нужен map.json.»
-
-  > «Она отказывается работать, если HEAD не на последнем коммите main или в коде есть
-  > незакоммиченные правки — она должна извещать что нам нужно обновить карту»
-
-  > «Давай пока не надо мне, чтобы на сервер каждые 60 секунд что-то делало. Это пока»
-
-  > «И он говорит, нужно обновить карту, ты нажимаешь клик ОК, и он обновляет карту.»
+- Details:
 
   - The schema is made at one commit of the target branch (`main`). The tool stores this commit.
   - Each new commit that is pushed to `main` is compared with the stored commit.
@@ -885,8 +728,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - The server does no periodic work in S19: no timer, no `git fetch`, no automatic `build`.
     It compares the map with the local `main` only when the page asks for the map.
   - The page shows "the map needs an update" with an OK button. A click on OK updates the map.
-- The owner accepted this list («Супер, сделай это как отдельный flow. И размести это в нужном
-  месте. Согласно наших директорий.»):
+- The owner accepted this list, as a separate flow in the correct folder:
   1. `.antatlas/map.json` is the map of `/api/map` with `branch` and `commit`.
   2. `antatlas-viz build` builds the map from the working tree and writes `map.json`. When HEAD is
      not on the last commit of the branch, or the code has uncommitted changes, it writes nothing.
@@ -951,8 +793,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S20 — The namer runs automatically after an update of the map
 
-- Details — the owner's words: «после map update - naming feature запускается автоматически для
-  нового функционала».
+- Details:
   - After an update of the stored map, the namer runs without a separate command.
   - The namer works only on the new features and on the features with an old description.
   - The owner said «go» for the card of Claude: `updateMap` gets the namer as a function from the
@@ -982,8 +823,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S21 — Mark the new and changed features until the user reviews them
 
-- Details — the owner's words: «помечай новые фичи/ изменения до тех пор пока это не
-  “просмотрено”».
+- Details:
   - A new feature and a changed feature get a mark.
   - The mark stays until the user tells that the feature is reviewed.
   - The owner said «go» for the card of Claude: the field `change` (`new` or `changed`) of a
@@ -1012,8 +852,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S22 — The page updates the map automatically and shows the progress
 
-- Details — the owner's words: «Проект должен обновить сам себя. Ты можешь сразу, типа, есть
-  обновление, и сразу начинаю стартовать, показать, что ты начинаешь обновлять.»
+- Details:
   - The page does not show a message that the map needs an update.
   - The page starts the update itself, at once, and shows that the update runs.
   - The owner said «go» for the card of Claude: the page checks the status when it opens and when
@@ -1047,8 +886,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S23a — An observer that tracks all of the changes in the code, live: the observer and a live signal to the page
 
-- Details — the owner's words: «Теперь мы построим обсервер. который будет live трекать все
-  изменения в коде real time. обязательно, создай правильную сущность».
+- Details:
+  - The observer tracks all of the changes in the code, live. It is a correct entity of its own.
   - The correct entity is a feature folder of S16: a verb name, its own import rule and its own box
     on the map.
   - The card of Claude has a split. S23a: the observer and a live signal to the page. S23b: a live
@@ -1133,7 +972,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 ### S23b — A live mark «✎ edited now» on each feature with uncommitted files, without a build
 
 - Details: the second part of the card of S23 (see S23a). A Codex review of the card gave 8
-  findings. The owner took all of them and said «go»: «Возьми все замечания и go».
+  findings. The owner took all of them and said «go».
 - The card, with the 8 findings:
   1. The status of the map (`src/code-map-contract/map-update-status-schema.ts`,
      `check-map-update.ts`) gets `changedFiles`: the project files with uncommitted changes. The
@@ -1179,8 +1018,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S24 — The branch of a new or changed feature is open and green: each new module, not only the first
 
-- Details: the owner's words are in the quote at the top. A Codex review of the card gave 8
-  findings. The owner took all of them and said «go»: «Take all of them, and go».
+- Details: a Codex review of the card gave 8 findings. The owner took all of them and said «go».
 - The card, with the 8 findings:
   1. The map contract (`code-map-schema.ts`): a feature gets the optional field `changedModules`:
      the modules of a `changed` feature that changed after the last review. An empty list is `[]`.
@@ -1227,9 +1065,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S25 — Changed code of a module that existed is blue, new code is green
 
-- Details: the owner's words are in the quote at the top. After a Codex review of the card, the
-  owner said: «Изменения должны оставаться синими. Зелеными только новые модули, которых не
-  существовало, или какие-то фичи.» Then «go».
+- Details: after a Codex review of the card, the owner said that the changes stay blue. Only the new
+  modules and the new features are green. Then the owner said «go».
 - The card, with the findings 1–6 and 8 of the Codex review (the finding 7 is not necessary: an old
   mark without a list stays blue):
   1. The color of a node of a `new` or `changed` feature comes from the file of the node:
@@ -1285,9 +1122,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S26 — Move the requests of the map and of the status into a hook of their own
 
-- Details: the owner's words are in the quote at the top. The idea came from `## Later`. A Codex
-  review of the card gave 7 findings. Claude dropped one (the trailer is a rule of each stage).
-  The owner said: «Добавить все правки и продолжай.»
+- Details: the idea came from `## Later`. A Codex review of the card gave 7 findings. Claude dropped
+  one (the trailer is a rule of each stage). The owner took the others.
 - The card, with the findings 1–6 of the Codex review:
   1. The new file `src/show-code-map/web-page/map-view/use-stored-map.ts` holds the hook
      `useStoredMap({ showMap, onLoadError })`. It gives `{ updateProgress, changedFiles }`.
@@ -1334,11 +1170,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S27 — Group the features under their parent features in the search list
 
-- Details: the owner's words are in the quote at the top. The users of the tool are developers.
+- Details: the users of the tool are developers.
   Before S27, the list of `cc_api` has 41 features, and only 7 fit on the screen. Each line
   repeats the path of the parent, and the description takes two more lines. A Codex review of the
-  card gave 9 findings. Claude dropped one (the stages add their own test files). The owner said:
-  «возьми все. И продолжай.»
+  card gave 9 findings. Claude dropped one (the stages add their own test files). The owner took
+  the others.
 - The card, with the findings 1–8 of the Codex review:
   1. The list is a tree by `parent`. A feature at the top is the header of a group: a chevron, the
      name, and the number of the features below it. A feature below shows only its own name, with
@@ -1396,8 +1232,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S28a — The engine reads JSX: a component in JSX is a branch
 
-- Details: the owner's words are in the quote at the top. The owner did not see a highlight for
-  the commits of S26, S27 and their qa. Claude found two causes:
+- Details: the owner did not see a highlight for the commits of S26, S27 and their qa. Claude found
+  two causes:
   1. The map has one entry: `bin/antatlas-viz.ts`. The server gives the page as static files, thus
      no call goes from the CLI into `src/show-code-map/web-page/`. The 37 modules of the features
      have no file of the page. The map was current: the update wrote it 40 seconds after the
@@ -1493,17 +1329,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 - Details:
 
-  > «мне нужно продумать теперь чтобы мои схемы и даш борд показывались так чтобы любой вайбкодер
-  > и нетехнический человек понимал что происходит, сделай анализ, затем предложи варианты; лично
-  > я вижу что это должно выглядеть как дерево связей, humble и немного fancy ; визуализация
-  > добавляется как тема: ткущую оставь как default, и добавь еще одну»
-
   - A vibe coder and a non-technical person understand the map and the page.
   - Claude analyses the page first, then proposes the options.
   - The new view is a tree of relations: humble, and a little fancy.
   - The new view is a theme. The current view stays the default theme. Add one more theme.
-
-  > «бери все замечания, на решения — твои рекомендации»
 
   - The `solo-designer` audit of the whole page gave 10 findings (`cc_api` and this repo, 1280 px
     and 375 px, the light and the dark scheme). A Codex review of the proposal gave 10 remarks.
@@ -1553,7 +1382,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S29b — The second theme «Feature tree»: a tree of the features that a vibe coder and a non-technical person understand
 
-- Details: the owner's words, the audit and the review are in S29a. The decisions are in
+- Details: the request, the audit and the review are in S29a. The decisions are in
   `## Decisions` → S29. The card that the owner accepted:
   - A radio group «Theme» («Classic», «Feature tree») in the header, before «Expand all». The
     page keeps the choice in `localStorage` (the key `antatlas-viz.theme`).
@@ -1602,7 +1431,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S30 — A live tracker of the changes: the features with uncommitted changes pulse in yellow-orange, and a switch turns it on and off
 
-- Details: the owner's words are in the quote at the top.
+- Details:
   - The page shows the uncommitted changes in progress.
   - The page highlights each feature with a change in progress in yellow-orange.
   - The highlight pulses a little: a change occurs there now.
@@ -1650,15 +1479,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S31a — A live view of the searches of an agent — the server: the observer of the agent logs and the stream of the searches
 
-- Details: the owner's words are in the quote at the top.
+- Details:
   - The page shows, live, when an agent (Claude Code or Codex) searches the code (`grep` or
     another search).
   - The page shows the module where the agent searches.
   - The search has a highlight of its own, different from the highlight of the changes (S30).
   - The page highlights the files of the search while the agent searches in them.
-  - The owner asked: «можно ли передавать плюс-минус то же время или абсолютно то же время которое
-    тратится на search определенного файла». The logs tell the start and the end of each search
-    command, not the time of each file. Thus the light follows the real time of the command.
+  - The owner asked if the light can have the same time, more or less, as the search of a file. The
+    logs tell the start and the end of each search command, not the time of each file. Thus the light follows the real time of the command.
 - The card that the owner accepted («go», with the 10 findings of the Codex review of the card):
   - A new feature `src/watch-agent-searches/` with a rule in `tests/architecture.test.ts`:
     `watchAgentSearches(repoPath, { logFolders, onAgentSearch }) → { close }`.
@@ -1747,9 +1575,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `listen-to-agent-searches.ts` and `AgentSearchStatus.tsx`. The light is a class on the boxes
   after the layout: ELK does not compute the layout again for each search. The line of the last
   search is at the top of the map, not in the header: in the header, the line changed the height
-  of the header at each search (S29a). 10 new tests. During the build the owner said: «Ты перестал
-  показывать каким модулем ты работаешь». The cause: the 5 new files of S31b were in no feature of
-  the map, thus «✎ edited» had no feature. The edit of `App.tsx` showed the page in amber again.
+  of the header at each search (S29a). 10 new tests. During the build the owner said that the
+  page no longer showed the module where Claude works. The cause: the 5 new files of S31b were in no
+  feature of the map, thus «✎ edited» had no feature. The edit of `App.tsx` showed the page in amber again.
   A real run on this repo (port 4851, Playwright):
   - a separate agent (`claude -p`) ran `rg -n findTarget src/build-code-map && sleep 10`: the line
     showed «Claude Code: rg findTarget searching…», and each box of `src/build-code-map` and its
@@ -1771,7 +1599,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S32 — The sub-features of a large feature: find them, name them and describe them; describe the features that have no description
 
-- Details: the owner's words are in the quote at the top. Claude found two causes:
+- Details: Claude found two causes:
   1. The page is the second entry point. The rule of S28b finds its actions only in the direct
      children of `main.tsx`: the load of `App.tsx` and `App`. The work is in the 49 calls of
      `App`, and their names make no groups. The namer only names the features that the engine
@@ -1835,7 +1663,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S33 — A button «viewed all»: one click marks all of the new and changed features as viewed
 
-- Details: the owner's words are in the quote at the top. The owner said «go» for the card:
+- Details: the owner said «go» for the card:
   - Commit the earlier text of the namer in `.antatlas/features.json` first (`chore:`).
   - `markAllFeaturesReviewed` in `src/review-feature-changes/mark-feature-reviewed.ts`: one write
     removes `change`, `changedModules` and `newModules` of each feature. The same check of the
@@ -1867,7 +1695,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S34 — Sub-features at each depth: a check of all of the features, and a split as deep as the code allows
 
-- Details: the owner's words are in the quote at the top. The causes of the 2 levels are in
+- Details: the causes of the 2 levels are in
   `## Review`. The owner said «go» for the card with the 7 findings of the Codex review:
   - `findFeaturesToSplit(map)` (`src/code-map-contract/find-features-to-split.ts`): a feature with
     10 functions of its own or more (`MIN_FUNCTIONS_TO_SPLIT`). A function of its own is a node of
@@ -1920,8 +1748,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S35 — A feature on the load of a module holds the code of the module
 
-- Details: the owner's words are in the quote at the top. The owner asked Claude for a detailed
-  plan of the items 4 and 5 of the qa after S34, and for the work on it. Both items were in
+- Details: the owner asked Claude for a detailed plan of the items 4 and 5 of the qa after S34, and
+  for the work on it. Both items were in
   `## Later` from S34. This stage is item 5:
   - The cause. An entry of the feature file with only `file` finds the load of the module. The
     load holds only the top-level code of the module. At the top of the tree, the parts give the
@@ -2009,7 +1837,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ### S37 — The third theme «Experimental»: the features as a metro map
 
-- Details: the owner's words are in the quote above:
+- Details:
   - Add a third theme, «Experimental». The theme switch has «Classic», «Feature tree» and
     «Experimental».
   - The map looks like a real metro map. Each node is a metro station.
@@ -2017,8 +1845,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - Each branch point is an interchange station: new features start there.
   - The map shows the features of the system (the feature tree) as a metro map.
   - The owner asks for the parts that the owner did not say but that the theme needs.
-
-  > «Возьми все 5 и go.»
 
   - The `solo-designer` agent gave the design. A Codex review of the card gave 9 findings; 5 were
     true, and the owner took the 5. The owner took the recommendations of Claude for the two
@@ -2134,15 +1960,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   tooltip; a text that is too high for the map gets a wider tooltip (2500 characters fit at 1280 × 450
   px); a new size of the map hides the tooltip; the point of the last click counts only until the
   pointer moves. 3 new tests of the width.
-- ux: the audit of the designer gave 10 findings, all true and all fixed (the owner: «делай все 10, п. 1
-  разрешаю»): the pointer can go to the tooltip and select its text (150 ms, WCAG 1.4.13); the tooltip is
+- ux: the audit of the designer gave 10 findings, all true and all fixed (the owner took all 10
+  and permitted item 1): the pointer can go to the tooltip and select its text (150 ms, WCAG 1.4.13); the tooltip is
   next to its node in «Feature tree» and «Experimental», at the first side that covers no other node when
   one exists («Experimental» still covers stations of the other lines); it hides while the map scrolls; not for the feature of the open panel, and not over the panel; `aria-describedby`; the marks
   as tags; the command `antatlas-viz name`; the path of the feature; the border and the shadow; it comes
   back after a click in «Classic» when the pointer moves. 8 new tests of the place. A real run on a copy
   (port 4891): no error in the console, no tooltip at 375 px in «Feature tree». A screen reader was not
   tried.
-- ux: the owner: «сверху, делай». In «Classic» the tree goes down: with the tooltip below, the pointer on
+- ux: the owner selected the place above. In «Classic» the tree goes down: with the tooltip below, the pointer on
   the way to a child went into the tooltip in 5 of 6 cases. Now the tooltip is above, and below without
   space: 2 of 6 (the space above was too small there). One click on the tooltip frees the child in each
   of these cases.
@@ -2461,7 +2287,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   replace the JavaScript program of a repo; the page of the other language is not in the map.
 
 - **S29** — «Classic» (the current view) is the default theme, and it keeps the S06 zoom rule. It
-  changes only by the audit fixes of S29 — the owner said «keep the current one as the default».
+  changes only by the audit fixes of S29 — the owner's decision.
 - **S29** — the second theme «Feature tree» shows only the features: the app, the features and the
   actions, without the nodes of the code. The button «Show the code» of the panel opens «Classic»
   with the same feature — a non-technical person reads the names and the descriptions, and the code
@@ -2499,8 +2325,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   logs are not contracts: one reader for each agent. Revisit if an agent gives a stable API of its
   events.
 - **S31a** — a search is a search program (`grep`, `rg`, `git grep`, `ag`, `ack`, `find`, `fd`) or
-  the tools `Grep` and `Glob` of Claude Code. The read of a file is not a search (the owner's words:
-  «грепать, или серчить»).
+  the tools `Grep` and `Glob` of Claude Code. The read of a file is not a search: the owner
+  named only the grep and the search.
 - **S31b** — the violet light is a class on the boxes and the cards after the layout, not a mark
   of the features: a mark of a feature makes ELK compute the layout again (0.1–0.2 s), and a search
   changes the lights some times in a second.
