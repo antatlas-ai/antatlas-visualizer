@@ -154,6 +154,18 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     themes: FEATURE_THEMES,
   },
   {
+    kind: 'tests',
+    sample: '🧪 2 tests',
+    meaning:
+      '2 test files call functions of this feature. The number below counts the tests of the features in a closed group.',
+  },
+  {
+    kind: 'tests',
+    sample: '🧪 log-in.test.ts',
+    meaning: 'This test file calls this function itself.',
+    themes: CLASSIC,
+  },
+  {
     kind: 'repeat',
     sample: 'repeat',
     meaning: 'This step runs here too. Its first place on the map shows its steps.',

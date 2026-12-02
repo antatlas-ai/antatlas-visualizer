@@ -153,6 +153,25 @@ describe('the layout of the feature tree', () => {
     ]);
   });
 
+  it('gives a feature the tag of its tests, and adds the tests below it only while its group is closed', () => {
+    const tests = [{ file: 't/a.test.ts', name: 'a.test.ts', type: 'unit' as const, functions: [] }];
+    const items = featureItems().map((item) =>
+      item.name === 'Account' ? { ...item, tests, testCountBelow: 1200 } : item,
+    );
+    const account = items.find((item) => item.name === 'Account');
+    expect(listFeatureTags(account, true)).toEqual([
+      { sign: '🧪', word: '1 test · 1200 below', className: 'feature-tag--tests' },
+    ]);
+    expect(listFeatureTags(account, false).map((tag) => tag.word)).toEqual(['1 test']);
+    const findHeight = (expandedIds: ReadonlySet<string>, list: FeatureListItem[]): number =>
+      Number(
+        layoutFeatureTree(list, 'cc_api', expandedIds).nodes.find((card) => card.data.name === 'Account')?.style
+          ?.height,
+      );
+    // The long tag of a closed group and the 2 actions do not fit on one line: the actions go below it.
+    expect(findHeight(new Set(), items)).toBeGreaterThan(findHeight(new Set(['r1']), items));
+  });
+
   it('finds the first sentence of a description', () => {
     expect(findFirstSentence('The user signs in. Then the page opens.')).toBe('The user signs in.');
     expect(findFirstSentence('It sends v1.2 of the file? Yes.')).toBe('It sends v1.2 of the file?');

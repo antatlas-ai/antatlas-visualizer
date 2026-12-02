@@ -246,8 +246,11 @@ feature imports only the `index.ts` of a feature.
     `TestList.tsx` (S42b: the button «Tests · N» of the header and the dialog of the features with
     tests, their types and their test files; a click on a line shows the feature on the map),
     `find-tested-features.ts` (`findTestedFeatures`: a function belongs to its nearest feature; the
-    tests that call no function of a feature are in `otherTests`),
-    `FeaturePanel.tsx` (the name, the description and the files of the selected feature; «Close» and
+    tests that call no function of a feature are in `otherTests`; `addFeatureTests`: the tests of each
+    feature with the functions that they call, and the number of the test files below it, S43a;
+    `findTestNames`: the test files on the box of a function in «Classic»; `formatTestCount`: the tag
+    «🧪 2 tests» of a feature, a closed group also counts the tests below it),
+    `FeaturePanel.tsx` (the name, the description, the tests (S43a) and the files of the selected feature; «Close» and
     Escape close it; at the bottom of a narrow screen; «Show the code» opens «Classic» with the
     same feature),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,

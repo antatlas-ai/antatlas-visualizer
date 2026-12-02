@@ -417,7 +417,7 @@ export function createStationData(
     isExpanded,
     labelLeft: LABEL_SHAPES[kind].left,
     labelWidth: LABEL_SHAPES[kind].width,
-    tags: listFeatureTags(feature),
+    tags: listFeatureTags(feature, actionCount > 0 && !isExpanded),
     feature,
   };
 }

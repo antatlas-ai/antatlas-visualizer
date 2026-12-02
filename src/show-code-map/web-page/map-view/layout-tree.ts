@@ -5,6 +5,7 @@ import type { Feature, FeatureChange } from '../../../code-map-contract/code-map
 import { type PageNode, UNREACHED_ID } from './add-unreached-branch.ts';
 import type { ChangedBranches } from './find-changed-branches.ts';
 import type { FeatureEdits } from './find-edited-features.ts';
+import { type FeatureTests, formatTestCount } from './find-tested-features.ts';
 
 /** Below this zoom, the text on a node is too small to read. */
 export const MIN_READABLE_ZOOM = 0.5;
@@ -70,13 +71,15 @@ export function flattenTree(root: PageNode): { nodes: PageNode[]; links: TreeLin
  * ELK computes the positions of a top-down tree: the entry point is at the top. React Flow draws it.
  * `features` give the label `◆` to their nodes. `hiddenCounts` gives the number of the nodes below
  * each collapsed node (see `buildVisibleTree`). `changedCode` gives the color and the word of the
- * nodes of new and changed code: the color is never the only sign (S29a).
+ * nodes of new and changed code: the color is never the only sign (S29a). `testNames` gives the names
+ * of the test files that call a function to its box (S43a).
  */
 export async function layoutTree(
   root: PageNode,
-  features: readonly (Feature & FeatureEdits)[],
+  features: readonly (Feature & FeatureEdits & FeatureTests)[],
   hiddenCounts: ReadonlyMap<string, number> = new Map(),
   changedCode?: ChangedCode,
+  testNames: ReadonlyMap<string, readonly string[]> = new Map(),
 ): Promise<TreeLayout> {
   const { nodes, links } = flattenTree(root);
   // Only the node of a feature shows the feature. A part is a normal node below it (`nestFeatureParts`).
@@ -88,7 +91,12 @@ export async function layoutTree(
   const labelById = new Map(
     nodes.map((node) => [
       node.id,
-      formatNodeLabel(node, featureByNodeId.get(node.id), hiddenCounts.get(node.id), findCodeChange(node.id)),
+      formatNodeLabel(node, {
+        feature: featureByNodeId.get(node.id),
+        hiddenCount: hiddenCounts.get(node.id),
+        codeChange: findCodeChange(node.id),
+        testNames: testNames.get(node.id) ?? [],
+      }),
     ]),
   );
   const elkGraph = await elk.layout({
@@ -208,6 +216,18 @@ function computeNodeHeight(label: string): number {
 const EDITED_MARK = ' ✎ edited';
 const EDITED_CLASS = 'tree-node--edited';
 
+/** What the box of a node tells about it. */
+interface NodeNotes {
+  feature: (Feature & FeatureEdits & FeatureTests) | undefined;
+  hiddenCount: number | undefined;
+  codeChange: CodeChange | undefined;
+  /** The names of the test files that call the function of the node. */
+  testNames: readonly string[];
+}
+
+/** The most test files that the box of a function names; the panel of its feature has all of them. */
+const MAX_TEST_LINES = 3;
+
 interface NodeState {
   isFeatureTop: boolean;
   /** The node of a feature whose description is older than its code. */
@@ -244,16 +264,15 @@ function buildNodeClassName(
 // The node of a feature shows the name of the feature on the first line, with `⚠` when its
 // description is older than its code, with `● new` or `● changed` until the user reviews it, and
 // with `✎ edited` while its modules have uncommitted changes.
+// The next line tells the number of its tests, with the tests of the features below it in a collapsed node.
 // A node of new or changed code that the user did not review tells it after the mark: `· new code`.
+// The node of a function that tests call has the names of the test files (S43a).
 // A collapsed node shows the number of the nodes below it on the last line.
-function formatNodeLabel(
-  node: PageNode,
-  feature: (Feature & FeatureEdits) | undefined,
-  hiddenCount: number | undefined,
-  codeChange: CodeChange | undefined,
-): string {
+function formatNodeLabel(node: PageNode, { feature, hiddenCount, codeChange, testNames }: NodeNotes): string {
   const marks = `${feature?.isStale ? ' ⚠' : ''}${feature?.change ? ` ● ${feature.change}` : ''}${feature?.editedFiles ? EDITED_MARK : ''}`;
   const featureLine = feature ? `◆ ${feature.name}${marks}\n` : '';
+  const testCount = feature && formatTestCount(feature, hiddenCount !== undefined);
+  const testCountLine = testCount === undefined ? '' : `🧪 ${testCount}\n`;
   const hasLocation = node.kind === 'function' || node.kind === 'method';
   const locationLine = hasLocation ? `\n${node.file}:${node.line}` : '';
   const notes = [node.mark, codeChange && `${codeChange} code`].filter((note) => note !== undefined);
@@ -261,7 +280,14 @@ function formatNodeLabel(
   const hiddenText = node.id === UNREACHED_ID ? '▸' : `▸ +${hiddenCount}`;
   const hiddenLine = hiddenCount === undefined ? '' : `\n${hiddenText}`;
   const nodeMark = node.isEdited ? EDITED_MARK : '';
-  return `${featureLine}${node.name}${nodeMark}${locationLine}${noteText}${hiddenLine}`;
+  return `${featureLine}${testCountLine}${node.name}${nodeMark}${locationLine}${noteText}${formatTestLines(testNames)}${hiddenLine}`;
+}
+
+/** The test files of a function, one on each line. The box of a function with many tests stays small. */
+function formatTestLines(testNames: readonly string[]): string {
+  const lines = testNames.slice(0, MAX_TEST_LINES).map((name) => `\n🧪 ${name}`);
+  const otherCount = testNames.length - lines.length;
+  return `${lines.join('')}${otherCount > 0 ? `\nand ${otherCount} more` : ''}`;
 }
 
 /** The text of a box for a screen reader: its lines, and what Enter does on a branch. */

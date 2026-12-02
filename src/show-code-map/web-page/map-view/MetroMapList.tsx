@@ -3,7 +3,7 @@ import type { UnreachedItem } from './add-unreached-branch.ts';
 import { FeatureTags } from './FeatureTags.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
-import { findFirstSentence, formatActionCount } from './layout-feature-tree.ts';
+import { findFirstSentence, formatActionCount, listFeatureTags } from './layout-feature-tree.ts';
 import { formatLineClass } from './layout-metro-map.ts';
 import type { FeatureListItem } from './list-features.ts';
 import { findColumnWidth, findRowLevel, listMetroRows, type MetroLineRows, type MetroRow } from './list-metro-rows.ts';
@@ -89,7 +89,7 @@ export function MetroMapList({
           <span className="metro-unreached__summary">{unreachedItem.summary}</span>
           {unreachedItem.editedFiles && (
             <span className="metro-station__meta">
-              <FeatureTags feature={unreachedItem} />
+              <FeatureTags tags={listFeatureTags(unreachedItem)} />
             </span>
           )}
         </button>
@@ -132,7 +132,7 @@ function MetroListRow({ row, columnWidth, isSelected, searchLight, onStationSele
       </span>
       {(data.tags.length > 0 || data.actionCount > 0) && (
         <span className="metro-station__meta">
-          <FeatureTags feature={feature} />
+          <FeatureTags tags={data.tags} />
           {data.actionCount > 0 && (
             <span className="metro-station__actions">
               {formatActionCount(data.actionCount)} {data.isExpanded ? '▾' : '▸'}

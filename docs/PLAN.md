@@ -28,6 +28,16 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >      map does not go into the folder `tests`.
 >   2. Make a separate list that the map shows: what already has tests, and the type of these tests.
 
+> **S43a–S43b**
+>
+> - **Goal** — The map shows the tests, and it shows clearly what each test covers.
+> - **Context** — The page now shows the tests as the button «Tests · 56» and a modal dialog (S42b).
+> - **Tasks**
+>   1. Show the tests on the map.
+>   2. Show which tests cover which features and which points.
+>   3. Design it with the best UX/UI practices for this case.
+> - **Unclear** — «Points» can be the functions of the map, or only the API endpoints. I read it as the functions: they include the endpoints.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -83,6 +93,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S41 | A list of exclusions: the code of the tests is not on the map | — | done |
 | S42a | A separate list on the map: the engine gives what the tests call, and the type of each test file | — | done |
 | S42b | A separate list on the map: the page shows what already has tests, and the type of these tests | — | done |
+| S43a | The tests are on the map: from a feature and a function to the tests that call it | Claude proposes | done |
+| S43b | The tests are on the map: from a test to the features and the functions that it calls | Claude proposes | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -287,6 +299,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   to find the tests.
 - S42: the names do not tell the type of a test. The 53 test files of this repo are in one folder and have
   the name `*.test.ts`. S42 needs a rule that reads the code of a test.
+- S43: the map knows test files, not single test cases. It knows the functions that a file calls itself (S42a).
+  Single cases need a change of the engine.
+- S43: 136 functions are called by a test. 109 of 253 features have tests, and 75 of these have some functions
+  without a test.
+- S43 changes two decisions: S29 keeps «Classic» without changes except its audit fixes, and S42b has the dialog.
+- S43 is larger than 3 hours: the card shows a split into S43a (the tests on the features and the functions) and
+  S43b (the list of the tests, and a selected test on the map).
 
 ## Stages
 
@@ -2289,6 +2308,49 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - qa: the fifth finding is of S42b, and it is fixed: only the path of a line was a button. A click on a type or on
   a file name selects the feature too (seen at 1280 px and at 375 px). The text of a file cannot be selected now.
 
+### S43a — The tests are on the map: from a feature and a function to the tests that call it
+
+- Details: the card that the owner accepted («go», with the split and the recommendations), from the design of
+  the designer:
+  - A tag «🧪 2 tests» on each feature with tests: the test files that call its own functions. A closed group adds
+    the tests of the features below it («🧪 1 test · 22 below», «🧪 22 tests below»). In the three themes, the lists
+    of a narrow screen and the tooltip. The tooltip also has «2 unit · 1 integration».
+  - «Classic»: a box of a function has the names of the test files that call it, at most 3, then «and 10 more».
+  - The panel has a section «Tests»: the file, its type and the functions of this feature that it calls. Without
+    tests: «No test calls the functions of this feature.».
+  - The legend tells the new signs. A map without tests has no tag and no section.
+  - The engine, the schema and the server do not change. Single test cases, a percent and pass or fail are out.
+- Done when:
+  - At 1280 px, in the three themes, «Repository target detection» shows «🧪 10 tests», and its panel names the 10
+    files and their functions.
+  - In «Classic» the boxes `readFeatureFile` and `updateFeatureFile` show `feature-file.test.ts`.
+  - `scripts/gate.sh` passes.
+- Result: `addFeatureTests`, `findTestNames` and `formatTestCount` in `find-tested-features.ts`, the tag in
+  `listFeatureTags`, the lines in `layout-tree.ts` and the section «Tests» of the panel; 12 new tests and cases. A
+  real run on a clone of this repo (port 4895, the map of `9f48112`):
+  - at 1280 px, «Repository target detection» had «🧪 10 tests» in the three themes. Its panel named the 10 files,
+    their types and `findTarget`. «Build the map of calls» had «No test calls the functions of this feature.»;
+  - in «Classic», `readFeatureFile` and `updateFeatureFile` named `feature-file.test.ts`, and `collectFeatures` had
+    3 files and «and 10 more». 136 of the 1148 boxes named a test file, and no box covered another box;
+  - «Feature tree» and «Experimental» had 109 tags with all of the groups open, also in the two lists at 375 px. No
+    tag was cut and the page had no scroll to the side. A tooltip had «1 unit · 1 integration». No error in the
+    console.
+- Three points differ from the card: the panel also tells the number of the tests of the features below. The
+  actions of a card go to a line of their own when a tag does not fit next to them (a large number of tests). The
+  tests of the engine on this repo have a time limit of 15 s: one of them took 4.7 s of its 5 s at `9f48112`, and
+  it stopped the gate two times under load.
+
+### S43b — The tests are on the map: from a test to the features and the functions that it calls
+
+- Details: the card that the owner accepted («go»): a list of the tests replaces the dialog of S42b: a column of
+  320 px at the right, a sheet at the bottom at 640 px or less. A selected test marks its features and functions on
+  the map. A click on a feature of the list moves the map to it, and the test stays selected. Escape clears the
+  test.
+- Done when:
+  - `feature-file.test.ts` marks «Read the feature file» and «Save texts to the feature file» in the three themes
+    and in the two lists at 375 px, without a horizontal scroll. «Classic» also marks the two functions.
+  - The list, the selection of a test and the close work with the keyboard only. `scripts/gate.sh` passes.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2721,6 +2783,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S42a** — the list of the tests points to the functions that a test calls itself, and not to the code that they
   call: else each test covers most of the app. A test that starts the CLI as a process is in no list of a
   feature. Revisit when the owner wants the coverage of the lines.
+- **S43** — the tests are labels on the features and the functions, and a list next to the map, not boxes: one
+  test calls functions of up to 16 features, and 210 boxes hide the tree. S41 stays — accepted by the owner. Revisit
+  if the user wants to follow a test as a branch.
+- **S43** — the boxes of «Classic» get the names of the test files: it changes the decision of S29 that «Classic»
+  has only its audit fixes — accepted by the owner.
+- **S43** — a test is a test file and a point is a function. Single test cases change the engine — accepted by the
+  owner. Revisit when a file has the tests of many features.
 - **S40b (qa)** — `const save = (() => run())` is a function of its own, as without the parentheses: its calls
   move below it in the tree of the calls. A function of a class expression has the prefix of its holder
   (`Worker.run`, before `run`): an entry of the feature file with the old name finds no node. The two changes

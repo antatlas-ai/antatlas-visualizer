@@ -54,6 +54,7 @@ export function FeatureTreeList({
       <ul className="feature-list__lines">
         {rows.map(({ feature, level, isExpanded }) => {
           const actionCount = features.filter((item) => item.parent === feature.id).length;
+          const tags = listFeatureTags(feature, actionCount > 0 && !isExpanded);
           return (
             <li
               key={feature.id}
@@ -72,10 +73,10 @@ export function FeatureTreeList({
                 <span className="feature-card__summary">
                   {feature.description ? findFirstSentence(feature.description) : 'No description yet.'}
                 </span>
-                {(actionCount > 0 || listFeatureTags(feature).length > 0) && (
+                {(actionCount > 0 || tags.length > 0) && (
                   <span className="feature-card__footer">
                     <span className="feature-card__tags">
-                      <FeatureTags feature={feature} />
+                      <FeatureTags tags={tags} />
                     </span>
                     {actionCount > 0 && (
                       <span className="feature-card__actions">
@@ -100,7 +101,7 @@ export function FeatureTreeList({
               {listFeatureTags(unreachedItem).length > 0 && (
                 <span className="feature-card__footer">
                   <span className="feature-card__tags">
-                    <FeatureTags feature={unreachedItem} />
+                    <FeatureTags tags={listFeatureTags(unreachedItem)} />
                   </span>
                 </span>
               )}

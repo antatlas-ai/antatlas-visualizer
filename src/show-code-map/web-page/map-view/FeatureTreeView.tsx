@@ -21,7 +21,7 @@ import {
   type FeatureCardData,
   type FeatureTreeLayout,
   formatActionCount,
-  listFeatureTags,
+  listCardTags,
 } from './layout-feature-tree.ts';
 import type { FeatureListItem, TooltipItem } from './list-features.ts';
 import type { FitRequest } from './MapView.tsx';
@@ -198,11 +198,12 @@ function FeatureCard({ data }: NodeProps<Node<FeatureCardData>>) {
 }
 
 function CardFooter({ data }: { data: FeatureCardData }) {
-  if (data.actionCount === 0 && listFeatureTags(data.feature).length === 0) return null;
+  const tags = listCardTags(data);
+  if (data.actionCount === 0 && tags.length === 0) return null;
   return (
     <span className="feature-card__footer">
       <span className="feature-card__tags">
-        <FeatureTags feature={data.feature} />
+        <FeatureTags tags={tags} />
       </span>
       {data.actionCount > 0 && (
         <span className="feature-card__actions">
@@ -224,7 +225,7 @@ function formatCardClassName(isSelected: boolean, isEdited: boolean): string {
 /** The text of a card for a screen reader: its name, its marks, and the state of its actions. */
 function formatCardAriaLabel(data: FeatureCardData): string {
   if (data.kind === 'app') return `${data.name}, ${data.summary ?? ''}`;
-  const marks = listFeatureTags(data.feature).map((tag) => tag.word);
+  const marks = listCardTags(data).map((tag) => tag.word);
   if (data.kind === 'unreached') return formatUnreachedLabel(data.summary ?? '', marks);
   const actions =
     data.actionCount === 0

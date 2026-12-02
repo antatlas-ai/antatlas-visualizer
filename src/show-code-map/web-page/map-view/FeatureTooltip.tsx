@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { FeatureTags } from './FeatureTags.tsx';
+import { formatTestTypeCounts } from './find-tested-features.ts';
 import { listFeatureTags } from './layout-feature-tree.ts';
 import type { TooltipItem } from './list-features.ts';
 import { measurePanel } from './measure-panel.ts';
@@ -72,15 +73,18 @@ export function FeatureTooltip({ hovered, sides, handlers }: Props) {
   if (!hovered) return null;
   const { feature } = hovered;
   const parentPath = feature.namePath.slice(0, -1).join(' › ');
+  // The tooltip tells the tests below a group also when the group is open.
+  const tags = listFeatureTags(feature, true);
   return (
     <div ref={tooltipElement} id={TOOLTIP_ID} className="feature-tooltip" role="tooltip" {...handlers}>
       {parentPath !== '' && <span className="feature-tooltip__path">{parentPath}</span>}
       <span className="feature-tooltip__name">{feature.name}</span>
-      {listFeatureTags(feature).length > 0 && (
+      {tags.length > 0 && (
         <span className="feature-tooltip__tags">
-          <FeatureTags feature={feature} />
+          <FeatureTags tags={tags} />
         </span>
       )}
+      {feature.tests && <span className="feature-tooltip__test-types">{formatTestTypeCounts(feature.tests)}</span>}
       <FeatureText feature={feature} />
       <OutsideFiles files={feature.outsideFiles ?? []} />
     </div>

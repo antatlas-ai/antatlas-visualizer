@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { TestFile, TestType } from '../src/code-map-contract/code-map-schema.ts';
 import {
+  addFeatureTests,
   findTestedFeatures,
+  findTestNames,
+  formatTestCount,
   formatTestTypeCounts,
 } from '../src/show-code-map/web-page/map-view/find-tested-features.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
@@ -80,6 +83,87 @@ describe('findTestedFeatures', () => {
     const features = [{ id: 'n1', nodes: ['n1', 'n6'] }];
     const { testedFeatures } = findTestedFeatures(ROOT, features, [testFile('part.test.ts', 'unit', 'n6')]);
     expect(testedFeatures.map(({ feature }) => feature.id)).toEqual(['n1']);
+  });
+});
+
+describe('addFeatureTests', () => {
+  const findItem = (tests: TestFile[], name: string) =>
+    addFeatureTests(ROOT, FEATURES, tests).find((feature) => feature.name === name);
+
+  it('gives a feature its tests and the functions of its own code that each one calls', () => {
+    const tests = [
+      testFile('tests/all.test.ts', 'unit', 'n2', 'n4', 'n5'),
+      testFile('tests/login.test.ts', 'e2e', 'n4'),
+    ];
+    expect(findItem(tests, 'Account')?.tests).toEqual([
+      {
+        file: 'tests/all.test.ts',
+        name: 'all.test.ts',
+        type: 'unit',
+        functions: [
+          { id: 'n2', name: 'n2' },
+          { id: 'n5', name: 'n5' },
+        ],
+      },
+    ]);
+    expect(findItem(tests, 'Log in')?.tests?.map(({ name, functions }) => [name, functions.length])).toEqual([
+      ['all.test.ts', 1],
+      ['login.test.ts', 1],
+    ]);
+  });
+
+  it('counts each test file below a feature one time, and gives no field without tests', () => {
+    const root = node('r0', [
+      node('r1', [node('r2', [node('r3', [], 'C')], 'B'), node('r4', [], 'D')], 'A'),
+      node('r5', [], 'E'),
+    ]);
+    const tests = [testFile('x.test.ts', 'unit', 'r3', 'r4'), testFile('y.test.ts', 'unit', 'r3')];
+    const items = addFeatureTests(root, collectTestFeatures(root), tests);
+    expect(items.map(({ name, tests: own, testCountBelow }) => [name, own?.length, testCountBelow])).toEqual([
+      ['A', undefined, 2],
+      ['B', undefined, 2],
+      ['C', 2, undefined],
+      ['D', 1, undefined],
+      ['E', undefined, undefined],
+    ]);
+    expect(items[4]).not.toHaveProperty('tests');
+    expect(items[4]).not.toHaveProperty('testCountBelow');
+  });
+});
+
+describe('findTestNames', () => {
+  it('names the test files of each function, with the folder when two files have the same name', () => {
+    const tests = [
+      testFile('tests/a/login.test.ts', 'unit', 'n4'),
+      testFile('tests/b/login.test.ts', 'unit', 'n4', 'n5'),
+      testFile('tests/store.test.ts', 'unit', 'n4'),
+    ];
+    expect([...findTestNames(tests)]).toEqual([
+      ['n4', ['tests/a/login.test.ts', 'tests/b/login.test.ts', 'store.test.ts']],
+      ['n5', ['tests/b/login.test.ts']],
+    ]);
+  });
+});
+
+describe('formatTestCount', () => {
+  const tests = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      file: `${index}.test.ts`,
+      name: `${index}.test.ts`,
+      type: 'unit' as const,
+      functions: [],
+    }));
+
+  it.each([
+    [{ tests: tests(1), testCountBelow: 22 }, true, '1 test · 22 below'],
+    [{ tests: tests(1), testCountBelow: 22 }, false, '1 test'],
+    [{ tests: tests(2) }, true, '2 tests'],
+    [{ testCountBelow: 22 }, true, '22 tests below'],
+    [{ testCountBelow: 1 }, true, '1 test below'],
+    [{ testCountBelow: 1 }, false, undefined],
+    [{}, true, undefined],
+  ])('tells %o in a closed group (%s) as %s', (item, isClosedGroup, text) => {
+    expect(formatTestCount(item, isClosedGroup)).toBe(text);
   });
 });
 

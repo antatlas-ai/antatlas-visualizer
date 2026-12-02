@@ -1,5 +1,6 @@
 import type { Edge, Node } from '@xyflow/react';
 import type { UnreachedItem } from './add-unreached-branch.ts';
+import { formatTestCount } from './find-tested-features.ts';
 import { groupChildren } from './group-features.ts';
 import type { FeatureListItem, MarkedItem } from './list-features.ts';
 
@@ -219,15 +220,25 @@ export interface FeatureTag {
   className: string;
 }
 
-/** The marks of a feature as tags on its card: new, changed, edited, and an old description. */
-export function listFeatureTags(feature: MarkedItem | undefined): FeatureTag[] {
+/**
+ * The marks of a feature as tags on its card: new, changed, edited, an old description, and the number
+ * of its tests. A closed group also counts the tests of the features below it (S43a).
+ */
+export function listFeatureTags(feature: MarkedItem | undefined, isClosedGroup = false): FeatureTag[] {
   if (!feature) return [];
   const tags: FeatureTag[] = [];
   if (feature.change === 'new') tags.push({ sign: '●', word: 'New', className: 'change-mark--new' });
   if (feature.change === 'changed') tags.push({ sign: '●', word: 'Changed', className: 'change-mark--changed' });
   if (feature.editedFiles) tags.push({ sign: '✎', word: 'Edited', className: 'change-mark--edited' });
   if (feature.isStale) tags.push({ sign: '⚠', word: 'Old description', className: 'feature-tag--stale' });
+  const testCount = formatTestCount(feature, isClosedGroup);
+  if (testCount !== undefined) tags.push({ sign: '🧪', word: testCount, className: 'feature-tag--tests' });
   return tags;
+}
+
+/** The tags of a card. */
+export function listCardTags({ feature, actionCount, isExpanded }: FeatureCardData): FeatureTag[] {
+  return listFeatureTags(feature, actionCount > 0 && !isExpanded);
 }
 
 /** The words of the actions of a card: «4 actions». */
@@ -249,12 +260,13 @@ function createCard(id: string, data: FeatureCardData): Node<FeatureCardData> {
 }
 
 /** The height of a card: 1 or 2 lines of the name, 0 to 2 lines of the summary, and the footer. */
-function computeCardHeight({ kind, name, summary, actionCount, feature }: FeatureCardData): number {
+function computeCardHeight(data: FeatureCardData): number {
+  const { kind, name, summary, actionCount } = data;
   const nameLines = Math.min(2, Math.max(1, Math.ceil(name.length / NAME_LINE_CHARACTERS)));
   const summaryLines =
     summary === undefined ? 1 : Math.min(2, Math.max(1, Math.ceil(summary.length / SUMMARY_LINE_CHARACTERS)));
   // The card of the app tells the number of its features in its summary: it has no footer.
-  const tags = listFeatureTags(feature);
+  const tags = listCardTags(data);
   const hasFooter = kind !== 'app' && (actionCount > 0 || tags.length > 0);
   const footerHeight = FOOTER_HEIGHT + (countTagLines(tags, actionCount) - 1) * TAG_LINE_HEIGHT;
   return (
@@ -266,15 +278,19 @@ function computeCardHeight({ kind, name, summary, actionCount, feature }: Featur
   );
 }
 
-/** The lines of the tags in the footer of a card. The actions are at the right of the first line. */
+/**
+ * The lines of the footer of a card. The actions are at the right of the first line, or on a line of their
+ * own when a tag does not fit next to them (S43a).
+ */
 function countTagLines(tags: readonly FeatureTag[], actionCount: number): number {
   const actionsWidth =
     actionCount > 0 ? `${formatActionCount(actionCount)} ▸`.length * ACTIONS_CHARACTER_WIDTH + ACTIONS_SPACE : 0;
-  const lineWidth = TEXT_WIDTH - actionsWidth;
-  let lines = 1;
+  const tagWidths = tags.map((tag) => `${tag.sign} ${tag.word}`.length * TAG_CHARACTER_WIDTH + TAG_EDGE_WIDTH);
+  const areActionsBelow = actionsWidth > 0 && tagWidths.some((tagWidth) => tagWidth > TEXT_WIDTH - actionsWidth);
+  const lineWidth = areActionsBelow ? TEXT_WIDTH : TEXT_WIDTH - actionsWidth;
+  let lines = areActionsBelow ? 2 : 1;
   let usedWidth = 0;
-  for (const tag of tags) {
-    const tagWidth = `${tag.sign} ${tag.word}`.length * TAG_CHARACTER_WIDTH + TAG_EDGE_WIDTH;
+  for (const tagWidth of tagWidths) {
     if (usedWidth > 0 && usedWidth + TAG_SPACE + tagWidth > lineWidth) {
       lines += 1;
       usedWidth = tagWidth;

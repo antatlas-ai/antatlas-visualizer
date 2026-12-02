@@ -215,7 +215,7 @@ function UnreachedCard({ data }: NodeProps<MetroStation>) {
       <span className="metro-unreached__summary">{data.summary}</span>
       {data.tags.length > 0 && (
         <span className="metro-station__meta">
-          <FeatureTags feature={data.feature} />
+          <FeatureTags tags={data.tags} />
         </span>
       )}
     </div>
@@ -231,7 +231,7 @@ function Station({ data }: NodeProps<MetroStation>) {
         <span className="metro-station__name">{data.name}</span>
         {(data.tags.length > 0 || data.actionCount > 0) && (
           <span className="metro-station__meta">
-            <FeatureTags feature={data.feature} />
+            <FeatureTags tags={data.tags} />
             {data.actionCount > 0 && (
               <span className="metro-station__actions">
                 {formatActionCount(data.actionCount)} {data.isExpanded ? '▾' : '▸'}

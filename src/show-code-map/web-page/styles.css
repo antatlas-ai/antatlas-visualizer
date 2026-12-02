@@ -589,6 +589,33 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* The tests of the feature (S43a). */
+.feature-panel__tests {
+  margin: 0 0 6px;
+}
+
+.feature-panel__tests-title {
+  margin: 0;
+  font-size: 13px;
+}
+
+.feature-panel__tests p {
+  margin: 2px 0 0;
+  color: var(--muted);
+}
+
+.feature-panel__tests ul {
+  margin: 2px 0 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
+}
+
+.feature-panel__test-functions {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .feature-panel__modules {
   margin: 0 0 6px;
 }
@@ -644,6 +671,11 @@ body {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+.feature-tooltip__test-types {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .feature-tooltip__stale {
@@ -1386,6 +1418,7 @@ button.test-list__path:focus-visible {
 
 .feature-card__footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
@@ -1394,12 +1427,14 @@ button.test-list__path:focus-visible {
   font-size: 12px;
 }
 
-/* The tags go to a new line when the line is full: `computeCardHeight` counts these lines. */
+/* The tags go to a new line when the line is full, and the actions when a tag does not fit next to them:
+   `computeCardHeight` counts these lines. */
 .feature-card__tags {
   display: flex;
+  flex: 1 1 0;
   flex-wrap: wrap;
   gap: 4px;
-  min-width: 0;
+  min-width: min-content;
   overflow: hidden;
 }
 
@@ -1416,6 +1451,10 @@ button.test-list__path:focus-visible {
 
 .feature-tag--stale {
   color: var(--lit);
+}
+
+.feature-tag--tests {
+  color: var(--muted);
 }
 
 .feature-card__actions {

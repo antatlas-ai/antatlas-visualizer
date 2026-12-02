@@ -499,7 +499,8 @@ describe('the functions that no code reaches (S40b)', () => {
   });
 });
 
-describe('the TypeScript engine on this repo', () => {
+// These tests build the map of the full repo: next to the other test files, one of them takes about 5 s.
+describe('the TypeScript engine on this repo', { timeout: 15_000 }, () => {
   it('has all of the functions with a name of the code (S40b), without the tests (S41)', async () => {
     const target = findTarget(THIS_REPO);
     const map = await buildMap(target, []);

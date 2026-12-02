@@ -35,6 +35,7 @@ import { findChangedBranches, findNewlyMarkedFeatures } from './map-view/find-ch
 import { findOutsideEdits, markEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
 import { findSearchedFeatures, findSearchedNodes } from './map-view/find-searched-features.ts';
+import { addFeatureTests, findTestNames } from './map-view/find-tested-features.ts';
 import { findAncestorIds } from './map-view/group-features.ts';
 import { LiveChangesSwitch } from './map-view/LiveChangesSwitch.tsx';
 import {
@@ -164,7 +165,7 @@ export function App() {
   const showMap = useCallback(async (map: CodeMap) => {
     // One box for each feature: the parts of a feature are below its box.
     const root = nestFeatureParts(map.root, map.features);
-    const features = listFeatures(root, map.features);
+    const features = listPageFeatures(map, root);
     const unreached = map.unreached ?? [];
     setSelected(undefined);
     setReviewError(undefined);
@@ -207,7 +208,7 @@ export function App() {
       shownMap.current = map;
       // The same tree and the same nodes of the features: the boxes of the page do not change.
       const root = nestFeatureParts(map.root, map.features);
-      const features = listFeatures(root, map.features);
+      const features = listPageFeatures(map, root);
       // The functions that no code reaches can change without a change of the tree (S40c): a commit of the
       // migrations. An anchor on one of them is for other code now.
       const unreached = map.unreached ?? [];
@@ -261,6 +262,7 @@ export function App() {
   const mapRoot = state.kind === 'ready' ? state.mapRoot : undefined;
   const unreached = state.kind === 'ready' ? state.unreached : undefined;
   const mapFeatures = state.kind === 'ready' ? state.features : undefined;
+  const tests = state.kind === 'ready' ? state.tests : undefined;
   const repoName = state.kind === 'ready' ? state.title.name : undefined;
   const mapFiles = useMemo(
     () =>
@@ -305,6 +307,8 @@ export function App() {
     () => root && unreached && addUnreachedBranch(root, unreached, isUnreachedEdited),
     [root, unreached, isUnreachedEdited],
   );
+  // The test files that call a function: the boxes of «Classic» name them (S43a).
+  const testNames = useMemo(() => findTestNames(tests ?? []), [tests]);
   const classicNodes = useMemo(() => (classicRoot ? flattenTree(classicRoot).nodes : []), [classicRoot]);
   const unreachedItem = useMemo(
     () => createUnreachedItem(countUnreachedFunctions(unreached ?? []), outsideEdits.unreachedFiles),
@@ -372,7 +376,7 @@ export function App() {
   useEffect(() => {
     if (theme !== 'classic' || !root || !mapFeatures || !unreached || !pendingCollapse) return;
     let isCurrent = true;
-    layoutTree(root, mapFeatures)
+    layoutTree(root, mapFeatures, undefined, undefined, testNames)
       .then((fullLayout) => {
         if (!isCurrent) return;
         const viewSize = {
@@ -397,7 +401,7 @@ export function App() {
     return () => {
       isCurrent = false;
     };
-  }, [theme, root, mapFeatures, unreached, pendingCollapse, findClassicReveal, createUnreachedFit]);
+  }, [theme, root, mapFeatures, unreached, pendingCollapse, testNames, findClassicReveal, createUnreachedFit]);
 
   // ELK computes the layout of the visible tree of «Classic» again after each change of the collapsed
   // nodes. The words of the new and the changed code change the height of a node: a review computes
@@ -406,7 +410,7 @@ export function App() {
     if (theme !== 'classic' || !classicRoot || !features || collapse.pendingCollapse) return;
     let isCurrent = true;
     const { root: visibleRoot, hiddenCounts } = buildVisibleTree(classicRoot, collapse.collapsed);
-    layoutTree(visibleRoot, features, hiddenCounts, changedCode)
+    layoutTree(visibleRoot, features, hiddenCounts, changedCode, testNames)
       .then((nextLayout) => {
         if (isCurrent) setLayout({ ...nextLayout, anchor: collapse.anchor, fit: collapse.fit });
       })
@@ -417,7 +421,7 @@ export function App() {
     return () => {
       isCurrent = false;
     };
-  }, [theme, classicRoot, features, collapse, changedCode]);
+  }, [theme, classicRoot, features, collapse, changedCode, testNames]);
   // «Live changes» off removes the marks from the boxes of «Classic» at once: the layout without them
   // comes from ELK later (qa of S30).
   const shownLayout = useMemo(
@@ -766,6 +770,7 @@ export function App() {
         {state.kind === 'ready' && selected && (
           <FeaturePanel
             feature={shownSelected ?? selected}
+            hasTests={state.tests.length > 0}
             onReview={() => onFeatureReview(selected)}
             onClose={() => onFeatureSelect(undefined)}
             onShowCode={theme === 'classic' ? undefined : () => onShowCode(selected)}
@@ -804,6 +809,11 @@ function formatMapTitle(map: CodeMap): MapTitle {
     oldDescriptionNote:
       staleCount > 0 ? `⚠ ${staleCount} old ${staleCount === 1 ? 'description' : 'descriptions'}` : undefined,
   };
+}
+
+/** The features of the map with their tests (S43a): `root` is the tree of the page. */
+function listPageFeatures(map: CodeMap, root: TreeNode): FeatureListItem[] {
+  return addFeatureTests(map.root, listFeatures(root, map.features), map.tests ?? []);
 }
 
 /** The nodes that the page opens for the marks of the map: `root` is the tree of the page (S24). */
