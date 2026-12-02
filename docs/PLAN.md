@@ -2097,11 +2097,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - «Classic» shows «Not reached · 448 functions», closed, with a dashed line. Enter opens `tests/`, then
     the files, then the functions of `tests/layout-tree.test.ts`. The 448 functions and the 565 functions of
     the tree are the 1013 functions that `check` tells;
-  - Enter on the card opened «Classic» from the two themes at 1280 px, with a selected feature before; a
-    click did it at 375 px. The focus is on the branch, the branch is open by one level, and the panel is
-    closed;
+  - Enter and a click on the card opened «Classic» from the two themes at 1280 px, and a click did it from the
+    two lists at 375 px. The focus is on the branch, the branch is open by one level, and the panel of a
+    selected feature is closed;
   - a commit of two test files moved the number from 450 to 452 and kept the open boxes and the zoom. The
-    new folder came closed. A selected feature during such a commit was not tried;
+    new folder came closed. With a selected feature, the panel, the view and the 124 boxes stayed;
   - «Expand all» shows 1794 boxes in 0.6 s. «Collapse all» closes the branch. A map without `unreached` has
     no card, and the small repo opens with the branch closed. No error in the console during the checks;
   - the run found 1 defect, now fixed: the card of the list of «Feature tree» had no dashed border;
