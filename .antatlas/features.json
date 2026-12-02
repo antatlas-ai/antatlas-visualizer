@@ -2,27 +2,27 @@
   "features": [
     {
       "name": "Code map engine",
-      "description": "This feature finds the language and the entry files of a repository and builds its code map. It reads the calls and the named functions in the TypeScript or JavaScript code with the TypeScript checker. It groups the functions into features and checks the result against the rules of Stored map file. It reads the code and does not change it.",
+      "description": "This feature builds the code map of a repository. It selects the language and the entry files, finds the calls, and gives a checked map with its features. The map also shows the functions that no code reaches. It uses the map format of Stored map file and the TypeScript compiler.",
       "file": "src/build-code-map/index.ts"
     },
     {
       "name": "Build the map of calls",
-      "description": "This feature makes the map from the repo, its language, its entry files and the feature names from the feature file. It reads the calls with the TypeScript checker and makes a tree from each entry file. It finds the features and makes their list. It checks the map against the format of the Stored map file and gives the map.",
+      "description": "This feature makes the map from a project target and a list of named features. It opens the call graph, walks the tree of calls, and finds the features and the functions that no code reaches. It checks the result against the map format of Stored map file. It closes the call graph at the end, also after an error.",
       "file": "src/build-code-map/build-map.ts"
     },
     {
       "name": "Select the language and entry file",
-      "description": "This feature selects the language and the entry files of a repository. The user can give one entry file, and the feature checks that it is in the repository. Without it, the feature uses the package settings, usual file names and web page scripts. It prefers a language with a main program, TypeScript first. It gives an error when no language agrees.",
+      "description": "This feature gives the language and the entry files of a repository. The user can give one entry file, which must be a source file inside the repository. Without it, the first language with a main entry file wins. Web page scripts count next. If no language fits, the user gets an error.",
       "file": "src/build-code-map/read-call-graph/find-target.ts"
     },
     {
       "name": "Feature naming with AI",
-      "description": "This feature gives names and descriptions to the features of a repository, and it divides large features into sub-features. It works in rounds, and it asks Claude Code at most three times for each group. It writes the texts into the feature file only when the code did not change. It uses the Code map engine and the Stored map file, and it can check the splits without the model.",
+      "description": "This feature gives names and descriptions to the features of a code map with Claude Code, and splits large features. It works in rounds, and a failed request gets at most three attempts. It first moves features from loads without code. It checks that the code did not change and writes the feature file. It uses Stored map file and Code map engine.",
       "file": "src/name-and-describe-features/index.ts"
     },
     {
       "name": "Read the feature file",
-      "description": "This feature reads the feature file of the repository and gives its entries. It accepts only a regular file that is inside the repository. It gives an empty list when the file does not exist. It stops with an error when the file cannot be read, is not valid JSON, or has a wrong shape.",
+      "description": "This feature reads the feature names and descriptions from the feature file of the repository. It gives an empty list when the repository has no such file. It accepts only a regular file that is inside the repository. It gives an error when the file is not readable, is not valid JSON or has a wrong shape.",
       "file": "src/analysed-repo/feature-file.ts",
       "function": "readFeatureFile"
     },
@@ -34,13 +34,13 @@
     },
     {
       "name": "Ask the model for texts",
-      "description": "This feature makes one model request for each group that needs texts and for each large feature. It first collects the top feature names and the feature path of each node. It leaves out the groups that have no attempts left. It gives the result of each request.",
+      "description": "This feature asks the language model for the missing texts, the old descriptions and the new smaller features of a map. It finds the groups and omits each group that has no attempts left. It sends at most four requests at the same time. It gives one result for each group, with the new texts or an error, and it reports the progress.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "nameFeatures"
     },
     {
       "name": "Save texts to the feature file",
-      "description": "This feature reads the current entries of the feature file, changes them and writes the file again. It checks the new entries against the shape of the feature file. It writes only into a folder and a file inside the repository. The new file replaces the old file in one step.",
+      "description": "This feature writes the changed entries into the feature file of the repository. It first reads the entries that are in the file now and applies the change to them. It checks the result and makes the file when the repository has none. The new file replaces the old one in one step, only inside the repository.",
       "file": "src/analysed-repo/feature-file.ts",
       "function": "updateFeatureFile"
     },
@@ -58,34 +58,34 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature runs a local web server that shows the code map and keeps the open pages current. It gives the map and its status, starts a map update, and records feature reviews. It sends live code changes and agent searches to the pages. It uses Stored map file, Code map engine, Stored map updates, Feature change review, Live code changes and Live agent searches.",
+      "description": "This feature runs a local web server that shows the code map of a repository in the browser. It gives the map and its status, and sends code changes and agent searches to the open pages. A page can also start a map update or mark features as reviewed. It uses Stored map file and Code map engine, and it refuses requests from other hosts.",
       "file": "src/show-code-map/index.ts"
     },
     {
       "name": "Stored map file",
-      "description": "This feature reads and writes the stored map in the .antatlas/map.json file of the analysed repo. It checks that the file is valid JSON and obeys the map rules, for example unique node ids, correct entry files and feature parents without a cycle. A stored map must tell its branch and commit. A write replaces the old file in one step and can keep the time of the last build.",
+      "description": "This feature reads and writes the stored code map of a repository. It checks the node links, the entry files, the features and the functions outside the tree. It gives an error for an incorrect map, or for a stored map without a branch or a commit. A write replaces the old file in one step, and it can keep the time of the last build.",
       "file": "src/analysed-repo/map-file.ts"
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map at the last commit of the target branch. It compares the map with git and the working tree, and tells why an update is necessary or cannot start. It uses Code map engine to build the map and Stored map file to read and write it. The commands and the web page use it, and Feature naming with AI can give texts after the build.",
+      "description": "This feature keeps the stored map at the last commit of the target branch. It compares the map with Git and the project files, and tells why an update is necessary or blocked. It builds a new map with the Code map engine, marks old descriptions and changed features, and writes the Stored map file. It also finds code functions that are not on the map, and can start the AI naming.",
       "file": "src/update-code-map/index.ts"
     },
     {
       "name": "Check if the map is current",
-      "description": "This feature compares the stored map with the target branch and the working tree. It gives the reasons for an update: no map, another branch or commit, other entry files, a changed feature file, or project files with uncommitted changes. It also gives the problems that stop an update, for example a HEAD that is not at the branch commit. It can count the features that wait for a split.",
+      "description": "This feature compares the stored map with the target branch and the working tree. It checks the commit, the branch, the entry files, the feature file and the uncommitted changes. It gives the reasons for an update, the blockers and the changed files. It can also count the features that wait for a split. It reads Stored map file and the git state.",
       "file": "src/update-code-map/check-map-update.ts",
       "function": "checkMapUpdate"
     },
     {
       "name": "Build and keep a new map",
-      "description": "This action builds the map and writes it to the repository at the last commit of the branch. It stops if the code has uncommitted changes, is at a different commit, or changes during the build. It marks new features, changed features and old descriptions. If texts or splits are necessary, it runs Feature naming with AI and stores the map again. A naming problem does not remove the map.",
+      "description": "This feature builds the map from the code and writes it with the last commit of the target branch. It writes nothing when a check before or after the build finds a blocker. It marks old descriptions and new or changed features. When AI naming is necessary and available, it runs the naming and stores the map again. A naming problem does not remove the stored map.",
       "file": "src/update-code-map/update-map.ts",
       "function": "updateMap"
     },
     {
       "name": "Feature change review",
-      "description": "This feature removes the change marks from features in the stored map after the user reviews them on the page. The user sends the commit, the entry files and one feature or a list of features. It checks that the stored map is the same map that the page shows. Then it removes the marks of the feature and the features below it, and writes the map with the same build time.",
+      "description": "This feature removes the change marks of reviewed features from the stored map. The user reviews one feature with all features below it, or all features that the page shows with a mark. It checks that the stored map has the same commit and entry files as the page, and gives a problem text if not. It uses Stored map file to read and write the map, and keeps the build time.",
       "file": "src/review-feature-changes/index.ts"
     },
     {
@@ -108,18 +108,18 @@
     },
     {
       "name": "Live agent searches",
-      "description": "This feature finds each search that an AI agent does in the repository. It reads the new lines of the session logs of Claude Code and Codex. It sends the start of a search with a short text and the files and folders that the search names. At the end, it sends the files with a match. It uses the log folders from Agent session log folders.",
+      "description": "This feature shows the code searches of AI agents in the repository while they occur. It reads the new lines of the session logs of Claude Code and Codex, and gives an event for each search start and end. If it cannot read a log line or a log folder, it writes an error and continues. It uses the log folders of Agent session log folders and the code of Agent log search readers.",
       "file": "src/watch-agent-searches/watch-agent-searches.ts",
       "function": "watchAgentSearches"
     },
     {
       "name": "Naming rules and text limits",
-      "description": "This part keeps the rules that the model gets and the limits of its answers. A name has at most 80 characters, and a description has at most 600 characters. A request has at most 200 000 characters of code. A split gives 2 to 8 sub-features, and four requests run at the same time.",
+      "description": "This feature holds the rules and text limits for names, descriptions and sub-features. It finds the features without a current description and the large features. It sends their call tree and code to a language model, four requests at a time. It adds the new texts to the feature entries and keeps the texts of a person. It uses the map format of Stored map file.",
       "file": "src/name-and-describe-features/name-features.ts"
     },
     {
       "name": "Interactive map page",
-      "description": "This feature shows the code map of a project in the browser as a code tree, a feature tree or a metro map. The user finds features, opens branches, reads descriptions and marks features as viewed. It reads the map from the Code map web viewer, asks for updates of old maps and keeps choices in the browser. It shows uncommitted changes and agent searches live.",
+      "description": "This page shows the stored code map in the browser as a code tree, a feature tree or a metro map. The user finds features, reads their descriptions and marks them as viewed. The page gets maps, map updates, code changes and agent searches from the server. It uses the map format of Stored map file and keeps the display choices in the browser.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -136,19 +136,19 @@
     },
     {
       "name": "Repository target detection",
-      "description": "This feature selects the language and the entry files of a repository for the code map. If the user gives an entry file, it checks that the repository contains it and that a supported language reads it. If not, it uses the first language with a main program, or else one with other entry files. It gives an error without a match, and it uses the file checks and languages of Code map engine.",
+      "description": "This feature finds the language and the entry files of a repository. If the user gives an entry file, it checks that the file is in the repository and has a supported language. If not, it selects the first language with a main program, or else the first with other entry files. It gives the result or an error, and it uses the file checks of Code map engine.",
       "file": "src/build-code-map/read-call-graph/find-target.ts",
       "function": "findTarget"
     },
     {
       "name": "Command project target",
-      "description": "This feature gives the project target to the name and build commands. The target has the language and the entry files that the tool found at the start. When no target is known, it stops the command with an error. Usually the tool stops earlier and shows the usage text. It uses the target search of Repository target detection.",
+      "description": "This feature gives the project target to the commands that name features or build the map. The target was found at the start, from the repository path and the optional entry file. It checks that the target exists and stops with an error if there is none. The target comes from the Code map engine, and Feature naming with AI and Stored map updates use it.",
       "file": "bin/antatlas-viz.ts",
       "function": "findTargetOfCommand"
     },
     {
       "name": "Live project target search",
-      "description": "This feature finds the entry files and the language of the project again each time the web server needs them. It uses the project folder and the optional entry file from the start command. A change of the entry file thus needs no restart of the server. It uses the search of Repository target detection, and gives an error when that search finds no entry file.",
+      "description": "This feature finds the language and the entry files of the repository again each time the running viewer needs them. A commit can rename or remove an entry file while the viewer runs. It uses the repository path and the optional entry file from the start command. It uses Repository target detection, and the map status and the map update use its result.",
       "file": "bin/antatlas-viz.ts",
       "function": "findServerTarget"
     },
@@ -208,13 +208,13 @@
     },
     {
       "name": "Mark a feature as viewed",
-      "description": "The user clicks \"Mark as viewed\" in the panel of a new or changed feature. This feature sends the feature, the commit and the entry files to the local server. After a good answer, it removes the marks of the feature and the features below it. If the server refuses, the panel shows why the mark stays.",
+      "description": "The user marks the selected feature as viewed, and its new or changed mark goes away. The page sends the commit, the entry files and the feature id to the server, which changes the stored map. If the page still shows the same map, it removes the marks of this feature and of the features below it. If the request fails, the mark stays and the panel shows the problem.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureReview"
     },
     {
       "name": "Prepare the sub-feature check",
-      "description": "This part holds the rules of the sub-feature check. It tells three results for a feature: the namer splits it, it is large but has no two separate start nodes, or it is small. It uses the split rules of the namer and does not ask the model.",
+      "description": "This feature checks each feature of a map without a language model. It counts the functions of each feature and tells if the feature needs a split. It also marks a feature on a load without code, and names the call where the namer moves it. It gives the results in the order of the feature tree. It uses the split rules of the namer.",
       "file": "src/name-and-describe-features/check-sub-features.ts"
     },
     {
@@ -225,13 +225,13 @@
     },
     {
       "name": "Read entry files from package settings",
-      "description": "This action reads the package settings file at the repository root. It takes the program command file and the main file from it. It gives these files as candidates for the main entry file. If the file is missing or is not valid, it gives an empty list.",
+      "description": "This feature reads the package settings file at the root of the repository. It gives the first program file and the main file that the settings name. It gives an empty list when the file is absent or is not correct JSON.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/find-entry-files.ts",
       "function": "readPackageEntryFiles"
     },
     {
       "name": "Find web page entry scripts",
-      "description": "This action searches the repository for each main web page file. It does not search dependency folders, build folders or hidden folders. It reads the module scripts of each page and keeps only the local source files that are really inside the repository. It gives these files as other entry files.",
+      "description": "This feature searches the repository for \"index.html\" pages and gives the source files of their module scripts. It does not search hidden folders, dependencies or built files. It ignores comments and external addresses. A script counts only when it is a source file of the language inside the repository.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/find-page-entry-files.ts",
       "function": "findPageEntryFiles"
     },
@@ -249,13 +249,13 @@
     },
     {
       "name": "Copy old-description marks from the stored map",
-      "description": "This feature reads the stored map and marks each feature whose description is older than its code. A feature that this run described already does not get a mark. If the stored map is missing or the tool cannot read it, the map stays without marks. The namer then gives new descriptions to the marked features. It uses Stored map file.",
+      "description": "This feature marks the old descriptions on the new map, so that the model writes them again. It reads the stored map and copies the marks of the matched features. A feature that gets a text in the same run has no mark. When the stored map is absent or not correct, the new map stays without marks.",
       "file": "src/name-and-describe-features/index.ts",
       "function": "copyStaleMarks"
     },
     {
       "name": "Build the map again for each round",
-      "description": "This feature makes the full code map of a repository from its entry files and the entries of the feature file. It opens the call graph of the language, makes the tree of the calls and finds the features. It checks the map against the rules of the map before it gives the result. At the end, it closes the call graph.",
+      "description": "This feature makes a new map of the repository from its code and the entries of the feature file. It opens the call data of the language and makes the tree. It then finds the features and lists them. The map also holds the functions that the tree does not reach. It checks the map against the map rules before it gives the map.",
       "file": "src/build-code-map/build-map.ts",
       "function": "buildMap"
     },
@@ -309,7 +309,7 @@
     },
     {
       "name": "Load the map for the page",
-      "description": "This feature gives the code map that the page shows. It reads the stored map of the project first. Without a readable stored map, it finds the project target, reads the feature file and builds the map in memory. It uses Stored map file and Code map engine, and it does not write a file.",
+      "description": "This feature gives the code map that the page shows. It reads the stored map file of the repository, and this step does not need the entry file of the project. If there is no readable stored map, it finds the project target and builds a map in memory with the feature file. It uses Stored map file and Code map engine, and it does not store the new map.",
       "file": "src/show-code-map/index.ts",
       "function": "loadStoredMap"
     },
@@ -333,7 +333,7 @@
     },
     {
       "name": "Write the map to the repository",
-      "description": "This feature checks the map against the map format and writes it into the map file of the repository. The new file replaces the old file in one step, so that a stop during the write does not damage it.",
+      "description": "This feature writes the map as JSON into the map file of the repository. It first checks that the map agrees with the schema. The new file replaces the old file in one step. On request, the file keeps its old modified time, so that a feature review does not count as a build.",
       "file": "src/analysed-repo/map-file.ts",
       "function": "writeMapFile"
     },
@@ -345,7 +345,7 @@
     },
     {
       "name": "Count new and changed features",
-      "description": "This feature counts the features of the new map that have a new mark and the features that have a changed mark, which the user did not review. It gives a short text with these counts for the build summary. It omits a count that is zero.",
+      "description": "This feature counts the new features and the changed features of the map that the user did not review. It gives a short text for the result line of the command, for example \"1 new, 2 changed\". It omits a count of zero.",
       "file": "src/update-code-map/index.ts",
       "function": "formatChangeNote"
     },
@@ -381,13 +381,13 @@
     },
     {
       "name": "Request names and descriptions for a group",
-      "description": "This feature sends one group to the model with the call tree, the code and the ids that need texts. A feature with a guessed name gets a name and a description. The other features get only a description. When the request fails, the result has the error and no texts.",
+      "description": "This feature asks the language model for the texts of one group. The request has the product data, the call tree and the code of the files. A guessed feature gets a name and a description. A feature with a name from a person gets only a description. The result has the texts and the files that are too large, or an error.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "nameGroup"
     },
     {
       "name": "Request sub-features for a large feature",
-      "description": "This feature asks the model to choose 2 to 8 sub-features of a large feature. The model chooses start nodes from the call tree and gives a name and a description for each. A chosen node must not be below another chosen node. The code of the smaller features is not in the prompt.",
+      "description": "This feature asks the language model to choose two to eight smaller features in a large feature. The request has the call tree, the code and the nodes that the model can choose. It checks that the model chooses each node one time and no node below another. The result has the new names and descriptions, or an error.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "splitFeature"
     },
@@ -399,7 +399,7 @@
     },
     {
       "name": "Track searches in the repository",
-      "description": "This feature keeps each search that starts and waits for its end. It ignores starts older than two minutes and keeps at most 200 open searches. It sends a start event with a short summary and the named files and folders. At the end, it finds the repository files in the output and sends an end event with these files.",
+      "description": "This feature changes the search steps of the agent logs into start and end events for one repository. It ignores a start that is older than two minutes, and keeps at most 200 open searches. A start event gives the files and folders that the search names. An end event gives the named files and the files in the output. A search outside the repository gives an end event only if it finds its files.",
       "file": "src/watch-agent-searches/track-agent-searches.ts",
       "function": "trackAgentSearches"
     },
@@ -435,7 +435,7 @@
     },
     {
       "name": "Mark all features as viewed",
-      "description": "The user clicks one button to remove all of the \"new\" and \"changed\" marks that the page shows. This feature sends the commit, the entry files and the marked features to the local server. After a good answer, it removes the marks from the page when the map is still the same. If the server refuses, the page shows why the marks stay.",
+      "description": "One click removes the new and changed marks from all of the features that the page shows with a mark. The page sends the commit, the entry files and the feature ids to the server, which changes the stored map. If the page still shows the same map, it removes the marks and keeps the view. If the request fails, the marks stay and the page shows the problem below the header.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onAllFeaturesReview"
     },
@@ -561,7 +561,7 @@
     },
     {
       "name": "Detect edits to the feature file",
-      "description": "This feature compares the last change time of the feature file with the last change time of the stored map file. It gives a reason for an update when the feature file changed after the map. It also gives a reason when the feature file is gone but the map has names from it.",
+      "description": "This feature finds if the feature file changed after the map was stored. It compares the modified times of the two files. When the feature file is gone, it checks if the map has names from that file. It gives a reason for an update, or no result.",
       "file": "src/update-code-map/check-map-update.ts",
       "function": "findFeatureFileChange"
     },
@@ -573,7 +573,7 @@
     },
     {
       "name": "Load the earlier stored map",
-      "description": "This feature reads the stored map from the map file before the new map is written. It uses Stored map file. When the file is not there or the tool cannot read it, the feature gives no earlier map. Then each description of the new map counts as old.",
+      "description": "This feature reads the stored map from before the update. It uses Stored map file. When the map file is absent or cannot be read, it gives no map, and the update continues without an earlier map.",
       "file": "src/update-code-map/update-map.ts",
       "function": "readEarlierMap"
     },
@@ -585,13 +585,13 @@
     },
     {
       "name": "Confirm the code stays at the commit",
-      "description": "This feature gives the AI namer a check that it can run before it writes texts. The check runs the map status check again. It is true only when no problem stops an update and the target branch is still at the commit of the stored map.",
+      "description": "This feature tells if the code is still at the commit of the stored map. It runs the map check again. The answer is yes when the check has no blockers and the target branch is at the same commit. AI naming uses this answer before it writes texts.",
       "file": "src/update-code-map/update-map.ts",
       "function": "isCodeUnchanged"
     },
     {
       "name": "Read the stored map file",
-      "description": "This step reads the stored map file of the repository, if the file is there. It checks that the text is valid JSON and agrees with the map format. It also checks that the map has a branch and a commit. A bad file causes an error, and then the namer continues without the old marks.",
+      "description": "This feature reads the stored map of the repository from its map file. It gives no map when the repository has no such file. It checks that the file is inside the repository, has valid JSON and agrees with the map rules. It also checks for a branch and a commit. A file that does not pass these checks gives an error.",
       "file": "src/analysed-repo/map-file.ts",
       "function": "readMapFile"
     },
@@ -615,7 +615,7 @@
     },
     {
       "name": "Make the tree of the calls",
-      "description": "This feature makes the tree of the calls, from the entry files to the deepest function. It expands each function one time and marks each repeated or recursive call. A second walk adds the functions that the code only names, for example in a table, below the first code that names them. It removes the file loads that hold no calls.",
+      "description": "This feature makes the tree of the calls from the entry files to the deepest function. It expands each function one time and marks the repeated and recursive calls. A second pass adds the functions that the code only names. It lists the functions that no code reaches by file, and it removes the loaded files without branches.",
       "file": "src/build-code-map/walk-call-tree.ts",
       "function": "walkCallTree"
     },
@@ -651,7 +651,7 @@
     },
     {
       "name": "Describe the product in the prompt",
-      "description": "This feature writes the first lines of each prompt. They give the repository name, its language, its entry files and the names of the top features of the product.",
+      "description": "This feature writes the first lines of each request to the language model. It reads the map and the names of the top features. The lines tell the name of the repository, its language and its entry files. They also list the top features, with a mark on each guessed name.",
       "file": "src/name-and-describe-features/name-features.ts",
       "function": "formatProductLines"
     },
@@ -759,7 +759,7 @@
     },
     {
       "name": "Make the map title",
-      "description": "This feature makes the title in the page header from the map. It gives the repository name, the entry files, the branch and the short commit. A map without a commit shows \"not stored\". It also counts the old descriptions and gives a warning with that number.",
+      "description": "This feature makes the text of the page header from the map. It gives the repository name, the entry files, the branch and the short commit, or tells that the map is not stored. It counts the features with an old description and makes a warning when there are some. It uses the list of entry files from the map format.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "formatMapTitle"
     },
@@ -1041,7 +1041,7 @@
     },
     {
       "name": "Answer a map request",
-      "description": "This feature gives the code map when the page asks for it, or when an update request finds that the map is current. It sends the project folder and the target search to the part that reads the stored map or builds a new map in memory. The target search runs only for a new map.",
+      "description": "This feature gives the code map when a page asks for it. It uses the step that reads the stored map of the repository, or builds a map in memory if no stored map is readable. A request for a map update also uses it when the stored map is current. If the load fails, the page gets an error message.",
       "file": "src/show-code-map/index.ts",
       "function": "loadMap"
     },
@@ -1052,13 +1052,13 @@
     },
     {
       "name": "Project change filter",
-      "description": "This feature watches the project folder and tells the local web server about changes that can affect the code map. It accepts the feature names file and the files that the project language uses for the map. If the language is not known at the start, each file can be a change. It also gives the location of the stored map to Live code changes, which does the watch.",
+      "description": "This feature selects the files whose changes the map page reports. It accepts the features file and the files that the project language permits to change the map. If the language is not known at the start, each file can be a change. It gives this check, the stored map file and the page's callback to Live code changes, which watches the repository.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchCodeChanges"
     },
     {
       "name": "Agent search feed",
-      "description": "This feature gives the web page server each code search that an AI agent does in the repository. It finds the session log folders of Claude Code and Codex on this machine with Agent session log folders. It then uses Live agent searches to watch these folders and to send each search to the server.",
+      "description": "This feature tells the map page about each search that an AI agent makes in the project. It finds the session logs of Claude Code and Codex on this computer with Agent session log folders. It gives these folders and the project path to Live agent searches, which watches the logs. The page gets each new search.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchAgentSearches"
     },
@@ -1070,25 +1070,25 @@
     },
     {
       "name": "Prepare the map roots",
-      "description": "This feature makes one root of the code map for each entry file. It gets the opened entry files from the TypeScript checker. It keeps the code of each root with its checker project, so that the map can read the code later.",
+      "description": "This feature makes one root of the map for each entry file. It keeps the code of each entry file and the compiler project that reads it. It also keeps the means to open all of the code files of the repository for a later search.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.constructor"
     },
     {
       "name": "Collect calls in a code body",
-      "description": "This feature reads the code of one function or file and gives its references in source order. It finds calls, new objects, call arguments, module loads and React components. It ignores loads that contain only types, and the code of separate functions.",
+      "description": "This feature reads a code body and lists its references in source order. The list has calls, new objects, loaded modules, page components, and names that a call or a component gets as arguments. Inline callbacks are part of the body. It ignores imports of types only and the code of separate functions.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "collectReferences"
     },
     {
       "name": "Find the function behind a reference",
-      "description": "This feature finds the repository function or file that a reference points to. It asks the TypeScript checker for the true declaration, also through imports, variables and base classes. It ignores dependencies and files outside the repository. It gives the name, kind, file and line, and marks a function without a body.",
+      "description": "This feature finds the repository function behind a reference. It follows imports, variables and properties to the true declaration, and prefers a declaration with a body. An accessor counts only as a name. An argument or a name counts only when its function has a body.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findReferencedFunction"
     },
     {
       "name": "Find functions named without a call",
-      "description": "This feature finds the functions that a code body names but does not call. It collects the names in the body and ignores types, imports and exports. It asks the TypeScript checker for the meaning of each name. A function name gives that function, and a class name gives the functions of the class.",
+      "description": "This feature finds the repository functions that a code body names but does not call. It also finds the functions that the body puts into an object or assigns to a name. A named class gives each of its members with code. It ignores types, imports and exports.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findNamedFunctions"
     },
@@ -1196,37 +1196,37 @@
     },
     {
       "name": "Turn a loaded module into a file",
-      "description": "This feature gives the map entry for a file of the repository that an import or a require loads. It checks that the module is a source file in the repository and not a dependency. It keeps the code of the file, so that the map can show the calls in it. If a check fails, it gives no result.",
+      "description": "This feature gives a map entry for the top-level code of a loaded module. The module must be a code file inside the repository and not a dependency. It keeps the code of the file for the next search of calls.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.toFileFunction"
     },
     {
       "name": "Locate declarations in the repository",
-      "description": "This feature finds the places in the code of the repository that declare a name. It ignores the files of dependencies and the files that are not code. It then reads each remaining place through the TypeScript checker and gives the list.",
+      "description": "This feature finds the places in the repository code that declare a name. It ignores dependencies, declaration files and the code of the runtime. It uses the TypeScript compiler to open each declaration.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findRepoDeclarations"
     },
     {
       "name": "Recognize and name a function",
-      "description": "This feature decides whether a declaration is a function or a method and gives its name. It puts the name of the class or interface before the name of a method. A function without a name gets the name of its file. For other code, it gives no result.",
+      "description": "This feature checks if a piece of code declares a function and gives its name and kind. It knows functions, methods, constructors, accessors, interface members and assigned functions. A member gets the name of its owner before its own name. A function without a name gets the name of its file.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "findFunctionShape"
     },
     {
       "name": "Find the constructor of a class",
-      "description": "This feature finds the constructor that runs when the code makes a new object. It looks in the class first, and then in its base classes, for a maximum of 50 levels. It uses the TypeScript checker to find each base class. If no class has a constructor, it gives no result.",
+      "description": "This feature finds the constructor that a new object runs. It looks at the class first and then at its base classes, up to 50 levels. It gives no result when no class has a constructor.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.findConstructor"
     },
     {
       "name": "Select the code that runs",
-      "description": "This feature finds the code that runs for a declaration: a function, a method, a constructor, an accessor or a function in a variable, property or export. It gives no result for a declaration without code. The feature uses this result to choose between overloaded declarations.",
+      "description": "This feature selects the part of a declaration that holds the code of a function. For a variable, a property, an assignment or a default export, it selects the function value. It gives no result when the declaration has no code, for example an interface member.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "findFunctionBody"
     },
     {
       "name": "Create the map entry of a function",
-      "description": "This feature makes the map entry of a function: an identifier, a name, a kind, a file and a line. It checks that the declaration is a function in the repository. It keeps the code for the next step of the map. A function without code gets the mark \"abstract\".",
+      "description": "This feature makes a map entry from a function declaration in the repository. The entry has an identifier, a name, a kind, a file and a line. It keeps the code of the function for the next search of calls. It marks a function without code as abstract.",
       "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
       "function": "TypeScriptCallGraph.toCodeFunction"
     },
@@ -1271,6 +1271,30 @@
       "description": "This feature hides the tooltip 150 milliseconds after the pointer leaves the tooltip. The tooltip stays if its box has the visible keyboard focus.",
       "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
       "function": "onMouseLeave"
+    },
+    {
+      "name": "Automatic feature texts",
+      "description": "This feature gives names and descriptions to the features of a repository, and it divides large features into smaller ones. It works in rounds. Each round makes a new map, asks Claude Code for the texts and writes them into the feature file. One group gets at most three requests in one run. It writes no text when the caller finds a code change during the work.",
+      "file": "src/name-and-describe-features/index.ts",
+      "function": "runNamer"
+    },
+    {
+      "name": "Map build command",
+      "description": "This feature builds the code map from the command line and keeps it at the last commit of the target branch. It shows the counts of the features, the new and changed features and the old descriptions. When the map cannot be stored, it shows the reasons and gives exit code 1. It uses Code map engine, Stored map file and, for the build command, AI naming with Claude Code.",
+      "file": "src/update-code-map/index.ts",
+      "function": "runMapUpdate"
+    },
+    {
+      "name": "Feature split check",
+      "description": "The check command shows which features of the stored map need a split, without a language model. It reads the stored map and shows the level and the function count of each feature. It gives a warning when the map is not current, and an exit code for the result. It uses Stored map file and the split rules of the feature that names and splits features.",
+      "file": "src/name-and-describe-features/index.ts",
+      "function": "runSubFeatureCheck"
+    },
+    {
+      "name": "Map completeness check",
+      "description": "This feature finds the functions of the code that are not on the stored map. The user starts it with the check command. It reads the Stored map file and uses the Code map engine to list the functions. If the map is old or the update is blocked, it does not compare them and tells the reason. It shows up to 20 missing functions with the file and the line.",
+      "file": "src/update-code-map/check-map-functions.ts",
+      "function": "runFunctionCheck"
     }
   ]
 }
