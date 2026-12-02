@@ -2164,7 +2164,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     wider than its column.
 - One point differs from the card: a search wins over a read only with the same brightness. Else a read after
   a search of the same file had no light until the end of the trace of the search.
-- The server on 4747 needs a restart: the server and the events changed.
+- The server of the owner on 4747 runs with `--watch`: it restarted itself and gives the reads (seen in its
+  events).
 
 ## Decisions
 

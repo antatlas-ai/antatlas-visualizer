@@ -108,7 +108,7 @@
     },
     {
       "name": "Live agent searches",
-      "description": "This feature shows the code searches of AI agents in the repository while they occur. It reads the new lines of the session logs of Claude Code and Codex, and gives an event for each search start and end. If it cannot read a log line or a log folder, it writes an error and continues. It uses the log folders of Agent session log folders and the code of Agent log search readers.",
+      "description": "This feature shows live which files of the repository the coding agents Claude Code and Codex search and read. It follows their session logs on the computer and gives an event for each start and end. It uses Agent session log folders, Agent log search readers and the file checks of the Code map engine. Agent search feed uses its events.",
       "file": "src/watch-agent-searches/watch-agent-searches.ts",
       "function": "watchAgentSearches"
     },
@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This feature shows the code map of a repository in the browser and keeps it current. The user explores it as a code tree, a feature tree or a metro map, searches features, and marks changes as viewed. It shows live edits and agent searches. It reads the map, its status and the live events of the Code map web viewer, and sends reviews to Feature change review.",
+      "description": "This page shows the stored map of a project as a code tree, a feature tree or a metro map. The user finds, opens and reviews features. The page shows map updates, uncommitted changes, and the searches and file reads of agents. It uses Stored map file for the map format, and it gets its data from the server of the viewer.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -172,7 +172,7 @@
     },
     {
       "name": "Show agent searches as lights",
-      "description": "This feature shows a violet light on the boxes and cards whose files an AI agent, for example Claude Code or Codex, searches now. It listens to the search events from Live agent searches only while the live changes switch is on. A light pulses for the real time of a search, then the files with a match fade in 10 seconds.",
+      "description": "This feature gives the light of each file that an agent searches or reads. It listens to the agent events of the server only while the live changes switch is on. Each event, and each time step of a light, changes the lights. When the switch is off, it removes all of the searches.",
       "file": "src/show-code-map/web-page/map-view/use-agent-searches.ts",
       "function": "useAgentSearches"
     },
@@ -190,13 +190,13 @@
     },
     {
       "name": "Show the code tree",
-      "description": "This feature draws the code map as a tree of boxes and lines from the entry point. A click, Enter or Space opens or closes a branch. It highlights the selected feature, shows the lights of agent searches, and shows a tooltip on a feature box.",
+      "description": "This feature shows the code of the project as a tree of boxes and lines. The user moves and zooms the view. A click, Enter or Space on a box opens or closes the steps below it. The tree highlights the selected feature, shows the lights of agent searches and reads, and shows a tooltip for a feature.",
       "file": "src/show-code-map/web-page/map-view/MapView.tsx",
       "function": "MapView"
     },
     {
       "name": "Show the feature tree",
-      "description": "This feature shows the app, its features and their actions as cards from left to right, without code. On a narrow screen, it shows the same tree as an indented list. A click selects a feature and opens or closes its actions. The unreached card opens the code tree.",
+      "description": "This feature shows the app, its features and their actions as cards from left to right. A narrow screen shows the same tree as a list. A click, Enter or Space selects a feature and opens or closes its actions. The cards show marks and the lights of agent searches and reads. The card of the unreached code opens it in the code tree.",
       "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
       "function": "FeatureTreeView"
     },
@@ -399,7 +399,7 @@
     },
     {
       "name": "Track searches in the repository",
-      "description": "This feature changes the search steps of the agent logs into start and end events for one repository. It ignores a start that is older than two minutes, and keeps at most 200 open searches. A start event gives the files and folders that the search names. An end event gives the named files and the files in the output. A search outside the repository gives an end event only if it finds its files.",
+      "description": "This feature changes the log steps of the agents into events for searches and file reads in the repository. It ignores starts older than two minutes. A start event has a summary and the named files. The end of a search adds the files in its output, but the end of a read gives only the read files. It uses the file checks of the Code map engine.",
       "file": "src/watch-agent-searches/track-agent-searches.ts",
       "function": "trackAgentSearches"
     },
@@ -411,7 +411,7 @@
     },
     {
       "name": "Read searches from a log line",
-      "description": "This feature sends a new log line to the reader of its agent, Claude Code or Codex. The reader finds the start or the end of a search in the line. If the line is not correct, the feature writes an error message and the server continues.",
+      "description": "This feature finds the searches and the file reads in one new line of an agent log. It uses the reader of Agent log search readers for Claude Code or Codex. It sends each step to the search tracker. If the line causes an error, it writes a message to the console, and the server continues.",
       "file": "src/watch-agent-searches/watch-agent-searches.ts",
       "function": "readLogLine"
     },
@@ -453,7 +453,7 @@
     },
     {
       "name": "Show the map legend",
-      "description": "This feature explains each sign of the map in a dialog. The user clicks the legend button, and the dialog shows a sample and a meaning for each sign. It shows only the signs of the current theme, and hides the live signs when live changes are off.",
+      "description": "The user opens a dialog that explains each sign of the map in one plain sentence. The dialog shows only the signs of the current theme. It hides the signs of uncommitted changes, agent searches and agent reads while the live changes switch is off.",
       "file": "src/show-code-map/web-page/map-view/MapLegend.tsx",
       "function": "MapLegend"
     },
@@ -555,7 +555,7 @@
     },
     {
       "name": "Update the cards and the view",
-      "description": "This feature gives each new layout to the feature tree on the screen. It marks the selected and edited cards, the lights of agent searches, and the line path to the selected card. It writes the screen reader text, and moves the view to the requested cards.",
+      "description": "This feature puts each new layout of the cards into the view. It shows the selected card, the unsaved edits, and the lights of agent searches and reads. It highlights the lines on the path to the selected feature. It gives a text for screen readers to each card, and it moves the view when the layout or the selection needs it.",
       "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
       "function": "FeatureTreeSync"
     },
@@ -705,7 +705,7 @@
     },
     {
       "name": "Tell the last agent search",
-      "description": "This feature shows a line at the top of the map about the last search of a coding agent, for example Claude Code or Codex. The line tells the agent, the search text, the number of files with a match and the time of the search.",
+      "description": "This feature shows a line on the map about the last search or file read of an agent. The line names Claude Code or Codex. For a search, it shows the search text and the result. For a read, it shows only the files. Without a search or a read, the line is absent.",
       "file": "src/show-code-map/web-page/map-view/AgentSearchStatus.tsx",
       "function": "AgentSearchStatus"
     },
@@ -765,7 +765,7 @@
     },
     {
       "name": "Light the features that agents search",
-      "description": "This feature gives each feature the light of the agent searches in its files. It uses the brightest light of the files of the feature. Without a current search light, no feature gets a light.",
+      "description": "This feature gives a light to each feature whose files an agent searches or reads. It compares the files of the feature with the lights of the files. The feature gets the brightest light of its files. A feature without such a file gets no light.",
       "file": "src/show-code-map/web-page/map-view/find-searched-features.ts",
       "function": "findSearchedFeatures"
     },
@@ -813,7 +813,7 @@
     },
     {
       "name": "Light the code boxes that agents search",
-      "description": "This feature gives each box of the code tree the light of the agent searches in its file. The box of a feature also gets the light of the feature, and the brighter light wins. Thus a search in a closed branch is visible.",
+      "description": "This feature gives a light to each box of the code tree whose file an agent searches or reads. The box of a feature also gets the light of that feature, and the brighter light wins. Thus a file in a closed branch lights the box of its feature.",
       "file": "src/show-code-map/web-page/map-view/find-searched-features.ts",
       "function": "findSearchedNodes"
     },
@@ -903,7 +903,7 @@
     },
     {
       "name": "Show the metro map",
-      "description": "This feature shows the features as a metro map, with the app as the hub and each top feature with actions as a line. On a narrow screen, it shows the map as a list. A click selects a station and opens or closes its branch. The unreached card opens the code tree.",
+      "description": "This feature shows the features as a metro map: the app is the hub, and each top feature with actions is a line. A wide screen shows stations and pipes, and a narrow screen shows a list. The user selects a station and opens or closes its branch. The stations show marks and the lights of agent searches and reads.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "MetroMapView"
     },
@@ -945,13 +945,13 @@
     },
     {
       "name": "List stations on narrow screens",
-      "description": "This feature shows the metro map as a list on narrow screens. Each feature is a row with a station symbol, pipes, its name and its marks. The user selects a row to open its feature. The list also has the unreached code when the map has it.",
+      "description": "This feature shows the metro map as a list of lines and stations on a narrow screen. It arranges the features into rows and shows the number of top features. The rows show the marks of the features and the lights of agent searches and reads. The list can also show the card of the code that the app does not reach.",
       "file": "src/show-code-map/web-page/map-view/MetroMapList.tsx",
       "function": "MetroMapList"
     },
     {
       "name": "Draw stations and pipes on wide screens",
-      "description": "This feature draws the metro map with its hub, stations and pipes on wide screens. A click, Enter or Space selects a station. It highlights the route to the selected station and shows search lights and tooltips. It moves a station that the panel covers.",
+      "description": "This feature draws the hub, the stations and the pipes of the metro map on a wide screen. A click, Enter or Space selects a station and opens or closes its branch. It highlights the route to the selected station and moves it next to the open panel. Stations show a tooltip and the lights of agent searches and reads.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "MetroMapCanvas"
     },
@@ -969,7 +969,7 @@
     },
     {
       "name": "Show a station row",
-      "description": "This feature shows one feature as a row of the metro list. The row has pipes, a station symbol, the name, the first sentence of the description, the marks and the number of actions. It also shows the light of an agent search.",
+      "description": "This feature shows one station as a row of the list on a narrow screen. The row has the pipes and the symbol of its line, the name and the first sentence of the description. It also shows the marks, the number of actions, and the light of an agent search or read.",
       "file": "src/show-code-map/web-page/map-view/MetroMapList.tsx",
       "function": "MetroListRow"
     },
@@ -993,7 +993,7 @@
     },
     {
       "name": "Update the tree and its highlights",
-      "description": "This feature gives each new layout to the code tree on the screen. The clicked box keeps its place, the selected feature gets a highlight, and the other boxes become dim. It shows agent search lights, and moves the view and the focus to requested boxes.",
+      "description": "This feature puts each new layout and its highlights into the code tree. The clicked box stays at its place on the screen. The branch of the selected feature is bright, its shared code has a mark, and other boxes are dim. Boxes also get the lights of agent searches and reads. On a request, the view moves to a feature and can give a box the focus.",
       "file": "src/show-code-map/web-page/map-view/MapView.tsx",
       "function": "TreeViewSync"
     },
@@ -1047,7 +1047,7 @@
     },
     {
       "name": "Agent log search readers",
-      "description": "This feature finds the code searches of Claude Code and Codex in the lines of their session logs. It checks each line, reads its shell command or search tool, and finds the program, pattern, paths and folder. It gives the start and the end of each search with its output to Live agent searches. It does not run the commands.",
+      "description": "This feature reads new lines of the Claude Code and Codex session logs and finds the code searches and file reads of the agents. It gives the start and the end of each one, with the output of the command. Live agent searches uses these steps to find the files in the repository. A line or a log folder that it cannot read gives an error message and does not stop the server.",
       "file": "src/watch-agent-searches/index.ts"
     },
     {
@@ -1058,7 +1058,7 @@
     },
     {
       "name": "Agent search feed",
-      "description": "This feature tells the map page about each search that an AI agent makes in the project. It finds the session logs of Claude Code and Codex on this computer with Agent session log folders. It gives these folders and the project path to Live agent searches, which watches the logs. The page gets each new search.",
+      "description": "This feature tells the local web server about each search that a coding agent makes in the project. It finds the session logs of Claude Code and Codex on this machine from the environment settings and the home folder. It uses Agent session log folders to find the logs, and Live agent searches to watch them.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchAgentSearches"
     },
@@ -1094,19 +1094,19 @@
     },
     {
       "name": "Split shell commands into parts",
-      "description": "This feature splits the shell command of an agent into parts, each with its words. It knows quotes, escapes, pipes, brackets, comments and redirections. It skips the lines of embedded text blocks, because they are not commands. It does not run the command and does not expand variables.",
+      "description": "This feature divides the shell command of an agent into its programs, each with its words. It knows quotes, escapes, comments, redirections, pipes and subshell brackets, and it ignores the text of here-documents. It marks each part that reads the output of a pipe. It does not run the command. The search for commands in the agent logs uses the result.",
       "file": "src/watch-agent-searches/find-search-commands.ts",
       "function": "splitShellCommand"
     },
     {
       "name": "Extract search pattern and paths",
-      "description": "This feature finds the pattern and the paths of a search command, and the folder where it runs. It checks the program name and knows the options of grep, ripgrep, ag, ack, fd, find and git grep. It gives no search for other programs.",
+      "description": "This feature finds the pattern and the paths of a search program, for example grep, ripgrep, find or git grep. It uses the options of each program to find which word is the pattern and which words are paths. It gives the program, the pattern, the paths and the folder of the command. It gives no result for a program that does not search.",
       "file": "src/watch-agent-searches/find-search-commands.ts",
       "function": "readSearchCommand"
     },
     {
       "name": "Read searches from Codex logs",
-      "description": "This feature finds the searches in a line of a Codex session log. It checks that the record is a completed command, and reads its times, folder, shell command and output. It uses the shared search finder for shell commands. It gives a start step and an end step for each record with a search, or nothing.",
+      "description": "This feature reads one line of a Codex session log and finds the searches and file reads in a completed command. It checks the record and its times, and finds the shell command and its folder. It gives the start and the end together, with the command output, because Codex writes the record after the end. A line without a search or a read gives no result.",
       "file": "src/watch-agent-searches/read-codex-searches.ts",
       "function": "readCodexSearches"
     },
@@ -1397,6 +1397,36 @@
       "description": "This feature makes the text of the card for the functions that the app does not call. It reads the number of these functions and the changed files that are in no feature and near no feature. It gives the name, the count text, the description and the edited files. It gives no card when the two lists are empty.",
       "file": "src/show-code-map/web-page/map-view/add-unreached-branch.ts",
       "function": "createUnreachedItem"
+    },
+    {
+      "name": "Find files and folders in commands",
+      "description": "This feature finds the files and the folders of the repository that the commands of an agent name. It resolves each path from the folder where the command runs. It ignores a path with a shell variable, a path outside the repository and the repository root. It uses the file checks of Code map engine and the folder check of Automatic feature texts.",
+      "file": "src/watch-agent-searches/find-searched-files.ts",
+      "function": "findNamedPaths"
+    },
+    {
+      "name": "Check if a search is in scope",
+      "description": "This feature checks if a search of an agent is about the repository. A named path must be in the repository. If the command names no path, the command must run in the repository. A path with a shell variable does not count.",
+      "file": "src/watch-agent-searches/find-searched-files.ts",
+      "function": "isSearchInRepo"
+    },
+    {
+      "name": "Summarize a file read",
+      "description": "This feature makes a short text for a call that only reads files. The text is the list of the files of the repository that the agent reads. It cuts a text that is longer than the limit. The start and end events of the read show this text.",
+      "file": "src/watch-agent-searches/find-search-commands.ts",
+      "function": "summarizeRead"
+    },
+    {
+      "name": "Summarize a search",
+      "description": "This feature makes a short text for the searches of an agent. The text has the program and the pattern of each search, or its paths if it has no pattern. It removes extra spaces and cuts a text that is longer than the limit. The start and end events of the search show this text.",
+      "file": "src/watch-agent-searches/find-search-commands.ts",
+      "function": "summarizeSearch"
+    },
+    {
+      "name": "Find matched files in the output",
+      "description": "This feature finds the files of the repository in the output of a finished search. It checks a maximum of 5,000 lines. A line can be a path, or it can start with a path and a colon. It tries each path from the folders of the commands and keeps the files that exist. It uses the file check of Code map engine.",
+      "file": "src/watch-agent-searches/find-searched-files.ts",
+      "function": "findOutputFiles"
     }
   ]
 }
