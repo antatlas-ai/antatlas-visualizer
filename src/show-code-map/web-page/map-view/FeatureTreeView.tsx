@@ -24,6 +24,7 @@ import {
 } from './layout-feature-tree.ts';
 import type { FeatureListItem } from './list-features.ts';
 import type { FitRequest } from './MapView.tsx';
+import { SIDES_NEXT_FIRST } from './place-feature-tooltip.ts';
 import { useFeatureView, type ViewSize } from './use-feature-view.ts';
 import { useHoveredFeature } from './use-hovered-feature.ts';
 import { NARROW_SCREEN, useMediaQuery } from './use-media-query.ts';
@@ -63,7 +64,7 @@ export function FeatureTreeView(props: Props) {
 }
 
 function FeatureTreeCanvas({ layout, features, pathIds, selectedId, searchLights, anchor, fit, onCardSelect }: Props) {
-  const { hovered, hoverHandlers } = useHoveredFeature(features, layout);
+  const { hovered, hoverHandlers, tooltipHandlers } = useHoveredFeature(features, layout, selectedId);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const id = (event.target as HTMLElement).closest('.react-flow__node')?.getAttribute('data-id');
@@ -102,7 +103,7 @@ function FeatureTreeCanvas({ layout, features, pathIds, selectedId, searchLights
           fit={fit}
         />
       </ReactFlow>
-      <FeatureTooltip hovered={hovered} />
+      <FeatureTooltip hovered={hovered} sides={SIDES_NEXT_FIRST} handlers={tooltipHandlers} />
     </>
   );
 }

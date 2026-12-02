@@ -2134,6 +2134,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   tooltip; a text that is too high for the map gets a wider tooltip (2500 characters fit at 1280 × 450
   px); a new size of the map hides the tooltip; the point of the last click counts only until the
   pointer moves. 3 new tests of the width.
+- ux: the audit of the designer gave 10 findings, all true and all fixed (the owner: «делай все 10, п. 1
+  разрешаю»): the pointer can go to the tooltip and select its text (150 ms, WCAG 1.4.13); the tooltip is
+  next to its node and not over other nodes in «Feature tree» and «Experimental»; it hides while the map
+  scrolls; not for the feature of the open panel, and not over the panel; `aria-describedby`; the marks
+  as tags; the command `antatlas-viz name`; the path of the feature; the border and the shadow; it comes
+  back after a click in «Classic» when the pointer moves. 8 new tests of the place. A real run on a copy
+  (port 4891): no error in the console, no tooltip at 375 px. A screen reader was not tried. In
+  «Classic» the tooltip is below its node, and the tree goes down: the pointer on the way to a child
+  went into the tooltip in 5 of 6 cases; one click or Escape frees the child.
 
 ## Decisions
 
@@ -2534,6 +2543,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   accepted it. The card had 1520 px, but the counts and the tools covered each other at 1521 px.
   S29 permits only audit fixes in «Classic»; the audit of S37 found this overlap.
 
+- **S38** — the tooltip catches the pointer: the user can go to it and select its text (WCAG 1.4.13).
+  This changes the rule «It does not catch the pointer» of the card; the owner allowed it. Revisit when
+  it stops the user on the way to a node.
+
 ## Later
 
 
@@ -2663,5 +2676,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S37a: the server gives `index.html` without `Cache-Control`. After an update of the tool, the
   browser can show the old page from its cache until a reload (the run of S37a saw it on a port that
   another build used before).
-- S38: a screen reader does not read the tooltip: React Flow keeps `aria-describedby` of a node for its
-  own help text.
+- S38, audit: a tooltip for the boxes of the code (the name, the file, the feature): in the first view of
+  «Classic», 14 of 21 visible boxes have none.
+- S38, audit: a tap on a box of «Classic» at 375 px shows no tooltip and no panel (not verified).
+- S38, audit: the search does not read the descriptions: «uncommitted changes» gives «No match», and the
+  tooltip of «Read the map status» has these words.

@@ -26,6 +26,7 @@
      background. */
   --searched: #6d28d9;
   --searched-glow: #8b5cf6;
+  --tooltip-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
   color-scheme: light;
 }
 
@@ -51,6 +52,7 @@
     --edited-on-lit: var(--edited);
     --searched: #c4b5fd;
     --searched-glow: #a78bfa;
+    --tooltip-shadow: 0 8px 28px rgb(0 0 0 / 0.6);
     color-scheme: dark;
   }
 }
@@ -589,8 +591,9 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* The tooltip of a feature (S38). It does not catch the pointer: the nodes below it stay clickable.
-   `findTooltipWidth` gives its largest width. */
+/* The tooltip of a feature (S38). The pointer can go to it and select its text: a click without a
+   selection hides it. Its border and its shadow keep it apart from the cards. `findTooltipWidth` gives
+   its largest width. */
 .feature-tooltip {
   position: absolute;
   z-index: 6;
@@ -602,18 +605,30 @@ body {
   max-height: calc(100% - 16px);
   padding: 8px 10px;
   overflow: hidden;
-  border: 1px solid var(--node-border);
+  border: 1px solid var(--edge);
   border-radius: 6px;
   background: var(--node-bg);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+  box-shadow: var(--tooltip-shadow);
   font-size: 13px;
   line-height: 1.45;
   overflow-wrap: anywhere;
-  pointer-events: none;
+}
+
+/* The features above the feature. */
+.feature-tooltip__path {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .feature-tooltip__name {
+  font-size: 14px;
   font-weight: 600;
+}
+
+.feature-tooltip__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
 }
 
 .feature-tooltip__stale {
@@ -637,6 +652,13 @@ body {
 /* The top node of a feature. */
 .react-flow__node.tree-node--feature {
   border-left: 4px solid var(--lit);
+}
+
+/* The node whose tooltip shows: the border tells which node speaks. */
+.react-flow__node.tree-node--feature[data-has-tooltip]:not(.tree-node--lit) {
+  border-top-color: var(--edge);
+  border-right-color: var(--edge);
+  border-bottom-color: var(--edge);
 }
 
 /* A feature whose description is older than its code. */
@@ -1196,6 +1218,11 @@ body {
   background: var(--edited-bg);
 }
 
+/* The card whose tooltip shows (S38). */
+.react-flow__node[data-has-tooltip] .feature-card {
+  border-color: var(--edge);
+}
+
 .feature-card__name {
   display: -webkit-box;
   overflow: hidden;
@@ -1509,6 +1536,12 @@ body {
   outline: 2px solid var(--lit);
   outline-offset: -2px;
   background: var(--lit-bg);
+}
+
+/* The station whose tooltip shows (S38). */
+.react-flow__node[data-has-tooltip] .metro-station {
+  border-radius: 10px;
+  outline: 1px solid var(--edge);
 }
 
 .metro-map .react-flow__node:focus-visible {

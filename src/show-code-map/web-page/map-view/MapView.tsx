@@ -17,6 +17,7 @@ import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
 import { type MapNodeData, MIN_READABLE_ZOOM } from './layout-tree.ts';
 import type { FeatureListItem } from './list-features.ts';
+import { SIDES_BELOW_FIRST } from './place-feature-tooltip.ts';
 import { useHoveredFeature } from './use-hovered-feature.ts';
 
 /** A request to move the view to nodes after the next layout. Each request has a new `key`. */
@@ -39,6 +40,8 @@ interface Props {
   fit?: FitRequest | undefined;
   /** The branch of the selected feature (see `findFeatureBranch`): the page highlights it. */
   featureBranch?: FeatureBranch | undefined;
+  /** The feature of the open panel: it shows no tooltip. */
+  selectedId?: string | undefined;
   /** The violet light of the searches of the agents on the boxes, by the id of a box (S31b). */
   searchLights?: ReadonlyMap<string, SearchLight> | undefined;
   /** A click on a node with children, or Enter or Space on it: collapse it or expand it. */
@@ -52,8 +55,18 @@ const ARIA_LABELS = {
 };
 
 // The first node is the root of the tree (see `flattenTree`).
-export function MapView({ nodes, edges, features, anchor, fit, featureBranch, searchLights, onNodeToggle }: Props) {
-  const { hovered, hoverHandlers } = useHoveredFeature(features, nodes);
+export function MapView({
+  nodes,
+  edges,
+  features,
+  anchor,
+  fit,
+  featureBranch,
+  selectedId,
+  searchLights,
+  onNodeToggle,
+}: Props) {
+  const { hovered, hoverHandlers, tooltipHandlers } = useHoveredFeature(features, nodes, selectedId);
   // React Flow lets the user move to a node with Tab. Enter or Space on a branch collapses or expands it.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -95,7 +108,7 @@ export function MapView({ nodes, edges, features, anchor, fit, featureBranch, se
           searchLights={searchLights}
         />
       </ReactFlow>
-      <FeatureTooltip hovered={hovered} />
+      <FeatureTooltip hovered={hovered} sides={SIDES_BELOW_FIRST} handlers={tooltipHandlers} />
     </>
   );
 }
@@ -144,7 +157,7 @@ function TreeViewSync({
   fit,
   featureBranch,
   searchLights,
-}: Omit<Props, 'features' | 'onNodeToggle'>) {
+}: Omit<Props, 'features' | 'selectedId' | 'onNodeToggle'>) {
   const flow = useReactFlow<Node<MapNodeData>>();
   const { optionsStore } = useReactFlowStoreApi();
   const lastFitKey = useRef<number | undefined>(undefined);

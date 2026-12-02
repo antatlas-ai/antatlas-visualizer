@@ -30,6 +30,7 @@ import type { FitRequest } from './MapView.tsx';
 import { MetroMapList } from './MetroMapList.tsx';
 import { measurePanel } from './measure-panel.ts';
 import { moveNextToPanel } from './move-next-to-panel.ts';
+import { SIDES_NEXT_FIRST } from './place-feature-tooltip.ts';
 import { StationSymbol } from './StationSymbol.tsx';
 import { useFeatureView } from './use-feature-view.ts';
 import { useHoveredFeature } from './use-hovered-feature.ts';
@@ -79,7 +80,7 @@ export function MetroMapView(props: Props) {
 }
 
 function MetroMapCanvas({ layout, features, selectedId, searchLights, anchor, fit, onStationSelect }: Props) {
-  const { hovered, hoverHandlers } = useHoveredFeature(features, layout);
+  const { hovered, hoverHandlers, tooltipHandlers } = useHoveredFeature(features, layout, selectedId);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const id = (event.target as HTMLElement).closest('.react-flow__node')?.getAttribute('data-id');
@@ -112,7 +113,7 @@ function MetroMapCanvas({ layout, features, selectedId, searchLights, anchor, fi
         <Controls showInteractive={false} />
         <MetroMapSync layout={layout} selectedId={selectedId} searchLights={searchLights} anchor={anchor} fit={fit} />
       </ReactFlow>
-      <FeatureTooltip hovered={hovered} />
+      <FeatureTooltip hovered={hovered} sides={SIDES_NEXT_FIRST} handlers={tooltipHandlers} />
     </>
   );
 }

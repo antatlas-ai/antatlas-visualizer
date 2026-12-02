@@ -622,6 +622,7 @@ export function App() {
             anchor={shownLayout.anchor}
             fit={shownLayout.fit}
             featureBranch={featureBranch}
+            selectedId={selected?.id}
             searchLights={nodeSearchLights}
             onNodeToggle={(id) =>
               setCollapse((previous) => ({ collapsed: toggleId(previous.collapsed, id), anchor: id }))
