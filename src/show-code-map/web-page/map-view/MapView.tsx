@@ -17,7 +17,7 @@ import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
 import { type MapNodeData, MIN_READABLE_ZOOM } from './layout-tree.ts';
 import type { FeatureListItem } from './list-features.ts';
-import { SIDES_BELOW_FIRST } from './place-feature-tooltip.ts';
+import { SIDES_ABOVE_FIRST } from './place-feature-tooltip.ts';
 import { useHoveredFeature } from './use-hovered-feature.ts';
 
 /** A request to move the view to nodes after the next layout. Each request has a new `key`. */
@@ -108,7 +108,7 @@ export function MapView({
           searchLights={searchLights}
         />
       </ReactFlow>
-      <FeatureTooltip hovered={hovered} sides={SIDES_BELOW_FIRST} handlers={tooltipHandlers} />
+      <FeatureTooltip hovered={hovered} sides={SIDES_ABOVE_FIRST} handlers={tooltipHandlers} />
     </>
   );
 }

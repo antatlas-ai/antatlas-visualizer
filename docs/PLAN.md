@@ -2136,13 +2136,16 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   pointer moves. 3 new tests of the width.
 - ux: the audit of the designer gave 10 findings, all true and all fixed (the owner: «делай все 10, п. 1
   разрешаю»): the pointer can go to the tooltip and select its text (150 ms, WCAG 1.4.13); the tooltip is
-  next to its node and not over other nodes in «Feature tree» and «Experimental»; it hides while the map
-  scrolls; not for the feature of the open panel, and not over the panel; `aria-describedby`; the marks
+  next to its node in «Feature tree» and «Experimental», at the first side that covers no other node when
+  one exists («Experimental» still covers stations of the other lines); it hides while the map scrolls; not for the feature of the open panel, and not over the panel; `aria-describedby`; the marks
   as tags; the command `antatlas-viz name`; the path of the feature; the border and the shadow; it comes
   back after a click in «Classic» when the pointer moves. 8 new tests of the place. A real run on a copy
-  (port 4891): no error in the console, no tooltip at 375 px. A screen reader was not tried. In
-  «Classic» the tooltip is below its node, and the tree goes down: the pointer on the way to a child
-  went into the tooltip in 5 of 6 cases; one click or Escape frees the child.
+  (port 4891): no error in the console, no tooltip at 375 px in «Feature tree». A screen reader was not
+  tried.
+- ux: the owner: «сверху, делай». In «Classic» the tree goes down: with the tooltip below, the pointer on
+  the way to a child went into the tooltip in 5 of 6 cases. Now the tooltip is above, and below without
+  space: 2 of 6 (the space above was too small there). One click on the tooltip frees the child in each
+  of these cases.
 
 ## Decisions
 

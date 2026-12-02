@@ -191,7 +191,7 @@ feature imports only the `index.ts` of a feature.
     with the path, the marks and the description of a feature, on the canvas of each theme: after
     300 ms of the pointer, or with the keyboard focus; the pointer can go to it and select its text; a
     click, a move or a new size of the map and Escape hide it; it is at the first side of its node
-    that covers no other node and not the panel, below in «Classic», next to the node in the other
+    that covers no other node and not the panel, above in «Classic», next to the node in the other
     themes; the feature of the open panel has none; a text that is too high for the map gets a wider
     tooltip; not in the lists of a narrow screen),
     `FeatureTreeList.tsx` («Feature tree» at 640 px or less: an indented list), `list-metro-rows.ts` and `MetroMapList.tsx` («Experimental» at 640 px or less,

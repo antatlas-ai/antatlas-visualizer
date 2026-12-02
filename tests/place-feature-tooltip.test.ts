@@ -2,23 +2,23 @@ import { describe, expect, it } from 'vitest';
 import {
   findTooltipWidth,
   placeFeatureTooltip,
-  SIDES_BELOW_FIRST,
+  SIDES_ABOVE_FIRST,
   SIDES_NEXT_FIRST,
 } from '../src/show-code-map/web-page/map-view/place-feature-tooltip.ts';
 
 const map = { width: 1000, height: 600 };
 const tooltip = { width: 320, height: 100 };
 
-describe('the place of the tooltip of a feature, below first', () => {
+describe('the place of the tooltip of a feature, above first', () => {
   const place = (node: { left: number; top: number; right: number; bottom: number }) =>
-    placeFeatureTooltip(node, tooltip, map, SIDES_BELOW_FIRST);
+    placeFeatureTooltip(node, tooltip, map, SIDES_ABOVE_FIRST);
 
-  it('is below the node, in the middle of it', () => {
-    expect(place({ left: 400, top: 200, right: 600, bottom: 240 })).toEqual({ x: 340, y: 248 });
+  it('is above the node, in the middle of it', () => {
+    expect(place({ left: 400, top: 200, right: 600, bottom: 240 })).toEqual({ x: 340, y: 92 });
   });
 
-  it('is above the node when the space below is too small', () => {
-    expect(place({ left: 400, top: 500, right: 600, bottom: 540 })).toEqual({ x: 340, y: 392 });
+  it('is below the node when the space above is too small', () => {
+    expect(place({ left: 400, top: 60, right: 600, bottom: 100 })).toEqual({ x: 340, y: 108 });
   });
 
   it('stays inside the map at the left and at the right edge', () => {
