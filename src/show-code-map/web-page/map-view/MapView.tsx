@@ -12,9 +12,12 @@ import {
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useEffect, useRef } from 'react';
 import type { FeatureBranch } from '../../../code-map-contract/find-feature-branch.ts';
+import { FeatureTooltip } from './FeatureTooltip.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
 import { type MapNodeData, MIN_READABLE_ZOOM } from './layout-tree.ts';
+import type { FeatureListItem } from './list-features.ts';
+import { useHoveredFeature } from './use-hovered-feature.ts';
 
 /** A request to move the view to nodes after the next layout. Each request has a new `key`. */
 export interface FitRequest {
@@ -28,6 +31,8 @@ export interface FitRequest {
 interface Props {
   nodes: Node<MapNodeData>[];
   edges: Edge[];
+  /** The features of the map: the box of a feature shows its tooltip (S38). */
+  features: readonly FeatureListItem[];
   /** The node that stays at the same place on the screen when the layout changes: the clicked node. */
   anchor?: string | undefined;
   /** Move the view to these nodes after this layout. */
@@ -47,7 +52,8 @@ const ARIA_LABELS = {
 };
 
 // The first node is the root of the tree (see `flattenTree`).
-export function MapView({ nodes, edges, anchor, fit, featureBranch, searchLights, onNodeToggle }: Props) {
+export function MapView({ nodes, edges, features, anchor, fit, featureBranch, searchLights, onNodeToggle }: Props) {
+  const { hovered, hoverHandlers } = useHoveredFeature(features, nodes);
   // React Flow lets the user move to a node with Tab. Enter or Space on a branch collapses or expands it.
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
@@ -59,34 +65,38 @@ export function MapView({ nodes, edges, anchor, fit, featureBranch, searchLights
   };
   return (
     // A real repo gives a wide tree (cc_api: 198 nodes). A low `minZoom` lets the user see all of it.
-    <ReactFlow
-      defaultNodes={nodes}
-      defaultEdges={edges}
-      nodesConnectable={false}
-      // The tree is a picture of the code: the user cannot move a box out of it or remove it, and
-      // Tab goes from box to box, not to each line (S29a).
-      nodesDraggable={false}
-      deleteKeyCode={null}
-      edgesFocusable={false}
-      ariaLabelConfig={ARIA_LABELS}
-      minZoom={0.05}
-      onNodeClick={(_event, node: Node<MapNodeData>) => {
-        if (node.data.isBranch) onNodeToggle(node.id);
-      }}
-      onKeyDown={onKeyDown}
-    >
-      <Background />
-      <Controls showInteractive={false} />
-      <InitialView rootId={nodes[0]?.id} hasFitRequest={fit !== undefined} />
-      <TreeViewSync
-        nodes={nodes}
-        edges={edges}
-        anchor={anchor}
-        fit={fit}
-        featureBranch={featureBranch}
-        searchLights={searchLights}
-      />
-    </ReactFlow>
+    <>
+      <ReactFlow
+        defaultNodes={nodes}
+        defaultEdges={edges}
+        nodesConnectable={false}
+        // The tree is a picture of the code: the user cannot move a box out of it or remove it, and
+        // Tab goes from box to box, not to each line (S29a).
+        nodesDraggable={false}
+        deleteKeyCode={null}
+        edgesFocusable={false}
+        ariaLabelConfig={ARIA_LABELS}
+        minZoom={0.05}
+        onNodeClick={(_event, node: Node<MapNodeData>) => {
+          if (node.data.isBranch) onNodeToggle(node.id);
+        }}
+        onKeyDown={onKeyDown}
+        {...hoverHandlers}
+      >
+        <Background />
+        <Controls showInteractive={false} />
+        <InitialView rootId={nodes[0]?.id} hasFitRequest={fit !== undefined} />
+        <TreeViewSync
+          nodes={nodes}
+          edges={edges}
+          anchor={anchor}
+          fit={fit}
+          featureBranch={featureBranch}
+          searchLights={searchLights}
+        />
+      </ReactFlow>
+      <FeatureTooltip hovered={hovered} />
+    </>
   );
 }
 
@@ -127,7 +137,14 @@ function InitialView({ rootId, hasFitRequest }: { rootId: string | undefined; ha
 // - a new fit request moves the view to its nodes: for example, to a selected feature and the nodes
 //   below it. The tree is too wide to show the entry point and a deep feature together at a
 //   readable zoom.
-function TreeViewSync({ nodes, edges, anchor, fit, featureBranch, searchLights }: Omit<Props, 'onNodeToggle'>) {
+function TreeViewSync({
+  nodes,
+  edges,
+  anchor,
+  fit,
+  featureBranch,
+  searchLights,
+}: Omit<Props, 'features' | 'onNodeToggle'>) {
   const flow = useReactFlow<Node<MapNodeData>>();
   const { optionsStore } = useReactFlowStoreApi();
   const lastFitKey = useRef<number | undefined>(undefined);

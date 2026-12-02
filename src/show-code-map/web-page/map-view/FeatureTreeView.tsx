@@ -11,6 +11,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useMemo } from 'react';
 import { FeatureTags } from './FeatureTags.tsx';
+import { FeatureTooltip } from './FeatureTooltip.tsx';
 import { FeatureTreeList } from './FeatureTreeList.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
@@ -24,6 +25,7 @@ import {
 import type { FeatureListItem } from './list-features.ts';
 import type { FitRequest } from './MapView.tsx';
 import { useFeatureView, type ViewSize } from './use-feature-view.ts';
+import { useHoveredFeature } from './use-hovered-feature.ts';
 import { NARROW_SCREEN, useMediaQuery } from './use-media-query.ts';
 
 interface Props {
@@ -60,7 +62,8 @@ export function FeatureTreeView(props: Props) {
   return isNarrow ? <FeatureTreeList {...props} /> : <FeatureTreeCanvas {...props} />;
 }
 
-function FeatureTreeCanvas({ layout, pathIds, selectedId, searchLights, anchor, fit, onCardSelect }: Props) {
+function FeatureTreeCanvas({ layout, features, pathIds, selectedId, searchLights, anchor, fit, onCardSelect }: Props) {
+  const { hovered, hoverHandlers } = useHoveredFeature(features, layout);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const id = (event.target as HTMLElement).closest('.react-flow__node')?.getAttribute('data-id');
@@ -69,34 +72,38 @@ function FeatureTreeCanvas({ layout, pathIds, selectedId, searchLights, anchor, 
     onCardSelect(id);
   };
   return (
-    <ReactFlow
-      className="feature-tree"
-      defaultNodes={layout.nodes}
-      defaultEdges={layout.edges}
-      nodeTypes={CARD_TYPES}
-      nodesConnectable={false}
-      nodesDraggable={false}
-      deleteKeyCode={null}
-      edgesFocusable={false}
-      ariaLabelConfig={ARIA_LABELS}
-      panOnScroll
-      zoomOnScroll={false}
-      minZoom={0.25}
-      onNodeClick={(_event, card: Node<FeatureCardData>) => {
-        if (card.id !== APP_CARD_ID) onCardSelect(card.id);
-      }}
-      onKeyDown={onKeyDown}
-    >
-      <Controls showInteractive={false} />
-      <FeatureTreeSync
-        layout={layout}
-        pathIds={pathIds}
-        selectedId={selectedId}
-        searchLights={searchLights}
-        anchor={anchor}
-        fit={fit}
-      />
-    </ReactFlow>
+    <>
+      <ReactFlow
+        className="feature-tree"
+        defaultNodes={layout.nodes}
+        defaultEdges={layout.edges}
+        nodeTypes={CARD_TYPES}
+        nodesConnectable={false}
+        nodesDraggable={false}
+        deleteKeyCode={null}
+        edgesFocusable={false}
+        ariaLabelConfig={ARIA_LABELS}
+        panOnScroll
+        zoomOnScroll={false}
+        minZoom={0.25}
+        onNodeClick={(_event, card: Node<FeatureCardData>) => {
+          if (card.id !== APP_CARD_ID) onCardSelect(card.id);
+        }}
+        onKeyDown={onKeyDown}
+        {...hoverHandlers}
+      >
+        <Controls showInteractive={false} />
+        <FeatureTreeSync
+          layout={layout}
+          pathIds={pathIds}
+          selectedId={selectedId}
+          searchLights={searchLights}
+          anchor={anchor}
+          fit={fit}
+        />
+      </ReactFlow>
+      <FeatureTooltip hovered={hovered} />
+    </>
   );
 }
 

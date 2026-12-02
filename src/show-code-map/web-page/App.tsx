@@ -618,6 +618,7 @@ export function App() {
           <MapView
             nodes={shownLayout.nodes}
             edges={shownLayout.edges}
+            features={features ?? state.features}
             anchor={shownLayout.anchor}
             fit={shownLayout.fit}
             featureBranch={featureBranch}

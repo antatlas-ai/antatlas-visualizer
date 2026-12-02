@@ -589,6 +589,39 @@ body {
   overflow-wrap: anywhere;
 }
 
+/* The tooltip of a feature (S38). It does not catch the pointer: the nodes below it stay clickable. */
+.feature-tooltip {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(340px, calc(100% - 16px));
+  padding: 8px 10px;
+  border: 1px solid var(--node-border);
+  border-radius: 6px;
+  background: var(--node-bg);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.feature-tooltip__name {
+  font-weight: 600;
+}
+
+.feature-tooltip__stale {
+  color: var(--lit);
+}
+
+.feature-tooltip__description--none {
+  color: var(--muted);
+}
+
 .feature-search__node,
 .feature-search__empty {
   color: var(--muted);

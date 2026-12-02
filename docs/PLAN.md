@@ -137,6 +137,10 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > Нарисуй мне фича трейлы так, как это все в принципе нашу схему системы как карту метро. Также учти
 > то, что я должен был сказать, но не сказал.»
 
+> «Хорошо, теперь я хочу, чтобы фичи когда я навожу на них, на каждую ноду, на каждый point, я хочу
+> onHover иметь tooltip, который будет рассказывать про описание проекта. Типа выводить описание,
+> которое там уже есть в принципе.»
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -183,6 +187,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S36 | A request of the namer that fails gets more attempts, and the page tells the features that wait for a split | — | done |
 | S37a | The third theme «Experimental»: the features as a metro map, on a wide screen | Claude proposes | done |
 | S37b | The third theme «Experimental»: the metro map on a narrow screen | — | done |
+| S38 | A tooltip with the description of a feature when the pointer is on it | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -363,6 +368,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   the two themes. A third theme needs them too, or it hides what changed.
 - S37: the page has the colors of the marks (green, blue, amber, violet, orange). The colors of the
   metro lines must not look like them.
+- S38: the map has a description of each feature (161 of 161 in this repo), but no description of the
+  project. Thus the hub, the card of the app and the box `repo` have no text for a tooltip.
+- S38: a click on a box of «Classic» does not open the panel. Thus the tooltip is the first way to read
+  a description there without the search.
 
 ## Stages
 
@@ -2087,6 +2096,41 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     interchange;
   - «Feature tree» at 375 px shows its list as before; `scripts/gate.sh` passed.
 
+### S38 — A tooltip with the description of a feature when the pointer is on it
+
+- Details: the card that the owner accepted («go»):
+  - `map-view/FeatureTooltip.tsx`: the full name and the full description of the feature. An old
+    description has the line «⚠ Old description». Without a description: «No description yet.».
+  - Each theme has it: the boxes `◆` of «Classic», the cards of «Feature tree», the stations and the
+    interchanges of «Experimental». A box of code without a feature has no description, thus no tooltip.
+  - The tooltip shows after 300 ms. It hides when the pointer leaves, on a click, when the map moves or
+    zooms, and on Escape. It does not catch the pointer.
+  - Tab to a feature shows the same tooltip.
+  - `map-view/place-feature-tooltip.ts` (`placeFeatureTooltip`): below the node, or above it without
+    space below, always inside the map. The size of its text does not change with the zoom.
+  - `map-view/use-hovered-feature.ts`: one hook for the three themes.
+  - The name of a station loses its `title` of the browser.
+  - At 640 px or less, and in the lines of the search, nothing changes.
+- Done when:
+  - At 1280 px on this repo, the pointer on a feature shows its full description in each theme, in the
+    light and the dark scheme. At the edge of the map, all of the tooltip is visible.
+  - A click, a move of the map and Escape hide the tooltip. The nodes next to it stay clickable.
+  - `scripts/gate.sh` passes.
+- Result: `FeatureTooltip.tsx`, `use-hovered-feature.ts` and `place-feature-tooltip.ts`, for the three
+  canvases; 4 new tests. A real run on a copy of this repo (port 4891, 1280 px):
+  - each visible feature shows its name and its full description, all inside the map: «Classic» 9 of 9,
+    «Feature tree» 6 of 6 and «Experimental» 25 of 25 in each scheme; also after «Expand all». The
+    boxes of the code and the app have no tooltip;
+  - a click, the wheel, a drag, Escape and a pointer that leaves hide it. With the panel open, the first
+    Escape hides the tooltip, the next one closes the panel. The pointer goes through the tooltip;
+  - Tab shows the same tooltip. «⚠ Old description» and «No description yet.» are there. At 375 px
+    there is no tooltip;
+  - the run found 1 defect, now fixed: after a click in «Feature tree», the new layout moved the cards
+    below the pointer, and the tooltip came back;
+  - the first run of «Classic» saw an open map that the test did not open. Four later runs did not see
+    it again. The browser had a window, and the cursor of the system sent events into it (seen at a
+    screenshot), but the cause of the first run is not proved.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -2615,3 +2659,5 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S37a: the server gives `index.html` without `Cache-Control`. After an update of the tool, the
   browser can show the old page from its cache until a reload (the run of S37a saw it on a port that
   another build used before).
+- S38: a screen reader does not read the tooltip: React Flow keeps `aria-describedby` of a node for its
+  own help text.

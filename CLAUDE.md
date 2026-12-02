@@ -186,7 +186,11 @@ feature imports only the `index.ts` of a feature.
     stations and the pipes at the zoom 1; a station that the panel covers moves next to it),
     `use-feature-view.ts` (`useFeatureView`: the first view, the place of the clicked item and the
     fit requests of the two views), `move-next-to-panel.ts` and `measure-panel.ts` (the panel does not
-    cover a clicked or a found item), `FeatureTreeList.tsx` («Feature tree» at 640 px or less: an
+    cover a clicked or a found item),
+    `FeatureTooltip.tsx`, `use-hovered-feature.ts` and `place-feature-tooltip.ts` (S38: the tooltip
+    with the description of a feature, on the canvas of each theme: after 300 ms of the pointer, or
+    with the keyboard focus; a click, a move of the map and Escape hide it; not in the lists of a
+    narrow screen), `FeatureTreeList.tsx` («Feature tree» at 640 px or less: an
     indented list), `list-metro-rows.ts` and `MetroMapList.tsx` («Experimental» at 640 px or less,
     S37b: a list with the pipes and the symbols of the stations at the left), `use-list-scroll.ts`
     (the two lists scroll to the selected feature; `--panel-height` of `FeaturePanel.tsx` is the space

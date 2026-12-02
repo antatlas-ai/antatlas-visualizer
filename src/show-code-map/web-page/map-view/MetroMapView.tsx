@@ -11,6 +11,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react';
 import { FeatureTags } from './FeatureTags.tsx';
+import { FeatureTooltip } from './FeatureTooltip.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
 import { APP_CARD_ID, formatActionCount } from './layout-feature-tree.ts';
@@ -31,6 +32,7 @@ import { measurePanel } from './measure-panel.ts';
 import { moveNextToPanel } from './move-next-to-panel.ts';
 import { StationSymbol } from './StationSymbol.tsx';
 import { useFeatureView } from './use-feature-view.ts';
+import { useHoveredFeature } from './use-hovered-feature.ts';
 import { NARROW_SCREEN, useMediaQuery } from './use-media-query.ts';
 
 interface Props {
@@ -76,7 +78,8 @@ export function MetroMapView(props: Props) {
   return isNarrow ? <MetroMapList {...props} /> : <MetroMapCanvas {...props} />;
 }
 
-function MetroMapCanvas({ layout, selectedId, searchLights, anchor, fit, onStationSelect }: Props) {
+function MetroMapCanvas({ layout, features, selectedId, searchLights, anchor, fit, onStationSelect }: Props) {
+  const { hovered, hoverHandlers } = useHoveredFeature(features, layout);
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const id = (event.target as HTMLElement).closest('.react-flow__node')?.getAttribute('data-id');
@@ -85,28 +88,32 @@ function MetroMapCanvas({ layout, selectedId, searchLights, anchor, fit, onStati
     onStationSelect(id);
   };
   return (
-    <ReactFlow
-      className="metro-map"
-      defaultNodes={layout.nodes}
-      defaultEdges={layout.edges}
-      nodeTypes={STATION_TYPES}
-      edgeTypes={PIPE_TYPES}
-      nodesConnectable={false}
-      nodesDraggable={false}
-      deleteKeyCode={null}
-      edgesFocusable={false}
-      ariaLabelConfig={ARIA_LABELS}
-      panOnScroll
-      zoomOnScroll={false}
-      minZoom={0.25}
-      onNodeClick={(_event, station: MetroStation) => {
-        if (station.id !== APP_CARD_ID) onStationSelect(station.id);
-      }}
-      onKeyDown={onKeyDown}
-    >
-      <Controls showInteractive={false} />
-      <MetroMapSync layout={layout} selectedId={selectedId} searchLights={searchLights} anchor={anchor} fit={fit} />
-    </ReactFlow>
+    <>
+      <ReactFlow
+        className="metro-map"
+        defaultNodes={layout.nodes}
+        defaultEdges={layout.edges}
+        nodeTypes={STATION_TYPES}
+        edgeTypes={PIPE_TYPES}
+        nodesConnectable={false}
+        nodesDraggable={false}
+        deleteKeyCode={null}
+        edgesFocusable={false}
+        ariaLabelConfig={ARIA_LABELS}
+        panOnScroll
+        zoomOnScroll={false}
+        minZoom={0.25}
+        onNodeClick={(_event, station: MetroStation) => {
+          if (station.id !== APP_CARD_ID) onStationSelect(station.id);
+        }}
+        onKeyDown={onKeyDown}
+        {...hoverHandlers}
+      >
+        <Controls showInteractive={false} />
+        <MetroMapSync layout={layout} selectedId={selectedId} searchLights={searchLights} anchor={anchor} fit={fit} />
+      </ReactFlow>
+      <FeatureTooltip hovered={hovered} />
+    </>
   );
 }
 
@@ -187,9 +194,7 @@ function Station({ data }: NodeProps<MetroStation>) {
       <Handle type="target" position={Position.Left} isConnectable={false} />
       <StationSymbol data={data} x={SYMBOL_X} />
       <span className="metro-station__label" style={{ left: data.labelLeft, width: data.labelWidth }}>
-        <span className="metro-station__name" title={data.name}>
-          {data.name}
-        </span>
+        <span className="metro-station__name">{data.name}</span>
         {(data.tags.length > 0 || data.actionCount > 0) && (
           <span className="metro-station__meta">
             <FeatureTags feature={data.feature} />
