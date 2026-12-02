@@ -25,6 +25,7 @@ describe('findTestType', () => {
     ['a test with `supertest`', traits({ modules: ['supertest'] }), 'integration'],
     ['a test of Playwright', traits({ modules: ['@playwright/test', 'node:fs'] }), 'e2e'],
     ['a test of Puppeteer', traits({ modules: ['puppeteer'] }), 'e2e'],
+    ['a test of Cypress without a load of a module', traits({ callers: ['describe', 'cy'] }), 'e2e'],
     ['a file of the repo with the name of a module', traits({ modules: ['./fs', '../http.ts'] }), 'unit'],
   ])('finds the type of %s in its code', (_name, testTraits, type) => {
     expect(findTestType('tests/login.test.ts', testTraits)).toBe(type);
@@ -36,6 +37,8 @@ describe('findTestType', () => {
     ['tests/e2e/unit/login.test.ts', 'unit'],
     ['tests/unit/login.e2e.test.ts', 'e2e'],
     ['cypress/e2e/login.cy.ts', 'e2e'],
+    ['cypress/integration/login.spec.js', 'e2e'],
+    ['cypress/support/login.unit.spec.js', 'unit'],
     ['src/login.integration.spec.ts', 'integration'],
   ])('the name of the folder or of the file wins over the code: %s', (file, type) => {
     expect(findTestType(file, traits({ modules: ['node:fs', 'playwright'] }))).toBe(type);

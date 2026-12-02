@@ -2252,6 +2252,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - Two points differ from the card of S41 and S42: the list of the exclusions also has the folder `e2e` and the
   files `*.e2e.*` and `*.cy.*` (else the engine cannot find the tests of Cypress); an entry file that is a test
   has its calls on the map too.
+- qa: the Codex review of S41, S42a and S42b gave 5 findings, all true. Four are of S42a. Three are fixed: the load
+  of a module of the product that is not on the map gave its startup functions to the test; with an entry file
+  that is a test, the list had the helper and not the function of the product; a test of Cypress with the global
+  `cy` was `unit`, and a file of `cypress/integration` was `integration`. The fourth is in `## Later`. 5 new tests
+  and cases. The list of the tests of this repo does not change.
 
 ### S42b — A separate list on the map: the page shows what already has tests, and the type of these tests
 
@@ -2281,6 +2286,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - the run found 1 defect, now fixed: the names of the types showed through the header of the dialog. No error in
     the console in the check of the three themes and the two widths.
 - One point differs from the card: the header of the dialog also tells the number of the features with tests.
+- qa: the fifth finding is of S42b, and it is fixed: only the path of a line was a button. A click on a type or on
+  a file name selects the feature too (seen at 1280 px and at 375 px). The text of a file cannot be selected now.
 
 ## Decisions
 
@@ -2721,6 +2728,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ## Later
 
+- qa of S42a: an argument counts as a call. `expect(save).toBeDefined()` gives `save` to the test. But
+  `expect(save).toThrow()` runs `save`: a rule needs the list of the matchers of the test runner.
 - S42a: a test of a function that a call makes (`const findEntry = createFinder()`) does not point to it: the
   engine has no function with this name. The tests of `findTypeScriptEntryFiles` show only `isProjectFile`.
 

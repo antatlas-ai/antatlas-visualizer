@@ -44,20 +44,22 @@ export function findTestType(file: string, traits: TestTraits): TestType {
   return findTypeOfPath(file) ?? findTypeOfCode(traits);
 }
 
-/** The type that a part of the path tells, the file name first, then the nearest folder. */
+/**
+ * The type that a part of the path tells: the file name first, then a folder `cypress` (its old folder of the
+ * tests is `cypress/integration`), then the nearest folder.
+ */
 function findTypeOfPath(file: string): TestType | undefined {
   const folderNames = file.split('/');
   const nameParts = folderNames.pop()?.split('.') ?? [];
-  for (const name of [...nameParts.toReversed(), ...folderNames.toReversed()]) {
-    const type = TYPE_OF_NAME.get(name);
-    if (type) return type;
-  }
-  return undefined;
+  const findType = (names: readonly string[]): TestType | undefined =>
+    names.toReversed().flatMap((name) => TYPE_OF_NAME.get(name) ?? [])[0];
+  return findType(nameParts) ?? (folderNames.includes('cypress') ? 'e2e' : findType(folderNames));
 }
 
 function findTypeOfCode({ moduleNames, callerNames, methodNames }: TestTraits): TestType {
   const packageNames = [...moduleNames].map(findPackageName);
-  if (packageNames.some((name) => BROWSER_PACKAGES.has(name))) return 'e2e';
+  // `cy` is a global name of Cypress: its tests load no module.
+  if (packageNames.some((name) => BROWSER_PACKAGES.has(name)) || callerNames.has('cy')) return 'e2e';
   const isOutside =
     packageNames.some((name) => OUTSIDE_MODULES.has(name)) || callerNames.has('fetch') || methodNames.has('listen');
   return isOutside ? 'integration' : 'unit';

@@ -20,7 +20,7 @@ export async function buildMap(target: Target, namedFeatures: readonly NamedFeat
   try {
     const repo = basename(target.repoPath);
     const { root, unreached, nodeIdByFunctionId } = await walkCallTree(graph, repo);
-    const tests = await findTests(graph, nodeIdByFunctionId);
+    const tests = await findTests(graph, nodeIdByFunctionId, target.language.isTestFile);
     const featureByNodeId = findFeatures(root, namedFeatures);
     return CodeMapSchema.parse({
       repo,

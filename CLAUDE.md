@@ -73,8 +73,9 @@ feature imports only the `index.ts` of a feature.
     does not change (S40a). The functions that the two walks do not reach (the migrations, dead code)
     are in `unreached`, by file, next to the tree (S40b). It does not depend on the language.
   - `find-tests.ts` — `findTests` (S42a): the test files, and the functions of the map that each one
-    calls, also through the helpers of the tests. The code of the tests has no nodes: the list `tests`
-    of the map points to the nodes of the product. It knows only the contract of a language.
+    calls, also through the helpers of the tests. It follows only the code of the tests (`isTestFile`),
+    not a load of a module of the product. The code of the tests has no nodes: the list `tests` of the
+    map points to the nodes of the product. It knows only the contract of a language.
   - `find-features.ts` — finds the features in the tree, for each language, and does not change
     the tree; a feature on the load of a module gets its parts; a load without code (no parts and
     no function below it) is not a guessed feature or action (S35); an entry of the feature file
@@ -243,7 +244,7 @@ feature imports only the `index.ts` of a feature.
     dialog that tells each sign of the map in the current theme, S29a; without the signs of the
     uncommitted changes while «Live changes» is off),
     `TestList.tsx` (S42b: the button «Tests · N» of the header and the dialog of the features with
-    tests, their types and their test files; a click shows the feature on the map),
+    tests, their types and their test files; a click on a line shows the feature on the map),
     `find-tested-features.ts` (`findTestedFeatures`: a function belongs to its nearest feature; the
     tests that call no function of a feature are in `otherTests`),
     `FeaturePanel.tsx` (the name, the description and the files of the selected feature; «Close» and

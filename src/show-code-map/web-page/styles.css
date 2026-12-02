@@ -1016,6 +1016,7 @@ body {
 }
 
 .test-list__feature {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -1037,6 +1038,13 @@ body {
 
 button.test-list__path {
   cursor: pointer;
+}
+
+/* The button covers its line: a click on a type or on a file name selects the feature too (qa of S42b). */
+button.test-list__path::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 button.test-list__path:hover {
