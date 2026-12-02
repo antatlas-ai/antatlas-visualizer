@@ -27,6 +27,21 @@ export interface MetroLineRows {
   rows: MetroRow[];
 }
 
+/** The space between two columns, and the most space that all of the columns take. */
+const COLUMN_WIDTH = 20;
+const MAX_INDENT = 120;
+
+/** The space between two columns: deep branches are nearer to each other, thus the names keep their space. */
+export function findColumnWidth(lines: readonly MetroLineRows[]): number {
+  const lastColumn = Math.max(1, ...lines.flatMap(({ rows }) => rows.map((row) => row.column)));
+  return Math.min(COLUMN_WIDTH, MAX_INDENT / lastColumn);
+}
+
+/** The level of a row in the tree of the features, for a screen reader: 1 for a feature at the top. */
+export function findRowLevel({ data, column }: MetroRow): number {
+  return data.kind === 'head' || data.kind === 'app-station' ? 1 : column + 2;
+}
+
 /**
  * The metro map as a list, for a narrow screen (S37b): the lines in the order of the map, then the
  * line of the top features without actions. The actions of a feature are visible when `expandedIds`

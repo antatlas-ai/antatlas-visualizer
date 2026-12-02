@@ -181,13 +181,16 @@ feature imports only the `index.ts` of a feature.
     `layoutMetroMap`: the hub, a line for each top feature with actions, its stations and
     interchanges, one line for the top features without actions, and the pipes, without ELK; no pipe
     crosses a pipe or a label; `findPipeRoute`: the pipes from the hub to a station;
-    `findFirstOpenStations`: each line, and the branches above a mark), `MetroMapView.tsx` (the
+    `findFirstOpenStations`: each line, and the branches above a mark; `MeasureText`: the measure of a
+    name, `measure-text-width.ts` is the canvas of the browser), `MetroMapView.tsx` (the
     stations and the pipes at the zoom 1; a station that the panel covers moves next to it),
     `use-feature-view.ts` (`useFeatureView`: the first view, the place of the clicked item and the
-    fit requests of the two views), `FeatureTreeList.tsx` («Feature tree» at 640 px or less: an
+    fit requests of the two views), `move-next-to-panel.ts` and `measure-panel.ts` (the panel does not
+    cover a clicked or a found item), `FeatureTreeList.tsx` («Feature tree» at 640 px or less: an
     indented list), `list-metro-rows.ts` and `MetroMapList.tsx` («Experimental» at 640 px or less,
     S37b: a list with the pipes and the symbols of the stations at the left), `use-list-scroll.ts`
-    (the two lists scroll to the selected feature), `StationSymbol.tsx`, `FeatureTags.tsx` (the marks
+    (the two lists scroll to the selected feature; `--panel-height` of `FeaturePanel.tsx` is the space
+    that they keep for the panel), `StationSymbol.tsx`, `FeatureTags.tsx` (the marks
     as words), `use-media-query.ts`, `layout-tree.ts` (the boxes: the label, the classes, the text for a screen
     reader, and the words «new code» and «changed code» next to their colors; `hideEditedMarks`:
     «Live changes» off removes «✎ edited» from the boxes before the next layout of ELK), `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the

@@ -1533,8 +1533,9 @@ body {
 .metro-list {
   box-sizing: border-box;
   height: 100%;
-  padding: 12px 16px 72px;
+  padding: 12px 16px calc(72px + var(--panel-height, 0px));
   overflow-y: auto;
+  scroll-padding-bottom: var(--panel-height, 0px);
 }
 
 .metro-list__hub {
@@ -1677,8 +1678,9 @@ body {
 .feature-list {
   box-sizing: border-box;
   height: 100%;
-  padding: 12px 16px 72px;
+  padding: 12px 16px calc(72px + var(--panel-height, 0px));
   overflow-y: auto;
+  scroll-padding-bottom: var(--panel-height, 0px);
 }
 
 .feature-list__app {

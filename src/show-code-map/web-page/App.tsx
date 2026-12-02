@@ -45,6 +45,7 @@ import { MapLegend } from './map-view/MapLegend.tsx';
 import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { MetroMapView } from './map-view/MetroMapView.tsx';
+import { measureTextWidth } from './map-view/measure-text-width.ts';
 import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
 import {
   type ReviewRequest,
@@ -226,9 +227,24 @@ export function App() {
   // The features with the marks «✎ edited now»: the same items when no module of a feature changed,
   // and when the switch «Live changes» is off (S30).
   const features = useMemo(
-    () => mapFeatures && markEditedFeatures(mapFeatures, changedFiles, isLiveChangesOn),
+    () => mapFeatures && markEditedFeatures(mapFeatures, changedFiles ?? [], isLiveChangesOn),
     [mapFeatures, changedFiles, isLiveChangesOn],
   );
+  // The status of the map comes after the map: the first status of a map opens the branches above the
+  // edited features in the themes of the features (S24, qa of S37).
+  const rootWithOpenEdits = useRef<TreeNode | undefined>(undefined);
+  useEffect(() => {
+    if (!root || !features || changedFiles === undefined || rootWithOpenEdits.current === root) return;
+    rootWithOpenEdits.current = root;
+    const groupsAbove = findGroupsAbove(features, (feature) => feature.editedFiles !== undefined);
+    if (groupsAbove.size === 0) return;
+    setFeatureViews((previous) =>
+      changeFeatureViews(previous, (view) => ({
+        ...view,
+        expandedIds: new Set([...view.expandedIds, ...groupsAbove]),
+      })),
+    );
+  }, [root, features, changedFiles]);
   const shownSelected = selected && (features?.find((feature) => feature.id === selected.id) ?? selected);
 
   const mapIndex = useMemo(() => (mapRoot ? indexNodes(mapRoot) : undefined), [mapRoot]);
@@ -343,7 +359,7 @@ export function App() {
   const metroState = featureViews.experimental;
   const metroLayout = useMemo(() => {
     if (theme !== 'experimental' || !features || repoName === undefined) return undefined;
-    return layoutMetroMap(features, repoName, metroState.expandedIds);
+    return layoutMetroMap(features, repoName, metroState.expandedIds, measureTextWidth);
   }, [theme, features, repoName, metroState.expandedIds]);
 
   // A theme of the features changes the colors of the page through `data-theme` on `<html>`.

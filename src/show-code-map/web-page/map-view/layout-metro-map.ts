@@ -12,6 +12,9 @@ import type { FeatureListItem } from './list-features.ts';
 // The layout of the theme «Experimental» (S37a): the features as a metro map. x = 0 is the center of
 // the hub, and y = 0 is the top of the bundle of the pipes that leave it.
 
+/** Gives the width of a text on one line, in px. `font` is a font of CSS, for example `600 13px system-ui`. */
+export type MeasureText = (text: string, font: string) => number;
+
 /** The number of the colors of the lines. A line after the last color starts again at the first one. */
 export const LINE_COLORS = 6;
 
@@ -53,23 +56,23 @@ const HUB_WIDTH = 34;
 const HUB_PADDING = 8;
 const MIN_HUB_HEIGHT = 34;
 
-// The labels: the browser breaks the names into lines, and the layout estimates the lines before the
-// browser measures them. The numbers of characters are for a wide text, thus a label does not get
-// more lines than the layout expects. A label shows 3 lines, at most.
+// The labels: the layout measures the names and breaks them into lines as the browser does. A label
+// shows 3 lines, at most. The fonts are the fonts of `styles.css`.
 const MAX_NAME_LINES = 3;
+const FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", sans-serif';
 interface LabelShape {
   left: number;
   width: number;
-  lineCharacters: number;
+  font: string;
   lineHeight: number;
 }
 const LABEL_SHAPES: Record<StationKind, LabelShape> = {
-  hub: { left: 0, width: 0, lineCharacters: 0, lineHeight: 0 },
-  head: { left: SYMBOL_X + 22, width: 182, lineCharacters: 20, lineHeight: 18 },
-  station: { left: SYMBOL_X + 22, width: 176, lineCharacters: 24, lineHeight: 16 },
+  hub: { left: 0, width: 0, font: '', lineHeight: 0 },
+  head: { left: SYMBOL_X + 22, width: 182, font: `700 15px ${FONT_FAMILY}`, lineHeight: 18 },
+  station: { left: SYMBOL_X + 22, width: 176, font: `400 13px ${FONT_FAMILY}`, lineHeight: 16 },
   // A top feature without actions: its name is as large as the name of a head.
-  'app-station': { left: SYMBOL_X + 22, width: 182, lineCharacters: 20, lineHeight: 18 },
-  interchange: { left: SYMBOL_X + 34, width: 168, lineCharacters: 22, lineHeight: 16 },
+  'app-station': { left: SYMBOL_X + 22, width: 182, font: `700 15px ${FONT_FAMILY}`, lineHeight: 18 },
+  interchange: { left: SYMBOL_X + 34, width: 168, font: `600 13px ${FONT_FAMILY}`, lineHeight: 16 },
 };
 // The tags and the actions below a name. A character of a tag (11 px) is about 6.4 px wide, and its
 // padding and border are 14 px. A character of the actions (12 px) is about 6.6 px wide.
@@ -150,6 +153,13 @@ interface TakenSpace {
   bottom: number;
 }
 
+/** The tree of the features for the placement: the actions, the open groups and the measure of a name. */
+interface PlacementTree {
+  childrenOf: (feature: FeatureListItem) => FeatureListItem[];
+  expandedIds: ReadonlySet<string>;
+  measureText: MeasureText;
+}
+
 interface PlacedLine {
   stations: PlacedStation[];
   takenSpaces: TakenSpace[];
@@ -166,9 +176,11 @@ export function layoutMetroMap(
   features: readonly FeatureListItem[],
   repoName: string,
   expandedIds: ReadonlySet<string>,
+  measureText: MeasureText,
 ): MetroMapLayout {
   const childrenById = groupChildren(features);
   const childrenOf = (feature: FeatureListItem): FeatureListItem[] => childrenById.get(feature.id) ?? [];
+  const tree: PlacementTree = { childrenOf, expandedIds, measureText };
   const topFeatures = childrenById.get(undefined) ?? [];
   const lineFeatures = topFeatures.filter((feature) => childrenOf(feature).length > 0);
   const appFeatures = topFeatures.filter((feature) => childrenOf(feature).length === 0);
@@ -176,10 +188,10 @@ export function layoutMetroMap(
   const heads = lineFeatures.map((feature, index) => {
     const actions = childrenOf(feature);
     const data = createStationData('head', feature, actions.length, expandedIds.has(feature.id), index + 1);
-    return { feature, actions, data, height: computeLabelHeight(data) };
+    return { feature, actions, data, height: computeLabelHeight(data, measureText) };
   });
   const appHeights = appFeatures.map((feature) =>
-    computeLabelHeight(createStationData('app-station', feature, 0, false, 'app')),
+    computeLabelHeight(createStationData('app-station', feature, 0, false, 'app'), measureText),
   );
   // The heads are below the turns of the pipes, also a head with a high label.
   const highestLabel = Math.max(0, ...heads.map(({ height }) => height), ...appHeights.slice(0, 1));
@@ -242,9 +254,8 @@ export function layoutMetroMap(
     }
     const { stations, takenSpaces } = placeLine(
       actions,
-      childrenOf,
-      expandedIds,
       line,
+      tree,
       (firstHeight) => headY + Math.max(FIRST_STATION_SPACE, height / 2 + LABEL_SPACE + firstHeight / 2),
     );
     const [first] = stations;
@@ -254,7 +265,7 @@ export function layoutMetroMap(
     }
     x += COLUMN_WIDTH * (1 + Math.max(...takenSpaces.map((space) => space.column)));
   });
-  const { stations: appStations } = placeLine(appFeatures, childrenOf, expandedIds, 'app', () => headY);
+  const { stations: appStations } = placeLine(appFeatures, 'app', tree, () => headY);
   const [firstAppStation] = appStations;
   if (firstAppStation) {
     const firstPipe = createBundlePipe(firstAppStation.feature.id, heads.length, x, 'app');
@@ -271,17 +282,17 @@ export function layoutMetroMap(
  */
 function placeLine(
   features: readonly FeatureListItem[],
-  childrenOf: (feature: FeatureListItem) => FeatureListItem[],
-  expandedIds: ReadonlySet<string>,
   line: MetroLine,
+  tree: PlacementTree,
   findFirstY: (labelHeight: number) => number,
 ): PlacedLine {
+  const { childrenOf, expandedIds, measureText } = tree;
   const stations: PlacedStation[] = [];
   for (const feature of features) {
     const actionCount = childrenOf(feature).length;
     const kind = line === 'app' ? 'app-station' : actionCount > 0 ? 'interchange' : 'station';
     const data = createStationData(kind, feature, actionCount, actionCount > 0 && expandedIds.has(feature.id), line);
-    const height = computeLabelHeight(data);
+    const height = computeLabelHeight(data, measureText);
     const previous = stations[stations.length - 1];
     const y = previous
       ? previous.y +
@@ -299,7 +310,7 @@ function placeLine(
   for (const station of [...stations].reverse()) {
     if (!station.data.isExpanded) continue;
     const pipeY = station.y + station.height / 2 + BRANCH_PIPE_SPACE;
-    const branch = placeLine(childrenOf(station.feature), childrenOf, expandedIds, line, (height) =>
+    const branch = placeLine(childrenOf(station.feature), line, tree, (height) =>
       Math.max(pipeY + BRANCH_STATION_SPACE, pipeY + BRANCH_LABEL_SPACE + height / 2),
     );
     const findSpaces = (column: number): TakenSpace[] => [
@@ -395,25 +406,34 @@ function createStraightPoints(x: number, top: number, bottom: number): MetroPoin
 }
 
 /** The height of a label: the lines of the name, then the lines of the tags and the actions. */
-function computeLabelHeight({ kind, name, tags, actionCount }: MetroStationData): number {
-  const { width, lineCharacters, lineHeight } = LABEL_SHAPES[kind];
-  const nameLines = Math.min(MAX_NAME_LINES, countNameLines(name, lineCharacters));
+function computeLabelHeight({ kind, name, tags, actionCount }: MetroStationData, measureText: MeasureText): number {
+  const { width, font, lineHeight } = LABEL_SHAPES[kind];
+  const nameLines = Math.min(
+    MAX_NAME_LINES,
+    countNameLines(name, width, (text) => measureText(text, font)),
+  );
   return nameLines * lineHeight + countMetaLines(tags, actionCount, width) * META_LINE_HEIGHT;
 }
 
-function countNameLines(name: string, lineCharacters: number): number {
+/** The lines of a name: a word goes to a new line when the line is full, and a long word breaks. */
+function countNameLines(name: string, width: number, measureWidth: (text: string) => number): number {
   let lines = 1;
-  let usedCharacters = 0;
+  let line = '';
   for (const word of name.split(/\s+/)) {
-    const usedWithWord = usedCharacters === 0 ? word.length : usedCharacters + 1 + word.length;
-    if (usedWithWord <= lineCharacters) {
-      usedCharacters = usedWithWord;
+    const lineWithWord = line === '' ? word : `${line} ${word}`;
+    if (measureWidth(lineWithWord) <= width) {
+      line = lineWithWord;
       continue;
     }
-    // The word starts a new line. A word that is longer than a line takes more lines.
-    if (usedCharacters > 0) lines += 1;
-    lines += Math.ceil(word.length / lineCharacters) - 1;
-    usedCharacters = word.length % lineCharacters || lineCharacters;
+    if (line !== '') lines += 1;
+    line = '';
+    for (const character of word) {
+      if (line !== '' && measureWidth(line + character) > width) {
+        lines += 1;
+        line = '';
+      }
+      line += character;
+    }
   }
   return lines;
 }

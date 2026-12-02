@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { FeatureListItem } from '../src/show-code-map/web-page/map-view/list-features.ts';
-import { listMetroRows, type MetroRow } from '../src/show-code-map/web-page/map-view/list-metro-rows.ts';
+import {
+  findColumnWidth,
+  findRowLevel,
+  listMetroRows,
+  type MetroRow,
+} from '../src/show-code-map/web-page/map-view/list-metro-rows.ts';
 
 const feature = (id: string, parent?: string): FeatureListItem => ({
   id,
@@ -68,6 +73,28 @@ describe('the rows of the metro map on a narrow screen', () => {
     expect(rows.filter((row) => row.isBranchStart).map((row) => row.feature.name)).toEqual(['Google']);
     // The line without a number starts at its first station and stops at its last one.
     expect(rows.slice(5).map(formatPipes)).toEqual([['0 bottom'], ['0 top']]);
+  });
+
+  it('tells the level of a row in the tree of the features', () => {
+    expect(listAllRows(['Account', 'Log in']).map((row) => `${findRowLevel(row)} ${row.feature.name}`)).toEqual([
+      '1 Account',
+      '2 Log in',
+      '3 Google',
+      '3 Apple',
+      '2 Log out',
+      '1 Reports',
+      '1 Health',
+    ]);
+  });
+
+  it('gives a deep branch less indent: the columns take 120 px, at most', () => {
+    const chain = Array.from({ length: 14 }, (_, index) =>
+      feature(`f${index}`, index === 0 ? undefined : `f${index - 1}`),
+    );
+    const open = new Set(chain.map((item) => item.id));
+    expect(findColumnWidth(listMetroRows(features, new Set(['Account', 'Log in'])))).toBe(20);
+    // 14 levels: the last column is 12.
+    expect(findColumnWidth(listMetroRows(chain, open))).toBe(10);
   });
 
   it('draws the pipe of the last interchange down to its branch, and not past it', () => {

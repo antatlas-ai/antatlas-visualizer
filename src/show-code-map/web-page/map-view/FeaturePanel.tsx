@@ -1,3 +1,4 @@
+import { type RefObject, useLayoutEffect, useRef } from 'react';
 import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 
 interface Props {
@@ -28,8 +29,9 @@ const CHANGE_TEXTS = {
 // Escape close the panel (S29a).
 export function FeaturePanel({ feature, onReview, onClose, onShowCode, isReviewing, reviewError }: Props) {
   const { modules } = feature;
+  const panelElement = usePanelHeight();
   return (
-    <section className="feature-panel" aria-label="The selected feature" aria-live="polite">
+    <section ref={panelElement} className="feature-panel" aria-label="The selected feature" aria-live="polite">
       <div className="feature-panel__header">
         <h2 className="feature-panel__name">{formatFeaturePath(feature)}</h2>
         <button type="button" className="page-button feature-panel__close" onClick={onClose}>
@@ -89,4 +91,25 @@ export function FeaturePanel({ feature, onReview, onClose, onShowCode, isReviewi
       )}
     </section>
   );
+}
+
+// Gives the height of the panel to the styles as `--panel-height`: on a narrow screen, the panel is at
+// the bottom, and the lists keep this space below their last line (qa of S37). The layout effect sets
+// it before a list scrolls to the selected feature.
+function usePanelHeight(): RefObject<HTMLElement | null> {
+  const panelElement = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const panel = panelElement.current;
+    if (!panel) return;
+    const pageStyle = document.documentElement.style;
+    const setPanelHeight = (): void => pageStyle.setProperty('--panel-height', `${panel.offsetHeight}px`);
+    setPanelHeight();
+    const observer = new ResizeObserver(setPanelHeight);
+    observer.observe(panel);
+    return () => {
+      observer.disconnect();
+      pageStyle.removeProperty('--panel-height');
+    };
+  }, []);
+  return panelElement;
 }

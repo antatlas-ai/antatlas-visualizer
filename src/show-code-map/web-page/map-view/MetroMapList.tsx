@@ -5,7 +5,7 @@ import { formatSearchLightClass } from './find-searched-features.ts';
 import { findFirstSentence, formatActionCount } from './layout-feature-tree.ts';
 import { formatLineClass } from './layout-metro-map.ts';
 import type { FeatureListItem } from './list-features.ts';
-import { listMetroRows, type MetroLineRows, type MetroRow } from './list-metro-rows.ts';
+import { findColumnWidth, findRowLevel, listMetroRows, type MetroLineRows, type MetroRow } from './list-metro-rows.ts';
 import type { FitRequest } from './MapView.tsx';
 import { StationSymbol } from './StationSymbol.tsx';
 import { useListScroll } from './use-list-scroll.ts';
@@ -23,9 +23,8 @@ interface Props {
   onStationSelect: (featureId: string) => void;
 }
 
-/** The x of the pipe of column 0, and the space between two columns. */
+/** The x of the pipe of column 0. */
 const FIRST_COLUMN_X = 20;
-const COLUMN_WIDTH = 20;
 /** The space from the pipe to the text: the capsule of an interchange is wider than the other symbols. */
 const LABEL_SPACE = 24;
 const INTERCHANGE_LABEL_SPACE = 34;
@@ -45,6 +44,7 @@ export function MetroMapList({
   const lines = useMemo(() => listMetroRows(features, expandedIds), [features, expandedIds]);
   const listElement = useListScroll(fit);
   const topCount = useMemo(() => countTopFeatures(lines), [lines]);
+  const columnWidth = useMemo(() => findColumnWidth(lines), [lines]);
   return (
     <div className="metro-list" ref={listElement}>
       <p className="metro-list__hub">
@@ -63,6 +63,7 @@ export function MetroMapList({
             <li key={row.feature.id} data-feature-id={row.feature.id}>
               <MetroListRow
                 row={row}
+                columnWidth={columnWidth}
                 isSelected={row.feature.id === selectedId}
                 searchLight={searchLights.get(row.feature.id)}
                 onStationSelect={onStationSelect}
@@ -77,14 +78,16 @@ export function MetroMapList({
 
 interface RowProps {
   row: MetroRow;
+  /** The space between two columns. */
+  columnWidth: number;
   isSelected: boolean;
   searchLight: SearchLight | undefined;
   onStationSelect: (featureId: string) => void;
 }
 
-function MetroListRow({ row, isSelected, searchLight, onStationSelect }: RowProps) {
+function MetroListRow({ row, columnWidth, isSelected, searchLight, onStationSelect }: RowProps) {
   const { feature, data } = row;
-  const symbolX = findColumnX(row.column);
+  const symbolX = findColumnX(row.column, columnWidth);
   const labelLeft = symbolX + (data.kind === 'interchange' ? INTERCHANGE_LABEL_SPACE : LABEL_SPACE);
   return (
     <button
@@ -95,9 +98,13 @@ function MetroListRow({ row, isSelected, searchLight, onStationSelect }: RowProp
       aria-current={isSelected ? 'true' : undefined}
       onClick={() => onStationSelect(feature.id)}
     >
-      <RowPipes row={row} />
+      <RowPipes row={row} columnWidth={columnWidth} />
       <StationSymbol data={data} x={symbolX} />
-      <span className="metro-row__name">{feature.name}</span>
+      <span className="metro-row__name">
+        {feature.name}
+        {/* The indent tells the depth of a branch; a deep branch has less of it. */}
+        {row.column > 0 && <span className="visually-hidden">, level {findRowLevel(row)}</span>}
+      </span>
       <span className="metro-row__summary">
         {feature.description ? findFirstSentence(feature.description) : 'No description yet.'}
       </span>
@@ -116,7 +123,7 @@ function MetroListRow({ row, isSelected, searchLight, onStationSelect }: RowProp
 }
 
 /** The pipes at the left of a row: the pipe of its station, and the pipes that go on below it. */
-function RowPipes({ row: { pipes, column, isBranchStart } }: { row: MetroRow }) {
+function RowPipes({ row: { pipes, column, isBranchStart }, columnWidth }: Pick<RowProps, 'row' | 'columnWidth'>) {
   return (
     <>
       {pipes
@@ -125,18 +132,18 @@ function RowPipes({ row: { pipes, column, isBranchStart } }: { row: MetroRow }) 
           <span
             key={pipe.column}
             className={`metro-row__pipe${pipe.hasTop ? ' metro-row__pipe--top' : ''}${pipe.hasBottom ? ' metro-row__pipe--bottom' : ''}${pipe.column > 0 ? ' metro-row__pipe--branch' : ''}`}
-            style={{ left: findColumnX(pipe.column) }}
+            style={{ left: findColumnX(pipe.column, columnWidth) }}
           />
         ))}
       {isBranchStart && (
         // The pipe of a branch leaves the column at the left at 45°.
         <svg
           className="metro-row__turn"
-          style={{ left: findColumnX(column - 1) }}
+          style={{ left: findColumnX(column - 1, columnWidth) }}
           viewBox="0 0 20 22"
           aria-hidden="true"
         >
-          <path d="M0 -2 L0 0 L20 20 L20 22" />
+          <path d={`M0 -2 L0 0 L${columnWidth} ${columnWidth} L${columnWidth} 22`} />
         </svg>
       )}
     </>
@@ -156,8 +163,8 @@ function formatRowClassName({ data }: MetroRow, isSelected: boolean, searchLight
   return `${classes.join(' ')}${formatSearchLightClass(searchLight)}`;
 }
 
-function findColumnX(column: number): number {
-  return FIRST_COLUMN_X + column * COLUMN_WIDTH;
+function findColumnX(column: number, columnWidth: number): number {
+  return FIRST_COLUMN_X + column * columnWidth;
 }
 
 function countTopFeatures(lines: readonly MetroLineRows[]): number {

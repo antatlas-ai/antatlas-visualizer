@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This feature shows the code map of a repository in the browser. The user selects one of three themes: the code tree, the feature tree or the metro map. The user finds features, reads their descriptions and marks them as viewed. It reads the map and the live events from the Code map web viewer and checks the map with the rules of Stored map file.",
+      "description": "This feature shows the stored map of a repository in the browser in three themes: the code tree, the feature tree and a metro map. The user finds a feature, reads its panel and marks changes as viewed. It reads the map, its status and live events from the product server. It asks the server to update an old map, and uses the code of the Stored map file.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -196,7 +196,7 @@
     },
     {
       "name": "Show the feature tree",
-      "description": "This feature shows the app, its features and their actions as cards from left to right, without the code. The user clicks a card to select its feature and to open or close its actions. On a narrow screen, it shows the same tree as an indented list. The cards show the marks of changes and the lights of agent searches.",
+      "description": "This feature shows the app, its features and their actions as cards from left to right, without the code. On a narrow screen, it shows an indented list. A click, Enter or Space on a card selects the feature and opens or closes its actions. It shows the marks, the path to the selected feature and the light of agent searches.",
       "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
       "function": "FeatureTreeView"
     },
@@ -879,7 +879,7 @@
     },
     {
       "name": "Choose the stations open at the start",
-      "description": "This feature chooses the stations that are open when the metro map opens. It opens each line of a top feature with actions. It also opens the groups above each new, changed or edited feature, so that the user sees the marks.",
+      "description": "This feature chooses the open stations of the metro map when a new map opens. It opens each top feature that has actions. It also opens all of the features above a new, changed or edited feature, thus the user sees the marked station. It uses the parent search of the feature tree.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "findFirstOpenStations"
     },
@@ -891,7 +891,7 @@
     },
     {
       "name": "Lay out the metro map",
-      "description": "This feature computes the positions of the stations and the lines of the metro map. It reads the features, the repository name and the open groups. It makes a hub, one line for each top feature with actions, and the open branches. It finds free columns, so that no line crosses another line or a label.",
+      "description": "This feature computes the places of the stations and the pipes of the metro map. Each top feature with actions becomes a numbered line, and the top features without actions share one last line. It gives the hub, the open lines and their branches, and no pipe crosses another pipe or a label. The metro map view draws the result.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "layoutMetroMap"
     },
@@ -903,45 +903,75 @@
     },
     {
       "name": "Show the metro map",
-      "description": "This feature shows the features of the product as a metro map. The user clicks a station, or presses Enter or Space on it, to select a feature and to open or close its branch. It lights the route to the selected station and shows the light of agent searches. On a narrow screen, it shows the list of the feature tree.",
+      "description": "This feature shows the features as a metro map with a hub, lines, stations and branches. On a narrow screen, it shows a list with pipes and station symbols. A click, Enter or Space on a station selects the feature and opens or closes its branch. It shows the marks and the light of agent searches, and the map shows the route to the selected station.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "MetroMapView"
     },
     {
       "name": "Prepare the data of a station",
-      "description": "This feature makes the data of one station from a feature of the map. It keeps the name, the line, the number of actions, the open state, and the place and width of the label. It uses the code of the feature cards to find the tags for the marks of the feature.",
+      "description": "This feature makes the data of one station from a feature of the map. The data has the station type, name, line, number of actions, open state and label size. It also has the tags for new, changed, edited and old description, from the code of the feature cards. The metro map and its list for a narrow screen use this data.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "createStationData"
     },
     {
       "name": "Estimate the height of a label",
-      "description": "This feature estimates the height of a station label before the browser measures it. It counts the lines of the name, to a maximum of three. Then it adds the lines for the tags and the number of actions. It uses the action text of the feature cards.",
+      "description": "This feature estimates the height of a station label before the browser measures it. It counts the lines of the name, with a maximum of three. It adds the lines of the tags and the number of actions. The layout of the metro map uses the height to keep the labels apart.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "computeLabelHeight"
     },
     {
       "name": "Make the hub of the app",
-      "description": "This feature makes the hub, which is the start of all of the lines. The hub shows the name of the repository and has the number of top features. Its height increases with the number of pipes that leave it.",
+      "description": "This feature makes the start station of the metro map, which shows the repository name and the number of top features. Its height increases with the number of lines that leave it. The layout of the metro map puts it at the top left.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "createHub"
     },
     {
       "name": "Connect the hub to each line",
-      "description": "This feature makes the pipe from the hub to the first station of a line. The pipe leaves the hub horizontally, turns down at 45 degrees and continues to the station. The lowest pipe turns first, so the pipes do not cross.",
+      "description": "This feature makes the pipe from the hub to the first station of a line. The pipe goes to the right, turns at 45 degrees and goes down to the station. The lowest pipe turns down first, thus the pipes do not cross.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "createBundlePipe"
     },
     {
       "name": "Place the stations of a line",
-      "description": "This feature finds the vertical place of each station in a line or a branch from the height of its label. It puts each open branch in the first free column, so that no label or pipe overlaps another one. It does the same work for the branches inside a branch.",
+      "description": "This feature puts the stations of a line or a branch below each other, with space for their labels. It puts each open branch into the first column where it touches no other branch. It starts with the lowest branch. It gives the stations and the spaces that they use to the layout of the metro map.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "placeLine"
     },
     {
       "name": "Draw the stations and branches",
-      "description": "This feature makes the boxes of the placed stations and the pipes between them. Each open branch comes directly after its station, so the keyboard moves through the map in the order of the tree. It bends the pipe of a branch to its column.",
+      "description": "This feature adds the stations of a line or a branch to the metro map, with a pipe to each station. It adds an open branch directly after its station, thus the keyboard follows the order of the features. The pipe of a branch leaves at the right of its line and goes to the column of the branch.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "drawStations"
+    },
+    {
+      "name": "List stations on narrow screens",
+      "description": "This feature shows the features as a list of lines, stations and branches on a narrow screen. Each row shows a symbol, a name, a short summary and the marks. A click on a row selects the feature and opens or closes its actions. It uses the station data of \"Lay out the metro map\" and the list scroll of \"Show the feature tree\".",
+      "file": "src/show-code-map/web-page/map-view/MetroMapList.tsx",
+      "function": "MetroMapList"
+    },
+    {
+      "name": "Draw stations and pipes on wide screens",
+      "description": "This feature draws the stations and the colored pipes on a canvas that the user can scroll. A click, Enter or Space selects a station and opens or closes its branch. It shows the route from the hub in orange, and the view moves when the side panel covers the station. It uses the search light of \"Show the code tree\" and the view updates of \"Show the feature tree\".",
+      "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
+      "function": "MetroMapCanvas"
+    },
+    {
+      "name": "Arrange features into lines and rows",
+      "description": "This feature makes the rows of the list from the features and the set of open features. It gives each top feature with actions its own line, and it puts the other top features in one last line. It shows the actions of open features only. For each row, it finds the column and the pipes. It uses the feature groups and the station data of Interactive map page.",
+      "file": "src/show-code-map/web-page/map-view/list-metro-rows.ts",
+      "function": "listMetroRows"
+    },
+    {
+      "name": "Count the top features",
+      "description": "This feature counts the top features for the text below the name of the repository. It counts each line with a number as one feature. It counts each row of the line without actions as one feature.",
+      "file": "src/show-code-map/web-page/map-view/MetroMapList.tsx",
+      "function": "countTopFeatures"
+    },
+    {
+      "name": "Show a station row",
+      "description": "This feature shows one station as a button with its symbol, pipes, name, first sentence of the description, tags and number of actions. A click selects the feature and opens or closes its actions. The row also marks the selection, code changes, live edits and agent searches. It uses the tags and the text of the feature cards of Interactive map page.",
+      "file": "src/show-code-map/web-page/map-view/MetroMapList.tsx",
+      "function": "MetroListRow"
     }
   ]
 }

@@ -27,6 +27,8 @@ import {
 import type { FeatureListItem } from './list-features.ts';
 import type { FitRequest } from './MapView.tsx';
 import { MetroMapList } from './MetroMapList.tsx';
+import { measurePanel } from './measure-panel.ts';
+import { moveNextToPanel } from './move-next-to-panel.ts';
 import { StationSymbol } from './StationSymbol.tsx';
 import { useFeatureView } from './use-feature-view.ts';
 import { NARROW_SCREEN, useMediaQuery } from './use-media-query.ts';
@@ -65,8 +67,6 @@ const PIPE_TYPES = { pipe: Pipe };
 /** The space between the edge of the view and the hub, and above the hub for its name. */
 const VIEW_MARGIN = 24;
 const HUB_NAME_HEIGHT = 48;
-/** The space between the panel of the selected feature and a station that the view moves next to it. */
-const PANEL_SPACE = 12;
 
 // The theme «Experimental» (S37a): the features as a metro map. The app is the hub, a top feature is a
 // line, its actions are the stations, and an action with actions is an interchange. The view opens at
@@ -146,7 +146,7 @@ function MetroMapSync({
 }
 
 // A click selects a station, and the panel opens over the map. When the panel covers the station, the
-// view moves to the left edge of the space next to the panel.
+// view moves the station next to the panel. A fit request of the search moves the view itself.
 function useStationNextToPanel(
   layout: MetroMapLayout,
   selectedId: string | undefined,
@@ -158,19 +158,12 @@ function useStationNextToPanel(
     const isNewSelection = selectedId !== lastSelectedId.current;
     lastSelectedId.current = selectedId;
     const station = layout.nodes.find((node) => node.id === selectedId);
-    // A fit request of the search moves the view itself.
     if (!isNewSelection || !station || anchor !== selectedId) return;
-    const canvas = document.querySelector('.metro-map')?.getBoundingClientRect();
-    const panel = document.querySelector('.feature-panel')?.getBoundingClientRect();
-    if (!canvas || !panel) return;
+    const { position, style } = station;
     const viewport = flow.getViewport();
-    const left = canvas.left + viewport.x + station.position.x * viewport.zoom;
-    const top = canvas.top + viewport.y + station.position.y * viewport.zoom;
-    const height = Number(station.style?.height) * viewport.zoom;
-    const width = Number(station.style?.width) * viewport.zoom;
-    const isCovered = left < panel.right && panel.left < left + width && top < panel.bottom && panel.top < top + height;
-    if (!isCovered) return;
-    void flow.setViewport({ ...viewport, x: viewport.x + panel.right + PANEL_SPACE - left });
+    const box = { ...position, width: Number(style?.width), height: Number(style?.height) };
+    const nextViewport = moveNextToPanel(viewport, box, measurePanel());
+    if (nextViewport !== viewport) void flow.setViewport(nextViewport);
   }, [layout, selectedId, anchor, flow]);
 }
 

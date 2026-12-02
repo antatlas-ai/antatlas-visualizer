@@ -13,6 +13,10 @@ import {
 } from '../src/show-code-map/web-page/map-view/layout-metro-map.ts';
 import type { FeatureListItem } from '../src/show-code-map/web-page/map-view/list-features.ts';
 
+/** A text of usual letters, and a text of wide letters (a name in capital letters or in another alphabet). */
+const measureText = (text: string): number => text.length * 6.6;
+const measureWideText = (text: string): number => text.length * 13;
+
 const feature = (id: string, parent?: string, extra: Partial<FeatureListItem> = {}): FeatureListItem => ({
   id,
   name: id,
@@ -74,7 +78,7 @@ const findSymbol = (layout: MetroMapLayout, id: string): MetroPoint => {
 
 describe('the layout of the metro map', () => {
   it('makes a line of each top feature with actions, and one line of the top features without actions', () => {
-    const layout = layoutMetroMap(appFeatures(), 'shop', new Set(['Account', 'Chat']));
+    const layout = layoutMetroMap(appFeatures(), 'shop', new Set(['Account', 'Chat']), measureText);
     expect(layout.nodes.map(({ data }) => `${data.kind}: ${data.name}, ${data.line}`)).toEqual([
       'hub: shop, undefined',
       'head: Account, 1',
@@ -100,15 +104,15 @@ describe('the layout of the metro map', () => {
   });
 
   it('draws the pipes of the hub parallel: the first line is the lowest pipe', () => {
-    const { edges } = layoutMetroMap(appFeatures(), 'shop', new Set());
+    const { edges } = layoutMetroMap(appFeatures(), 'shop', new Set(), measureText);
     const starts = edges.filter((edge) => edge.source === APP_CARD_ID).map((edge) => edge.data?.points[0]?.[1]);
     expect(starts).toEqual([27.5, 16.5, 5.5]);
   });
 
   it('shows no stations below a closed line or a closed interchange', () => {
-    const closed = layoutMetroMap(appFeatures(), 'shop', new Set());
+    const closed = layoutMetroMap(appFeatures(), 'shop', new Set(), measureText);
     expect(closed.nodes.map((node) => node.id)).toEqual([APP_CARD_ID, 'Account', 'Chat', 'Reports', 'Health']);
-    const open = layoutMetroMap(appFeatures(), 'shop', new Set(['Account', 'Log in']));
+    const open = layoutMetroMap(appFeatures(), 'shop', new Set(['Account', 'Log in']), measureText);
     // The keyboard goes from an interchange to its branch, then to the next station of the line.
     expect(open.nodes.map((node) => node.id).slice(1, 6)).toEqual(['Account', 'Log in', 'Google', 'Apple', 'Log out']);
     const branchPipes = open.edges.filter((edge) => edge.data?.isBranch).map((edge) => edge.target);
@@ -119,79 +123,96 @@ describe('the layout of the metro map', () => {
   });
 
   it('shows only the hub when the map has no features', () => {
-    const { nodes, edges } = layoutMetroMap([], 'empty', new Set());
+    const { nodes, edges } = layoutMetroMap([], 'empty', new Set(), measureText);
     expect(nodes.map(({ data }) => formatStationLabel(data))).toEqual(['empty, 0 features']);
     expect(edges).toEqual([]);
   });
 
-  it('draws no pipe over a pipe or a label, and no label over a label, in a large map', () => {
-    const features = largeFeatures();
-    const layout = layoutMetroMap(features, 'large', listFeatureGroups(features));
-    expect(layout.nodes).toHaveLength(features.length + 1);
-    const stations = layout.nodes.filter(({ data }) => data.kind !== 'hub');
-    const boxes = stations.map(({ id, position, style }) => ({
-      id,
-      left: position.x,
-      right: position.x + Number(style?.width),
-      top: position.y,
-      bottom: position.y + Number(style?.height),
-    }));
-    const labels = stations.map(({ data }, index) => {
-      const box = boxes[index];
-      if (!box) throw new Error('No box');
-      return { ...box, left: box.left + data.labelLeft };
-    });
-    type Box = (typeof boxes)[number];
-    const isOver = (a: Omit<Box, 'id'>, b: Omit<Box, 'id'>) =>
-      a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-    const overlaps = boxes.flatMap((box, index) =>
-      boxes
-        .slice(index + 1)
-        .filter((other) => isOver(box, other))
-        .map((other) => `${box.id} ${other.id}`),
-    );
-    expect(overlaps).toEqual([]);
-
-    const parts = layout.edges.flatMap(({ id, data }) =>
-      (data?.points ?? []).slice(1).map((end, index) => ({
+  it.each([
+    ['usual', measureText],
+    ['wide', measureWideText],
+  ])(
+    'draws no pipe over a pipe or a label, and no label over a label, in a large map of %s letters',
+    (_, measureWidth) => {
+      const features = largeFeatures();
+      const layout = layoutMetroMap(features, 'large', listFeatureGroups(features), measureWidth);
+      expect(layout.nodes).toHaveLength(features.length + 1);
+      const stations = layout.nodes.filter(({ data }) => data.kind !== 'hub');
+      const boxes = stations.map(({ id, position, style }) => ({
         id,
-        start: data?.points[index] as MetroPoint,
-        end,
-        half: data?.isBranch ? 2.5 : 4,
-      })),
-    );
-    for (const { start, end } of parts) {
-      const [width, height] = [Math.abs(end[0] - start[0]), Math.abs(end[1] - start[1])];
-      expect(width === 0 || height === 0 || Math.abs(width - height) < 0.001).toBe(true);
-    }
-    const coveredLabels = parts.flatMap(({ id, start, end, half }) =>
-      labels
-        .filter((label) =>
-          isOver(label, {
-            left: Math.min(start[0], end[0]) - half,
-            right: Math.max(start[0], end[0]) + half,
-            top: Math.min(start[1], end[1]) - half,
-            bottom: Math.max(start[1], end[1]) + half,
-          }),
-        )
-        .map((label) => `${id} over ${label.id}`),
-    );
-    expect(coveredLabels).toEqual([]);
+        left: position.x,
+        right: position.x + Number(style?.width),
+        top: position.y,
+        bottom: position.y + Number(style?.height),
+      }));
+      const labels = stations.map(({ data }, index) => {
+        const box = boxes[index];
+        if (!box) throw new Error('No box');
+        return { ...box, left: box.left + data.labelLeft };
+      });
+      type Box = (typeof boxes)[number];
+      const isOver = (a: Omit<Box, 'id'>, b: Omit<Box, 'id'>) =>
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const overlaps = boxes.flatMap((box, index) =>
+        boxes
+          .slice(index + 1)
+          .filter((other) => isOver(box, other))
+          .map((other) => `${box.id} ${other.id}`),
+      );
+      expect(overlaps).toEqual([]);
 
-    const turn = (a: MetroPoint, b: MetroPoint, c: MetroPoint) =>
-      Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
-    const crossings = parts.flatMap((part, index) =>
-      parts
-        .slice(index + 1)
-        .filter(
-          (other) =>
-            other.id !== part.id &&
-            turn(part.start, part.end, other.start) * turn(part.start, part.end, other.end) < 0 &&
-            turn(other.start, other.end, part.start) * turn(other.start, other.end, part.end) < 0,
-        )
-        .map((other) => `${part.id} ${other.id}`),
+      const parts = layout.edges.flatMap(({ id, data }) =>
+        (data?.points ?? []).slice(1).map((end, index) => ({
+          id,
+          start: data?.points[index] as MetroPoint,
+          end,
+          half: data?.isBranch ? 2.5 : 4,
+        })),
+      );
+      for (const { start, end } of parts) {
+        const [width, height] = [Math.abs(end[0] - start[0]), Math.abs(end[1] - start[1])];
+        expect(width === 0 || height === 0 || Math.abs(width - height) < 0.001).toBe(true);
+      }
+      const coveredLabels = parts.flatMap(({ id, start, end, half }) =>
+        labels
+          .filter((label) =>
+            isOver(label, {
+              left: Math.min(start[0], end[0]) - half,
+              right: Math.max(start[0], end[0]) + half,
+              top: Math.min(start[1], end[1]) - half,
+              bottom: Math.max(start[1], end[1]) + half,
+            }),
+          )
+          .map((label) => `${id} over ${label.id}`),
+      );
+      expect(coveredLabels).toEqual([]);
+
+      const turn = (a: MetroPoint, b: MetroPoint, c: MetroPoint) =>
+        Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+      const crossings = parts.flatMap((part, index) =>
+        parts
+          .slice(index + 1)
+          .filter(
+            (other) =>
+              other.id !== part.id &&
+              turn(part.start, part.end, other.start) * turn(part.start, part.end, other.end) < 0 &&
+              turn(other.start, other.end, part.start) * turn(other.start, other.end, part.end) < 0,
+          )
+          .map((other) => `${part.id} ${other.id}`),
+      );
+      expect(crossings).toEqual([]);
+    },
+  );
+
+  it('gives a name of wide letters the lines that it needs, 3 at most', () => {
+    const named = appFeatures().map((item) =>
+      item.id === 'Log out' ? { ...item, name: 'LOG OUT OF WORKSPACE' } : item,
     );
-    expect(crossings).toEqual([]);
+    const height = (measure: (text: string) => number) =>
+      Number(findNode(layoutMetroMap(named, 'shop', new Set(['Account']), measure), 'Log out').style?.height);
+    expect(height(measureText)).toBe(28);
+    expect(height(measureWideText)).toBe(40);
+    expect(height((text) => text.length * 60)).toBe(56);
   });
 
   it('gives a station with marks more space than a station without them', () => {
@@ -199,14 +220,14 @@ describe('the layout of the metro map', () => {
       item.id === 'Log out' ? { ...item, change: 'changed' as const, isStale: true } : item,
     );
     const height = (items: FeatureListItem[]) =>
-      Number(findNode(layoutMetroMap(items, 'shop', new Set(['Account'])), 'Log out').style?.height);
+      Number(findNode(layoutMetroMap(items, 'shop', new Set(['Account']), measureText), 'Log out').style?.height);
     expect(height(marked)).toBeGreaterThan(height(appFeatures()));
   });
 });
 
 describe('the route to a station', () => {
   it('follows the pipes from the hub, also through the stations before it and through an interchange', () => {
-    const { edges } = layoutMetroMap(appFeatures(), 'shop', new Set(['Account', 'Log in']));
+    const { edges } = layoutMetroMap(appFeatures(), 'shop', new Set(['Account', 'Log in']), measureText);
     expect(findPipeRoute(edges, 'Apple')).toEqual(
       new Set(['Google-Apple', 'Log in-Google', 'Account-Log in', `${APP_CARD_ID}-Account`]),
     );
@@ -236,7 +257,7 @@ describe('the first view of the metro map', () => {
 describe('the text and the color of a station', () => {
   it('tells the line, the marks and the state of the actions', () => {
     const features = appFeatures().map((item) => (item.id === 'Log in' ? { ...item, change: 'new' as const } : item));
-    const layout = layoutMetroMap(features, 'shop', new Set(['Account']));
+    const layout = layoutMetroMap(features, 'shop', new Set(['Account']), measureText);
     const label = (id: string) => formatStationLabel(findNode(layout, id).data);
     expect(label('Account')).toBe('Account, line 1, 2 actions, open');
     expect(label('Log in')).toBe('Log in, New, line 1, 2 actions, closed');

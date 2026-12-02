@@ -18,8 +18,8 @@ export interface MapDisplay {
 /** What the page shows about the stored map: the progress of an update, and the marks «✎ edited now». */
 export interface StoredMapState {
   updateProgress: MapUpdateProgress;
-  /** The project files with uncommitted changes, from the last status. */
-  changedFiles: readonly string[];
+  /** The project files with uncommitted changes, from the last status. Absent: no status came yet. */
+  changedFiles: readonly string[] | undefined;
   /** The features of the stored map that wait for a split, from the last status (S36). */
   waitingSplitCount: number;
 }
@@ -54,7 +54,7 @@ export function useStoredMap(display: MapDisplay): StoredMapState {
   // Counts the requests of the map: the answer of an older request does not replace a newer map.
   const mapRequestCount = useRef(0);
   // The project files with uncommitted changes, from the last status: the marks «✎ edited now».
-  const [changedFiles, setChangedFiles] = useState<readonly string[]>([]);
+  const [changedFiles, setChangedFiles] = useState<readonly string[] | undefined>();
   const [waitingSplitCount, setWaitingSplitCount] = useState(0);
   // Counts the requests of the status: the answer of an older request does not replace the files.
   const statusRequestCount = useRef(0);
@@ -83,8 +83,8 @@ export function useStoredMap(display: MapDisplay): StoredMapState {
     if (request === statusRequestCount.current) {
       const files = status.changedFiles ?? [];
       // The same files keep the same list: the features and the layout do not change.
-      const isSameList = (previous: readonly string[]): boolean =>
-        previous.length === files.length && previous.every((file, index) => file === files[index]);
+      const isSameList = (previous: readonly string[] | undefined): boolean =>
+        previous?.length === files.length && previous.every((file, index) => file === files[index]);
       setChangedFiles((previous) => (isSameList(previous) ? previous : files));
       setWaitingSplitCount(status.waitingSplitCount ?? 0);
     }

@@ -8,6 +8,8 @@ import {
 } from '@xyflow/react';
 import { useCallback, useEffect, useRef } from 'react';
 import type { FitRequest } from './MapView.tsx';
+import { measurePanel } from './measure-panel.ts';
+import { moveNextToPanel } from './move-next-to-panel.ts';
 import { isMotionReduced } from './use-media-query.ts';
 
 /** The size of the canvas on the screen. */
@@ -29,8 +31,8 @@ interface FeatureView<NodeType extends Node, EdgeType extends Edge> {
 }
 
 // Gives each new layout of a theme of the features to React Flow: the clicked node stays at its place,
-// and a new fit request moves the view to its nodes at the zoom 1. The first view shows the map at the
-// zoom 1, or the nodes of a fit request.
+// and a new fit request moves the view to its node at the zoom 1, next to the panel when the panel
+// covers it. The first view shows the map at the zoom 1, or the node of a fit request.
 export function useFeatureView<NodeType extends Node, EdgeType extends Edge>({
   nodes,
   edges,
@@ -44,15 +46,24 @@ export function useFeatureView<NodeType extends Node, EdgeType extends Edge>({
   const viewHeight = useViewportStore((store) => store.height);
   const lastFitKey = useRef<number | undefined>(undefined);
   const isFirstViewDone = useRef(false);
+  // A layout gives each node its size in `style`: the browser did not measure a new node yet.
   const showNodes = useCallback(
     (request: FitRequest | undefined, duration: number): void => {
-      if (request?.nodes) {
-        void flow.fitView({ nodes: request.nodes.map((id) => ({ id })), duration, minZoom: 1, maxZoom: 1 });
+      if (!request?.nodes) {
+        showAll(flow, { width: viewWidth, height: viewHeight }, duration);
         return;
       }
-      showAll(flow, { width: viewWidth, height: viewHeight }, duration);
+      const node = nodes.find(({ id }) => request.nodes?.includes(id));
+      if (!node) return;
+      const box = { ...node.position, width: Number(node.style?.width), height: Number(node.style?.height) };
+      const centered = {
+        x: (viewWidth - box.width) / 2 - box.x,
+        y: (viewHeight - box.height) / 2 - box.y,
+        zoom: 1,
+      };
+      void flow.setViewport(moveNextToPanel(centered, box, measurePanel()), { duration });
     },
-    [flow, viewWidth, viewHeight, showAll],
+    [flow, nodes, viewWidth, viewHeight, showAll],
   );
 
   useEffect(() => {

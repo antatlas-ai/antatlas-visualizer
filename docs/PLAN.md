@@ -2475,6 +2475,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S37a** — the layout of the metro map is its own code, without ELK: the branches go into the first
   free column, from the bottom to the top. Each placed branch is below the horizontal pipe of the
   next one, thus a free column always exists, and no pipe crosses a pipe or a label.
+- **S37** — the first status of a map opens the branches above the edited features, in «Feature tree»
+  too: the status comes after the map (qa of S37). A later edit does not open a branch.
+- **S37** — the layout of the metro map measures the names with a canvas of the browser (`MeasureText`),
+  not with a count of the characters: wide letters got more lines than the layout expected (qa of
+  S37). «Feature tree» keeps its estimate.
 - **S37a** — the header has two rows at 1720 px or less, in each theme, «Classic» too: the owner
   accepted it. The card had 1520 px, but the counts and the tools covered each other at 1521 px.
   S29 permits only audit fixes in «Classic»; the audit of S37 found this overlap.
