@@ -953,7 +953,8 @@ body {
   font-size: 13px;
 }
 
-.map-legend {
+.map-legend,
+.test-list {
   box-sizing: border-box;
   width: min(560px, calc(100vw - 32px));
   max-height: calc(100vh - 64px);
@@ -965,7 +966,8 @@ body {
   font-size: 13px;
 }
 
-.map-legend::backdrop {
+.map-legend::backdrop,
+.test-list::backdrop {
   background: rgb(0 0 0 / 0.35);
 }
 
@@ -976,9 +978,95 @@ body {
   margin: 0 0 12px;
 }
 
-.map-legend__title {
+.map-legend__title,
+.test-list__title {
   margin: 0;
   font-size: 16px;
+}
+
+/* The list of the tests (S42b): its header stays at the top of the dialog. */
+.test-list {
+  width: min(720px, calc(100vw - 32px));
+  padding: 0 16px 16px;
+}
+
+.test-list__header {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 8px;
+  padding: 16px 0 8px;
+  background: var(--node-bg);
+}
+
+.test-list__summary {
+  margin: 4px 0 0;
+  color: var(--muted);
+}
+
+.test-list__features,
+.test-list__files {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.test-list__feature {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--node-border);
+}
+
+.test-list__path {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+button.test-list__path {
+  cursor: pointer;
+}
+
+button.test-list__path:hover {
+  color: var(--lit);
+  text-decoration: underline;
+}
+
+button.test-list__path:focus-visible {
+  outline: 2px solid var(--lit);
+  outline-offset: 2px;
+}
+
+.test-list__types {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.test-list__type {
+  padding: 0 8px;
+  border: 1px solid var(--node-border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.test-list__files {
+  flex: 1 1 100%;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .map-legend__list {

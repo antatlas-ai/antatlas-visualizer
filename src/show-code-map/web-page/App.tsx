@@ -3,6 +3,7 @@ import {
   type CodeMap,
   isSameFileList,
   listMapEntries,
+  type TestFile,
   type TreeNode,
   type UnreachedFile,
 } from '../../code-map-contract/code-map-schema.ts';
@@ -73,14 +74,15 @@ import {
   readThemeChoice,
   storeThemeChoice,
 } from './map-view/store-theme-choice.ts';
+import { TestList } from './map-view/TestList.tsx';
 import { ThemeSwitch } from './map-view/ThemeSwitch.tsx';
 import { useAgentSearches } from './map-view/use-agent-searches.ts';
 import { useStoredMap } from './map-view/use-stored-map.ts';
 
 /**
  * `root` is the tree that the page shows: the parts of a feature are below its box. `mapRoot` is the
- * tree of the map. `unreached` has the functions that no code of the tree reaches. `commit` and
- * `entries` tell the stored map: a review of a feature needs them.
+ * tree of the map. `unreached` has the functions that no code of the tree reaches, and `tests` the test
+ * files. `commit` and `entries` tell the stored map: a review of a feature needs them.
  */
 type PageState =
   | { kind: 'loading' }
@@ -93,6 +95,7 @@ type PageState =
       root: TreeNode;
       mapRoot: TreeNode;
       unreached: readonly UnreachedFile[];
+      tests: readonly TestFile[];
       features: FeatureListItem[];
     };
 
@@ -186,6 +189,7 @@ export function App() {
       root,
       mapRoot: map.root,
       unreached,
+      tests: map.tests ?? [],
       features,
     });
   }, []);
@@ -238,7 +242,7 @@ export function App() {
       // «Mark as viewed» sends the commit of the map: a commit that does not change the tree changes it too.
       setState((previous) =>
         previous.kind === 'ready'
-          ? { ...previous, title: formatMapTitle(map), commit: map.commit, unreached, features }
+          ? { ...previous, title: formatMapTitle(map), commit: map.commit, unreached, tests: map.tests ?? [], features }
           : previous,
       );
       setSelected((previous) => previous && features.find((feature) => feature.id === previous.id));
@@ -681,6 +685,12 @@ export function App() {
                 selected={shownSelected}
                 onSelect={onFeatureSelect}
                 markRequest={markRequest}
+              />
+              <TestList
+                root={state.mapRoot}
+                features={features ?? state.features}
+                tests={state.tests}
+                onFeatureSelect={onFeatureSelect}
               />
             </div>
           </>

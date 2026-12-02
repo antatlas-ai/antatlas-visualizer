@@ -242,6 +242,10 @@ feature imports only the `index.ts` of a feature.
     each mark `new` and `changed`, S33; «✎ edited» stays), `MapLegend.tsx` (the button «Legend» and the
     dialog that tells each sign of the map in the current theme, S29a; without the signs of the
     uncommitted changes while «Live changes» is off),
+    `TestList.tsx` (S42b: the button «Tests · N» of the header and the dialog of the features with
+    tests, their types and their test files; a click shows the feature on the map),
+    `find-tested-features.ts` (`findTestedFeatures`: a function belongs to its nearest feature; the
+    tests that call no function of a feature are in `otherTests`),
     `FeaturePanel.tsx` (the name, the description and the files of the selected feature; «Close» and
     Escape close it; at the bottom of a narrow screen; «Show the code» opens «Classic» with the
     same feature),

@@ -82,7 +82,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S39b | Live shows the read of a file by an agent | — | done |
 | S41 | A list of exclusions: the code of the tests is not on the map | — | done |
 | S42a | A separate list on the map: the engine gives what the tests call, and the type of each test file | — | done |
-| S42b | A separate list on the map: the page shows what already has tests, and the type of these tests | — | todo |
+| S42b | A separate list on the map: the page shows what already has tests, and the type of these tests | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -2252,6 +2252,35 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - Two points differ from the card of S41 and S42: the list of the exclusions also has the folder `e2e` and the
   files `*.e2e.*` and `*.cy.*` (else the engine cannot find the tests of Cypress); an entry file that is a test
   has its calls on the map too.
+
+### S42b — A separate list on the map: the page shows what already has tests, and the type of these tests
+
+- Details: the card that the owner accepted («Go»):
+  - The button «Tests · N» in the header, next to the search. Without tests on the map, the page has no button.
+  - A dialog as the one of the legend, the same for the three themes and for a narrow screen. It tells the number
+    of the test files of each type.
+  - A line for each feature with tests, in the order of the tree: the path of the feature, the types as words and
+    the test files. A function belongs to its nearest feature. A click selects the feature, as the search does.
+  - «No feature»: the tests that call no function of a feature.
+  - The engine, the schema, the server and the layouts do not change. A feature without tests gets no mark.
+- Done when:
+  - At 1280 px and at 375 px, in the three themes, the button opens the list of the features with their tests, the
+    types and the files.
+  - A click on a line leads to the feature on the map. A commit of the tests only changes the list and keeps the
+    view.
+  - `scripts/gate.sh` passes.
+- Result: `TestList.tsx`, `find-tested-features.ts` and the field `tests` of the state of the page; 6 new tests. A
+  real run on a clone of this repo (port 4895):
+  - the button «Tests · 56» and the dialog were the same in the three themes at 1280 px and at 375 px: 38 unit, 18
+    integration, 106 features with tests. Only `tests/architecture.test.ts` is below «No feature». Escape and
+    «Close» close the dialog. After Escape, the focus is on the button. No scroll of the page to the side;
+  - a click on «Automatic feature texts › Move entries to the main call» closed the dialog and opened the panel of
+    the feature in the three themes. Its box was in the view and above the panel, also at 375 px;
+  - a commit of one new test only moved the number from 56 to 57, added the type `e2e` and kept the view, the 95
+    boxes and the selected feature;
+  - the run found 1 defect, now fixed: the names of the types showed through the header of the dialog. No error in
+    the console in the check of the three themes and the two widths.
+- One point differs from the card: the header of the dialog also tells the number of the features with tests.
 
 ## Decisions
 
