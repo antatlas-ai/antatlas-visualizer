@@ -2,7 +2,7 @@
   "features": [
     {
       "name": "Code map engine",
-      "description": "This feature makes a map of the calls in a repo, from its entry files to the functions that they call. It finds the language and the entry files of the repo. It reads TypeScript or JavaScript code with the TypeScript checker. It adds the guessed and named features, and it checks the map against the format of the Stored map file.",
+      "description": "This feature finds the language and the entry files of a repository and builds its code map. It reads the calls and the named functions in the TypeScript or JavaScript code with the TypeScript checker. It groups the functions into features and checks the result against the rules of Stored map file. It reads the code and does not change it.",
       "file": "src/build-code-map/index.ts"
     },
     {
@@ -12,12 +12,12 @@
     },
     {
       "name": "Select the language and entry file",
-      "description": "This feature finds the language and the entry files of a repo. The user can give one entry file. The file must be in the repo and must be TypeScript or JavaScript code. If the user gives no file, the main program comes from the package file or from a usual file name. The module scripts of each web page are other entry files.",
+      "description": "This feature selects the language and the entry files of a repository. The user can give one entry file, and the feature checks that it is in the repository. Without it, the feature uses the package settings, usual file names and web page scripts. It prefers a language with a main program, TypeScript first. It gives an error when no language agrees.",
       "file": "src/build-code-map/read-call-graph/find-target.ts"
     },
     {
       "name": "Feature naming with AI",
-      "description": "This feature gives names and descriptions to the features of a repository with Claude Code, and splits large features into sub-features. It works in rounds: it builds the map again after each write of the feature file. Each group gets at most three requests in one run. It also gives a check of the stored map without the model, and the check tells which features need a split. It uses Code map engine and Stored map file.",
+      "description": "This feature gives names and descriptions to the features of a repository, and it divides large features into sub-features. It works in rounds, and it asks Claude Code at most three times for each group. It writes the texts into the feature file only when the code did not change. It uses the Code map engine and the Stored map file, and it can check the splits without the model.",
       "file": "src/name-and-describe-features/index.ts"
     },
     {
@@ -58,7 +58,7 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature starts a local web server on 127.0.0.1 that gives the code map page, the map, and the status of the stored map. It sends live code changes and agent searches to all open pages. It lets the page start a map update and mark changed features as viewed. It refuses requests from other hosts and changes from other pages.",
+      "description": "This feature runs a local web server that shows the code map and keeps the open pages current. It gives the map and its status, starts a map update, and records feature reviews. It sends live code changes and agent searches to the pages. It uses Stored map file, Code map engine, Stored map updates, Feature change review, Live code changes and Live agent searches.",
       "file": "src/show-code-map/index.ts"
     },
     {
@@ -68,7 +68,7 @@
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map at the last commit of the target branch. It uses git to compare the map with the branch, the entry files and the uncommitted changes. It builds the map with the Code map engine and writes it in the Stored map file. It shows the counts of new, changed and old features.",
+      "description": "This feature keeps the stored map at the last commit of the target branch. It compares the map with git and the working tree, and tells why an update is necessary or cannot start. It uses Code map engine to build the map and Stored map file to read and write it. The commands and the web page use it, and Feature naming with AI can give texts after the build.",
       "file": "src/update-code-map/index.ts"
     },
     {
@@ -79,7 +79,7 @@
     },
     {
       "name": "Build and keep a new map",
-      "description": "This feature builds the map and writes it with the last commit of the target branch. It stops when HEAD is not at that commit or when project files have uncommitted changes. It compares the map with the earlier map and marks new features, changed features and old descriptions. When features need texts, it runs Feature naming with AI and writes the map again at the same commit.",
+      "description": "This action builds the map and writes it to the repository at the last commit of the branch. It stops if the code has uncommitted changes, is at a different commit, or changes during the build. It marks new features, changed features and old descriptions. If texts or splits are necessary, it runs Feature naming with AI and stores the map again. A naming problem does not remove the map.",
       "file": "src/update-code-map/update-map.ts",
       "function": "updateMap"
     },
@@ -136,7 +136,7 @@
     },
     {
       "name": "Repository target detection",
-      "description": "This feature finds the programming language and the entry files of a repository, so that a code map can be made. The user can give one entry file, and this feature checks that the file is in the repository and that a supported language reads it. Without an entry file, it asks each language for a main program first, then for other entry files. If it finds nothing, it gives an error.",
+      "description": "This feature selects the language and the entry files of a repository for the code map. If the user gives an entry file, it checks that the repository contains it and that a supported language reads it. If not, it uses the first language with a main program, or else one with other entry files. It gives an error without a match, and it uses the file checks and languages of Code map engine.",
       "file": "src/build-code-map/read-call-graph/find-target.ts",
       "function": "findTarget"
     },
@@ -148,7 +148,7 @@
     },
     {
       "name": "Live project target search",
-      "description": "This feature finds the project target again each time that the local map server needs it, because the files of the project can change while the server runs. It uses the repository folder and the optional entry file from the command line. It uses Repository target detection to find the language and the entry files. The server uses the result to check the map status and to update the map.",
+      "description": "This feature finds the entry files and the language of the project again each time the web server needs them. It uses the project folder and the optional entry file from the start command. A change of the entry file thus needs no restart of the server. It uses the search of Repository target detection, and gives an error when that search finds no entry file.",
       "file": "bin/antatlas-viz.ts",
       "function": "findServerTarget"
     },
@@ -255,7 +255,7 @@
     },
     {
       "name": "Build the map again for each round",
-      "description": "This feature builds a new map from the code and the entries of the feature file before each round. It reads the calls of the code from the entry files and makes the tree of the calls. Then it finds the guessed and the named features and makes the list of the features. It checks the map against the map rules before it gives the map. It uses Code map engine.",
+      "description": "This feature makes the full code map of a repository from its entry files and the entries of the feature file. It opens the call graph of the language, makes the tree of the calls and finds the features. It checks the map against the rules of the map before it gives the result. At the end, it closes the call graph.",
       "file": "src/build-code-map/build-map.ts",
       "function": "buildMap"
     },
@@ -309,7 +309,7 @@
     },
     {
       "name": "Load the map for the page",
-      "description": "This feature gives the map that the page shows. It reads the stored map file of the repository. If the file is absent or it cannot read the file, it builds the map of the working tree in memory. For this map, it uses the Code map engine and the names and descriptions in the feature file.",
+      "description": "This feature gives the code map that the page shows. It reads the stored map of the project first. Without a readable stored map, it finds the project target, reads the feature file and builds the map in memory. It uses Stored map file and Code map engine, and it does not write a file.",
       "file": "src/show-code-map/index.ts",
       "function": "loadStoredMap"
     },
@@ -615,7 +615,7 @@
     },
     {
       "name": "Make the tree of the calls",
-      "description": "This step starts at each entry point and adds each function that the code calls, down to the deepest function. It expands each function one time. Other nodes of the same function get a mark for recursion or repeat. It removes module loads that have no calls below them.",
+      "description": "This feature makes the tree of the calls, from the entry files to the deepest function. It expands each function one time and marks each repeated or recursive call. A second walk adds the functions that the code only names, for example in a table, below the first code that names them. It removes the file loads that hold no calls.",
       "file": "src/build-code-map/walk-call-tree.ts",
       "function": "walkCallTree"
     },
@@ -1032,6 +1032,245 @@
       "description": "This feature shows the full description of a feature in the tooltip. When the description is absent or older than the code, it tells the user which command writes a new one. It does not run the command.",
       "file": "src/show-code-map/web-page/map-view/FeatureTooltip.tsx",
       "function": "FeatureText"
+    },
+    {
+      "name": "Send a request to Claude Code",
+      "description": "This feature sends a prompt, the rules and the shape of the answer to the Claude Code command on this computer. The request has no tools and no user settings, because the prompt holds the code of another repository. It checks the shape of the answer and gives the data. It gives an error when the command is absent, fails or gives a wrong answer.",
+      "file": "src/name-and-describe-features/claude-code-language-model.ts",
+      "function": "ClaudeCodeLanguageModel.ask"
+    },
+    {
+      "name": "Answer a map request",
+      "description": "This feature gives the code map when the page asks for it, or when an update request finds that the map is current. It sends the project folder and the target search to the part that reads the stored map or builds a new map in memory. The target search runs only for a new map.",
+      "file": "src/show-code-map/index.ts",
+      "function": "loadMap"
+    },
+    {
+      "name": "Agent log search readers",
+      "description": "This feature finds the code searches of Claude Code and Codex in the lines of their session logs. It checks each line, reads its shell command or search tool, and finds the program, pattern, paths and folder. It gives the start and the end of each search with its output to Live agent searches. It does not run the commands.",
+      "file": "src/watch-agent-searches/index.ts"
+    },
+    {
+      "name": "Project change filter",
+      "description": "This feature watches the project folder and tells the local web server about changes that can affect the code map. It accepts the feature names file and the files that the project language uses for the map. If the language is not known at the start, each file can be a change. It also gives the location of the stored map to Live code changes, which does the watch.",
+      "file": "bin/antatlas-viz.ts",
+      "function": "watchCodeChanges"
+    },
+    {
+      "name": "Agent search feed",
+      "description": "This feature gives the web page server each code search that an AI agent does in the repository. It finds the session log folders of Claude Code and Codex on this machine with Agent session log folders. It then uses Live agent searches to watch these folders and to send each search to the server.",
+      "file": "bin/antatlas-viz.ts",
+      "function": "watchAgentSearches"
+    },
+    {
+      "name": "Recognize files that change the map",
+      "description": "This feature checks if a changed file can change the code map. It accepts TypeScript and JavaScript files, declaration files, and the project configuration files. The configuration files include the package settings and the web pages. It uses the checks that recognize TypeScript and JavaScript source files.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/find-entry-files.ts",
+      "function": "isProjectFile"
+    },
+    {
+      "name": "Prepare the map roots",
+      "description": "This feature makes one root of the code map for each entry file. It gets the opened entry files from the TypeScript checker. It keeps the code of each root with its checker project, so that the map can read the code later.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "TypeScriptCallGraph.constructor"
+    },
+    {
+      "name": "Collect calls in a code body",
+      "description": "This feature reads the code of one function or file and gives its references in source order. It finds calls, new objects, call arguments, module loads and React components. It ignores loads that contain only types, and the code of separate functions.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "collectReferences"
+    },
+    {
+      "name": "Find the function behind a reference",
+      "description": "This feature finds the repository function or file that a reference points to. It asks the TypeScript checker for the true declaration, also through imports, variables and base classes. It ignores dependencies and files outside the repository. It gives the name, kind, file and line, and marks a function without a body.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "TypeScriptCallGraph.findReferencedFunction"
+    },
+    {
+      "name": "Find functions named without a call",
+      "description": "This feature finds the functions that a code body names but does not call. It collects the names in the body and ignores types, imports and exports. It asks the TypeScript checker for the meaning of each name. A function name gives that function, and a class name gives the functions of the class.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "TypeScriptCallGraph.findNamedFunctions"
+    },
+    {
+      "name": "Split shell commands into parts",
+      "description": "This feature splits the shell command of an agent into parts, each with its words. It knows quotes, escapes, pipes, brackets, comments and redirections. It skips the lines of embedded text blocks, because they are not commands. It does not run the command and does not expand variables.",
+      "file": "src/watch-agent-searches/find-search-commands.ts",
+      "function": "splitShellCommand"
+    },
+    {
+      "name": "Extract search pattern and paths",
+      "description": "This feature finds the pattern and the paths of a search command, and the folder where it runs. It checks the program name and knows the options of grep, ripgrep, ag, ack, fd, find and git grep. It gives no search for other programs.",
+      "file": "src/watch-agent-searches/find-search-commands.ts",
+      "function": "readSearchCommand"
+    },
+    {
+      "name": "Read searches from Codex logs",
+      "description": "This feature finds the searches in a line of a Codex session log. It checks that the record is a completed command, and reads its times, folder, shell command and output. It uses the shared search finder for shell commands. It gives a start step and an end step for each record with a search, or nothing.",
+      "file": "src/watch-agent-searches/read-codex-searches.ts",
+      "function": "readCodexSearches"
+    },
+    {
+      "name": "Show the app card",
+      "description": "This feature shows the first card of the feature tree. The card gives the name of the repository and the number of its top features. Lines go from this card to the cards of the top features.",
+      "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
+      "function": "AppCard"
+    },
+    {
+      "name": "Show a feature card",
+      "description": "This feature shows one feature as a card in the feature tree. The card gives the name and the first sentence of the description, or it tells that no description exists. A footer shows the marks, the number of actions and the open or closed state.",
+      "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
+      "function": "FeatureCard"
+    },
+    {
+      "name": "Show the metro hub",
+      "description": "This feature shows the app as the hub of the metro map. The hub gives the name of the repository and the number of its top features. The lines of the map start at the hub.",
+      "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
+      "function": "Hub"
+    },
+    {
+      "name": "Show a metro station",
+      "description": "This feature shows one feature as a station on the metro map. The station has a symbol in the color of its line, and a label with the name. The label also shows the marks, the number of actions and the open or closed state.",
+      "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
+      "function": "Station"
+    },
+    {
+      "name": "Draw a metro line pipe",
+      "description": "This feature draws the pipe between two stations of the metro map. It makes a path with round corners from the points of the layout. The pipe has the color of its line, and a branch pipe has its own style. A casing shows the route to the selected station.",
+      "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
+      "function": "Pipe"
+    },
+    {
+      "name": "Show a map load error",
+      "description": "This feature shows an error when the first map does not load. The page gives the message of the problem and a button that loads the page again. When the page already shows a map, that map stays.",
+      "file": "src/show-code-map/web-page/App.tsx",
+      "function": "onLoadError"
+    },
+    {
+      "name": "Hide the tooltip with a key",
+      "description": "This feature hides the tooltip when the user presses Escape, Enter or Space. It also stops a tooltip that waits. The first Escape hides a visible tooltip, and the panel stays open. It ignores the keys in a dialog.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "onKeyDown"
+    },
+    {
+      "name": "Show the tooltip under the pointer",
+      "description": "This feature shows the tooltip of a feature when the pointer stays on its box for 300 milliseconds. It ignores a pressed button, the point of the last click and a box that it already knows. If the map moves, the tooltip waits for the end of the move.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "onNodePointer"
+    },
+    {
+      "name": "Hide the tooltip after the pointer leaves",
+      "description": "This feature stops a tooltip that waits when the pointer leaves its box. If the tooltip is visible, it hides the tooltip after 150 milliseconds. This time lets the pointer go to the tooltip. The tooltip stays if its box has the visible keyboard focus.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "onNodeMouseLeave"
+    },
+    {
+      "name": "Hide the tooltip on a map click",
+      "description": "This feature hides the tooltip when the user clicks the map. It also stops a tooltip that waits. It keeps the point of the click, so that a new layout below a still pointer does not show a tooltip.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "onClickCapture"
+    },
+    {
+      "name": "Hide the tooltip on map move start",
+      "description": "This feature marks the start of a map move. If the user moves the map, it hides the tooltip and stops a tooltip that waits. If the map moves itself, it removes only the visible tooltip, and a tooltip that waits can still show.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "onMoveStart"
+    },
+    {
+      "name": "Place the tooltip after a map move",
+      "description": "This feature marks the end of a map move, so that a tooltip that waits can show. It checks that the box of the visible tooltip is still on the page. Then the tooltip measures the box again, or the tooltip goes if the box is gone.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "onMoveEnd"
+    },
+    {
+      "name": "Show the tooltip on keyboard focus",
+      "description": "This feature shows the tooltip of a feature when its box gets the visible keyboard focus. It reads the identifier of the feature from the box. The tooltip comes after 300 milliseconds, or later if the map moves.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "onFocus"
+    },
+    {
+      "name": "Close the tooltip with a click on it",
+      "description": "This feature hides the tooltip when the user clicks it, so that the boxes below it are free. If the user selects text on the page, the tooltip stays. It keeps the point of the click, so that the tooltip does not come back below a still pointer.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "onMouseUp"
+    },
+    {
+      "name": "Turn a loaded module into a file",
+      "description": "This feature gives the map entry for a file of the repository that an import or a require loads. It checks that the module is a source file in the repository and not a dependency. It keeps the code of the file, so that the map can show the calls in it. If a check fails, it gives no result.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "TypeScriptCallGraph.toFileFunction"
+    },
+    {
+      "name": "Locate declarations in the repository",
+      "description": "This feature finds the places in the code of the repository that declare a name. It ignores the files of dependencies and the files that are not code. It then reads each remaining place through the TypeScript checker and gives the list.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "TypeScriptCallGraph.findRepoDeclarations"
+    },
+    {
+      "name": "Recognize and name a function",
+      "description": "This feature decides whether a declaration is a function or a method and gives its name. It puts the name of the class or interface before the name of a method. A function without a name gets the name of its file. For other code, it gives no result.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "findFunctionShape"
+    },
+    {
+      "name": "Find the constructor of a class",
+      "description": "This feature finds the constructor that runs when the code makes a new object. It looks in the class first, and then in its base classes, for a maximum of 50 levels. It uses the TypeScript checker to find each base class. If no class has a constructor, it gives no result.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "TypeScriptCallGraph.findConstructor"
+    },
+    {
+      "name": "Select the code that runs",
+      "description": "This feature finds the code that runs for a declaration: a function, a method, a constructor, an accessor or a function in a variable, property or export. It gives no result for a declaration without code. The feature uses this result to choose between overloaded declarations.",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "findFunctionBody"
+    },
+    {
+      "name": "Create the map entry of a function",
+      "description": "This feature makes the map entry of a function: an identifier, a name, a kind, a file and a line. It checks that the declaration is a function in the repository. It keeps the code for the next step of the map. A function without code gets the mark \"abstract\".",
+      "file": "src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts",
+      "function": "TypeScriptCallGraph.toCodeFunction"
+    },
+    {
+      "name": "Keep the tooltip with its box",
+      "description": "This feature checks whether the box of the shown tooltip is still on the map. If the box is there, the page measures its place again. If the box is gone, the tooltip goes away. The page does this check after a map move and after a new layout of the tree.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "findShownTarget"
+    },
+    {
+      "name": "Show the tooltip after a delay",
+      "description": "This feature shows the tooltip of a map box 300 milliseconds after the pointer or the keyboard focus comes to it. While the map moves, it waits again. It does not show the tooltip if the box is no longer on the page. If the tooltip of that box already shows, the feature keeps it.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "showLater"
+    },
+    {
+      "name": "Allow tooltips after a click",
+      "description": "This feature allows a new tooltip when the pointer moves away from the place of the last click. A click can move the boxes below a pointer that stays. Until the pointer moves, these boxes show no tooltip.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "forgetClickAfterMove"
+    },
+    {
+      "name": "Hide the tooltip during a map move",
+      "description": "This feature hides the tooltip while the user moves or zooms the map. It also stops a tooltip that waits. A move that the page starts itself does not use this step.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "onMove"
+    },
+    {
+      "name": "Hide the tooltip on focus loss",
+      "description": "This feature hides the tooltip when the keyboard focus leaves a box of the map. It also stops a tooltip that waits. The tooltip stays if the pointer is on it, so the user can select its text.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "onBlur"
+    },
+    {
+      "name": "Keep the tooltip under the pointer",
+      "description": "This feature keeps the tooltip open while the pointer is on it. It stops the timers that show or hide a tooltip. The user can then read the tooltip and select its text.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "onMouseEnter"
+    },
+    {
+      "name": "Hide the tooltip when the pointer exits it",
+      "description": "This feature hides the tooltip 150 milliseconds after the pointer leaves the tooltip. The tooltip stays if its box has the visible keyboard focus.",
+      "file": "src/show-code-map/web-page/map-view/use-hovered-feature.ts",
+      "function": "onMouseLeave"
     }
   ]
 }
