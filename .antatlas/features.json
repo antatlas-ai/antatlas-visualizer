@@ -68,24 +68,24 @@
     },
     {
       "name": "Stored map updates",
-      "description": "This feature keeps the stored map at the last commit of the target branch. It compares the map with Git and the working tree, and it tells why an update is necessary or blocked. It builds the map with the Code map engine, marks old descriptions and new or changed features, and stores it. It also finds code functions that are not on the map.",
+      "description": "This feature keeps the stored map at the last commit of the target branch. It compares the map with Git and the working tree, and tells why an update is necessary or cannot start. It uses Code map engine to make the map, marks old descriptions and new or changed features, and writes the Stored map file. Feature naming with AI then gives the missing texts.",
       "file": "src/update-code-map/index.ts"
     },
     {
       "name": "Check if the map is current",
-      "description": "This feature compares the stored map with the target branch and the working tree. It gives the reasons for an update: no map, another commit, branch or entry file, a newer feature file, or uncommitted project files. It also gives the problems that stop an update, for example when HEAD is not at the last commit of the branch. The web viewer also shows this status.",
+      "description": "This feature compares the stored map with the target branch and the working tree. It gives reasons for an update: no map, an older commit, other entry files, a newer feature file, or uncommitted project files. It gives problems that stop the update, for example HEAD not at the branch commit. It can also count the features that wait for a split.",
       "file": "src/update-code-map/check-map-update.ts",
       "function": "checkMapUpdate"
     },
     {
       "name": "Build and keep a new map",
-      "description": "This feature checks the repository state, builds the map from the working tree, and checks the state again after the build. It marks old descriptions and new or changed features against the earlier map, and then writes the map file. When features need texts or a split, it runs the AI naming. Then it keeps the map again at the same commit.",
+      "description": "This feature builds the map from the working tree and keeps it at the last commit of the target branch. It checks the repository before and after the build, and it stops if the code changes. It marks old descriptions and new or changed features. If features need texts or a split, it runs the AI naming and keeps the map again at the same commit.",
       "file": "src/update-code-map/update-map.ts",
       "function": "updateMap"
     },
     {
       "name": "Feature change review",
-      "description": "The user removes the change marks of reviewed features from the stored map: one feature with the features below it, or all of the marked features on the page. Before that, this feature shows the changed lines of a marked feature since its last view, and Git gives these lines. It checks that the stored map has the same commit and entry files as the page. It uses the Stored map file.",
+      "description": "This feature removes the change marks of reviewed features from the stored map file. The user marks one feature with the features below it, or all marked features at a time. Before that, the user can see the changed lines of a marked feature from git. It first checks that the stored map has the same commit and entry files as the page.",
       "file": "src/review-feature-changes/index.ts"
     },
     {
@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This page shows the stored code map of the project in a browser, in three themes: a code tree, feature cards, and a metro map. It reads the map from Stored map file and updates it with Stored map updates. It shows new, changed and edited features, and the user can find, select and mark features as viewed. It also shows test coverage and live agent searches.",
+      "description": "This page shows the stored code map of the project in the browser, as a code tree, as feature cards or as a metro map. It marks new, changed and edited features, and it lets the user find features, mark them as viewed and see the test coverage. It uses Stored map file and Stored map updates, and it shows Live code changes and Live agent searches.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -142,13 +142,13 @@
     },
     {
       "name": "Command project target",
-      "description": "This feature gives the project target to the build and naming commands. The target has the language and the entry files of the repository, and the program finds it at the start. If the program has no target, this feature stops the command with an error. It uses the target that Repository target detection finds.",
+      "description": "This feature gives the project target to the commands that make names and texts and that build the map. The target has the language and the entry files that the tool finds at the start. If the tool found no target, this feature stops the command with an error. It uses the target from Repository target detection.",
       "file": "bin/antatlas-viz.ts",
       "function": "findTargetOfCommand"
     },
     {
       "name": "Live project target search",
-      "description": "This feature finds the language and the entry files of the project again each time the viewer server needs them, because the files can change while the server runs. It uses the repository path and the optional entry file from the start command. It uses the target search of Repository target detection. The map status, the map update and other server tasks use its result.",
+      "description": "This feature searches the project again for its language and its entry files each time that the map viewer needs them. The project can change while the viewer runs, for example a commit can rename or remove an entry file. It uses the search of Repository target detection with the repository folder and the entry file from the start command.",
       "file": "bin/antatlas-viz.ts",
       "function": "findServerTarget"
     },
@@ -202,7 +202,7 @@
     },
     {
       "name": "Show the selected feature panel",
-      "description": "This panel shows the selected feature: its path, its description, its change marks, its files and its tests with their counts. The user can open the changed lines of the feature from Feature change details. The panel also has buttons to mark the feature as viewed, to show its code in the code tree, and to close the panel.",
+      "description": "This panel shows the selected feature: its path, its description, its change mark, its files and its tests with their counts. It gives buttons that mark the feature as viewed, open its changed lines, and show its code in the code tree. The user closes it with a button or with Escape. It uses Feature change review to remove the marks.",
       "file": "src/show-code-map/web-page/map-view/FeaturePanel.tsx",
       "function": "FeaturePanel"
     },
@@ -315,13 +315,13 @@
     },
     {
       "name": "Read the git state of the repository",
-      "description": "This feature uses git to read the last commit of the target branch and the commit of HEAD. It counts the new commits after the commit of the stored map. It lists the files with uncommitted changes, also the new files that git does not ignore. It gives a problem when git is not installed, the folder is not a git repository, or the branch name is not correct.",
+      "description": "This feature asks git for the state of the repository. It gives the last commit of the target branch, the commit of HEAD, the number of new commits after the map commit, and the files with uncommitted changes. It checks the branch name. It tells a problem when git is not installed or the folder is not a git repository.",
       "file": "src/update-code-map/read-git-state.ts",
       "function": "readGitState"
     },
     {
       "name": "List files changed between commits",
-      "description": "This feature uses git to list the files that changed between the commit of the earlier map and the new commit. It also gives the files that did not exist at the earlier commit. It gives no list when a commit is not a correct commit id or git does not know it.",
+      "description": "This feature asks git for the files that changed between the commit of the earlier map and the new branch commit. It also gives the files that are new at the second commit. It accepts only full commit ids. It gives no result when git does not know one of the commits.",
       "file": "src/update-code-map/read-git-state.ts",
       "function": "readChangedFilesBetween"
     },
@@ -345,7 +345,7 @@
     },
     {
       "name": "Count new and changed features",
-      "description": "This feature counts the new features and the changed features that the user did not review. It makes a short note with these two numbers. The build summary shows the note after the total number of features.",
+      "description": "This feature counts the features with a new mark and the features with a changed mark that the user did not review. It makes a short note for the build message, for example \"1 new, 2 changed\". It gives an empty note when no feature has a mark.",
       "file": "src/update-code-map/index.ts",
       "function": "formatChangeNote"
     },
@@ -585,7 +585,7 @@
     },
     {
       "name": "Confirm the code stays at the commit",
-      "description": "The AI naming uses this check before it writes texts. This feature checks the repository state again. It gives true only when there are no problems that stop an update and the branch is still at the commit of the stored map. When it gives false, the namer writes no texts.",
+      "description": "This feature checks that HEAD and the project files stay at the commit of the kept map, with no uncommitted changes. The AI naming uses this check before it writes texts. Thus the texts always agree with the code of that commit.",
       "file": "src/update-code-map/update-map.ts",
       "function": "isCodeUnchanged"
     },
@@ -1052,13 +1052,13 @@
     },
     {
       "name": "Project change filter",
-      "description": "This feature tells the live watch which changed files in the repository can change the code map. A file counts when it is the file of the feature texts or a code file of the project language. When the language is not known at the start, each file counts. It uses Live code changes, the language rules of Code map engine, and the location of the Stored map file.",
+      "description": "This feature tells the web viewer which edited files are project changes. A file counts when it is the stored feature text file or a code file of the project language that can change the map. When the language is not known at the start, each file counts. It gives this filter and the stored map file to Live code changes, and the viewer then gets a message for each change.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchCodeChanges"
     },
     {
       "name": "Agent search feed",
-      "description": "This feature gives the web page a live feed of the searches that AI agents do in the project. It finds the session log folders of Claude Code and Codex on this machine, from the environment and the home folder. Then it watches these logs for the repository and sends each new agent search to the page. It uses Live agent searches and Agent session log folders.",
+      "description": "This feature gives the map page a live feed of the searches that coding agents make in the project. It finds the session log folders of Claude Code and Codex on this computer from the environment and the home folder. It uses Agent session log folders to find them, and Live agent searches to read each new search and send it to the page.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchAgentSearches"
     },
@@ -1280,7 +1280,7 @@
     },
     {
       "name": "Map build command",
-      "description": "The user runs the build command for a repository and a target branch. This feature builds the code map and keeps it in the repository at the last commit of the branch. It shows the number of features, new features, changed features and old descriptions. When the map cannot be kept, it shows the reasons and gives an error code. It uses Feature naming with AI for the texts.",
+      "description": "The user runs the build command for a repository and a target branch. This feature builds the map, keeps it in the repository, and shows the commit, the count of features, and the new, changed and old-description features. If the map cannot be kept now, it shows the reasons and the problems, and it gives exit code 1. It can start AI naming with Claude Code.",
       "file": "src/update-code-map/index.ts",
       "function": "runMapUpdate"
     },
@@ -1640,13 +1640,13 @@
     },
     {
       "name": "Feature change details",
-      "description": "This feature gives the changed lines of a new or changed feature since the last view of the user. It reads the stored map and uses Feature change review to check that the page shows the same map. It uses git to read the changed lines of each file between the commit of the last view and the map commit. When a commit is not known, it gives only the files as added or modified.",
+      "description": "This feature gives the user the changed code lines of a new or changed feature. It checks that the page shows the stored map and that the feature has a change mark. It reads the lines from git, from the commit of the last view to the commit of the map. Without that commit, it gives the last commit of each file, or the state from the marks. It uses the map check of Feature change review.",
       "file": "src/review-feature-changes/read-feature-changes.ts",
       "function": "readFeatureChanges"
     },
     {
       "name": "Changed lines of a feature",
-      "description": "This feature gives the changed lines of the code of a feature that has a mark for an old description. The web page sends a request for a feature, and the server reads the file changes from Git for the project folder. It uses the review of feature changes and the Git reader of the stored map updates.",
+      "description": "This feature gives the changed lines of the files of a marked feature to the map page. The page sends a request for a feature. It uses Feature change details to make the result. Git gives the lines between the commit of the last view and the current commit, or the last commit of each file when no commit of a view is known.",
       "file": "bin/antatlas-viz.ts",
       "function": "readFeatureChanges"
     },
@@ -1658,13 +1658,13 @@
     },
     {
       "name": "Write the change mark text",
-      "description": "This feature makes the text of the mark of a new or changed feature in the panel. It counts the new files and the changed files of the feature. It also tells when the map does not know which files changed.",
+      "description": "This action writes the text of the change mark of a feature in the panel. It tells if the feature is new or changed, and it gives the number of the changed files when the map has them.",
       "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
       "function": "describeChangeMark"
     },
     {
       "name": "Show the changed lines of a feature",
-      "description": "The user clicks a button in the panel and a dialog opens. It asks the server for the changed lines of each file of the feature since the last view. It shows the commit range, the line counts and the added and removed lines. The user can try again after an error and mark the feature as viewed. It uses the data of Feature change details.",
+      "description": "This dialog shows the changed lines of the selected feature. It asks the server for the changes of the feature at the commit of the shown map, and it lists each changed file with its lines. The user can try the load again, open or close a file, and mark the feature as viewed. It uses Feature change details and Feature change review.",
       "file": "src/show-code-map/web-page/map-view/FeatureChangesDialog.tsx",
       "function": "FeatureChangesDialog"
     },
@@ -1688,51 +1688,99 @@
     },
     {
       "name": "Open the changes dialog",
-      "description": "The user clicks \"Show the changes\" in the panel of a new or changed feature. This step closes all files, opens the dialog and starts the load of the changed lines. When the feature has only one changed file, that file opens automatically.",
+      "description": "The user opens the dialog of the changed lines from the feature panel. This action shows the dialog and starts the load of the changed lines from the server.",
       "file": "src/show-code-map/web-page/map-view/FeatureChangesDialog.tsx",
       "function": "onOpen"
     },
     {
       "name": "Try the load again",
-      "description": "When the load of the changes fails, the dialog shows the reason and a \"Try again\" button. The user clicks the button, and this step starts the load again. It moves the focus to the body of the dialog, which shows the load status.",
+      "description": "When the load of the changed lines fails, the dialog shows the problem and a button. This action sends the request to the server again and shows the new result.",
       "file": "src/show-code-map/web-page/map-view/FeatureChangesDialog.tsx",
       "function": "onRetry"
     },
     {
       "name": "List the changed files and lines",
-      "description": "This step shows the commit of the last view and the commit of the map, or the reason that the lines are not available. For each file, it shows the path, a tag (new, changed or removed) and the counts of added and removed lines. An open file shows its parts with line numbers and added or removed lines. It shows 200 lines first, and a button shows all of the lines.",
+      "description": "This action shows the result of the load in the dialog. It gives the commit range of the changes, a message when some lines are not available, and one block for each changed file.",
       "file": "src/show-code-map/web-page/map-view/FeatureChangesDialog.tsx",
       "function": "ChangedFiles"
     },
     {
       "name": "Open or close a changed file",
-      "description": "The user clicks the path of a changed file in the dialog. This step adds the file to the open files or removes it from them. An open file shows its changed lines.",
+      "description": "The user clicks the name of a changed file in the dialog. This action opens the file to show its changed lines, or closes it when it is open.",
       "file": "src/show-code-map/web-page/map-view/FeatureChangesDialog.tsx",
       "function": "onFileToggle"
     },
     {
       "name": "Mark the feature as viewed",
-      "description": "The user clicks \"Mark as viewed\" at the bottom of the dialog. This step closes the dialog and starts the same review as the button of the panel. The review keeps the feature as viewed and removes its change mark.",
+      "description": "The user marks the feature as viewed from the dialog of the changed lines. This action sends the review to the server, and the page removes the new or changed marks of the feature and of the features below it. It uses Feature change review.",
       "file": "src/show-code-map/web-page/map-view/FeatureChangesDialog.tsx",
       "function": "onReviewInDialog"
     },
     {
       "name": "Show the commit range",
-      "description": "This feature shows a line below the title of the dialog. The line gives the short commit of the last view of the user and the short commit of the map. It shows no line when the last view is not known or when there is a problem.",
+      "description": "This action writes the range of commits that the changed lines come from. It shows short commit ids, as a short git log shows them.",
       "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
       "function": "describeChangeRange"
     },
     {
       "name": "Explain why lines are missing",
-      "description": "This feature tells the user why the changed files have no lines. The map can lack the commit of the last view, or Git can lack that commit. In both cases, it tells the user to mark the feature as viewed, so that the next change shows its lines.",
+      "description": "This action writes a message when the dialog cannot show some changed lines. The message tells the reason, for example a commit that is not available, with its short id.",
       "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
       "function": "describeChangesProblem"
     },
     {
       "name": "Show one changed file",
-      "description": "This feature shows the path, the state tag and the counts of added and removed lines of a changed file. A click on the path opens the parts of the file, with a head and the added, removed and context lines. It shows the first 200 lines and a button that shows all of the lines. A file with no difference now gets a short note.",
+      "description": "This action shows one changed file of the feature. It gives the file name, the last commit that changed it, and the counts of the added and removed lines. It shows the changed parts of the file, and a button shows all of the lines of a long change.",
       "file": "src/show-code-map/web-page/map-view/FeatureChangesDialog.tsx",
       "function": "ChangedFile"
+    },
+    {
+      "name": "Compare files between two commits",
+      "description": "This feature gives the changed lines of each file between two commits, in the order of the files. It accepts only full commit ids and checks that git knows the two commits. It runs git one time for each file and reads the added, removed and context lines. It gives no result when git cannot give the changes.",
+      "file": "src/update-code-map/read-git-state.ts",
+      "function": "readFileChangesBetween"
+    },
+    {
+      "name": "Show last commit of each file",
+      "description": "This feature finds the last commit that changed each file, up to a given commit. It gives the commit id, the commit subject and the changed lines of that commit. A file without a commit in git comes without lines. It gives no result when git does not know the given commit.",
+      "file": "src/update-code-map/read-git-state.ts",
+      "function": "readLastFileChanges"
+    },
+    {
+      "name": "Show the last commit of the file",
+      "description": "This action makes a line with the short commit code and the commit message of the last change to the file. It uses the first seven characters of the commit code. The line shows only when the file has a last commit.",
+      "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
+      "function": "describeLastChange"
+    },
+    {
+      "name": "Show added and removed line counts",
+      "description": "This action makes a short text such as \"+12 −3\" for the added and removed lines of the file. It also makes a full text for a screen reader, for example \"12 lines added, 3 lines removed\".",
+      "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
+      "function": "describeLineCounts"
+    },
+    {
+      "name": "Limit the lines of an open file",
+      "description": "This action keeps only the first 200 lines of the changed parts of a file. It cuts the part at the limit and removes the parts after it. The full list shows after the user asks for all of the lines.",
+      "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
+      "function": "cutDiffParts"
+    },
+    {
+      "name": "Label each changed part",
+      "description": "This action makes the title of each changed part of a file. The title gives the line number and, when it is known, the name of the code block around the change. A removed file uses its old line number.",
+      "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
+      "function": "describePartHead"
+    },
+    {
+      "name": "Show one changed line",
+      "description": "This action shows one line of a changed part with a sign before it. An added line has a plus sign and a removed line has a minus sign. A line without a change has an empty sign.",
+      "file": "src/show-code-map/web-page/map-view/FeatureChangesDialog.tsx",
+      "function": "ChangedLine"
+    },
+    {
+      "name": "Show all lines of a file",
+      "description": "The user clicks the button that shows all of the lines of the file. This action shows the full list of changed lines and removes the button. It then moves the focus to the file path and does not move the view.",
+      "file": "src/show-code-map/web-page/map-view/FeatureChangesDialog.tsx",
+      "function": "onShowAllClick"
     }
   ]
 }
