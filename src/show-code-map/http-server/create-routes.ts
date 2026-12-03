@@ -159,6 +159,15 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
     }),
   );
   if (dependencies.webFolder) {
+    // The browser asks for the page again at each load: after an update of the tool, a reload gets the new page,
+    // not an old page that cannot read the new answers of the server (fix of S53). The names of the built scripts
+    // change with their code. The header goes on the answer after the static files give it.
+    app.use('/*', async (context, next) => {
+      await next();
+      if (context.res.headers.get('content-type')?.startsWith('text/html')) {
+        context.res.headers.set('Cache-Control', 'no-cache');
+      }
+    });
     app.use('/*', serveStatic({ root: dependencies.webFolder }));
   }
   return app;

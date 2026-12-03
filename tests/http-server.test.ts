@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { type AgentSearchEvent, AgentSearchEventSchema } from '../src/code-map-contract/agent-search-event-schema.ts';
 import { type CodeMap, CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
@@ -541,5 +544,26 @@ describe('GET /api/agent-searches/events', () => {
       headers: { host: 'evil.example:4747' },
     });
     expect(response.status).toBe(403);
+  });
+});
+
+describe('the built page', () => {
+  it('gives the page without a cache: a reload after an update of the tool gets the new page (fix of S53)', async () => {
+    const webFolder = mkdtempSync(join(tmpdir(), 'antatlas-web-'));
+    try {
+      mkdirSync(join(webFolder, 'assets'));
+      writeFileSync(join(webFolder, 'index.html'), '<script type="module" src="/assets/index-a1.js"></script>');
+      writeFileSync(join(webFolder, 'assets/index-a1.js'), 'export {};');
+      const app = createTestRoutes({ webFolder });
+      const page = await app.request('/', LOCAL);
+      expect(page.status).toBe(200);
+      expect(page.headers.get('cache-control')).toBe('no-cache');
+      // The name of a built script changes with its code: the browser can keep it.
+      const script = await app.request('/assets/index-a1.js', LOCAL);
+      expect(script.status).toBe(200);
+      expect(script.headers.get('cache-control')).toBeNull();
+    } finally {
+      rmSync(webFolder, { recursive: true, force: true });
+    }
   });
 });

@@ -2890,6 +2890,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     the diff of `App()` with its line numbers and colors.
   - A feature without a change shows «No change since your last view.». At 375 px the panel has no horizontal scroll.
   - `scripts/gate.sh` passes.
+  - After an update of the tool, a reload of the page gets the new page: `index.html` has `Cache-Control: no-cache`.
+    (added by fix)
 - Result: `FeatureChangesView.tsx`, `find-affected-features.ts`, the groups by function of `readFeatureChanges`,
   `find-function-at-line.ts` (moved from S52), the new dependency `prism-react-renderer` 2.4.1. `FeatureChangesDialog.tsx`
   went away. 3 new tests and 12 tests rewritten for the groups. A real run on the clone of S52 (the update from `7636ec3` to `a6bbc4f`, port 4890), in Chrome
@@ -3424,6 +3426,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S53** — the colors of the code come from `prism-react-renderer` 2.4.1 (React elements, no `innerHTML`; the themes
   `vsLight` and `vsDark` of VS Code, as Cursor). A diff has one column with the old and the new line numbers, not two
   columns side by side. Revisit if the owner wants two columns.
+- **fix (S53)** — the server gives each HTML page with `Cache-Control: no-cache`: the owner saw the old page of S50
+  with the new answer of S53 («expected array, received undefined» at `files`). The built scripts keep their cache:
+  their names change with their code.
 - **S53** — «Affected» are the features that call a changed function: a `repeat` node of the function, or the
   caller of its expanded node, in another feature. The features of the groups are not in it.
 
@@ -3566,9 +3571,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `findFeaturesToSplit`. Thus each update of the map starts the namer for it. The namer sends no
   request, but the update builds the map two more times. The rule of `findGroupsToSplit` is in the
   namer, and `update-code-map` cannot import it.
-- S37a: the server gives `index.html` without `Cache-Control`. After an update of the tool, the
-  browser can show the old page from its cache until a reload (the run of S37a saw it on a port that
-  another build used before).
 - S38, audit: a tooltip for the boxes of the code (the name, the file, the feature): in the first view of
   «Classic», 14 of 21 visible boxes have none.
 - S38, audit: a tap on a box of «Classic» at 375 px shows no tooltip and no panel (not verified).

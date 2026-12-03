@@ -200,7 +200,7 @@ feature imports only the `index.ts` of a feature.
     and one event for the changes during a write), `share-agent-searches.ts` (each search to each
     page, in its order; at most 100 events wait for a page that does not read), `host-guard.ts` (refuses a Host that is not local),
     `origin-guard.ts` (accepts a POST only from the page of its own Host; the proxy of Vite keeps
-    the Host: `changeOrigin: false`).
+    the Host: `changeOrigin: false`). The built page: each HTML page has `Cache-Control: no-cache` (fix of S53).
   - `web-page/` — React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes the
     layout of «Classic». Three themes: «Classic» (the default: the tree of the code), «Feature tree»
     (S29b: only the features, as cards) and «Experimental» (S37a: the features as a metro map).
