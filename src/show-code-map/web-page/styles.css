@@ -221,6 +221,13 @@ body {
   }
 }
 
+/* The meter of the header needs 32 px: on a phone, the button keeps its place in the line of the search (S48). */
+@media (max-width: 480px) {
+  .test-coverage__open .coverage-meter {
+    display: none;
+  }
+}
+
 /* The panel of the selected feature is in the corner of the map. */
 .app-body {
   position: relative;
@@ -1201,6 +1208,12 @@ body {
   color: var(--changed);
 }
 
+.map-legend__sign--coverage {
+  border-color: currentColor;
+  border-radius: 999px;
+  color: var(--muted);
+}
+
 .map-legend__sign--repeat {
   border-style: dashed;
   color: var(--muted);
@@ -1465,8 +1478,27 @@ body {
   color: var(--lit);
 }
 
-.feature-tag--tests {
+/* The test coverage (S48): a neutral color, because green, blue, amber and violet are marks of the changes. */
+.feature-tag--coverage {
   color: var(--muted);
+}
+
+/* The meter of the test coverage: 28 px wide (`COVERAGE_METER_WIDTH`), filled to the percent. */
+.coverage-meter {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 28px;
+  height: 7px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  overflow: hidden;
+  vertical-align: 0;
+}
+
+.coverage-meter__fill {
+  display: block;
+  height: 100%;
+  background: currentColor;
 }
 
 .feature-card__actions {

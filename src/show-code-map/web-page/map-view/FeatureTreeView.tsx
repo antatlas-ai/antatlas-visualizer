@@ -18,10 +18,11 @@ import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
 import {
   APP_CARD_ID,
+  describeFeatureTag,
   type FeatureCardData,
   type FeatureTreeLayout,
   formatActionCount,
-  listCardTags,
+  listFeatureTags,
 } from './layout-feature-tree.ts';
 import type { FeatureListItem, TooltipItem } from './list-features.ts';
 import type { FitRequest } from './MapView.tsx';
@@ -198,7 +199,7 @@ function FeatureCard({ data }: NodeProps<Node<FeatureCardData>>) {
 }
 
 function CardFooter({ data }: { data: FeatureCardData }) {
-  const tags = listCardTags(data);
+  const tags = listFeatureTags(data.feature);
   if (data.actionCount === 0 && tags.length === 0) return null;
   return (
     <span className="feature-card__footer">
@@ -225,7 +226,7 @@ function formatCardClassName(isSelected: boolean, isEdited: boolean): string {
 /** The text of a card for a screen reader: its name, its marks, and the state of its actions. */
 function formatCardAriaLabel(data: FeatureCardData): string {
   if (data.kind === 'app') return `${data.name}, ${data.summary ?? ''}`;
-  const marks = listCardTags(data).map((tag) => tag.word);
+  const marks = listFeatureTags(data.feature).map(describeFeatureTag);
   if (data.kind === 'unreached') return formatUnreachedLabel(data.summary ?? '', marks);
   const actions =
     data.actionCount === 0

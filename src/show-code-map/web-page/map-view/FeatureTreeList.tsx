@@ -54,7 +54,7 @@ export function FeatureTreeList({
       <ul className="feature-list__lines">
         {rows.map(({ feature, level, isExpanded }) => {
           const actionCount = features.filter((item) => item.parent === feature.id).length;
-          const tags = listFeatureTags(feature, actionCount > 0 && !isExpanded);
+          const tags = listFeatureTags(feature);
           return (
             <li
               key={feature.id}

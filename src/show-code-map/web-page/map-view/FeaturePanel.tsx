@@ -1,5 +1,6 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { formatTests } from './add-feature-tests.ts';
+import { formatCoveragePercent } from './count-covered-functions.ts';
 import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 
 interface Props {
@@ -139,12 +140,19 @@ function formatFiles(count: number, kind = ''): string {
   return `${count} ${kind}${count === 1 ? 'file' : 'files'}`;
 }
 
-/** The test files that call the functions of the feature, and these functions (S43a). */
-function PanelTests({ feature: { tests = [], testCountBelow } }: Pick<Props, 'feature'>) {
+/**
+ * The test coverage of the branch of the feature (S48), then the test files that call its own functions, and these
+ * functions (S43a). The coverage also counts the code that a test of a function above the feature runs: thus a
+ * feature can have coverage and no test of its own.
+ */
+function PanelTests({ feature: { tests = [], testCountBelow, coverage } }: Pick<Props, 'feature'>) {
   return (
     <div className="feature-panel__tests">
-      <h3 className="feature-panel__tests-title">Tests</h3>
-      {tests.length === 0 && <p>No test calls the functions of this feature.</p>}
+      <h3 className="feature-panel__tests-title">
+        Tests{coverage && ` · ${formatCoveragePercent(coverage)} of this branch runs in tests`}
+      </h3>
+      {tests.length === 0 && <p>No test calls its own functions.</p>}
+      {tests.length > 0 && <p>Tests that call its own functions:</p>}
       {tests.length > 0 && (
         <ul>
           {tests.map(({ file, name, type, functions }) => (

@@ -79,7 +79,7 @@ describe('the layout of the page', () => {
     expect(findNode('n2')?.className).not.toContain('tree-node--edited');
   });
 
-  it('names the test files on the box of a function, and the number of the tests on the box of a feature', async () => {
+  it('names the test files on the box of a function, and the test coverage on the box of a feature', async () => {
     const root = node('n0', {
       children: [node('n1', { feature: { name: 'Log in', source: 'file' }, children: [node('n2'), node('n3')] })],
     });
@@ -89,18 +89,18 @@ describe('the layout of the page', () => {
     ]);
     const features = collectTestFeatures(root).map((feature) => ({
       ...feature,
-      tests: [{ file: 't/a.test.ts', name: 'a.test.ts', type: 'unit' as const, functions: [] }],
-      testCountBelow: 4,
+      coverage: { coveredCount: 2, functionCount: 3 },
     }));
     const findLabels = async (hiddenCounts: ReadonlyMap<string, number>) => {
       const { nodes } = await layoutTree(root, features, hiddenCounts, undefined, testNames);
       return Object.fromEntries(nodes.map(({ id, data }) => [id, data.label]));
     };
     const labels = await findLabels(new Map());
-    expect(labels.n1).toBe('◆ Log in\n🧪 1 test\nn1\na.js:1');
-    expect(labels.n2).toBe('n2\na.js:1\n🧪 a.test.ts\n🧪 b.test.ts\n🧪 c.test.ts\nand 2 more');
-    expect(labels.n3).toBe('n3\na.js:1\n🧪 a.test.ts');
-    expect((await findLabels(new Map([['n1', 2]]))).n1).toBe('◆ Log in\n🧪 1 test · 4 below\nn1\na.js:1\n▸ +2');
+    expect(labels.n1).toBe('◆ Log in\n66% tested\nn1\na.js:1');
+    expect(labels.n2).toBe('n2\na.js:1\ntested by a.test.ts\ntested by b.test.ts\ntested by c.test.ts\nand 2 more');
+    expect(labels.n3).toBe('n3\na.js:1\ntested by a.test.ts');
+    // The coverage counts the features below it: a collapsed node shows the same percent.
+    expect((await findLabels(new Map([['n1', 2]]))).n1).toBe('◆ Log in\n66% tested\nn1\na.js:1\n▸ +2');
   });
 
   it('removes the marks of the uncommitted changes from a layout at once, without ELK', async () => {

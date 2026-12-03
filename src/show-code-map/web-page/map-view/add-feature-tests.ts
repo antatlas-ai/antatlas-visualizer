@@ -83,19 +83,6 @@ export function findTestNames(tests: readonly TestFile[]): ReadonlyMap<string, r
   return namesByNodeId;
 }
 
-/**
- * The words of the tests of a feature: «2 tests». A closed group also counts the tests of the features
- * below it: «1 test · 22 below», «22 tests below». Absent: no test.
- */
-export function formatTestCount(
-  { tests = [], testCountBelow }: FeatureTests,
-  isClosedGroup: boolean,
-): string | undefined {
-  const countBelow = isClosedGroup ? (testCountBelow ?? 0) : 0;
-  if (tests.length === 0) return countBelow > 0 ? `${formatTests(countBelow)} below` : undefined;
-  return countBelow > 0 ? `${formatTests(tests.length)} · ${countBelow} below` : formatTests(tests.length);
-}
-
 /** «37 unit · 18 integration»: the number of the test files of each type that has tests. */
 export function formatTestTypeCounts(tests: readonly Pick<TestFile, 'type'>[]): string {
   return TEST_TYPES.flatMap((type) => {

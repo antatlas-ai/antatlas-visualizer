@@ -1,10 +1,11 @@
 import type { Feature, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
+import type { FeatureCoverage } from './add-feature-coverage.ts';
 import type { FeatureTests } from './add-feature-tests.ts';
 import type { FeatureEdits } from './find-edited-features.ts';
 import type { FeatureModules } from './split-feature-modules.ts';
 
 /** One line of the feature list: a feature of the map and the text that the page shows for it. */
-export interface FeatureListItem extends Feature, FeatureEdits, FeatureTests, FeatureModules {
+export interface FeatureListItem extends Feature, FeatureEdits, FeatureTests, FeatureCoverage, FeatureModules {
   /** The names of the features from the top, through `parent`: `['user', 'login']`. */
   namePath: string[];
   /** The name of the node at the top of the feature, for example `UserController.login`. */
@@ -14,7 +15,7 @@ export interface FeatureListItem extends Feature, FeatureEdits, FeatureTests, Fe
 }
 
 /** The marks of an item of the map that the page shows as words: a feature, or «Not reached». */
-export type MarkedItem = Pick<FeatureListItem, 'change' | 'isStale' | 'editedFiles' | 'tests' | 'testCountBelow'>;
+export type MarkedItem = Pick<FeatureListItem, 'change' | 'isStale' | 'editedFiles' | 'tests' | 'coverage'>;
 
 /** An item of the map with a tooltip: a feature, or «Not reached» with edits (S39a). */
 export type TooltipItem = MarkedItem &

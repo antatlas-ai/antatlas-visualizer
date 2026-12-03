@@ -3,10 +3,12 @@ import { formatUnreachedLabel, type UnreachedItem } from './add-unreached-branch
 import { groupChildren } from './group-features.ts';
 import {
   APP_CARD_ID,
+  describeFeatureTag,
   type FeatureTag,
   findGroupsAbove,
   formatActionCount,
   listFeatureTags,
+  measureTagWidth,
 } from './layout-feature-tree.ts';
 import type { FeatureListItem, MarkedItem } from './list-features.ts';
 
@@ -85,9 +87,8 @@ const LABEL_SHAPES: Record<StationKind, LabelShape> = {
   unreached: { left: 0, width: 0, font: '', lineHeight: 0 },
 };
 // The tags and the actions below a name. A character of a tag (11 px) is about 6.4 px wide, and its
-// padding and border are 14 px. A character of the actions (12 px) is about 6.6 px wide.
+// padding and border are 14 px (`measureTagWidth`). A character of the actions (12 px) is about 6.6 px wide.
 const TAG_CHARACTER_WIDTH = 6.4;
-const TAG_EDGE_WIDTH = 14;
 const ACTIONS_CHARACTER_WIDTH = 6.6;
 const META_SPACE = 4;
 const META_LINE_HEIGHT = 22;
@@ -417,7 +418,7 @@ export function createStationData(
     isExpanded,
     labelLeft: LABEL_SHAPES[kind].left,
     labelWidth: LABEL_SHAPES[kind].width,
-    tags: listFeatureTags(feature, actionCount > 0 && !isExpanded),
+    tags: listFeatureTags(feature),
     feature,
   };
 }
@@ -485,7 +486,7 @@ function countNameLines(name: string, width: number, measureWidth: (text: string
 }
 
 function countMetaLines(tags: readonly FeatureTag[], actionCount: number, width: number): number {
-  const itemWidths = tags.map((tag) => `${tag.sign} ${tag.word}`.length * TAG_CHARACTER_WIDTH + TAG_EDGE_WIDTH);
+  const itemWidths = tags.map((tag) => measureTagWidth(tag, TAG_CHARACTER_WIDTH));
   if (actionCount > 0) itemWidths.push(`${formatActionCount(actionCount)} ▸`.length * ACTIONS_CHARACTER_WIDTH);
   let lines = 0;
   let usedWidth = width;
@@ -562,7 +563,7 @@ export function findFirstOpenStations(features: readonly FeatureListItem[]): Set
 export function formatStationLabel(data: MetroStationData): string {
   const { kind, name, line, actionCount, isExpanded, tags, summary } = data;
   if (kind === 'hub') return `${name}, ${actionCount} ${actionCount === 1 ? 'feature' : 'features'}`;
-  const marks = tags.map((tag) => tag.word);
+  const marks = tags.map(describeFeatureTag);
   if (kind === 'unreached') return formatUnreachedLabel(summary ?? '', marks);
   const lineText = line === undefined || line === 'app' ? [] : [`line ${line}`];
   const actions =

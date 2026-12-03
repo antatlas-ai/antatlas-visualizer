@@ -1,6 +1,6 @@
 import type { Edge, Node } from '@xyflow/react';
-import { formatTestCount } from './add-feature-tests.ts';
 import type { UnreachedItem } from './add-unreached-branch.ts';
+import { computeCoveragePercent, formatCoveragePercent } from './count-covered-functions.ts';
 import { groupChildren } from './group-features.ts';
 import type { FeatureListItem, MarkedItem } from './list-features.ts';
 
@@ -218,27 +218,43 @@ export interface FeatureTag {
   sign: string;
   word: string;
   className: string;
+  /** The test coverage of the feature in percent: the tag shows a meter in place of the sign (S48). */
+  coveragePercent?: number;
 }
 
+/** The width of the meter of the test coverage on a tag, and the space between it and the word (S48). */
+export const COVERAGE_METER_WIDTH = 28;
+const COVERAGE_METER_SPACE = 4;
+
 /**
- * The marks of a feature as tags on its card: new, changed, edited, an old description, and the number
- * of its tests. A closed group also counts the tests of the features below it (S43a).
+ * The marks of a feature as tags on its card: new, changed, edited, an old description, and its test coverage (S48).
+ * The coverage counts the features below it, thus an open group and a closed group show the same percent.
  */
-export function listFeatureTags(feature: MarkedItem | undefined, isClosedGroup = false): FeatureTag[] {
+export function listFeatureTags(feature: MarkedItem | undefined): FeatureTag[] {
   if (!feature) return [];
   const tags: FeatureTag[] = [];
   if (feature.change === 'new') tags.push({ sign: '●', word: 'New', className: 'change-mark--new' });
   if (feature.change === 'changed') tags.push({ sign: '●', word: 'Changed', className: 'change-mark--changed' });
   if (feature.editedFiles) tags.push({ sign: '✎', word: 'Edited', className: 'change-mark--edited' });
   if (feature.isStale) tags.push({ sign: '⚠', word: 'Old description', className: 'feature-tag--stale' });
-  const testCount = formatTestCount(feature, isClosedGroup);
-  if (testCount !== undefined) tags.push({ sign: '🧪', word: testCount, className: 'feature-tag--tests' });
+  if (feature.coverage) {
+    const word = formatCoveragePercent(feature.coverage);
+    const coveragePercent = computeCoveragePercent(feature.coverage);
+    tags.push({ sign: '', word, className: 'feature-tag--coverage', coveragePercent });
+  }
   return tags;
 }
 
-/** The tags of a card. */
-export function listCardTags({ feature, actionCount, isExpanded }: FeatureCardData): FeatureTag[] {
-  return listFeatureTags(feature, actionCount > 0 && !isExpanded);
+/** The text of a tag for a screen reader and for its title: «64%» alone does not tell the test coverage. */
+export function describeFeatureTag(tag: FeatureTag): string {
+  return tag.coveragePercent === undefined ? tag.word : `${tag.word} tested`;
+}
+
+/** The width of a tag in px: its text, the meter of the coverage, its padding and its border. */
+export function measureTagWidth(tag: FeatureTag, characterWidth: number): number {
+  const isMeter = tag.coveragePercent !== undefined;
+  const text = isMeter ? tag.word : `${tag.sign} ${tag.word}`;
+  return text.length * characterWidth + (isMeter ? COVERAGE_METER_WIDTH + COVERAGE_METER_SPACE : 0) + TAG_EDGE_WIDTH;
 }
 
 /** The words of the actions of a card: «4 actions». */
@@ -266,7 +282,7 @@ function computeCardHeight(data: FeatureCardData): number {
   const summaryLines =
     summary === undefined ? 1 : Math.min(2, Math.max(1, Math.ceil(summary.length / SUMMARY_LINE_CHARACTERS)));
   // The card of the app tells the number of its features in its summary: it has no footer.
-  const tags = listCardTags(data);
+  const tags = listFeatureTags(data.feature);
   const hasFooter = kind !== 'app' && (actionCount > 0 || tags.length > 0);
   const footerHeight = FOOTER_HEIGHT + (countTagLines(tags, actionCount) - 1) * TAG_LINE_HEIGHT;
   return (
@@ -285,7 +301,7 @@ function computeCardHeight(data: FeatureCardData): number {
 function countTagLines(tags: readonly FeatureTag[], actionCount: number): number {
   const actionsWidth =
     actionCount > 0 ? `${formatActionCount(actionCount)} ▸`.length * ACTIONS_CHARACTER_WIDTH + ACTIONS_SPACE : 0;
-  const tagWidths = tags.map((tag) => `${tag.sign} ${tag.word}`.length * TAG_CHARACTER_WIDTH + TAG_EDGE_WIDTH);
+  const tagWidths = tags.map((tag) => measureTagWidth(tag, TAG_CHARACTER_WIDTH));
   const areActionsBelow = actionsWidth > 0 && tagWidths.some((tagWidth) => tagWidth > TEXT_WIDTH - actionsWidth);
   const lineWidth = areActionsBelow ? TEXT_WIDTH : TEXT_WIDTH - actionsWidth;
   let lines = areActionsBelow ? 2 : 1;

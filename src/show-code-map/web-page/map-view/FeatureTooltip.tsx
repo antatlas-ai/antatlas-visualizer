@@ -73,8 +73,7 @@ export function FeatureTooltip({ hovered, sides, handlers }: Props) {
   if (!hovered) return null;
   const { feature } = hovered;
   const parentPath = feature.namePath.slice(0, -1).join(' › ');
-  // The tooltip tells the tests below a group also when the group is open.
-  const tags = listFeatureTags(feature, true);
+  const tags = listFeatureTags(feature);
   return (
     <div ref={tooltipElement} id={TOOLTIP_ID} className="feature-tooltip" role="tooltip" {...handlers}>
       {parentPath !== '' && <span className="feature-tooltip__path">{parentPath}</span>}

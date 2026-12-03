@@ -81,6 +81,17 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >   1. Check if the list has only the modules that this feature includes. Be 100% sure.
 >   2. Show for each feature only the modules that this feature includes.
 
+> **S48**
+>
+> - **Goal** — The page shows the test coverage in a better form, without the test tube icons.
+> - **Context** — The cards, the boxes and the legend show the tests with the sign «🧪» («🧪 2 tests»,
+>   «🧪 log-in.test.ts»). The owner does not like these icons. The header shows «Test coverage · 64%».
+> - **Tasks**
+>   1. Find the best form to show the test coverage. Claude proposes it.
+> - **Constraints** — Do not use the test tube icons.
+> - **Unclear** — «Test coverage» can be only the marks of the tests on the map, or also the button and the dialog
+>   of the header.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -142,6 +153,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S45 | The test coverage shows only the types of the tests, their quantity and the percentage | — | done |
 | S46 | The list of the tests of each type is closed, and the user opens it on demand | — | done |
 | S47 | Each feature shows the modules that only this feature includes | — | done |
+| S48 | Show the test coverage in a better form, without the test tube icons | Claude proposes | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -373,6 +385,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S47: the engine knows calls, not imports of a constant. A feature that only takes a constant from a file does not
   make this file shared.
 - S47 changes the decision of S09: there, the panel counts all of the modules that a feature touches.
+- S48: a card counts the test files («2 tests»), and the header gives the percent of the functions that the tests run
+  (S44). The page has two measures for one subject.
+- S48: green, blue, amber, violet and turquoise already have a meaning on the map: new code, changed code, an edit, a
+  search and a read. The coverage needs a color that has no other meaning.
+- S48: a percent for each feature has the limit of S44: a call through an interface counts nothing. At `c23c576`,
+  «Code map engine» gets 21 %: its tests run the TypeScript adapter only through `Language.openCallGraph`.
+- S48: at `c23c576`, 87 of the 269 features have 0 %, and 151 have 100 % (the full branch of each feature).
 
 ## Stages
 
@@ -2570,6 +2589,47 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   changes» (no other file), and a closed list stayed closed. `language-model.ts` is in «9 other files that it uses» of
   «Ask the model for texts». No horizontal scroll, and no error and no warning in the console.
 
+### S48 — Show the test coverage in a better form, without the test tube icons
+
+- Details: the proposal that the owner accepted («go», with the 7 findings of the Codex review):
+  - The measure: the part of the functions with code in the branch of a feature, with the features below it, that the
+    tests run. The page finds the functions that the tests run on the full map (the rule of S44), then counts only the
+    functions of the branch. Thus a test of a function above the feature counts. The shared code that another branch
+    expands (a `repeat` node) does not count. Each function counts one time.
+  - A feature without a function with code in its branch has no meter. A map without tests has no meter.
+  - «Feature tree», «Experimental», the tooltip and the lists of a narrow screen: a meter of 28 px and «64%» in place of
+    the tag «🧪 2 tests». The meter has the muted color of the text of the theme. At 0 %, the meter is empty. The
+    measure of a card and of a label counts the width of the meter.
+  - «Classic»: the box of a feature has the line «64% tested». The box of a function has «tested by log-in.test.ts» in
+    place of «🧪 log-in.test.ts».
+  - The panel: the title «Tests · 64% of this branch runs in tests», and the list «Tests that call its own functions».
+    Without these tests: «No test calls its own functions.».
+  - The header: the same meter in the button «Test coverage · 64%». The dialog does not change.
+  - The legend: a sample for each theme that tells the measure, and «tested by …» in «Classic».
+- Done when:
+  - In the three themes, at 1280 px and at 375 px, the page has no «🧪»: also the legend, the panel and the tooltip.
+  - At `c23c576`, «Code map web viewer» shows 100 %, «Stored map file» 16 % and «Command project target» 0 % with an
+    empty meter. «Build the map of calls» has no meter.
+  - The percent of a group does not change when the user opens or closes the group. A card with marks and the meter
+    keeps all of its tags inside the card.
+  - The panel of a feature whose code runs only through a test of a function above it shows a percent above 0 % and
+    «No test calls its own functions.».
+  - `scripts/gate.sh` passes.
+- Result: `addFeatureCoverage` (`map-view/add-feature-coverage.ts`), `findCoveredFunctions`, `CoverageMeter.tsx` and the
+  tag of the coverage in `listFeatureTags`; the labels of «Classic», the panel, the header and the legend. The tag
+  «🧪 N tests» and `formatTestCount` went away. 5 new tests. A Codex review of the proposal gave 7 findings: the owner
+  took all 7. A real run on a clone of this repo at `c23c576` (port 4895, without the namer):
+  - at 1280 px and at 375 px, in the three themes, the page had no «🧪»: also the legend, the panel and the tooltip;
+  - «Code map web viewer» showed 100 %, «Stored map file» 16 % and «Command project target» 0 % with an empty meter.
+    «Build the map of calls» and «Prepare the sub-feature check» had no meter. 87 features have 0 %;
+  - «Code map engine» showed 21 % with its group closed and open. With all of the groups open, the 270 cards kept each
+    tag inside the card;
+  - «Read entry files from package settings»: «Tests · 80% of this branch runs in tests» and «No test calls its own
+    functions.»;
+  - at 375 px the meter of the header pushed «Test coverage» below the search. Now the button has no meter at 480 px or
+    less, and it is in the line of the search again;
+  - no error and no warning in the console.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -3036,9 +3096,19 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   move below it in the tree of the calls. A function of a class expression has the prefix of its holder
   (`Worker.run`, before `run`): an entry of the feature file with the old name finds no node. The two changes
   are only for code of this form, and this repo and `cc_api` have none — accepted by the owner.
+- **S48** — the page has one measure of the tests: the part of the functions that the tests run, for the map and for
+  each feature. A feature counts its full branch with the features below it, without the shared code of a `repeat`
+  node. Thus an open group and a closed group show the same percent — accepted by the owner.
+- **S48** — the meter has the muted color of the text: green, blue, amber, violet and turquoise are marks of the changes
+  and of the agents — accepted by the owner.
+- **S48** — the panel tells the coverage of the branch, but lists only the tests that call the own functions: a feature
+  can have coverage and no test of its own — accepted by the owner.
+- **S48** — at 480 px or less, the button of the header has no meter: the button keeps its place in the line of the
+  search (S44). Revisit if the header gets a different layout on a phone.
 
 ## Later
 
+- S48: a color for a low test coverage (for example, below 50 %). It must not use the colors of the changes.
 - S47: the engine has no imports of constants. A file stays «only in this feature» when other code takes only a constant
   from it (`SIDES_NEXT_FIRST` of `place-feature-tooltip.ts`).
 - S47: a call through a table (`LOG_READERS[agent](line)`) is not a call of the map. «Live agent searches» runs the

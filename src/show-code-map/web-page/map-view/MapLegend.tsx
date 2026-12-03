@@ -1,4 +1,5 @@
 import { useId, useRef } from 'react';
+import { CoverageMeter } from './CoverageMeter.tsx';
 import type { MapTheme } from './store-theme-choice.ts';
 
 /** One sign of the map: a small copy of it, and what it means in one plain sentence. */
@@ -15,7 +16,13 @@ interface LegendSign {
    * «Live changes» is on (S30, S31b).
    */
   isLiveChange?: true;
+  /** The sample is the test coverage: it has the meter of the cards (S48). */
+  coveragePercent?: number;
 }
+
+/** The test coverage of a feature (S48), from the code: no test runs for it. */
+const COVERAGE_MEANING =
+  'The tests run 64% of the functions of this feature and of the features below it. A test calls a function, or calls the code that runs it.';
 
 const CLASSIC: readonly MapTheme[] = ['classic'];
 const FEATURE_TREE: readonly MapTheme[] = ['feature-tree'];
@@ -154,14 +161,16 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     themes: FEATURE_THEMES,
   },
   {
-    kind: 'tests',
-    sample: '🧪 2 tests',
-    meaning:
-      '2 test files call functions of this feature. The number below counts the tests of the features in a closed group.',
+    kind: 'coverage',
+    sample: '64%',
+    coveragePercent: 64,
+    meaning: `${COVERAGE_MEANING} An empty meter: no test runs this code.`,
+    themes: FEATURE_THEMES,
   },
+  { kind: 'coverage-text', sample: '64% tested', meaning: COVERAGE_MEANING, themes: CLASSIC },
   {
     kind: 'tests',
-    sample: '🧪 log-in.test.ts',
+    sample: 'tested by log-in.test.ts',
     meaning: 'This test file calls this function itself.',
     themes: CLASSIC,
   },
@@ -234,7 +243,11 @@ export function MapLegend({ theme, isLiveChangesOn }: Props) {
           {signs.map((sign) => (
             <div key={sign.sample} className="map-legend__item">
               <dt>
-                <span className={`map-legend__sign map-legend__sign--${sign.kind}`}>{sign.sample}</span>
+                <span className={`map-legend__sign map-legend__sign--${sign.kind}`}>
+                  {sign.coveragePercent !== undefined && <CoverageMeter percent={sign.coveragePercent} />}
+                  {sign.coveragePercent !== undefined && ' '}
+                  {sign.sample}
+                </span>
               </dt>
               <dd>{sign.meaning}</dd>
             </div>

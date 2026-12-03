@@ -9,6 +9,7 @@ import {
 } from '../../code-map-contract/code-map-schema.ts';
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import { AgentSearchStatus } from './map-view/AgentSearchStatus.tsx';
+import { addFeatureCoverage } from './map-view/add-feature-coverage.ts';
 import { addFeatureTests, findTestNames } from './map-view/add-feature-tests.ts';
 import {
   addUnreachedBranch,
@@ -813,10 +814,14 @@ function formatMapTitle(map: CodeMap): MapTitle {
   };
 }
 
-/** The features of the map with their tests (S43a) and their modules in two lists (S47): `root` is the tree of the page. */
+/**
+ * The features of the map with their tests (S43a), their modules in two lists (S47) and their test coverage (S48):
+ * `root` is the tree of the page.
+ */
 function listPageFeatures(map: CodeMap, root: TreeNode): FeatureListItem[] {
   const features = splitFeatureModules(map.root, map.unreached ?? [], listFeatures(root, map.features));
-  return addFeatureTests(map.root, features, map.tests ?? []);
+  const featuresWithTests = addFeatureTests(map.root, features, map.tests ?? []);
+  return addFeatureCoverage(map.root, map.unreached ?? [], featuresWithTests, map.tests ?? []);
 }
 
 /** The nodes that the page opens for the marks of the map: `root` is the tree of the page (S24). */

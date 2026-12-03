@@ -2,8 +2,9 @@ import type { Edge, Node } from '@xyflow/react';
 import ElkModule from 'elkjs/lib/elk.bundled.js';
 import type { ELK } from 'elkjs/lib/elk-api.js';
 import type { Feature, FeatureChange } from '../../../code-map-contract/code-map-schema.ts';
-import { type FeatureTests, formatTestCount } from './add-feature-tests.ts';
+import type { FeatureCoverage } from './add-feature-coverage.ts';
 import { type PageNode, UNREACHED_ID } from './add-unreached-branch.ts';
+import { formatCoveragePercent } from './count-covered-functions.ts';
 import type { ChangedBranches } from './find-changed-branches.ts';
 import type { FeatureEdits } from './find-edited-features.ts';
 
@@ -72,11 +73,11 @@ export function flattenTree(root: PageNode): { nodes: PageNode[]; links: TreeLin
  * `features` give the label `◆` to their nodes. `hiddenCounts` gives the number of the nodes below
  * each collapsed node (see `buildVisibleTree`). `changedCode` gives the color and the word of the
  * nodes of new and changed code: the color is never the only sign (S29a). `testNames` gives the names
- * of the test files that call a function to its box (S43a).
+ * of the test files that call a function to its box (S43a). A feature tells its test coverage (S48).
  */
 export async function layoutTree(
   root: PageNode,
-  features: readonly (Feature & FeatureEdits & FeatureTests)[],
+  features: readonly (Feature & FeatureEdits & FeatureCoverage)[],
   hiddenCounts: ReadonlyMap<string, number> = new Map(),
   changedCode?: ChangedCode,
   testNames: ReadonlyMap<string, readonly string[]> = new Map(),
@@ -218,7 +219,7 @@ const EDITED_CLASS = 'tree-node--edited';
 
 /** What the box of a node tells about it. */
 interface NodeNotes {
-  feature: (Feature & FeatureEdits & FeatureTests) | undefined;
+  feature: (Feature & FeatureEdits & FeatureCoverage) | undefined;
   hiddenCount: number | undefined;
   codeChange: CodeChange | undefined;
   /** The names of the test files that call the function of the node. */
@@ -264,15 +265,14 @@ function buildNodeClassName(
 // The node of a feature shows the name of the feature on the first line, with `⚠` when its
 // description is older than its code, with `● new` or `● changed` until the user reviews it, and
 // with `✎ edited` while its modules have uncommitted changes.
-// The next line tells the number of its tests, with the tests of the features below it in a collapsed node.
+// The next line tells its test coverage: «64% tested», with the features below it (S48).
 // A node of new or changed code that the user did not review tells it after the mark: `· new code`.
-// The node of a function that tests call has the names of the test files (S43a).
+// The node of a function that tests call has the names of the test files: «tested by log-in.test.ts» (S43a, S48).
 // A collapsed node shows the number of the nodes below it on the last line.
 function formatNodeLabel(node: PageNode, { feature, hiddenCount, codeChange, testNames }: NodeNotes): string {
   const marks = `${feature?.isStale ? ' ⚠' : ''}${feature?.change ? ` ● ${feature.change}` : ''}${feature?.editedFiles ? EDITED_MARK : ''}`;
   const featureLine = feature ? `◆ ${feature.name}${marks}\n` : '';
-  const testCount = feature && formatTestCount(feature, hiddenCount !== undefined);
-  const testCountLine = testCount === undefined ? '' : `🧪 ${testCount}\n`;
+  const coverageLine = feature?.coverage ? `${formatCoveragePercent(feature.coverage)} tested\n` : '';
   const hasLocation = node.kind === 'function' || node.kind === 'method';
   const locationLine = hasLocation ? `\n${node.file}:${node.line}` : '';
   const notes = [node.mark, codeChange && `${codeChange} code`].filter((note) => note !== undefined);
@@ -280,12 +280,12 @@ function formatNodeLabel(node: PageNode, { feature, hiddenCount, codeChange, tes
   const hiddenText = node.id === UNREACHED_ID ? '▸' : `▸ +${hiddenCount}`;
   const hiddenLine = hiddenCount === undefined ? '' : `\n${hiddenText}`;
   const nodeMark = node.isEdited ? EDITED_MARK : '';
-  return `${featureLine}${testCountLine}${node.name}${nodeMark}${locationLine}${noteText}${formatTestLines(testNames)}${hiddenLine}`;
+  return `${featureLine}${coverageLine}${node.name}${nodeMark}${locationLine}${noteText}${formatTestLines(testNames)}${hiddenLine}`;
 }
 
 /** The test files of a function, one on each line. The box of a function with many tests stays small. */
 function formatTestLines(testNames: readonly string[]): string {
-  const lines = testNames.slice(0, MAX_TEST_LINES).map((name) => `\n🧪 ${name}`);
+  const lines = testNames.slice(0, MAX_TEST_LINES).map((name) => `\ntested by ${name}`);
   const otherCount = testNames.length - lines.length;
   return `${lines.join('')}${otherCount > 0 ? `\nand ${otherCount} more` : ''}`;
 }

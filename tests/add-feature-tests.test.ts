@@ -3,7 +3,6 @@ import type { TestFile, TestType } from '../src/code-map-contract/code-map-schem
 import {
   addFeatureTests,
   findTestNames,
-  formatTestCount,
   formatTestTypeCounts,
 } from '../src/show-code-map/web-page/map-view/add-feature-tests.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
@@ -104,28 +103,6 @@ describe('findTestNames', () => {
       ['n4', ['tests/a/login.test.ts', 'tests/b/login.test.ts', 'store.test.ts']],
       ['n5', ['tests/b/login.test.ts']],
     ]);
-  });
-});
-
-describe('formatTestCount', () => {
-  const tests = (count: number) =>
-    Array.from({ length: count }, (_, index) => ({
-      file: `${index}.test.ts`,
-      name: `${index}.test.ts`,
-      type: 'unit' as const,
-      functions: [],
-    }));
-
-  it.each([
-    [{ tests: tests(1), testCountBelow: 22 }, true, '1 test · 22 below'],
-    [{ tests: tests(1), testCountBelow: 22 }, false, '1 test'],
-    [{ tests: tests(2) }, true, '2 tests'],
-    [{ testCountBelow: 22 }, true, '22 tests below'],
-    [{ testCountBelow: 1 }, true, '1 test below'],
-    [{ testCountBelow: 1 }, false, undefined],
-    [{}, true, undefined],
-  ])('tells %o in a closed group (%s) as %s', (item, isClosedGroup, text) => {
-    expect(formatTestCount(item, isClosedGroup)).toBe(text);
   });
 });
 
