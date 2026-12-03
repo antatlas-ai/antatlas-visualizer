@@ -58,7 +58,7 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature starts a local web server on the computer and shows the code map page in a browser. It gives the map and its status, and the page can start a map update or mark features as viewed. It sends live code changes and agent searches to each open page. It uses Stored map file, Code map engine, Stored map updates and Feature change review.",
+      "description": "This feature starts a local web server that shows the code map page in a browser. It gives the stored map and its status, and it starts a map update when the page asks. It sends live code changes and agent searches to each open page. It uses Stored map file, Code map engine, Stored map updates, Feature change review, Live code changes and Live agent searches.",
       "file": "src/show-code-map/index.ts"
     },
     {
@@ -273,7 +273,7 @@
     },
     {
       "name": "Run one map update at a time",
-      "description": "This feature lets only one map update run at a time. A page can ask for an update while an update runs. That page then gets the result of the update that runs. The map status also tells the pages that an update runs. The next request after the end of the update starts a new update.",
+      "description": "When a page asks for a map update, this feature starts one update. A second request during that update gets the result of the update that runs. After the end of the update, the next request starts a new update. The map status uses it to tell the page that an update runs.",
       "file": "src/show-code-map/http-server/create-routes.ts",
       "function": "shareRunningCall"
     },
@@ -291,7 +291,7 @@
     },
     {
       "name": "Keep a live event stream open",
-      "description": "This feature opens a live stream of events from the server to one page. It sends a first line at once, so the page knows that it gets the events. It connects the page to a feed of events. The stream stays open until the page closes or the server stops. Then the feature removes the page from the feed.",
+      "description": "This feature opens a stream of live events for one open page. It sends a first line at once, so that the page knows that the stream is open. It connects the page to a feed of code changes or agent searches. When the page closes or the server stops, it disconnects the page from the feed.",
       "file": "src/show-code-map/http-server/create-routes.ts",
       "function": "streamEvents"
     },
