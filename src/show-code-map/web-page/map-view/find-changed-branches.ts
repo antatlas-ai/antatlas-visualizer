@@ -37,6 +37,7 @@ export function findChangedBranches(
   nestedIndex: NodeIndex,
   features: readonly Pick<Feature, 'id' | 'parent' | 'nodes' | 'change' | 'changedModules' | 'newModules'>[],
 ): ChangedBranches {
+  // Test comment: it shows how the page marks a changed function.
   const newNodes = new Set<string>();
   const changedNodes = new Set<string>();
   const openedNodes = new Set<string>();
