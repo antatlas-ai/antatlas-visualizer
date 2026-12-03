@@ -3553,6 +3553,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ## Later
 
+- After S55: remove the theme «Classic». The owner keeps it for now (2026-12-03). Only «Classic» shows the order of
+  the calls between the functions of a feature, and the list of the functions of `unreached`. The panel «Changes»,
+  the panel of the feature and the stations show the rest. «Classic» costs `elkjs` (1.65 MB of the 2.2 MB bundle),
+  about 1000 lines of code and 900 lines of tests. Each stage of the page did its work two times (S30, S31b, S38, S39a,
+  S49). The AI agent reads `.antatlas/map.json` and `check`, not the page. The recommendation, in two stages:
+  1. The card «Not reached» opens a panel with the folders, the files and the functions of `unreached`. The panel of
+     a feature shows its own functions in the order of the calls, with `file:line`.
+  2. Remove «Classic», the switch «Theme», the button «Show the code» and `elkjs`.
+  Open: does a person need the order of the calls? If not, the list of the functions goes away from stage 1.
 - After S54: an open page keeps its old scripts after a new build of the page: the owner saw the panel «Changes» of
   S53 after the commit of S54. The page can tell that a new version of the page exists, and ask for a reload.
 - S47: the engine has no imports of constants. A file stays «only in this feature» when other code takes only a constant

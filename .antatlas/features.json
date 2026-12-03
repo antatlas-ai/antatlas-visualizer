@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This page loads the stored map from the local server. It shows the features as a metro map or as a tree of the code. The user finds a feature and opens its files, tests and changed lines, then marks it as viewed. The page builds a new map after code changes, and it shows uncommitted edits and the files that coding agents search.",
+      "description": "This page shows the stored code map in two themes: a metro map of the features and a classic tree of the code. It loads the map from the server and keeps it current. It shows marks for new, changed and edited code, and lights for agent searches. The user can find a feature, read its panel and mark it as viewed. It uses Stored map updates, Live code changes and Feature change review.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -178,7 +178,7 @@
     },
     {
       "name": "Change the map theme",
-      "description": "This feature sets the new theme and keeps it in the browser storage. For \"Classic\", it clears the old view moves. For \"Feature tree\", it removes the tree layout and shows the selected feature on the metro map.",
+      "description": "The user selects the metro map theme or the classic theme. The page shows the new theme and keeps the choice in the browser storage. The classic theme removes old requests to move the view. The metro map theme opens the branches above the selected feature and moves the view to it.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onThemeChange"
     },
@@ -202,7 +202,7 @@
     },
     {
       "name": "Mark a feature as viewed",
-      "description": "This feature sends the feature, the map commit and the entry files to the server. The server removes the marks of the feature and of the features below it. When the map is the same, the page removes the marks and keeps the feature at its place. A failure shows an error in the panel. It uses Feature change review.",
+      "description": "The user clicks the button in the feature panel to mark the feature as viewed. The page sends the feature id, the map commit and the entry files. The server removes the marks of the feature and of the features below it. If the map did not change, the page removes the marks and keeps the station in place. A failure shows an error in the panel.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureReview"
     },
@@ -411,7 +411,7 @@
     },
     {
       "name": "Open the branches of changed code",
-      "description": "When the page shows a new map, this feature finds the boxes of the code tree that stay open. It uses each feature with a new or changed mark. It opens the path from the top to the feature, the full branch of the feature, and the path to its changed shared code. Other feature boxes close when the full tree is too large to read.",
+      "description": "When a new map opens, this feature finds the steps that the page keeps open. For each feature with a new or changed mark, it opens the path from the top, the full branch of the feature, and the path to the changed code that the feature shares with other branches. The other feature boxes can stay closed.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "findOpenedNodes"
     },
@@ -423,13 +423,13 @@
     },
     {
       "name": "Mark all features as viewed",
-      "description": "The user clicks the header button. This feature sends the shown features with a new or changed mark, the map commit and the entry files to the server. When the map is the same after the review, the page removes the marks and keeps the view. A failure shows an error below the header. It uses Feature change review.",
+      "description": "The user clicks the header button to mark all features as viewed. The page sends the ids of the shown features with a new or changed mark, and also the commit and entry files of the map. If the map did not change during the request, the page removes the marks and keeps the view. A failure shows an error below the header. It uses Feature change review.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onAllFeaturesReview"
     },
     {
       "name": "Turn live changes on or off",
-      "description": "This feature sets the live changes switch and keeps the choice in the browser storage. When the switch is off, the page does not show the edit marks or the lights of the agent searches.",
+      "description": "The user turns the live changes switch on or off. The page keeps the choice in the browser storage. When the switch is on, features with uncommitted files pulse in amber and the page shows agent searches. When the switch is off, the page hides these signs.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLiveChangesToggle"
     },
@@ -447,7 +447,7 @@
     },
     {
       "name": "Open the code of a feature",
-      "description": "From the panel in the theme \"Feature tree\", this feature changes to the theme \"Classic\" and keeps the choice. It opens the branch of the feature and moves the view to it. Then it gives the keyboard focus to the feature box. When the tree is not measured yet, it waits for the first measure.",
+      "description": "In the metro map, the user clicks the button in the feature panel to show the code. The page changes to the classic theme and keeps this choice in the browser storage. It opens the branch of the feature, moves the view to it, and gives the keyboard focus to the feature box. On a new map, the page first waits for the first measure of the tree.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onShowCode"
     },
@@ -651,19 +651,19 @@
     },
     {
       "name": "Expand all branches",
-      "description": "In the theme \"Feature tree\", this feature opens all of the feature groups and keeps the hub at its place. In the theme \"Classic\", it opens all of the steps of the tree.",
+      "description": "The user clicks the button to expand all branches. In the metro map, this feature opens all of the feature groups and keeps the hub at the same place on the screen. In the classic tree, it opens all of the steps and keeps the top step at the same place on the screen.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onExpandAll"
     },
     {
       "name": "Collapse all branches",
-      "description": "In the theme \"Feature tree\", this feature closes all of the lines and shows the full map. In the theme \"Classic\", it closes each step with children below the root. Then it moves the view to show the short tree.",
+      "description": "The user clicks the button to collapse all branches. In the metro map, this feature closes all of the branches. In the classic tree, it closes each step that has children, except the top step. Then the view moves to show all of the short tree.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onCollapseAll"
     },
     {
       "name": "Go to a selected feature",
-      "description": "This feature selects a feature from the search and closes the changes panel. In the theme \"Feature tree\", it opens the groups above the feature and moves the view to it. In the theme \"Classic\", it opens the path, the branch and the paths to the shared code. Then it moves the view to the feature.",
+      "description": "The user selects a feature in the search list. The page selects the feature, then closes the old changes panel and removes the old review error. In the metro map, the page opens the branches above the feature. In the classic tree, it opens the path, the branch and the shared code of the feature. Then the view moves to the feature.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureSelect"
     },
@@ -687,7 +687,7 @@
     },
     {
       "name": "Make the map title",
-      "description": "This feature makes the header title from the map. The title has the repository name, the entry files, the branch and the short commit. A map without a commit shows \"not stored\". When features have old descriptions, the title also shows a warning with their count.",
+      "description": "This feature makes the title in the page header. The first part is the name of the repository. A small line shows the tool name, the entry files, and the branch with a short commit. If the map is not stored, the line tells this. If some descriptions are older than their code, a warning gives their number before the line.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "formatMapTitle"
     },
@@ -711,7 +711,7 @@
     },
     {
       "name": "Close the panel with Escape",
-      "description": "When a feature is selected, the Escape key closes its panel and clears the selection. This feature does nothing when the search list or a dialog used the key first.",
+      "description": "When a feature is selected, the Escape key closes its panel and removes the review error. If the search or a dialog already used the key, this feature does nothing. Thus Escape first closes the search list, the legend or the test coverage dialog.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onKeyDown"
     },
@@ -825,7 +825,7 @@
     },
     {
       "name": "Select a clicked feature",
-      "description": "In the theme \"Feature tree\", a click on a station selects its feature and closes the changes panel. When the feature has actions, this feature opens or closes its branch. The clicked station stays at its place on the screen.",
+      "description": "The user clicks a station of the metro map. The page selects that feature, then closes the old changes panel and removes the old review error. If the feature has actions, the page opens or closes its branch. The clicked station stays at the same place on the screen.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureClick"
     },
@@ -1058,7 +1058,7 @@
     },
     {
       "name": "Show a map load error",
-      "description": "When the first map does not load, this feature shows an error with the message and a Reload button. When the page already shows a map, the page keeps that map.",
+      "description": "If the first map does not load from the server, the page shows an error with the message and a button to reload the page. If the page already shows a map, it keeps that map and shows no error.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLoadError"
     },
@@ -1292,7 +1292,7 @@
     },
     {
       "name": "Open the unreached code",
-      "description": "A click on the card of unreached functions clears the selection. This feature changes to the theme \"Classic\" and keeps the choice. It opens the first level of the unreached branch and moves the view and the focus to it. When the tree is not measured yet, it waits for the first measure.",
+      "description": "The user clicks the card of the code that the app does not call. The page removes the selection and changes to the classic theme. It keeps this theme choice in the browser storage. It opens one level of the branch of this code, then moves the view and the focus to the branch. If the classic tree is not measured yet, the page waits for the first measure.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onUnreachedSelect"
     },
@@ -1733,6 +1733,18 @@
       "description": "This action shows the map at the normal zoom, with the hub of the app at the top left corner. It keeps a small margin and space for the name of the hub. The user then scrolls to the other lines.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "showMapFromHub"
+    },
+    {
+      "name": "Allow the changes panel for changed features",
+      "description": "This feature checks the mark of a feature. It allows the button that shows the changes and the changes panel only for a feature with its own mark \"changed\". A new feature and a feature without a mark do not get the panel. The page uses this check again when a new map comes, and it closes an open changes panel when the mark is gone.",
+      "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
+      "function": "canShowChanges"
+    },
+    {
+      "name": "Choose the code language of a file",
+      "description": "This feature finds the language for the code colors from the file name extension. It gives TSX, TypeScript, JSX or JavaScript. JavaScript is the default for the other extensions. The page uses this language when it colors the changed lines of a file in the changes panel.",
+      "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
+      "function": "findCodeLanguage"
     }
   ]
 }
