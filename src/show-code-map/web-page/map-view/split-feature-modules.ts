@@ -1,5 +1,5 @@
 import type { Feature, TreeNode, UnreachedFile } from '../../../code-map-contract/code-map-schema.ts';
-import { findFeatureBranch, indexNodes } from '../../../code-map-contract/find-feature-branch.ts';
+import { findFeatureNodes, indexNodes } from '../../../code-map-contract/find-feature-branch.ts';
 
 /** The modules of a feature on the page (S47): the two lists together are its `modules`. */
 export interface FeatureModules {
@@ -12,7 +12,8 @@ export interface FeatureModules {
 /**
  * The features of the page with their modules in two lists (S47). A module is only in a feature when
  * the feature has code in it, and no code outside the feature and the features below it is in the
- * module or calls a function of it. Only a direct call counts: else each caller of a feature includes
+ * module or calls a function of it. A function without code (`isAbstract`: an interface member) is not
+ * code: other code can implement it. Only a direct call counts: else each caller of a feature includes
  * all of its modules. A call of the feature itself (its node or a part) does not count. The map has the
  * calls, not the imports: a constant that other code takes from a module is not a use of it.
  * `root` is the tree of the map, not the tree of the page.
@@ -25,11 +26,12 @@ export function splitFeatureModules<Item extends Pick<Feature, 'nodes' | 'module
   const tree = indexNodes(root);
   const nodesByFile = groupNodesByFile(tree.nodeById.values(), unreached);
   return features.map((feature) => {
-    const { featureNodes } = findFeatureBranch(tree, feature);
+    // The shared code behind a `repeat` node is not necessary here.
+    const featureNodes = findFeatureNodes(tree, feature);
     const startNodes = new Set(feature.nodes);
     const isOwnModule = (file: string): boolean => {
       const nodes = nodesByFile.get(file) ?? [];
-      const hasCode = nodes.some((node) => node.mark === undefined && featureNodes.has(node.id));
+      const hasCode = nodes.some((node) => node.mark === undefined && !node.isAbstract && featureNodes.has(node.id));
       const isCallOfFeature = (node: TreeNode): boolean => node.ref !== undefined && startNodes.has(node.ref);
       return hasCode && nodes.every((node) => featureNodes.has(node.id) || isCallOfFeature(node));
     };

@@ -1,4 +1,4 @@
-import { type RefObject, useLayoutEffect, useRef } from 'react';
+import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { formatTests } from './add-feature-tests.ts';
 import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 
@@ -34,6 +34,10 @@ const CHANGE_TEXTS = {
 export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode, isReviewing, reviewError }: Props) {
   const { ownModules = [], otherModules = [] } = feature;
   const panelElement = usePanelHeight();
+  // The panel keeps the open state of each list: a feature without the list does not close it (qa of S47).
+  const [openLists, setOpenLists] = useState({ own: false, other: false });
+  const onListToggle = (list: keyof typeof openLists, isOpen: boolean): void =>
+    setOpenLists((previous) => (previous[list] === isOpen ? previous : { ...previous, [list]: isOpen }));
   return (
     <section ref={panelElement} className="feature-panel" aria-label="The selected feature" aria-live="polite">
       <div className="feature-panel__header">
@@ -80,10 +84,20 @@ export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode,
       {hasTests && <PanelTests feature={feature} />}
       {ownModules.length === 0 && <p className="feature-panel__no-modules">No file is only in this feature.</p>}
       {ownModules.length > 0 && (
-        <PanelModules title={`${formatFiles(ownModules.length)} only in this feature`} modules={ownModules} />
+        <PanelModules
+          title={`${formatFiles(ownModules.length)} only in this feature`}
+          modules={ownModules}
+          isOpen={openLists.own}
+          onToggle={(isOpen) => onListToggle('own', isOpen)}
+        />
       )}
       {otherModules.length > 0 && (
-        <PanelModules title={`${formatFiles(otherModules.length, 'other ')} that it uses`} modules={otherModules} />
+        <PanelModules
+          title={`${formatFiles(otherModules.length, 'other ')} that it uses`}
+          modules={otherModules}
+          isOpen={openLists.other}
+          onToggle={(isOpen) => onListToggle('other', isOpen)}
+        />
       )}
       {/* The name of a file node is its path. */}
       <p className="feature-panel__node">
@@ -98,10 +112,18 @@ export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode,
   );
 }
 
-/** A closed list of files: a click on its title opens it. */
-function PanelModules({ title, modules }: { title: string; modules: readonly string[] }) {
+interface PanelModulesProps {
+  title: string;
+  modules: readonly string[];
+  isOpen: boolean;
+  /** The user opened or closed the list. */
+  onToggle: (isOpen: boolean) => void;
+}
+
+/** A list of files, closed first: a click on its title opens it. */
+function PanelModules({ title, modules, isOpen, onToggle }: PanelModulesProps) {
   return (
-    <details className="feature-panel__modules">
+    <details className="feature-panel__modules" open={isOpen} onToggle={(event) => onToggle(event.currentTarget.open)}>
       <summary>{title}</summary>
       <ul>
         {modules.map((file) => (

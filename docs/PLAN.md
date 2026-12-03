@@ -2554,6 +2554,21 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     the lists open, the panel and the page had no horizontal scroll;
   - the lists open with the keyboard (Enter). A list that the user opened stayed open after another feature and back;
   - no error and no warning in the console, until the stop of the server.
+- qa: the Codex review of S45, S46 and S47 gave 4 findings, all true. The owner took all 4:
+  - a feature without a list closed it: React removed the list, and 220 of 269 features have no file of their own. The
+    run of S47 went only through features with the two lists. Now the panel keeps the open state of each list;
+  - a function without code (`isAbstract`) was code of the feature. `language-model.ts` has only the interface
+    `LanguageModel`, and `claude-code-language-model.ts` implements it, but the file was only in «Ask the model for
+    texts» and in «Automatic feature texts». Now it is in their other files;
+  - `splitFeatureModules` followed the `repeat` nodes of each feature and did not use them. `findFeatureNodes` gives the
+    nodes of a feature without the shared code: 2.1 ms for the 269 features, 4.5 ms before;
+  - the namer wrote «unsaved edits» in 5 texts of the feature file. The edits are on the disk, but not in a commit: the
+    texts now tell «uncommitted changes».
+
+  2 new tests. A real run on a clone of this repo (port 4895, without the namer), in the three themes, at 1280 px and at
+  375 px: the two lists of «Live agent searches» stayed open after «Agent search feed» (no file of its own) and «Live code
+  changes» (no other file), and a closed list stayed closed. `language-model.ts` is in «9 other files that it uses» of
+  «Ask the model for texts». No horizontal scroll, and no error and no warning in the console.
 
 ## Decisions
 
@@ -3015,6 +3030,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   the owner. `modules` of the map stays: the marks of the changes and the violet light need the shared files.
 - **S47** — only a direct call from other code shares a file. A call that the page follows through `repeat` nodes gives
   no own file to a feature that another feature calls — accepted by the owner.
+- **S47 (qa)** — a file with only functions without code (`isAbstract`: an interface) is not a file of only one feature:
+  other code can implement it, and the map does not show the implementation — accepted by the owner.
 - **S40b (qa)** — `const save = (() => run())` is a function of its own, as without the parentheses: its calls
   move below it in the tree of the calls. A function of a class expression has the prefix of its holder
   (`Worker.run`, before `run`): an entry of the feature file with the old name finds no node. The two changes

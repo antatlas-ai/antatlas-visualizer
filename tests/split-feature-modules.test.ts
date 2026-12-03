@@ -95,6 +95,13 @@ describe('splitFeatureModules', () => {
     });
   });
 
+  it('a module with only functions without code is not own: other code can implement them', () => {
+    const modules = splitModules(
+      node('n0', 'main', [node('n1', 'namer', [{ ...node('n2', 'model'), isAbstract: true }], 'Name')]),
+    );
+    expect(modules).toEqual({ Name: { own: ['namer.ts'], other: ['model.ts'] } });
+  });
+
   it('a call of itself in the feature does not share the module', () => {
     const modules = splitModules(
       node('n0', 'main', [

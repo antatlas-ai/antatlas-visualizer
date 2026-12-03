@@ -255,9 +255,10 @@ feature imports only the `index.ts` of a feature.
     `split-feature-modules.ts` (`splitFeatureModules`, S47: the files of a feature in two lists: the ones that only
     this feature, with the features below it, includes, and the other files that it uses. A file with code of other
     code, or with a function that other code calls directly, is an other file; a call of the feature itself does not
-    count. It reads the calls of the map, not the imports),
-    `FeaturePanel.tsx` (the name, the description, the tests (S43a) and the files (S47) of the selected feature; «Close» and
-    Escape close it; at the bottom of a narrow screen; «Show the code» opens «Classic» with the
+    count. A function without code (`isAbstract`) is not code of the feature (qa of S47). It reads the calls of the map,
+    not the imports),
+    `FeaturePanel.tsx` (the name, the description, the tests (S43a) and the files (S47) of the selected feature; the two
+    lists of the files keep their open state from feature to feature (qa of S47); «Close» and Escape close it; at the bottom of a narrow screen; «Show the code» opens «Classic» with the
     same feature),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
     when it opens and when the user returns to it; it waits when a blocker stops the update, or
@@ -318,9 +319,10 @@ feature imports only the `index.ts` of a feature.
   A node of the
   tree has no feature. A node of a function without
   code (an interface member, an abstract method) has `isAbstract`: it is never a feature. `find-feature-branch.ts`
-  (`indexNodes`, `findFeatureBranch`, `listFeatureModules`, `findFeaturesBelow`: the index of the
+  (`indexNodes`, `findFeatureBranch`, `findFeatureNodes`, `listFeatureModules`, `findFeaturesBelow`: the index of the
   nodes of a tree, made one time for all of the features; the branch of a feature, also without the
-  nodes of the features below it; the modules that it touches; the features below a feature). The
+  nodes of the features below it; only the nodes of a feature, without the shared code; the modules that it touches;
+  the features below a feature). The
   page highlights the branch with it, and the build of the map counts the `modules`. No `node:`
   modules: the page uses this folder. `map-update-status-schema.ts`: the status of the stored map
   (the reasons for an update, what stops it now, `isUpdating`: the server runs an update,

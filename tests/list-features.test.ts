@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { findFeatureBranch, indexNodes, listFeatureModules } from '../src/code-map-contract/find-feature-branch.ts';
+import {
+  findFeatureBranch,
+  findFeatureNodes,
+  indexNodes,
+  listFeatureModules,
+} from '../src/code-map-contract/find-feature-branch.ts';
 import {
   filterFeatures,
   findMatchRange,
@@ -112,6 +117,12 @@ describe('the feature list of the page', () => {
     expect([...sharedNodes].sort()).toEqual(['n8', 'n9']);
     expect(highlighted.has('n6')).toBe(false);
     expect(highlighted.has('n10')).toBe(false);
+  });
+
+  it('gives the nodes of a feature without the shared code behind its repeat nodes', () => {
+    const index = indexNodes(tree());
+    expect([...findFeatureNodes(index, { nodes: ['n2'] })]).toEqual(['n2', 'n3', 'n4', 'n5']);
+    expect(findFeatureNodes(index, { nodes: ['n99'] }).size).toBe(0);
   });
 
   // p0 → p1 «namer» (the load of src/namer/main.ts) → p2

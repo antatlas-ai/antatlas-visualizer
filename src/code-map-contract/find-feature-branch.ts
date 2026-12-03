@@ -48,38 +48,70 @@ export function indexNodes(root: TreeNode): NodeIndex {
  * nodes of the features below the feature. The shared code that the feature runs stays complete.
  */
 export function findFeatureBranch(
-  { nodeById, parentById }: NodeIndex,
-  { nodes }: Pick<Feature, 'nodes'>,
+  index: NodeIndex,
+  feature: Pick<Feature, 'nodes'>,
   excludedNodes: ReadonlySet<string> = new Set(),
 ): FeatureBranch {
+  const { nodeById, parentById } = index;
   const highlighted = new Set<string>();
-  const featureNodes = new Set<string>();
   const sharedNodes = new Set<string>();
-  const [featureNodeId, ...partIds] = nodes;
+  const featureNodes = findFeatureNodes(index, feature, excludedNodes);
+  const featureNodeId = feature.nodes[0];
   const featureNode = featureNodeId === undefined ? undefined : nodeById.get(featureNodeId);
   if (!featureNode) return { highlighted, featureNodes, sharedNodes };
-  const repeatTargetIds: string[] = [];
-  const collectNodes = (node: TreeNode, into: Set<string>, skippedNodes: ReadonlySet<string>): void => {
-    if (skippedNodes.has(node.id)) return;
-    into.add(node.id);
-    if (node.mark === 'repeat' && node.ref) repeatTargetIds.push(node.ref);
-    for (const child of node.children) collectNodes(child, into, skippedNodes);
-  };
+  for (let node: TreeNode | undefined = featureNode; node; node = parentById.get(node.id)) highlighted.add(node.id);
+  for (const id of featureNodes) highlighted.add(id);
+  const repeatTargetIds = findRepeatTargets(nodeById, featureNodes);
+  // A target can have more `repeat` nodes below it: follow them too, one time each.
+  for (let targetId = repeatTargetIds.pop(); targetId !== undefined; targetId = repeatTargetIds.pop()) {
+    const target = nodeById.get(targetId);
+    if (!target || highlighted.has(targetId) || sharedNodes.has(targetId)) continue;
+    const targetNodes = new Set<string>();
+    collectNodes(target, targetNodes, new Set());
+    for (const id of targetNodes) sharedNodes.add(id);
+    repeatTargetIds.push(...findRepeatTargets(nodeById, targetNodes));
+  }
+  for (const id of highlighted) sharedNodes.delete(id);
+  return { highlighted, featureNodes, sharedNodes };
+}
+
+/**
+ * The nodes of a feature (`Feature.nodes`) and all of the nodes below them: `featureNodes` of
+ * `findFeatureBranch`. It does not follow a `repeat` node to the shared code, thus it costs only the
+ * nodes of the feature. `excludedNodes`: as in `findFeatureBranch`.
+ */
+export function findFeatureNodes(
+  { nodeById }: Pick<NodeIndex, 'nodeById'>,
+  { nodes }: Pick<Feature, 'nodes'>,
+  excludedNodes: ReadonlySet<string> = new Set(),
+): Set<string> {
+  const featureNodes = new Set<string>();
+  const [featureNodeId, ...partIds] = nodes;
+  const featureNode = featureNodeId === undefined ? undefined : nodeById.get(featureNodeId);
+  if (!featureNode) return featureNodes;
   collectNodes(featureNode, featureNodes, excludedNodes);
   for (const partId of partIds) {
     const part = nodeById.get(partId);
     if (part) collectNodes(part, featureNodes, excludedNodes);
   }
-  for (let node: TreeNode | undefined = featureNode; node; node = parentById.get(node.id)) highlighted.add(node.id);
-  for (const id of featureNodes) highlighted.add(id);
-  // A target can have more `repeat` nodes below it: follow them too, one time each.
-  for (let targetId = repeatTargetIds.pop(); targetId !== undefined; targetId = repeatTargetIds.pop()) {
-    const target = nodeById.get(targetId);
-    if (target && !highlighted.has(targetId) && !sharedNodes.has(targetId))
-      collectNodes(target, sharedNodes, new Set());
+  return featureNodes;
+}
+
+/** Adds the node and the nodes below it to `into`, without `skippedNodes` and the nodes below them. */
+function collectNodes(node: TreeNode, into: Set<string>, skippedNodes: ReadonlySet<string>): void {
+  if (skippedNodes.has(node.id)) return;
+  into.add(node.id);
+  for (const child of node.children) collectNodes(child, into, skippedNodes);
+}
+
+/** The target of each `repeat` node of `ids`, in the order of `ids`. */
+function findRepeatTargets(nodeById: ReadonlyMap<string, TreeNode>, ids: Iterable<string>): string[] {
+  const targetIds: string[] = [];
+  for (const id of ids) {
+    const node = nodeById.get(id);
+    if (node?.mark === 'repeat' && node.ref) targetIds.push(node.ref);
   }
-  for (const id of highlighted) sharedNodes.delete(id);
-  return { highlighted, featureNodes, sharedNodes };
+  return targetIds;
 }
 
 /**

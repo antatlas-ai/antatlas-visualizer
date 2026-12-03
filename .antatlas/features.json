@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This page shows the code map of a project in the browser, as a code tree, a feature tree or a metro map. The user finds features, reads their details and tests, and removes the marks of reviewed changes. The page also shows unsaved edits, agent searches and the test coverage. It uses the map data of Stored map file and the map server of the product.",
+      "description": "This page shows the code map of a project in the browser, as a code tree, a feature tree or a metro map. The user finds features, reads their details and tests, and removes the marks of reviewed changes. The page also shows uncommitted changes, agent searches and the test coverage. It uses the map data of Stored map file and the map server of the product.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -441,7 +441,7 @@
     },
     {
       "name": "Turn live changes on or off",
-      "description": "The user turns the live changes on or off. This feature keeps the choice in the browser storage. When it is on, the page shows the marks of unsaved edits and the lights of agent searches. When it is off, the page removes them.",
+      "description": "The user turns the live changes on or off. This feature keeps the choice in the browser storage. When it is on, the page shows the marks of uncommitted changes and the lights of agent searches. When it is off, the page removes them.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLiveChangesToggle"
     },
@@ -674,7 +674,7 @@
       "function": "findMapDifference"
     },
     {
-      "name": "Mark features with unsaved edits",
+      "name": "Mark features with uncommitted changes",
       "description": "This feature marks the features that have files with uncommitted changes. It compares the changed files with the files of each feature, and adds changed files near the feature that are in no feature. It adds no mark when live changes are off.",
       "file": "src/show-code-map/web-page/map-view/find-edited-features.ts",
       "function": "markEditedFeatures"
@@ -795,7 +795,7 @@
     },
     {
       "name": "Read the saved live changes choice",
-      "description": "This feature reads from the browser storage if the user turned off live changes. It gives \"on\" when the storage has no choice or fails. The page uses the result to show or hide the marks of unsaved edits and the agent search lights.",
+      "description": "This feature reads from the browser storage if the user turned off live changes. It gives \"on\" when the storage has no choice or fails. The page uses the result to show or hide the marks of uncommitted changes and the agent search lights.",
       "file": "src/show-code-map/web-page/map-view/store-live-changes-choice.ts",
       "function": "readLiveChangesChoice"
     },
@@ -1532,7 +1532,7 @@
     },
     {
       "name": "Update both feature views",
-      "description": "This feature makes the same change to the view state of the feature tree and the metro map. The state has the open groups, the fixed card and the next move of the view. The page uses it after new marks, after the first unsaved edits and after a review.",
+      "description": "This feature makes the same change to the view state of the feature tree and the metro map. The state has the open groups, the fixed card and the next move of the view. The page uses it after new marks, after the first uncommitted changes and after a review.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "changeFeatureViews"
     },
