@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This page shows the code map of a project in the browser, as a code tree, a feature tree or a metro map. The user finds features, reads their details and tests, and removes the marks of reviewed changes. The page also shows uncommitted changes, agent searches and the test coverage. It uses the map data of Stored map file and the map server of the product.",
+      "description": "This page shows the stored code map of a repository in the browser, in three themes: a code tree, a feature tree and a metro map. It reads the map and its status from the local server and updates the map when the code changes. The user can find features, read their details, mark changes as viewed and see the test coverage. It uses Stored map file, Stored map updates, Feature change review and Agent search feed.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -178,37 +178,37 @@
     },
     {
       "name": "Change the map theme",
-      "description": "The user selects the code tree, the feature tree or the metro map. This feature shows that theme and keeps the choice in the browser storage. In the two feature themes, it opens the groups above the selected feature and moves the view to it.",
+      "description": "The user chooses the code tree, the feature tree or the metro map. This feature shows that theme and keeps the choice in the browser storage. In a feature theme, it opens the groups above the selected feature and moves the view to it.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onThemeChange"
     },
     {
       "name": "Find a feature in the list",
-      "description": "The user types a text in the search field and selects a feature from a tree list with the mouse or the keys. Without a text, the groups are closed until the user opens them. A click on a mark count in the header shows only the features with that mark. A preview shows the place and the description of the active feature.",
+      "description": "This feature is a search field with a drop-down tree of the features. The user types a query, or clicks a mark count in the header to see only the features with that mark. The user chooses a feature with the mouse or with the arrow keys and Enter. A preview shows the location and the description of the active feature.",
       "file": "src/show-code-map/web-page/map-view/FeatureSearch.tsx",
       "function": "FeatureSearch"
     },
     {
       "name": "Show the code tree",
-      "description": "This feature shows the code tree as boxes and lines that the user can move and zoom. A click or a key opens or closes a branch. It highlights the selected feature and the code that agents search. A tooltip shows the details of a feature. It uses the React Flow library.",
+      "description": "This feature shows the code tree theme: the boxes of the code steps and the lines of the calls. The user opens or closes a branch with a click or with a key. It highlights the branch of the selected feature and the agent searches, shows a tooltip for each feature box, and moves the view to the requested boxes.",
       "file": "src/show-code-map/web-page/map-view/MapView.tsx",
       "function": "MapView"
     },
     {
       "name": "Show the feature tree",
-      "description": "This feature shows the app, its features and their actions as cards from the left to the right, without the code. On a narrow screen, it shows the same tree as a list. It shows the selected path, the marks, the agent search lights and a tooltip. A click or a key selects a card or opens the unreached code.",
+      "description": "This feature shows the feature tree theme: the app, its features and their actions as cards from the left to the right, without the code. On a screen of 640 pixels or less, it shows the same tree as an indented list. The view starts at full size, and the mouse wheel scrolls it.",
       "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
       "function": "FeatureTreeView"
     },
     {
       "name": "Show the selected feature panel",
-      "description": "This feature shows a panel with the data of the selected feature: its path, its description, its tests and its files. The user can mark the feature as viewed, open its code in the Classic theme, or close the panel. The panel shows a message when a review fails.",
+      "description": "This feature shows the panel of the selected feature. It shows the path, the full description, the marks, the own files and the other files with their test counts, and the tests. The user can mark the feature as viewed, open its code in the code tree, or close the panel.",
       "file": "src/show-code-map/web-page/map-view/FeaturePanel.tsx",
       "function": "FeaturePanel"
     },
     {
       "name": "Mark a feature as viewed",
-      "description": "The user clicks a button in the feature panel. This feature sends the feature, the map commit and the entry files to the server. The server removes the new or changed mark from the feature and from the features below it. The page then removes these marks and keeps the view. It uses Feature change review.",
+      "description": "The user clicks \"Mark as viewed\" in the feature panel. This feature sends the feature, the commit and the entry files of the map to the server. When the same map is still shown, it removes the marks of the feature and of the features below it. An error shows in the panel. It uses Feature change review.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureReview"
     },
@@ -417,31 +417,31 @@
     },
     {
       "name": "Open the branches of changed code",
-      "description": "This feature finds the steps of the code tree that stay open when a new map shows. It opens the path to each new or changed feature and the full branch of that feature. It also opens the path to changed shared code. The other feature boxes stay closed.",
+      "description": "This feature finds the code steps that the page opens for the new and changed features of a map. It gives the path from the root to each marked feature, its full branch, and the paths to its changed shared code. The code tree keeps these steps open when it collapses a large map.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "findOpenedNodes"
     },
     {
       "name": "Lay out the code tree boxes",
-      "description": "This feature computes the positions of the boxes of the code tree, with the entry point at the top. It gives each box its text, height, style and screen reader text. The boxes show feature marks, test names, unreviewed code and hidden step counts. It uses the ELK layout library.",
+      "description": "This feature computes the positions of the visible code tree from the top to the bottom, with the ELK layout library. It writes the text, the height, the style and the screen reader text of each box. It also gives the links and the full size of the tree.",
       "file": "src/show-code-map/web-page/map-view/layout-tree.ts",
       "function": "layoutTree"
     },
     {
       "name": "Lay out the feature cards",
-      "description": "This feature computes the positions of the cards in the feature tree, from left to right. The app card is first, and each level of features is a column. Only the cards of open groups are visible. The card of the unreached functions is below the app card, without a line.",
+      "description": "This feature computes the positions of the cards of the feature tree, from the left to the right. The app card is first, and each level is a column. A card is in the middle of the visible cards below it. The card of the unreached functions is below the app card.",
       "file": "src/show-code-map/web-page/map-view/layout-feature-tree.ts",
       "function": "layoutFeatureTree"
     },
     {
       "name": "Mark all features as viewed",
-      "description": "The user removes all of the \"new\" and \"changed\" marks with one click. This feature sends the commit, the entry files and the marked features to the server. After the answer, it removes the marks from the page if the page still shows the same map. If the request fails, the marks stay and an error shows below the header.",
+      "description": "The user clicks \"Mark all as viewed\" in the header. This feature sends the features with a new or changed mark, with the commit and the entry files of the map, to the server. When the same map is still shown, it removes the marks from the page. An error shows below the header. It uses Feature change review.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onAllFeaturesReview"
     },
     {
       "name": "Turn live changes on or off",
-      "description": "The user turns the live changes on or off. This feature keeps the choice in the browser storage. When it is on, the page shows the marks of uncommitted changes and the lights of agent searches. When it is off, the page removes them.",
+      "description": "The user turns the live changes switch on or off. This feature keeps the choice in the browser storage. When the switch is on, features with uncommitted files show an amber mark, and agent searches show a violet light.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLiveChangesToggle"
     },
@@ -453,13 +453,13 @@
     },
     {
       "name": "Show the map legend",
-      "description": "This feature shows the legend that explains the map to the user. The content depends on the chosen view and on the state of the live changes.",
+      "description": "This feature shows the legend of the map. It tells the meaning of the colors, the symbols and the marks of the current theme. It also tells the marks of the live changes when that switch is on.",
       "file": "src/show-code-map/web-page/map-view/MapLegend.tsx",
       "function": "MapLegend"
     },
     {
       "name": "Open the code of a feature",
-      "description": "The user opens the code of the selected feature from its panel. This feature shows the code tree and keeps that theme in the browser storage. It opens the branch of the feature and the paths to its shared code, and moves the view and the keyboard focus to its box. A new map does this after the page measures its tree.",
+      "description": "The user clicks \"Show the code\" in the feature panel. This feature changes to the code tree theme and keeps this choice. It opens the branch of the feature, moves the view to it and gives the keyboard focus to its box. For a new map, it waits for the first layout.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onShowCode"
     },
@@ -507,7 +507,7 @@
     },
     {
       "name": "Filter features into a tree list",
-      "description": "This feature makes the visible lines of the feature list from the text of the user, the open groups and an optional mark. It keeps the matches, the features below a text match and the groups above a match. Each line has its level, the number of features below it, and the mark counts of a closed group.",
+      "description": "This feature makes the visible lines of the feature list as a tree. Without a query, a group is open only when the user opened it. With a query or a mark, it shows each match, the features below a match, and the groups above a match as context. A closed group shows the counts of the marks below it.",
       "file": "src/show-code-map/web-page/map-view/group-features.ts",
       "function": "groupFeatures"
     },
@@ -531,7 +531,7 @@
     },
     {
       "name": "Show one feature line",
-      "description": "This feature shows one line of the search list. The line has the name, the number of features below it, its marks, and the name of its code step. It shows the text that matches the query in a special style. A click selects the feature, and a click on the arrow opens or closes its group.",
+      "description": "This feature shows one line of the feature list. It shows an arrow to open or close the group, the name with the found text in bold, the number of the features below it, its marks, the marks below a closed group, and the name of its code step.",
       "file": "src/show-code-map/web-page/map-view/FeatureSearch.tsx",
       "function": "FeatureLine"
     },
@@ -549,13 +549,13 @@
     },
     {
       "name": "Select a card with the keyboard",
-      "description": "The user presses Enter or Space on a card to select its feature and to open or close its actions. On the card of the unreached functions, the keys open their code. The card of the app does not react.",
+      "description": "The user pushes Enter or Space on a card of the feature tree. This feature selects the feature and opens or closes its group. On the card of the unreached functions, it opens these functions in the code tree. The app card does nothing.",
       "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
       "function": "onKeyDown"
     },
     {
       "name": "Update the cards and the view",
-      "description": "This feature gives the cards and the lines of the feature tree to the view after each change. It shows the selection, live edits, agent searches and the path to the selected feature. It writes a screen reader text with the marks and the number of tests. It also moves the view to the requested cards.",
+      "description": "This feature gives the cards and the lines to the feature tree view. It adds the selection ring, the amber edit mark, the search light and the screen reader text to each card. It lights the lines on the path to the selected feature and moves the view as the page requests.",
       "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
       "function": "FeatureTreeSync"
     },
@@ -687,19 +687,19 @@
     },
     {
       "name": "Expand all branches",
-      "description": "The user opens all of the branches with one click. In the code tree, this feature opens each box and keeps the root at its place. In the feature tree or the metro map, it opens each feature that has features below it.",
+      "description": "The user clicks \"Expand all\". In the code tree, this feature opens all of the branches. In a feature theme, it opens all of the groups of features and keeps the app card in place.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onExpandAll"
     },
     {
       "name": "Collapse all branches",
-      "description": "The user closes all of the branches with one click. In the code tree, this feature closes each branch below the root, also the branch of the unreached code. In the feature tree or the metro map, it closes each group. Then the view shows all of the short map.",
+      "description": "The user clicks \"Collapse all\". In the code tree, this feature closes each branch below the root and fits the short tree into the view. In a feature theme, it closes all of the groups of features.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onCollapseAll"
     },
     {
       "name": "Go to a selected feature",
-      "description": "The user selects a feature in the search, or clears the selection. This feature opens the panel of the selected feature and moves the view to it. In the code tree, it opens the branch of the feature and the paths to its shared code. In the other themes, it opens the groups above the feature.",
+      "description": "The user selects a feature in the search. In the code tree, this feature opens the path to the feature, its branch and the paths to its shared code. In a feature theme, it opens the groups above the feature. Then the view moves to the feature.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureSelect"
     },
@@ -717,25 +717,25 @@
     },
     {
       "name": "Size each card from its text",
-      "description": "This feature makes a card with a fixed width and a height from its text. It estimates the lines of the name, the summary and the footer. The footer has the marks, the number of tests and the number of actions. A closed group also counts the tests of the features below it.",
+      "description": "This feature makes a card for the feature tree and computes its height. The height comes from the lines of the name and of the summary, and from the lines of the footer marks and the action count. The card of the app has no footer.",
       "file": "src/show-code-map/web-page/map-view/layout-feature-tree.ts",
       "function": "createCard"
     },
     {
       "name": "Prepare the text of a feature card",
-      "description": "This feature prepares the content of a feature card. It takes the name, the first sentence of the description, the number of actions and the marks. It also tells if the card is open.",
+      "description": "This feature prepares the data of a feature card. It gives the name, the first sentence of the description, the number of the features below it, and if its group is open.",
       "file": "src/show-code-map/web-page/map-view/layout-feature-tree.ts",
       "function": "createFeatureData"
     },
     {
       "name": "Move lower cards down",
-      "description": "This feature moves a list of cards down by a given distance. The layout of the feature tree uses it when a card is higher than the cards below it in the tree.",
+      "description": "This feature moves cards down by a distance. When a card is higher than the cards below it, the layout moves these cards down, so that the card stays in their middle.",
       "file": "src/show-code-map/web-page/map-view/layout-feature-tree.ts",
       "function": "moveCards"
     },
     {
       "name": "Name the lines between cards",
-      "description": "This feature makes the identifier of a line between two cards of the feature tree. It joins the identifiers of the two cards, so the same line has the same identifier in each layout.",
+      "description": "This feature gives an identifier to each line between two cards of the feature tree. The identifier comes from the two cards that the line connects.",
       "file": "src/show-code-map/web-page/map-view/layout-feature-tree.ts",
       "function": "formatLineId"
     },
@@ -747,19 +747,19 @@
     },
     {
       "name": "List the features with their paths",
-      "description": "This feature makes the list of the features that the page shows. It reads the code tree and the features of the map. It gives each feature the names of the features above it, from the top, and its place in the code. The search, the feature panel and the map views use this list.",
+      "description": "This feature makes the list of the features of the page from the tree of the map. It gives each feature its path of names from the top feature, its location and the name of its code step. The search, the cards and the panel use this list.",
       "file": "src/show-code-map/web-page/map-view/list-features.ts",
       "function": "listFeatures"
     },
     {
       "name": "Choose the groups open at the start",
-      "description": "This feature chooses the groups of the feature tree that are open when a map opens. With fewer than 40 features, all of the groups are open. In a larger map, only the groups above a new, changed or edited feature are open.",
+      "description": "This feature chooses the feature groups that are open when a map opens. A map with fewer than 40 features opens all of its groups. A larger map opens only the groups above a new, changed or edited feature.",
       "file": "src/show-code-map/web-page/map-view/layout-feature-tree.ts",
       "function": "findFirstExpandedGroups"
     },
     {
       "name": "Make the map title",
-      "description": "This feature makes the title at the top of the page from the map. It gives the name of the project, the entry files, the branch and the short commit. A map without a commit shows \"not stored\". When some descriptions are older than their code, it also gives a warning with their number.",
+      "description": "This feature makes the title of the page header from the map. It gives the name of the repository and a small line with the entry files, the branch and the short commit, or \"not stored\". When features have old descriptions, it adds a warning with their number.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "formatMapTitle"
     },
@@ -777,13 +777,13 @@
     },
     {
       "name": "Remove edit marks at once",
-      "description": "This feature removes the edit marks from the boxes of the code tree when the user stops the live changes. It removes the mark from the text, the style and the screen reader text. It does not wait for a new layout.",
+      "description": "This feature removes the edit marks from the boxes of the code tree at once, when the user turns off the live changes. It removes the mark from the text, the style and the screen reader text. The next full layout comes later.",
       "file": "src/show-code-map/web-page/map-view/layout-tree.ts",
       "function": "hideEditedMarks"
     },
     {
       "name": "Close the panel with Escape",
-      "description": "The user presses Escape, and this feature closes the panel of the selected feature. It clears the selection and the review error. It does nothing when the search list already used the key, or when the key comes from an open dialog.",
+      "description": "This feature closes the panel of the selected feature when the user pushes Escape. It does nothing when the search, the legend or the test coverage dialog used the key first.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onKeyDown"
     },
@@ -819,7 +819,7 @@
     },
     {
       "name": "Check if the whole tree is readable",
-      "description": "This feature computes the zoom at which the whole code tree fits into the view. The page compares it with the smallest readable zoom. When the tree is too large to read, the page closes the feature branches.",
+      "description": "This feature computes the zoom at which all of the code tree fits into the view. The page compares this zoom with the minimum zoom that is readable. When the tree is too large, the page collapses the features of the new map.",
       "file": "src/show-code-map/web-page/map-view/layout-tree.ts",
       "function": "computeFitZoom"
     },
@@ -879,7 +879,7 @@
     },
     {
       "name": "Choose the stations open at the start",
-      "description": "This feature chooses the stations of the metro map that are open when a map opens. It opens each line, and the branches above a new, changed or edited feature.",
+      "description": "This feature chooses the stations of the metro map that are open when a map opens. It opens each line of a top feature with actions. It also opens the branches above each new, changed or edited feature.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "findFirstOpenStations"
     },
@@ -891,73 +891,73 @@
     },
     {
       "name": "Lay out the metro map",
-      "description": "This feature computes the positions of the metro map. The app is the hub, and each top feature with actions is a line of stations. The top features without actions share one last line. Open branches take free columns, and no pipe crosses a pipe or a label. The card of the unreached functions is below the hub.",
+      "description": "This feature computes the metro map of the features. The app is the hub, each top feature with actions is a line, and its actions are stations. An action with actions is an interchange with a branch. The pipes do not cross other pipes or labels. The text widths come from the browser.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "layoutMetroMap"
     },
     {
       "name": "Select a clicked feature",
-      "description": "The user clicks a card of the feature tree or a station of the metro map. This feature selects that feature and shows its panel. If the feature has features below it, it opens or closes that group. The clicked item stays at its place on the screen.",
+      "description": "The user clicks a card of the feature tree or a station of the metro map. This feature selects the feature and opens its panel. When the feature has features below it, it opens or closes its group. The clicked item stays at the same place on the screen.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureClick"
     },
     {
       "name": "Show the metro map",
-      "description": "This feature shows the features as a metro map, with the app as the hub and the top features as lines. A click, Enter or Space selects a station and opens or closes its branch. The stations show marks and test counts. A narrow screen shows a list of stations.",
+      "description": "This feature shows the metro map theme: the app is the hub, a top feature is a line, and its actions are stations. On a screen of 640 pixels or less, it shows the map as a list of rows. On a wider screen, it draws the stations and the pipes.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "MetroMapView"
     },
     {
       "name": "Prepare the data of a station",
-      "description": "This feature prepares the data of one station from a feature. The data has the name, the line, the label size, the number of actions and the open state. It also has the marks and the number of tests. A closed station also counts the tests of the features below it.",
+      "description": "This feature prepares the data of a station of a feature. It gives the kind, the name, the line, the number of actions, if the branch is open, the place and the width of the label, and the marks of the feature.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "createStationData"
     },
     {
       "name": "Estimate the height of a label",
-      "description": "This feature estimates the height of a station label. It measures the words of the name and breaks them into at most three lines. Then it adds the lines of the marks, the test count and the action count.",
+      "description": "This feature estimates the height of a station label. It measures the name and breaks it into lines as the browser does, with three lines at most. It adds the lines of the marks and of the action count.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "computeLabelHeight"
     },
     {
       "name": "Make the hub of the app",
-      "description": "This feature makes the hub of the metro map for the app. The hub has the name of the repository and the number of its top features. Its height depends on the number of pipes that leave it.",
+      "description": "This feature makes the hub of the metro map for the app. It gives the name of the repository and the number of its top features. The hub is high enough for all of the pipes that leave it.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "createHub"
     },
     {
       "name": "Connect the hub to each line",
-      "description": "This feature makes the pipe from the hub to the first station of a line. The pipe goes to the right, turns at 45 degrees and goes down to the station. The lowest pipe turns first, so that the pipes do not cross.",
+      "description": "This feature makes the pipe from the hub to the first station of a line. The pipe goes to the right, turns at 45 degrees and goes down. The lowest pipe turns first, so that the pipes do not cross.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "createBundlePipe"
     },
     {
       "name": "Place the stations of a line",
-      "description": "This feature places the stations of a line or a branch from top to bottom. It computes the space between stations from the height of their labels, with their marks and test counts. It puts each open branch into the first column where it touches nothing else.",
+      "description": "This feature places the stations of a line or a branch from the top to the bottom, with space for each label. It puts each open branch into the first column where it touches nothing. It starts at the bottom, so that a free column is always available.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "placeLine"
     },
     {
       "name": "Draw the stations and branches",
-      "description": "This feature adds the placed stations of a line or branch to the metro map, with the pipes between them. It adds each open branch directly after its station. Thus the keyboard moves through the map in the order of the feature tree.",
+      "description": "This feature adds the stations of a line or a branch to the map, with the pipes between them. After each interchange, it adds the pipe of its open branch and the stations of that branch. The keyboard thus moves through the map in the order of the tree.",
       "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
       "function": "drawStations"
     },
     {
       "name": "List stations on narrow screens",
-      "description": "This feature shows the metro map as a list on a narrow screen. It starts with the number of top features, then shows the stations of each line with their symbols and pipes. The rows show summaries, marks, test counts and agent searches. It also shows the card of the unreached functions.",
+      "description": "This feature shows the metro map as a list on a narrow screen. Each row is a station with its line, its symbol, its name, the first sentence of its description and its marks. The user selects a station or opens its branch in the list.",
       "file": "src/show-code-map/web-page/map-view/MetroMapList.tsx",
       "function": "MetroMapList"
     },
     {
       "name": "Draw stations and pipes on wide screens",
-      "description": "This feature draws the stations, the pipes and the hub on a canvas. A click, Enter or Space selects a station, or opens the unreached code from its card. It highlights the route to the selected station and moves a station that the panel covers. It shows tooltips and agent searches. It uses the React Flow library.",
+      "description": "This feature draws the metro map on a wide screen with its stations and pipes. A click, Enter or Space selects a station and opens or closes its branch. It lights the route to the selected station and moves the station next to the open panel. A tooltip shows the feature under the pointer.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "MetroMapCanvas"
     },
     {
       "name": "Arrange features into lines and rows",
-      "description": "This feature changes the tree of the features into the rows of the metro list. It finds the top features with actions and makes a line for each one. It adds the rows of the stations and of their open branches. Each row has the station data with its marks and test count.",
+      "description": "This feature puts the features into the rows of the narrow metro list. Each top feature with actions starts a line, and its actions follow it. The rows of an open interchange follow it. The top features without actions are on a shared line.",
       "file": "src/show-code-map/web-page/map-view/list-metro-rows.ts",
       "function": "listMetroRows"
     },
@@ -969,7 +969,7 @@
     },
     {
       "name": "Show a station row",
-      "description": "This feature shows one station as a row of the metro list. The row has the pipes, the station symbol, the name and the first sentence of the description. It also shows the marks, the test count, the number of actions and the light of an agent search.",
+      "description": "This feature shows one row of the narrow metro list. It draws the pipes of the lines to the left, the station symbol, the name, the first sentence of the description, the marks and the number of the actions. It adds the selection and the search light.",
       "file": "src/show-code-map/web-page/map-view/MetroMapList.tsx",
       "function": "MetroListRow"
     },
@@ -999,7 +999,7 @@
     },
     {
       "name": "Show the feature tooltip",
-      "description": "This feature shows a tooltip next to the feature that the user points at. The tooltip shows the marks, the description or a command to make one, and the number of tests of each type. It also names changed files that are in no feature. It finds a place inside the view and away from the open panel.",
+      "description": "This feature shows a tooltip for the feature under the pointer or the keyboard focus. The tooltip shows the name, the marks, the counts of the tests by type, the description and the changed files outside all features. It goes next to the box and does not cover the open feature panel.",
       "file": "src/show-code-map/web-page/map-view/FeatureTooltip.tsx",
       "function": "FeatureTooltip"
     },
@@ -1023,13 +1023,13 @@
     },
     {
       "name": "Show the feature marks",
-      "description": "This feature shows the marks of a feature as small tags. The tags can tell that the feature is new, changed or edited, that its description is old, or how many tests it has. The cards, stations, lists and tooltips of the page use it.",
+      "description": "This feature shows the marks of a feature as small tags. A tag has a sign and a word in its color, for example new, changed, edited, an old description, or the number of the tests.",
       "file": "src/show-code-map/web-page/map-view/FeatureTags.tsx",
       "function": "FeatureTags"
     },
     {
       "name": "Show the description or naming command",
-      "description": "This feature shows the description of a feature in the tooltip. When the feature has no description, it shows the command that makes the names and the descriptions.",
+      "description": "This feature shows the description of the feature in the tooltip. When the feature has no description, it tells the user the command that makes the names and the descriptions of the features.",
       "file": "src/show-code-map/web-page/map-view/FeatureTooltip.tsx",
       "function": "FeatureText"
     },
@@ -1112,13 +1112,13 @@
     },
     {
       "name": "Show the app card",
-      "description": "This feature draws the first card of the feature tree. The card shows the name of the project and the number of its top features. Lines go from this card to the cards of the top features.",
+      "description": "This card is the root of the feature tree. It shows the name of the repository and the number of its top features. A line goes from its right side to each top feature card.",
       "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
       "function": "AppCard"
     },
     {
       "name": "Show a feature card",
-      "description": "This feature shows one card of the feature tree. The card shows the name and the first sentence of the description, or a note that no description exists. Its footer shows the marks and the number of tests. The footer also shows the number of actions and tells if they are open.",
+      "description": "This card shows one feature in the feature tree. It shows the name and the first sentence of the description, or \"No description yet.\". A footer shows the marks of the feature and the number of its actions, with an arrow that tells if the actions are open or closed.",
       "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
       "function": "FeatureCard"
     },
@@ -1130,19 +1130,19 @@
     },
     {
       "name": "Show a metro station",
-      "description": "This feature draws one station of the metro map, with the color of its line. The station shows a symbol, the feature name, its marks and its test count. It also shows the number of actions, with a sign that tells if its branch is open.",
+      "description": "This box shows one feature as a station of the metro map. It shows the station symbol in the color of its line, the name, the marks of the feature and the number of its actions. An arrow tells if the branch of the station is open or closed.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "Station"
     },
     {
       "name": "Draw a metro line pipe",
-      "description": "This feature draws one pipe between two stations of the metro map. It makes a path with round corners in the color of the line. A pipe of a branch is thinner. The pipe has a casing, which shows the route to the selected station.",
+      "description": "This feature draws one pipe between two stations of the metro map. It makes a path from the points of the pipe, with round corners, in the color of its line. A pipe of a branch is thinner, and a pipe on the route to the selected station gets an orange edge.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "Pipe"
     },
     {
       "name": "Show a map load error",
-      "description": "This feature shows the error when the first map does not load. The page shows the problem, a reload button and advice to check that the tool runs. If the page already shows a map, that map stays and the error does not show.",
+      "description": "This feature shows an error when the first map does not load from the server. It shows the message, a hint to check the local server, and a button that reloads the page. A map that is already shown stays.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLoadError"
     },
@@ -1340,13 +1340,13 @@
     },
     {
       "name": "Show the unreached card in the tree",
-      "description": "This feature shows the card of the functions that the app does not call. The card gives the number of these functions. Its footer shows an edit mark when a changed file is in a folder without a feature.",
+      "description": "This card shows the functions that no code of the app calls, below the app card of the feature tree. It shows the name \"Not reached\", the number of these functions and the edit marks. A click on it opens these functions in the code tree.",
       "file": "src/show-code-map/web-page/map-view/FeatureTreeView.tsx",
       "function": "UnreachedCard"
     },
     {
       "name": "Show the unreached card on the metro map",
-      "description": "This feature draws the card for the functions that the app does not call, on the metro map. The card shows a name, the number of these functions, and a mark for edited files. No pipe connects this card to the hub.",
+      "description": "This card shows the functions that no code of the app calls, below the hub of the metro map. It shows the name \"Not reached\", the number of these functions and the marks of the changed files. It has no pipe to the hub.",
       "file": "src/show-code-map/web-page/map-view/MetroMapView.tsx",
       "function": "UnreachedCard"
     },
@@ -1364,7 +1364,7 @@
     },
     {
       "name": "List the boxes of the code tree",
-      "description": "This feature changes the code tree into a flat list of boxes and links. It tells for each link if it is a real call. A link from or to a folder or file group of unreached code is not a call.",
+      "description": "This feature makes a flat list of all of the boxes of the code tree and of the links from each parent to its children. A link from or to a folder or file group is not a call. The layout, the test names and the search lights use this list.",
       "file": "src/show-code-map/web-page/map-view/layout-tree.ts",
       "function": "flattenTree"
     },
@@ -1382,7 +1382,7 @@
     },
     {
       "name": "Open the unreached code",
-      "description": "The user clicks the card of the code that the app does not reach. This feature clears the selection, shows the code tree and keeps that theme in the browser storage. It opens the branch of the unreached code by one level and moves the view and the focus to it. A new map does this after the page measures its tree.",
+      "description": "The user clicks the card of the functions that no code reaches. This feature clears the selected feature and changes to the code tree theme. It opens the branch of these functions by one level and moves the view and the focus to it.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onUnreachedSelect"
     },
@@ -1532,7 +1532,7 @@
     },
     {
       "name": "Update both feature views",
-      "description": "This feature makes the same change to the view state of the feature tree and the metro map. The state has the open groups, the fixed card and the next move of the view. The page uses it after new marks, after the first uncommitted changes and after a review.",
+      "description": "This feature applies the same change to the state of the feature tree and to the state of the metro map. The page uses it to open the same groups or to keep the same card in place in the two themes.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "changeFeatureViews"
     },
@@ -1544,43 +1544,43 @@
     },
     {
       "name": "Write the box text",
-      "description": "This feature writes the lines of a box in the code tree. The lines can show the feature name with its marks, the number of tests, the code name and its location. They also show unreviewed code and the number of hidden steps. A function box names three test files at most, then the number of the others.",
+      "description": "This feature writes the text of a box in the code tree. A feature box shows the feature name with its marks and the number of its tests. A box also shows its file and line, notes about new or changed code, up to three test files, and the number of the hidden steps below it.",
       "file": "src/show-code-map/web-page/map-view/layout-tree.ts",
       "function": "formatNodeLabel"
     },
     {
       "name": "Find unreviewed code",
-      "description": "This feature tells if the code of a box is new or changed and has no review yet. A box with both states is changed. The result gives the box its color and its word.",
+      "description": "This feature tells if the code of a box is new or changed and the user did not review it. A box that is in the two sets is changed. The text and the color of the box use this result.",
       "file": "src/show-code-map/web-page/map-view/layout-tree.ts",
       "function": "findCodeChange"
     },
     {
       "name": "Compute the box height",
-      "description": "This feature computes the height of a box from its text. It counts the lines, and a long line counts as more than one line. A box has at least the height of two lines, so boxes do not overlap.",
+      "description": "This feature computes the height of a box of the code tree from its text. It counts the lines, and a long line takes more than one line. A box has a minimum height for two lines.",
       "file": "src/show-code-map/web-page/map-view/layout-tree.ts",
       "function": "computeNodeHeight"
     },
     {
       "name": "Choose the box style",
-      "description": "This feature chooses the style of a box in the code tree. It uses the type of code, the feature, an old description, the marks of new, changed or edited code, and the open or closed state. The result gives the box its look.",
+      "description": "This feature chooses the style classes of a box in the code tree. The classes tell the kind of the step, a feature box, an old description, a new or changed mark, unreviewed code, an edit mark, and an open or closed branch.",
       "file": "src/show-code-map/web-page/map-view/layout-tree.ts",
       "function": "buildNodeClassName"
     },
     {
       "name": "Describe a box for screen readers",
-      "description": "This feature writes the text of a box for a screen reader. It joins the lines of the box. For a box with steps below it, the text also tells that Enter opens or closes these steps.",
+      "description": "This feature makes the text of a box for a screen reader. It joins the lines of the box. For a box with steps below it, it adds that Enter opens or closes these steps.",
       "file": "src/show-code-map/web-page/map-view/layout-tree.ts",
       "function": "formatNodeAriaLabel"
     },
     {
       "name": "Match tests to features",
-      "description": "This feature finds the test files of each feature in the stored map. It gives each tested function to its nearest feature, not to the features above it. It also counts the test files of the features below each feature. The cards, the code boxes and the feature panel show these tests.",
+      "description": "This feature finds the tests of each feature. It gives each function that a test file calls to its nearest feature, not to the features above it. It also counts the test files of each feature and of the features below it, and each file counts one time.",
       "file": "src/show-code-map/web-page/map-view/add-feature-tests.ts",
       "function": "addFeatureTests"
     },
     {
       "name": "Name the tests of a function",
-      "description": "This feature gives the names of the test files that call each function. It shows a file name without its folder, unless two test files have the same name. The boxes of the code tree show these names.",
+      "description": "This feature finds the names of the test files that call each function of the map. A test file shows only its file name, but it shows the full path when two test files have the same name. The boxes of the code tree show these names.",
       "file": "src/show-code-map/web-page/map-view/add-feature-tests.ts",
       "function": "findTestNames"
     },
@@ -1592,19 +1592,19 @@
     },
     {
       "name": "Find groups above chosen features",
-      "description": "This feature finds each group above a chosen set of features, up to the top. The page opens these groups to show the new, changed or edited features. The feature tree and the metro map use it.",
+      "description": "This feature finds the groups above each feature that a condition chooses, for example the features with a new mark. It follows the parent of each feature to the top. The page opens these groups, so that the chosen cards are visible.",
       "file": "src/show-code-map/web-page/map-view/layout-feature-tree.ts",
       "function": "findGroupsAbove"
     },
     {
       "name": "Count the functions that tests run",
-      "description": "This feature counts the functions with code that the tests run. It starts at the functions that the tests call, and follows the calls below them at each depth. The total also includes the functions that no code reaches. The result is an estimate from the map, and no test runs.",
+      "description": "This feature counts the functions of the map that the tests run. It starts at the functions that each test calls and follows all of the calls below them. It also counts all of the functions with code, also the functions that no code reaches.",
       "file": "src/show-code-map/web-page/map-view/count-covered-functions.ts",
       "function": "countCoveredFunctions"
     },
     {
       "name": "Show the test coverage percent",
-      "description": "This feature gives the part of the functions that the tests run as a percent. It rounds the number down, so only full coverage shows 100%. A map without functions shows 0%. The test coverage button and its dialog show this number, in total and for each type of test.",
+      "description": "This feature writes the test coverage as a percent of the functions that the tests run. It rounds the percent down, so that only full coverage shows 100%. A map without functions shows 0%.",
       "file": "src/show-code-map/web-page/map-view/count-covered-functions.ts",
       "function": "formatCoveragePercent"
     },
@@ -1616,9 +1616,27 @@
     },
     {
       "name": "Open the test files of a type",
-      "description": "The user clicks a test type in the test coverage window, for example unit or integration. This feature opens or closes the list of the test files of that type. The window reads the test files from the map, and closes all of the lists when the user closes it.",
+      "description": "The user clicks a test type in the test coverage dialog. This feature shows or hides the list of the test files of that type. All of the lists close when the dialog closes.",
       "file": "src/show-code-map/web-page/map-view/TestCoverageDialog.tsx",
       "function": "onTypeToggle"
+    },
+    {
+      "name": "Add test coverage to each feature",
+      "description": "This feature finds the functions with code that the tests run, and it also follows the calls below them. It counts these functions in the code of each feature and of the features below it. The cards and the boxes then show a coverage percent. It uses the code of Automatic feature texts that finds the code of a feature and the functions with code.",
+      "file": "src/show-code-map/web-page/map-view/add-feature-coverage.ts",
+      "function": "addFeatureCoverage"
+    },
+    {
+      "name": "Draw the coverage meter",
+      "description": "This feature draws a small meter that shows a test coverage percent. The test coverage button in the header shows it next to the percent of the whole map.",
+      "file": "src/show-code-map/web-page/map-view/CoverageMeter.tsx",
+      "function": "CoverageMeter"
+    },
+    {
+      "name": "Write the count of tested functions",
+      "description": "This feature writes the number of the functions that the tests run and the number of all of the functions, for example \"426 of 662\".",
+      "file": "src/show-code-map/web-page/map-view/count-covered-functions.ts",
+      "function": "formatCoveredFunctionCount"
     }
   ]
 }
