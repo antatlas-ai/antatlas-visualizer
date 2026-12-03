@@ -1,6 +1,7 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { formatTests, TEST_SIGN } from './add-feature-tests.ts';
 import { describeChangeMark, hasChangedFiles } from './describe-feature-changes.ts';
+import { describeModuleReason, type ModuleReason } from './explain-feature-modules.ts';
 import { FeatureChangesDialog } from './FeatureChangesDialog.tsx';
 import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 import type { ShownMap } from './request-feature-review.ts';
@@ -12,6 +13,8 @@ interface Props {
   hasTests: boolean;
   /** The number of the test files that call the functions of each file (`countFileTests`, S49). */
   testCountByFile: ReadonlyMap<string, number>;
+  /** Why each module is in the feature (`explainFeatureModules`, S51). */
+  moduleReasons?: ReadonlyMap<string, ModuleReason> | undefined;
   /** The «Mark as viewed» button of a new or changed feature: the user reviewed it. */
   onReview: () => void;
   /** The stored map that the page shows. Absent: a map in memory, which has no marks. */
@@ -38,6 +41,7 @@ export function FeaturePanel({
   feature,
   hasTests,
   testCountByFile,
+  moduleReasons,
   onReview,
   shownMap,
   onClose,
@@ -66,6 +70,7 @@ export function FeaturePanel({
             {shownMap && hasChangedFiles(feature) && (
               <FeatureChangesDialog
                 feature={feature}
+                moduleReasons={moduleReasons}
                 shownMap={shownMap}
                 onReview={onReview}
                 isReviewing={isReviewing}
@@ -111,6 +116,7 @@ export function FeaturePanel({
           title={`${formatFiles(ownModules.length)} only in this feature`}
           modules={ownModules}
           testCountByFile={testCountByFile}
+          moduleReasons={moduleReasons}
           isOpen={openLists.own}
           onToggle={(isOpen) => onListToggle('own', isOpen)}
         />
@@ -120,6 +126,7 @@ export function FeaturePanel({
           title={`${formatFiles(otherModules.length, 'other ')} that it uses`}
           modules={otherModules}
           testCountByFile={testCountByFile}
+          moduleReasons={moduleReasons}
           isOpen={openLists.other}
           onToggle={(isOpen) => onListToggle('other', isOpen)}
         />
@@ -141,19 +148,24 @@ interface PanelModulesProps {
   title: string;
   modules: readonly string[];
   testCountByFile: ReadonlyMap<string, number>;
+  moduleReasons: ReadonlyMap<string, ModuleReason> | undefined;
   isOpen: boolean;
   /** The user opened or closed the list. */
   onToggle: (isOpen: boolean) => void;
 }
 
-/** A list of files, closed first: a click on its title opens it. A file with tests tells their number (S49). */
-function PanelModules({ title, modules, testCountByFile, isOpen, onToggle }: PanelModulesProps) {
+/**
+ * A list of files, closed first: a click on its title opens it. A file with tests tells their number (S49), and
+ * each file tells why it is in the feature (S51).
+ */
+function PanelModules({ title, modules, testCountByFile, moduleReasons, isOpen, onToggle }: PanelModulesProps) {
   return (
     <details className="feature-panel__modules" open={isOpen} onToggle={(event) => onToggle(event.currentTarget.open)}>
       <summary>{title}</summary>
       <ul>
         {modules.map((file) => {
           const testCount = testCountByFile.get(file);
+          const reason = moduleReasons?.get(file);
           return (
             <li key={file}>
               {file}
@@ -163,6 +175,7 @@ function PanelModules({ title, modules, testCountByFile, isOpen, onToggle }: Pan
                   · {TEST_SIGN} {formatTests(testCount)}
                 </span>
               )}
+              {reason && <span className="feature-panel__file-reason">{describeModuleReason(reason)}</span>}
             </li>
           );
         })}

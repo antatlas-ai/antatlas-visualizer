@@ -12,6 +12,7 @@ import {
   listKeyedDiffLines,
   SHOWN_LINE_LIMIT,
 } from './describe-feature-changes.ts';
+import { describeModuleReason, type ModuleReason } from './explain-feature-modules.ts';
 import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 import { requestFeatureChanges } from './request-feature-changes.ts';
 import type { ShownMap } from './request-feature-review.ts';
@@ -19,6 +20,8 @@ import type { ShownMap } from './request-feature-review.ts';
 interface Props {
   /** A new or changed feature with the list of its changed files. */
   feature: FeatureListItem;
+  /** Why each module is in the feature (S51): each changed file tells it. */
+  moduleReasons?: ReadonlyMap<string, ModuleReason> | undefined;
   /** The map that the page shows: the server finds the feature in it. */
   shownMap: ShownMap;
   /** The «Mark as viewed» button at the bottom of the dialog: the same review as the button of the panel. */
@@ -37,7 +40,7 @@ const LINE_SIGNS: Readonly<Record<DiffLine['kind'], string>> = { added: '+', rem
 // feature since the last view of the user (S50). The user reads them before «Mark as viewed». The dialog loads the
 // changes when it opens, and again for a map at another commit. One file is open; with more files, each file is
 // closed first. The dialog of the browser closes with Escape and gives the focus back to the button.
-export function FeatureChangesDialog({ feature, shownMap, onReview, isReviewing }: Props) {
+export function FeatureChangesDialog({ feature, moduleReasons, shownMap, onReview, isReviewing }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const changesBody = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -117,6 +120,7 @@ export function FeatureChangesDialog({ feature, shownMap, onReview, isReviewing 
           {load.kind === 'loaded' && (
             <ChangedFiles
               changes={load.changes}
+              moduleReasons={moduleReasons}
               openFiles={openFiles}
               fullFiles={fullFiles}
               onFileToggle={onFileToggle}
@@ -136,6 +140,7 @@ export function FeatureChangesDialog({ feature, shownMap, onReview, isReviewing 
 
 interface ChangedFilesProps {
   changes: FeatureChanges;
+  moduleReasons: ReadonlyMap<string, ModuleReason> | undefined;
   openFiles: ReadonlySet<string>;
   fullFiles: ReadonlySet<string>;
   onFileToggle: (file: string) => void;
@@ -143,7 +148,7 @@ interface ChangedFilesProps {
 }
 
 /** The range of the commits or the problem, then a line for each changed file. */
-function ChangedFiles({ changes, openFiles, fullFiles, onFileToggle, onShowAll }: ChangedFilesProps) {
+function ChangedFiles({ changes, moduleReasons, openFiles, fullFiles, onFileToggle, onShowAll }: ChangedFilesProps) {
   const range = describeChangeRange(changes);
   const problem = describeChangesProblem(changes);
   return (
@@ -159,6 +164,7 @@ function ChangedFiles({ changes, openFiles, fullFiles, onFileToggle, onShowAll }
           <ChangedFile
             key={fileChange.file}
             fileChange={fileChange}
+            reason={moduleReasons?.get(fileChange.file)}
             isOpen={openFiles.has(fileChange.file)}
             isFull={fullFiles.has(fileChange.file)}
             onToggle={() => onFileToggle(fileChange.file)}
@@ -172,6 +178,8 @@ function ChangedFiles({ changes, openFiles, fullFiles, onFileToggle, onShowAll }
 
 interface ChangedFileProps {
   fileChange: FileChange;
+  /** Why the file is in the feature (S51). Absent: the feature does not have the file now. */
+  reason: ModuleReason | undefined;
   isOpen: boolean;
   isFull: boolean;
   onToggle: () => void;
@@ -182,7 +190,7 @@ interface ChangedFileProps {
  * A changed file: its path, its tag and its counts. A click on the path opens its parts. «Show all N lines» goes away
  * after its click: the focus goes to the path of the file and stays in the dialog, and the view does not move.
  */
-function ChangedFile({ fileChange, isOpen, isFull, onToggle, onShowAll }: ChangedFileProps) {
+function ChangedFile({ fileChange, reason, isOpen, isFull, onToggle, onShowAll }: ChangedFileProps) {
   const { file, state, diff } = fileChange;
   const lastChange = describeLastChange(fileChange);
   const toggleButton = useRef<HTMLButtonElement>(null);
@@ -220,6 +228,7 @@ function ChangedFile({ fileChange, isOpen, isFull, onToggle, onShowAll }: Change
           </span>
         )}
       </div>
+      {reason && <p className="feature-changes__reason">In this feature — {describeModuleReason(reason)}</p>}
       {lastChange && <p className="feature-changes__last-change">{lastChange}</p>}
       {state === 'unchanged' && (
         <p className="feature-changes__same">No difference now: the file is the same as at your last view.</p>

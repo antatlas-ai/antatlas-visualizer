@@ -265,6 +265,9 @@ feature imports only the `index.ts` of a feature.
     «☑ log-in.test.ts»; `listFeatureTags` gives the tag «☑ 4 tests», and «Classic» has the same line),
     `count-file-tests.ts` (`countFileTests`, S49: the number of the test files that call the functions of each file
     themselves; the lists of the files of the panel show it: «☑ 5 tests»),
+    `explain-feature-modules.ts` (`explainFeatureModules`, S51: why each module is in the selected feature: «its
+    code» (its functions in the file), «calls» (the functions of the file that it runs as shared code) and «through»
+    (the features just below it); the panel and the dialog of the changes show it),
     `split-feature-modules.ts` (`splitFeatureModules`, S47: the files of a feature in two lists: the ones that only
     this feature, with the features below it, includes, and the other files that it uses. A file with code of other
     code, or with a function that other code calls directly, is an other file; a call of the feature itself does not

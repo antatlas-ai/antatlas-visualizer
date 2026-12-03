@@ -632,6 +632,14 @@ body {
   white-space: nowrap;
 }
 
+/* Why a file is in the feature (S51): its functions, the functions that it calls, or the features below it. */
+.feature-panel__file-reason {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .feature-panel__modules {
   margin: 0 0 6px;
 }
@@ -1195,9 +1203,14 @@ body {
   color: var(--muted);
 }
 
+.feature-changes__reason,
 .feature-changes__last-change {
   margin: 2px 0 0;
   overflow-wrap: anywhere;
+}
+
+.feature-changes__reason {
+  color: var(--fg);
 }
 
 .feature-changes__problem {

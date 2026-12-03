@@ -113,6 +113,15 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > - **Unclear** — «Which changes» can be the changed functions of the feature, or the changed lines of the code (a
 >   diff).
 
+> **S51**
+>
+> - **Goal** — The owner knows clearly which modules belong to which feature, and why one module can be in many
+>   features.
+> - **Context** — The page shows «98 changed». The owner thinks that one module cannot be in 5 features.
+> - **Tasks**
+>   1. Tell whether one module can be in many features. If it can, explain how.
+>   2. The page shows why a module is in a feature, and where that happens.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -178,6 +187,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S49 | Show the number of the tests next to each feature and each module, with a new sign | Claude proposes | done |
 | S50a | A click on a changed feature shows the changes: the map and the server give the changed lines since the last view | — | done |
 | S50b | A click on a changed feature shows the changes: the page shows the changed lines in a dialog | — | done |
+| S51 | The page shows why each module is in a feature, and where | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -423,6 +433,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S50: the mark `changed` stays until the review and collects the files of each update. The map keeps only the commit
   of the last update, not the commit of the last review of each feature. Thus the diff of the last update can miss the
   earlier changes of a feature.
+- S51: one file is in many features: `layout-feature-tree.ts` has about 15 functions, and 28 marked features use it.
+  21 have their own code in it, 3 call its functions as shared code, and 4 have it through a feature below them.
+- S51: the mark `changed` works by file, not by function. From `c23c576`, S48 and S49 changed only `listFeatureTags`,
+  `computeCardHeight` and `countTagLines` of `layout-feature-tree.ts`, but «Move lower cards down» (only `moveCards`)
+  has the mark too. An estimate at `e45559b`: 47 of the 98 `changed` features run a changed function. A mark by
+  function needs the last line of each function in the map (the map has only the first line): a stage of its own.
 
 ## Stages
 
@@ -2782,6 +2798,33 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - the server stopped: «The changes cannot be loaded: Failed to fetch.»; the server started again, and «Try again»
     showed the files. A new commit while the dialog was open: the dialog showed «The map is at 3fc7983.» and «+244 −1».
 
+### S51 — The page shows why each module is in a feature, and where
+
+- Details: the card that the owner accepted («go»):
+  - One module can be in many features: each feature runs some functions of the file. The map tells three reasons:
+    the own code of the feature in the file, the functions of the file that it calls as shared code, and the
+    features below it that have the file.
+  - `map-view/explain-feature-modules.ts` (`explainFeatureModules`, `describeModuleReason`) finds the reasons from the
+    calls of the map.
+  - The panel: in the two lists of the files of S47, each file has a second line: «its code: …», «calls: …» or
+    «through: …».
+  - The dialog «Changes in …»: each file has the same line, «In this feature — …».
+- Done when:
+  - At 1280 px, the panel of «Show a feature card» tells the functions of `layout-feature-tree.ts` that the feature
+    runs.
+  - The panel of «Show the metro map» tells «through: …» with the features below it.
+  - `scripts/gate.sh` passes.
+- Result: `explainFeatureModules` and `describeModuleReason`; the line of the reason in the panel and in the dialog. 3
+  new tests. A real run in Chrome (Playwright), on the map of the owner (port 4747, at `7636ec3`, without a review) and
+  on a clone (port 4890):
+  - «Show a feature card»: `layout-feature-tree.ts` «calls: formatActionCount, listFeatureTags» (another branch of the
+    tree expands their code), `FeatureTreeView.tsx` «its code: FeatureCard, CardFooter»;
+  - «Show the metro map»: `MetroMapList.tsx` «through: List stations on narrow screens», `MetroMapView.tsx` «its code:
+    MetroMapView · through: Draw stations and pipes on wide screens»;
+  - the dialog of «Feature change review» on the clone: `map-file.ts` «In this feature — calls: readMapFile,
+    writeMapFile, the code at the top of the file»;
+  - at 375 px, the lines of the panel and of the dialog stay inside the screen, without a horizontal scroll.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -3284,6 +3327,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   code.
 - **S50b** — the dialog is in the panel, which is a live region (`aria-live="polite"`). The dialog has
   `aria-live="off"`: a screen reader reads only its status lines (`role="status"`), not each changed line.
+- **S51** — the reason of a module comes from the calls of the map, not from the imports: «its code» (the branch of the
+  feature without the features below it), «calls» (the shared code behind a `repeat` node, or a function without code)
+  and «through» (the features just below it). The page finds it only for the selected feature.
 
 ## Later
 

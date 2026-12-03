@@ -30,6 +30,7 @@ import {
 } from './map-view/collapse-branches.ts';
 import { countTestCoverage } from './map-view/count-covered-functions.ts';
 import { countFileTests } from './map-view/count-file-tests.ts';
+import { explainFeatureModules } from './map-view/explain-feature-modules.ts';
 import { FeatureMarkButtons } from './map-view/FeatureMarkButtons.tsx';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch, type MarkRequest } from './map-view/FeatureSearch.tsx';
@@ -303,6 +304,12 @@ export function App() {
   const shownSelected = selected && (features?.find((feature) => feature.id === selected.id) ?? selected);
 
   const mapIndex = useMemo(() => (mapRoot ? indexNodes(mapRoot) : undefined), [mapRoot]);
+  // Why each module is in the selected feature (S51): the panel and the dialog of the changes tell it.
+  const moduleReasons = useMemo(
+    () =>
+      mapIndex && features && shownSelected ? explainFeatureModules(mapIndex, features, shownSelected) : undefined,
+    [mapIndex, features, shownSelected],
+  );
   const nestedIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
   // The tree of «Classic»: with the branch of the functions that no code reaches (S40c).
   const isUnreachedEdited = outsideEdits.unreachedFiles.length > 0;
@@ -780,6 +787,7 @@ export function App() {
             feature={shownSelected ?? selected}
             hasTests={state.tests.length > 0}
             testCountByFile={testCountByFile}
+            moduleReasons={moduleReasons}
             onReview={() => onFeatureReview(selected)}
             shownMap={state.commit === undefined ? undefined : { commit: state.commit, entries: state.entries }}
             onClose={() => onFeatureSelect(undefined)}
