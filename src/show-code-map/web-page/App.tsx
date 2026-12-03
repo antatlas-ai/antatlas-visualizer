@@ -134,6 +134,9 @@ export function App() {
   // The open lines and branches of «Feature tree»: the metro map (S37a, S55).
   const [metroView, setMetroView] = useState<MetroViewState>({ expandedIds: new Set() });
   const [selected, setSelected] = useState<FeatureListItem | undefined>();
+  // The changed feature whose panel «Changes» the user opened with «Show the changes» (S54). Each new selection of a
+  // feature, a review of the feature and a map without its mark `changed` close it.
+  const [openChangesId, setOpenChangesId] = useState<string | undefined>();
   // The selected feature for the work that ends later: the first layout of «Classic» shows it.
   const selectedRef = useRef<FeatureListItem | undefined>(undefined);
   selectedRef.current = selected;
@@ -232,6 +235,11 @@ export function App() {
           : previous,
       );
       setSelected((previous) => previous && features.find((feature) => feature.id === previous.id));
+      // A review on another page or by `build` removed the mark: the panel «Changes» closes. Else a later change of
+      // the feature opens it again without a click (qa of S54).
+      setOpenChangesId((previous) =>
+        features.some((feature) => feature.id === previous && canShowChanges(feature)) ? previous : undefined,
+      );
     },
     [showMap],
   );
@@ -303,9 +311,6 @@ export function App() {
     () => (mapFeatures ?? []).flatMap((feature) => (feature.change ? [feature.id] : [])).join(','),
     [mapFeatures],
   );
-  // The changed feature whose panel «Changes» the user opened with «Show the changes» (S54). Each new selection of a
-  // feature and a review of the feature close it.
-  const [openChangesId, setOpenChangesId] = useState<string | undefined>();
   const nestedIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
   // The tree of «Classic»: with the branch of the functions that no code reaches (S40c).
   const isUnreachedEdited = outsideEdits.unreachedFiles.length > 0;

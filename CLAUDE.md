@@ -289,8 +289,9 @@ feature imports only the `index.ts` of a feature.
     of the feature and of the marked features below it, as the diff of an editor: the old and the new line numbers,
     `ins` and `del` lines in green and red, the colors of the code (`prism-react-renderer`, the themes `vsLight` and
     `vsDark`); 200 lines, then «Show all N lines»; «Affected»: the features that call the changed functions, a click
-    selects one; «No change since your last view.»; «Close», a new selection of a feature and «Mark as viewed» close it; on a narrow screen it is
-    above the panel of the feature), `find-affected-features.ts` (`findNodeFeatures`, `findAffectedFeatures`),
+    selects one; «No change since your last view.»; «Close», a new selection of a feature, «Mark as viewed» and a new
+    map without the mark `changed` of the feature (a review on another page, qa of S54) close it; on a narrow screen
+    it is above the panel of the feature), `find-affected-features.ts` (`findNodeFeatures`, `findAffectedFeatures`),
     `describe-feature-changes.ts` (the texts of the mark and of the panel «Changes», `canShowChanges` (S54), `listChangedModules`,
     `numberDiffLines`, `cutDiffParts`, `findCodeLanguage`), `request-feature-changes.ts` (`GET /api/features/changes`),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
