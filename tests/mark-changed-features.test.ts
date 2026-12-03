@@ -341,3 +341,105 @@ describe('the commit of the last view of a new or changed feature (S50)', () => 
     expect(CodeMapSchema.safeParse(map).success).toBe(false);
   });
 });
+
+describe('the rule by function (S52)', () => {
+  const FIRST = '1'.repeat(40);
+  const SECOND = '2'.repeat(40);
+  // The test map has `login` (src/user.ts) that calls `save` (src/db.ts), and `report` (src/report.ts). Each node
+  // has the line 1: the key of a function is its file and line 1.
+  const codeOf = (functionKeys: string[], topLevelFiles: string[] = [], topLevelOnlyFiles: string[] = []) => ({
+    functionKeys: new Set(functionKeys),
+    topLevelFiles: new Set(topLevelFiles),
+    topLevelOnlyFiles: new Set(topLevelOnlyFiles),
+    addedFiles: new Set<string>(),
+  });
+  const readFunctions = (map: CodeMap) =>
+    Object.fromEntries(
+      map.features.flatMap((feature) =>
+        feature.change ? [[feature.name, feature.changedFunctions?.map(({ name }) => name)]] : [],
+      ),
+    );
+
+  it('marks only the feature whose own function changed, with the changed functions and the base commit', () => {
+    const map = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b' }),
+      { ...buildTestMap(), commit: FIRST },
+      new Set(['src/db.ts']),
+      new Set(),
+      () => codeOf(['src/db.ts:1']),
+    );
+    expect(readFunctions(map)).toEqual({ login: ['save'] });
+    expect(map.features[0]).toMatchObject({ change: 'changed', changedModules: ['src/db.ts'], changedSince: FIRST });
+    expect(CodeMapSchema.parse(map)).toEqual(map);
+  });
+
+  it('gives no mark to a feature whose changed file has only other functions of it', () => {
+    // A changed function of `src/report.ts` that is not `report`, for example at the line 20.
+    const map = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b' }),
+      { ...buildTestMap(), commit: FIRST },
+      new Set(['src/report.ts']),
+      new Set(),
+      () => codeOf(['src/report.ts:20']),
+    );
+    expect(readChanges(map)).toEqual({});
+  });
+
+  it('counts each function of a file when only its top-level code changed: a constant or a type', () => {
+    const map = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b' }),
+      { ...buildTestMap(), commit: FIRST },
+      new Set(['src/report.ts']),
+      new Set(),
+      () => codeOf([], ['src/report.ts'], ['src/report.ts']),
+    );
+    expect(readFunctions(map)).toEqual({ report: ['report'] });
+  });
+
+  it('finds the changes again from the commit of the last view: a mark without a changed function goes away', () => {
+    const earlierMap = {
+      ...buildTestMap({
+        changes: { login: 'changed', report: 'changed' },
+        changedModules: { login: ['src/user.ts'], report: ['src/report.ts'] },
+      }),
+      commit: SECOND,
+    };
+    earlierMap.features = earlierMap.features.map((feature) => ({ ...feature, changedSince: FIRST }));
+    const sinceCommits: string[] = [];
+    const map = markChangedFeatures(buildTestMap({ idPrefix: 'b' }), earlierMap, new Set(), new Set(), (since) => {
+      sinceCommits.push(since);
+      return codeOf(['src/user.ts:1']);
+    });
+    expect(readFunctions(map)).toEqual({ login: ['login'] });
+    expect(map.features[0]?.changedSince).toBe(FIRST);
+    expect(new Set(sinceCommits)).toEqual(new Set([FIRST]));
+  });
+
+  it('keeps the rule by file for a mark without the commit of the last view, and when git does not know the commit', () => {
+    const earlierMap = {
+      ...buildTestMap({ changes: { report: 'changed' }, changedModules: { report: ['src/report.ts'] } }),
+      commit: SECOND,
+    };
+    const map = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b' }),
+      earlierMap,
+      new Set(['src/db.ts']),
+      new Set(),
+      () => undefined,
+    );
+    expect(readChanges(map)).toEqual({ login: 'changed', report: 'changed' });
+    expect(map.features.some((feature) => 'changedFunctions' in feature)).toBe(false);
+  });
+
+  it('keeps a new feature new, with its changed functions', () => {
+    const map = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b', hasAudit: true }),
+      { ...buildTestMap(), commit: FIRST },
+      new Set(['src/audit.ts']),
+      new Set(['src/audit.ts']),
+      () => ({ ...codeOf(['src/audit.ts:1']), addedFiles: new Set(['src/audit.ts']) }),
+    );
+    expect(readChanges(map)).toEqual({ audit: 'new' });
+    expect(map.features[2]).toMatchObject({ changedModules: ['src/audit.ts'], newModules: ['src/audit.ts'] });
+  });
+});

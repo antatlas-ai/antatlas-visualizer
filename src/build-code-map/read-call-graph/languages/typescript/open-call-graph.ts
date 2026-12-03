@@ -380,6 +380,9 @@ class TypeScriptCallGraph implements CallGraph {
       kind: shape.kind,
       file,
       line: source.getLineAndCharacterOfPosition(start).line + 1,
+      // The last line of the declaration: a change of a line between `line` and `endLine` is a change of the
+      // function (S52).
+      endLine: source.getLineAndCharacterOfPosition(declaration.getEnd()).line + 1,
     };
     // An interface member, an abstract method or a `declare function`: the caller gives the code.
     if (!body) codeFunction.isAbstract = true;

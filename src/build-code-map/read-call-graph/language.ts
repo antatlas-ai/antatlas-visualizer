@@ -26,6 +26,8 @@ export interface CodeFunction {
   file: string;
   /** 1-based. */
   line: number;
+  /** The last line of the function (1-based, S52). Absent: the language does not tell it, or the top-level code of a file. */
+  endLine?: number;
   /**
    * True when the function has no code: a member of an interface or an abstract method. The code
    * that runs is a function that the caller gives. `findCallees` gives no callees for it.

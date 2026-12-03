@@ -645,6 +645,34 @@ describe('the marks of the new and the changed features in the stored map (S21)'
     return markFeatureReviewed(repo, { commit: map?.commit ?? '', entries: map ? listMapEntries(map) : [], featureId });
   }
 
+  it('marks only the feature whose own function changed, not the other features of the file (S52)', async () => {
+    const repo = makeGitRepo();
+    // «Count down» and «Double» are in src/math.ts. «Log» is below «Report»: `report` calls `log` of src/log.ts.
+    mkdirSync(join(repo, '.antatlas'), { recursive: true });
+    const features = [
+      { name: 'Count down', file: 'src/math.ts', function: 'countdown' },
+      { name: 'Double', file: 'src/math.ts', function: 'double' },
+      { name: 'Report', file: 'src/log.ts', function: 'report' },
+      { name: 'Log', file: 'src/log.ts', function: 'log' },
+    ];
+    writeFileSync(join(repo, '.antatlas/features.json'), JSON.stringify({ features }));
+    await storeMapAndReadMarks(repo);
+    const replaceInFile = (file: string, from: string, to: string) =>
+      writeFileSync(join(repo, file), readFileSync(join(repo, file), 'utf8').replace(from, to));
+
+    replaceInFile('src/log.ts', '  lines.push(line);', '  lines.push(line.trim());');
+    git(repo, 'commit', '--quiet', '--all', '-m', 'trim the log line');
+    expect(await storeMapAndReadMarks(repo)).toEqual({ Log: 'changed' });
+
+    replaceInFile('src/math.ts', 'n <= 0 ? 0', 'n <= 1 ? 1');
+    git(repo, 'commit', '--quiet', '--all', '-m', 'stop the count down at 1');
+    expect(await storeMapAndReadMarks(repo)).toEqual({ 'Count down': 'changed', Log: 'changed' });
+    const changedFunctions = readMapFile(repo)?.features.find(
+      (feature) => feature.name === 'Count down',
+    )?.changedFunctions;
+    expect(changedFunctions).toEqual([{ file: 'src/math.ts', name: 'countdown', line: 1 }]);
+  });
+
   it('keeps a review that the user gives during a build at the same commit', async () => {
     const repo = makeGitRepo();
     writeFeatureFile(repo);

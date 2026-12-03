@@ -55,6 +55,7 @@ export async function walkCallTree(graph: CallGraph, repoName: string): Promise<
     kind: codeFunction.kind,
     file: codeFunction.file,
     line: codeFunction.line,
+    ...(codeFunction.endLine !== undefined && { endLine: codeFunction.endLine }),
     ...(codeFunction.isAbstract ? { isAbstract: true } : {}),
     children: [],
   });

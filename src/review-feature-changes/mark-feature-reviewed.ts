@@ -85,6 +85,7 @@ function removeChangeMark(feature: Feature): Feature {
     changedModules: _changedModules,
     newModules: _newModules,
     changedSince: _changedSince,
+    changedFunctions: _changedFunctions,
     ...reviewedFeature
   } = feature;
   return reviewedFeature;

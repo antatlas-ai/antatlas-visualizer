@@ -7,8 +7,9 @@ import { findFeaturesToSplit } from '../code-map-contract/find-features-to-split
 import type { MapUpdateStatus } from '../code-map-contract/map-update-status-schema.ts';
 import { hasCurrentDescription, markStaleFeatures } from '../code-map-contract/mark-stale-features.ts';
 import { checkMapUpdate } from './check-map-update.ts';
+import { type ChangedCode, findChangedFunctions } from './find-changed-functions.ts';
 import { markChangedFeatures } from './mark-changed-features.ts';
-import { readChangedFilesBetween } from './read-git-state.ts';
+import { readChangedFilesBetween, readChangedLinesBetween } from './read-git-state.ts';
 
 /**
  * What the namer did. `describedFeatures`: the anchors (`findFeatureAnchors`) of the features that
@@ -150,15 +151,40 @@ async function storeMap(
   const earlierMap = readEarlierMap(target.repoPath);
   const diff = earlierMap && readChangedFilesBetween(target.repoPath, earlierMap.commit, before.branchCommit);
   const changedFileSet = diff ? new Set(diff.changedFiles) : undefined;
+  // The changed functions since each base commit (S52): most marks share one or two base commits.
+  const changedCodeByCommit = new Map<string, ChangedCode | undefined>();
+  const commit = before.branchCommit;
+  const readChangedCode = (sinceCommit: string): ChangedCode | undefined => {
+    if (!changedCodeByCommit.has(sinceCommit)) {
+      changedCodeByCommit.set(sinceCommit, readChangedCodeSince(target.repoPath, map, sinceCommit, commit));
+    }
+    return changedCodeByCommit.get(sinceCommit);
+  };
   const markedMap = markChangedFeatures(
     markStaleFeatures(map, earlierMap, changedFileSet, options.describedFeatures),
     earlierMap,
     changedFileSet,
     new Set(diff?.addedFiles),
+    readChangedCode,
   );
   const storedMap: StoredCodeMap = { ...markedMap, branch, commit: before.branchCommit };
   writeMapFile(target.repoPath, storedMap);
   return { isUpdated: true, map: storedMap };
+}
+
+/**
+ * The changed functions of the map from `sinceCommit` to `commit` (S52). `undefined` when git does not know a
+ * commit: the marks then keep the rule by file.
+ */
+function readChangedCodeSince(
+  repoPath: string,
+  map: CodeMap,
+  sinceCommit: string,
+  commit: string,
+): ChangedCode | undefined {
+  const files = readChangedFilesBetween(repoPath, sinceCommit, commit);
+  const lines = files && readChangedLinesBetween(repoPath, sinceCommit, commit, files.changedFiles);
+  return files && lines && findChangedFunctions(map, lines, new Set(files.addedFiles));
 }
 
 /** The stored map before the update. A map that cannot be read counts as none: each description is then old. */

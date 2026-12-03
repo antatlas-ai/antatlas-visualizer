@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import type { FileChange } from '../code-map-contract/feature-changes-schema.ts';
-import { parseFileDiff } from './parse-file-diff.ts';
+import { type FileLineChanges, parseChangedLines, parseFileDiff } from './parse-file-diff.ts';
 
 /** A full commit id: SHA-1 or SHA-256. */
 const COMMIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -133,6 +133,41 @@ export function readFileChangesBetween(
     ]);
     if (diff.output === undefined) return undefined;
     changes.push(parseFileDiff(file, diff.output));
+  }
+  return changes;
+}
+
+/**
+ * The changed lines of each file between two commits (S52): the lines at `toCommit` that changed, and the
+ * places of the removed lines. `undefined` when git does not know one of the commits. One run of git for each
+ * file, as `readFileChangesBetween`.
+ */
+export function readChangedLinesBetween(
+  repoPath: string,
+  fromCommit: string,
+  toCommit: string,
+  files: readonly string[],
+): Map<string, FileLineChanges> | undefined {
+  // The commits come from a file of the repo: only a commit id goes to git, never an option.
+  if (!COMMIT_ID.test(fromCommit) || !COMMIT_ID.test(toCommit)) return undefined;
+  const changes = new Map<string, FileLineChanges>();
+  for (const file of files) {
+    const diff = runGit(repoPath, [
+      '--literal-pathspecs',
+      'diff',
+      '-U0',
+      '--no-renames',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--relative',
+      fromCommit,
+      toCommit,
+      '--',
+      file,
+    ]);
+    if (diff.output === undefined) return undefined;
+    changes.set(file, parseChangedLines(diff.output));
   }
   return changes;
 }

@@ -121,7 +121,8 @@ feature imports only the `index.ts` of a feature.
   `runMapUpdate`), `read-git-state.ts` (git with a list of arguments, no shell: the last commit of
   the branch, HEAD, the uncommitted changes from one `git status`: staged, unstaged and new; the
   changed and the added files between two commits; `readFileChangesBetween`: the changed lines of
-  each file between two commits, one run of `git diff` for each file, S50; `readLastFileChanges`: the
+  each file between two commits, one run of `git diff` for each file, S50; `readChangedLinesBetween`: the
+  changed lines of each file (`git diff -U0`, `parseChangedLines`), S52; `readLastFileChanges`: the
   last commit of each file up to a commit, with its lines, fix of S50; `parse-file-diff.ts`:
   `parseFileDiff`), `check-map-update.ts` (why
   the map needs an update, what stops the update now, and the changed project files `changedFiles`;
@@ -134,7 +135,11 @@ feature imports only the `index.ts` of a feature.
   the file (`mark-changed-features.ts`: `change` `new` or `changed` on a feature until the user
   reviews it, S21; a marked feature gets `changedModules`, its changed files, S24,
   `newModules`, the part of them that git added, S25, and `changedSince`, the commit of the earlier
-  map when the mark starts: the last view of the user, S50); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
+  map when the mark starts: the last view of the user, S50; the rule by function, S52:
+  `find-changed-functions.ts` (`findChangedFunctions`: a changed line belongs to the innermost function whose
+  `line`–`endLine` holds it, else to the top-level code of its file); only a feature whose own function changed
+  is `changed`, with `changedFunctions`; each update finds the changes again from `changedSince`; a map without
+  `endLine` or a mark without `changedSince` keeps the rule by file); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
   has no current description, a feature needs a split (`findFeaturesToSplit(map)`, S32, S34) or a
   feature on a load without code can move (`findEmptyLoadFeatures(map)`, S35), and writes the
   file again at the same commit; the namer writes no
@@ -334,7 +339,9 @@ feature imports only the `index.ts` of a feature.
   through the parts), `modules`, and in a stored map `isStale` and `change` (`new` or `changed`:
   the user did not review it) with `changedModules` (the changed files of a marked feature; absent:
   each module counts), `newModules` (the files of `changedModules` that did not exist at the last
-  review, S25) and `changedSince` (the commit of the last view, S50; only with `changedModules`). A map with more than one entry file has `entries` and the root `repo`;
+  review, S25), `changedSince` (the commit of the last view, S50; only with `changedModules`) and
+  `changedFunctions` (the changed functions of the feature itself: file, name, line, S52). A node of a function has
+  `endLine`, its last line (S52). A map with more than one entry file has `entries` and the root `repo`;
   `listMapEntries` gives the entry files of each map, also of an old one, and `isSameFileList`
   compares two lists of them (S28b). `unreached` has the functions that no code of the tree reaches, by
   file: they are in no feature, and the marks of the tree and the features do not point to them (S40b).

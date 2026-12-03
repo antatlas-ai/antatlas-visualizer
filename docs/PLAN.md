@@ -122,6 +122,25 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >   1. Tell whether one module can be in many features. If it can, explain how.
 >   2. The page shows why a module is in a feature, and where that happens.
 
+> **S52–S53**
+>
+> - **Goal** — The owner opens a changed feature and sees at once the real code that changed, as a diff in Cursor or
+>   WebStorm, and the affected modules. The count of changed features is true.
+> - **Context** — The page shows «29 changed». The owner does not understand this number. One change cannot change 29
+>   features: these features are only affected. The owner opens «Interactive map page», then «Open the branches of
+>   changed code». The dialog shows nothing useful, and the tag «changed» is not clear.
+> - **Tasks**
+>   1. When the owner opens a changed feature, show the real changed code as a diff, as Cursor or WebStorm shows it.
+>   2. Show the affected modules.
+>   3. Make «changed» true: one change does not mark 29 features as changed.
+
+> **S53 (an addition of the owner)**
+>
+> - **Goal** — When the owner selects any feature, the owner knows which module changed and which code changed.
+> - **Tasks**
+>   1. When the owner selects a feature, show which module of it changed.
+>   2. Show the code that changed.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -188,6 +207,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S50a | A click on a changed feature shows the changes: the map and the server give the changed lines since the last view | — | done |
 | S50b | A click on a changed feature shows the changes: the page shows the changed lines in a dialog | — | done |
 | S51 | The page shows why each module is in a feature, and where | — | done |
+| S52 | A true mark: only the feature whose own function changed is «changed» | — | done |
+| S53 | A click on a changed feature shows the changed code at once, as a diff of an editor, and the affected modules | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -435,6 +456,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   earlier changes of a feature.
 - S51: one file is in many features: `layout-feature-tree.ts` has about 15 functions, and 28 marked features use it.
   21 have their own code in it, 3 call its functions as shared code, and 4 have it through a feature below them.
+- S52: the commit of S51 changed only `App()` in `App.tsx` (an import, a `useMemo` and a prop). 16 features got
+  `changed` because they have a function in `App.tsx`: for example «Open the branches of changed code» (`findOpenedNodes`).
 - S51: the mark `changed` works by file, not by function. From `c23c576`, S48 and S49 changed only `listFeatureTags`,
   `computeCardHeight` and `countTagLines` of `layout-feature-tree.ts`, but «Move lower cards down» (only `moveCards`)
   has the mark too. An estimate at `e45559b`: 47 of the 98 `changed` features run a changed function. A mark by
@@ -2825,6 +2848,32 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     writeMapFile, the code at the top of the file»;
   - at 375 px, the lines of the panel and of the dialog stay inside the screen, without a horizontal scroll.
 
+### S52 — A true mark: only the feature whose own function changed is «changed»
+
+- Details: the card that the owner accepted («go»):
+  - The engine gives the last line of each function (`endLine`). A map without it keeps the rule by file.
+  - The update reads the changed lines with `git diff -U0`. A changed line belongs to the innermost function that
+    holds it. A changed line outside each function is a change of the top-level code of its file. A removal belongs
+    to the function that holds the line before it and the line after it.
+  - `changed` only for a feature whose own function changed (without the features below it). A feature that only
+    calls a changed function, a feature with another function in the changed file and a parent of a changed feature
+    get no mark.
+  - The map keeps the changed functions of each marked feature (`changedFunctions`): the data of S53.
+- Done when:
+  - On a clone, the update from `7636ec3` to `a6bbc4f` marks only the features of `App()`, the panel, the dialog of the
+    changes and `explain-feature-modules.ts`: about 5 to 8 in place of 29. «Open the branches of changed code» has no
+    mark.
+  - `scripts/gate.sh` passes.
+- Result: `endLine` of the TypeScript adapter and of the schema; `readChangedLinesBetween` and `parseChangedLines`;
+  `findChangedFunctions` (`update-code-map/find-changed-functions.ts`); the rule by function of `markChangedFeatures`;
+  `changedFunctions` of a feature. 11 new tests. A real run on a clone of this repo, the map without the namer:
+  - the update from `7636ec3` to `a6bbc4f` (the commit of S51) gave 6 `changed` in place of 29: «Interactive map
+    page» (`App`, the top-level code of `App.tsx`, `explainFeatureModules`, `addName`), «Show the selected feature
+    panel» (`FeaturePanel`), «Show the changed lines of a feature» (`FeatureChangesDialog`), «List the changed files
+    and lines» (`ChangedFiles`), «Show one changed file» (`ChangedFile`, `describeModuleReason`, `listNames`) and
+    «Open the file lists of a feature» (`PanelModules`);
+  - «Open the branches of changed code» (`findOpenedNodes` of `App.tsx`) had no mark.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -3330,6 +3379,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S51** — the reason of a module comes from the calls of the map, not from the imports: «its code» (the branch of the
   feature without the features below it), «calls» (the shared code behind a `repeat` node, or a function without code)
   and «through» (the features just below it). The page finds it only for the selected feature.
+- **S52** — the mark `changed` is by function: only a feature whose own function changed (without the features below
+  it) gets it. A caller of a changed function and a parent of a changed feature get no mark. This replaces the rule by
+  file of S21 for a map with `endLine`.
+- **S52** — each update finds the changes again from `changedSince` of each mark, not from the earlier map: thus a
+  mark without a changed function goes away, and the 29 marks of the rule by file become marks by function.
+- **S52** — a change of only the top-level code of a file (a constant, a type, an import) counts for each function
+  of the file: the engine does not know which functions use a constant. Revisit when the map knows the uses of the
+  constants.
 
 ## Later
 
@@ -3417,6 +3474,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - The marks `change` of S21: a box of a collapsed branch that tells the number of the marks below
   it. (S33 made the button that marks all of the features as reviewed.)
 - S50: the uncommitted edits («✎ edited») have no changed lines. The panel lists only their files.
+- S52: a change in code that is in no feature (the path above the features) marks no feature now.
 - S50: after «Mark as viewed» (in the panel or in the dialog «Changes in …»), the line of the mark goes away, and the
   focus goes to the page. The focus can go to the name of the feature in the panel.
 - qa of S25: a feature that starts to run a file that a commit after its last review added, but

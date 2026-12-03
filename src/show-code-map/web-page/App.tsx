@@ -857,6 +857,7 @@ function removeChangeMark(item: FeatureListItem, reviewedIds: ReadonlySet<string
     changedModules: _reviewedModules,
     newModules: _reviewedNewModules,
     changedSince: _reviewedChangedSince,
+    changedFunctions: _reviewedChangedFunctions,
     ...reviewedItem
   } = item;
   return reviewedItem;

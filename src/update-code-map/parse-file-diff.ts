@@ -39,3 +39,26 @@ export function parseFileDiff(file: string, output: string): FileChange {
   }
   return { file, state, diff: { addedLineCount, removedLineCount, parts } };
 }
+
+/** The changed lines of a file at the new commit (S52). */
+export interface FileLineChanges {
+  /** The lines that a commit added or changed. */
+  addedLines: number[];
+  /** For each place of removed lines: the line before them at the new commit (0: the start of the file). */
+  removalPoints: number[];
+}
+
+/**
+ * The changed lines from the output of `git diff -U0` for one file (S52): only the heads of the parts.
+ * `+c,d` with `d` > 0 gives the lines from `c` to `c + d - 1`; `+c,0` is a removal after the line `c`.
+ */
+export function parseChangedLines(output: string): FileLineChanges {
+  const changes: FileLineChanges = { addedLines: [], removalPoints: [] };
+  for (const head of output.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
+    const first = Number(head[1]);
+    const count = head[2] === undefined ? 1 : Number(head[2]);
+    if (count === 0) changes.removalPoints.push(first);
+    for (let line = first; line < first + count; line += 1) changes.addedLines.push(line);
+  }
+  return changes;
+}

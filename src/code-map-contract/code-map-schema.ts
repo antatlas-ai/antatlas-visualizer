@@ -34,6 +34,11 @@ export const TreeNodeSchema = z.object({
   /** 1-based. */
   line: z.number().int().min(1),
   /**
+   * The last line of the function (1-based, S52): a change of a line from `line` to `endLine` is a change of the
+   * function. Absent: the top-level code of a file, a node of an older map, or a language that does not tell it.
+   */
+  endLine: z.number().int().min(1).optional(),
+  /**
    * `true` — the function has no code: a member of an interface or an abstract method. The caller
    * gives the code that runs. The node has no children, and it is not a feature.
    */
@@ -55,6 +60,7 @@ export interface TreeNode {
   kind: TreeNodeKind;
   file: string;
   line: number;
+  endLine?: number | undefined;
   isAbstract?: boolean | undefined;
   mark?: TreeNodeMark | undefined;
   ref?: string | undefined;
@@ -113,6 +119,15 @@ export type TestFile = z.infer<typeof TestFileSchema>;
 // `changedSince` — the commit of the last view of the user: the commit of the earlier map when the
 // mark started (S50). The changes of `changedModules` go from it to the commit of the map. Absent: a
 // mark without `changedModules`, or a mark from before S50.
+// `changedFunctions` — the functions of the feature itself (without the features below it) that changed after
+// the last view (S52): the file, the name and the first line at the commit of the map. A function of the file
+// `file` with the name of the file is its top-level code. Absent: a mark of the rule by file (before S52).
+export const ChangedFunctionSchema = z.object({
+  file: z.string().min(1),
+  name: z.string().min(1),
+  line: z.number().int().min(1),
+});
+
 export const FeatureSchema = z
   .object({
     id: z.string().min(1),
@@ -127,6 +142,7 @@ export const FeatureSchema = z
     changedModules: z.array(z.string().min(1)).optional(),
     newModules: z.array(z.string().min(1)).optional(),
     changedSince: z.string().min(1).optional(),
+    changedFunctions: z.array(ChangedFunctionSchema).min(1).optional(),
   })
   .refine((feature) => feature.changedModules === undefined || feature.change !== undefined, {
     message: 'Only a new or changed feature has changedModules.',
@@ -137,6 +153,12 @@ export const FeatureSchema = z
     path: ['changedSince'],
   })
   .refine(
+    ({ changedModules, changedFunctions }) =>
+      changedFunctions === undefined ||
+      (changedModules !== undefined && changedFunctions.every(({ file }) => changedModules.includes(file))),
+    { message: 'The file of each changed function is in changedModules.', path: ['changedFunctions'] },
+  )
+  .refine(
     ({ changedModules, newModules }) =>
       newModules === undefined ||
       (changedModules !== undefined && newModules.every((file) => changedModules.includes(file))),
@@ -144,6 +166,7 @@ export const FeatureSchema = z
   );
 
 export type Feature = z.infer<typeof FeatureSchema>;
+export type ChangedFunction = z.infer<typeof ChangedFunctionSchema>;
 
 export const CodeMapSchema = z
   .object({
