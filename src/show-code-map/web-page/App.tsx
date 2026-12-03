@@ -330,6 +330,7 @@ export function App() {
     () => (mapFeatures ?? []).flatMap((feature) => (feature.change ? [feature.id] : [])).join(','),
     [mapFeatures],
   );
+  // The feature whose panel «Changes» the user closed. Each new selection of a feature opens it again (qa of S53).
   const [closedChangesId, setClosedChangesId] = useState<string | undefined>();
   const nestedIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
   // The tree of «Classic»: with the branch of the functions that no code reaches (S40c).
@@ -514,6 +515,7 @@ export function App() {
   const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
     setSelected(feature);
     setReviewError(undefined);
+    setClosedChangesId(undefined);
     if (!feature) return;
     if (theme !== 'classic') {
       revealInFeatureView(theme, feature);
@@ -536,6 +538,7 @@ export function App() {
     if (!feature || !features || theme === 'classic') return;
     setSelected(feature);
     setReviewError(undefined);
+    setClosedChangesId(undefined);
     const isGroup = features.some((item) => item.parent === featureId);
     setFeatureViews((previous) => {
       const { expandedIds } = previous[theme];

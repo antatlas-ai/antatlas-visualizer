@@ -1,15 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { CodeMap, Feature, FeatureChange, TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 import { CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
 import { markChangedFeatures } from '../src/update-code-map/mark-changed-features.ts';
 
 // The features below the entry: `login` (src/user.ts, it uses src/db.ts), `report` (src/report.ts)
 // and, when `hasAudit`, `audit` (src/audit.ts). A build gives new ids to the nodes: `idPrefix`
-// makes the ids of another build.
+// makes the ids of another build. Each function has the lines 1-5, unless `hasNoEndLines`.
 function buildTestMap(
   options: {
     idPrefix?: string;
     hasAudit?: boolean;
+    hasNoEndLines?: boolean;
     changes?: Record<string, FeatureChange>;
     changedModules?: Record<string, string[]>;
     newModules?: Record<string, string[]>;
@@ -22,6 +23,7 @@ function buildTestMap(
     kind: 'function',
     file,
     line: 1,
+    ...(!options.hasNoEndLines && { endLine: 5 }),
     children,
   });
   const login = leaf('login', 'src/user.ts', [leaf('save', 'src/db.ts')]);
@@ -346,7 +348,7 @@ describe('the rule by function (S52)', () => {
   const FIRST = '1'.repeat(40);
   const SECOND = '2'.repeat(40);
   // The test map has `login` (src/user.ts) that calls `save` (src/db.ts), and `report` (src/report.ts). Each node
-  // has the line 1: the key of a function is its file and line 1.
+  // has the line 1: the key of a function is its file, the line 1 and its name.
   const codeOf = (functionKeys: string[], topLevelFiles: string[] = [], topLevelOnlyFiles: string[] = []) => ({
     functionKeys: new Set(functionKeys),
     topLevelFiles: new Set(topLevelFiles),
@@ -366,7 +368,7 @@ describe('the rule by function (S52)', () => {
       { ...buildTestMap(), commit: FIRST },
       new Set(['src/db.ts']),
       new Set(),
-      () => codeOf(['src/db.ts:1']),
+      () => codeOf(['src/db.ts:1:save']),
     );
     expect(readFunctions(map)).toEqual({ login: ['save'] });
     expect(map.features[0]).toMatchObject({ change: 'changed', changedModules: ['src/db.ts'], changedSince: FIRST });
@@ -374,13 +376,13 @@ describe('the rule by function (S52)', () => {
   });
 
   it('gives no mark to a feature whose changed file has only other functions of it', () => {
-    // A changed function of `src/report.ts` that is not `report`, for example at the line 20.
+    // A changed function of `src/report.ts` that is not `report`, for example `summarize` at the line 20.
     const map = markChangedFeatures(
       buildTestMap({ idPrefix: 'b' }),
       { ...buildTestMap(), commit: FIRST },
       new Set(['src/report.ts']),
       new Set(),
-      () => codeOf(['src/report.ts:20']),
+      () => codeOf(['src/report.ts:20:summarize']),
     );
     expect(readChanges(map)).toEqual({});
   });
@@ -408,7 +410,7 @@ describe('the rule by function (S52)', () => {
     const sinceCommits: string[] = [];
     const map = markChangedFeatures(buildTestMap({ idPrefix: 'b' }), earlierMap, new Set(), new Set(), (since) => {
       sinceCommits.push(since);
-      return codeOf(['src/user.ts:1']);
+      return codeOf(['src/user.ts:1:login']);
     });
     expect(readFunctions(map)).toEqual({ login: ['login'] });
     expect(map.features[0]?.changedSince).toBe(FIRST);
@@ -431,13 +433,26 @@ describe('the rule by function (S52)', () => {
     expect(map.features.some((feature) => 'changedFunctions' in feature)).toBe(false);
   });
 
+  it('keeps the rule by file for a map without the last lines of its functions: a language without them (qa of S53)', () => {
+    const readChangedCode = vi.fn(() => codeOf(['src/report.ts:1:report']));
+    const map = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b', hasNoEndLines: true }),
+      { ...buildTestMap(), commit: FIRST },
+      new Set(['src/db.ts']),
+      new Set(),
+      readChangedCode,
+    );
+    expect(readChanges(map)).toEqual({ login: 'changed' });
+    expect(readChangedCode).not.toHaveBeenCalled();
+  });
+
   it('keeps a new feature new, with its changed functions', () => {
     const map = markChangedFeatures(
       buildTestMap({ idPrefix: 'b', hasAudit: true }),
       { ...buildTestMap(), commit: FIRST },
       new Set(['src/audit.ts']),
       new Set(['src/audit.ts']),
-      () => ({ ...codeOf(['src/audit.ts:1']), addedFiles: new Set(['src/audit.ts']) }),
+      () => ({ ...codeOf(['src/audit.ts:1:audit']), addedFiles: new Set(['src/audit.ts']) }),
     );
     expect(readChanges(map)).toEqual({ audit: 'new' });
     expect(map.features[2]).toMatchObject({ changedModules: ['src/audit.ts'], newModules: ['src/audit.ts'] });

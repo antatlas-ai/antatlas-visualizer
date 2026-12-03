@@ -235,8 +235,12 @@ function ChangedCode({ title, file, state, counts, parts, lastChange }: ChangedC
         )}
       </h4>
       {lastChange && <p className="feature-changes-view__note">{lastChange}</p>}
-      {(state === 'unchanged' || parts.length === 0) && (
+      {state === 'unchanged' && (
         <p className="feature-changes-view__note">No difference now: the code is the same as at your last view.</p>
+      )}
+      {/* For example, the last commit of the file when git does not know the commit of the last view (qa of S53). */}
+      {state !== 'unchanged' && parts.length === 0 && (
+        <p className="feature-changes-view__note">Git shows no changed line of this {title ? 'function' : 'file'}.</p>
       )}
       {(isFull ? parts : cutDiffParts(parts, SHOWN_LINE_LIMIT)).map((part) => (
         <CodeDiff key={`${part.oldLine}-${part.newLine}`} part={part} file={file} />

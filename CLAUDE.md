@@ -137,7 +137,8 @@ feature imports only the `index.ts` of a feature.
   `newModules`, the part of them that git added, S25, and `changedSince`, the commit of the earlier
   map when the mark starts: the last view of the user, S50; the rule by function, S52:
   `find-changed-functions.ts` (`findChangedFunctions`: a changed line belongs to the innermost function whose
-  `line`–`endLine` holds it, else to the top-level code of its file); only a feature whose own function changed
+  `line`–`endLine` holds it, else to the top-level code of its file; a removal outside each function changes only
+  the top-level code, not each function of the file, qa of S53); only a feature whose own function changed
   is `changed`, with `changedFunctions`; each update finds the changes again from `changedSince`; a map without
   `endLine` or a mark without `changedSince` keeps the rule by file); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
   has no current description, a feature needs a split (`findFeaturesToSplit(map)`, S32, S34) or a
@@ -288,7 +289,7 @@ feature imports only the `index.ts` of a feature.
     of the feature and of the marked features below it, as the diff of an editor: the old and the new line numbers,
     `ins` and `del` lines in green and red, the colors of the code (`prism-react-renderer`, the themes `vsLight` and
     `vsDark`); 200 lines, then «Show all N lines»; «Affected»: the features that call the changed functions, a click
-    selects one; «No change since your last view.»; «Close» hides it for this feature; on a narrow screen it is
+    selects one; «No change since your last view.»; «Close» hides it until the next selection of a feature; on a narrow screen it is
     above the panel of the feature), `find-affected-features.ts` (`findNodeFeatures`, `findAffectedFeatures`),
     `describe-feature-changes.ts` (the texts of the mark and of the panel «Changes», `listChangedModules`,
     `numberDiffLines`, `cutDiffParts`, `findCodeLanguage`), `request-feature-changes.ts` (`GET /api/features/changes`),
@@ -367,7 +368,8 @@ feature imports only the `index.ts` of a feature.
   of its file (`added`, `modified`, `removed`, `unchanged`) and its parts of `git diff` (the first lines, the
   line of git above the part, the lines), or the changed files of a mark of the rule by file; `problem`
   (`last-view-unknown`, `commit-unknown`); `CommitIdSchema`. `find-function-at-line.ts` (S52, S53:
-  `listFunctionsByFile`, `findInnermostFunction`, `toFunctionKey`: the function that holds a line).
+  `listFunctionsByFile`, `findInnermostFunctions`, `toFunctionKey`: the function that holds a line; the key has the
+  file, the first line and the name, because two functions can start on the same line, qa of S53).
   `code-change-events.ts`: the names of the events of `GET /api/map/events` (`map-change`,
   `code-change`). `agent-search-event-schema.ts`: an event of `GET /api/agent-searches/events`
   (`id`, `agent`, `phase`, `kind`: `read`, absent for a search (S39b), `startedAt`, `endedAt`,

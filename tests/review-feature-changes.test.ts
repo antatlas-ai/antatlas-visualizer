@@ -348,6 +348,65 @@ describe('the changes of a feature since the last view (S50, S53)', () => {
     expect(reader.readChangesBetween).toHaveBeenCalledWith(repo, LAST_VIEW, COMMIT, ['page.ts']);
   });
 
+  /** The parts of each changed function of the groups of «Page»: the first lines and the kinds of the lines. */
+  function readPageParts(change: FileChange) {
+    const result = readFeatureChanges(
+      makeRepoWithPageMap(),
+      { ...SHOWN_MAP, featureId: 'n1' },
+      fakeReader([change], []),
+    );
+    if (!('changes' in result)) throw new Error(result.problem);
+    return Object.fromEntries(
+      result.changes.groups.flatMap(({ functions }) =>
+        functions.map(({ name, parts }) => [
+          name,
+          parts.map(({ oldLine, newLine, lines }) => ({ oldLine, newLine, kinds: lines.map(({ kind }) => kind) })),
+        ]),
+      ),
+    );
+  }
+
+  it('gives the old line of a replaced first line to its function, not to the function above it (qa of S53)', () => {
+    // The first line of `onClick` (the line 5) changed.
+    const diff = {
+      addedLineCount: 1,
+      removedLineCount: 1,
+      parts: [
+        {
+          oldLine: 4,
+          newLine: 4,
+          lines: [
+            { kind: 'context' as const, text: 'before' },
+            { kind: 'removed' as const, text: 'function onClick() {' },
+            { kind: 'added' as const, text: 'function onClick(event) {' },
+            { kind: 'context' as const, text: 'body' },
+          ],
+        },
+      ],
+    };
+    expect(readPageParts({ file: 'page.ts', state: 'modified', diff })).toEqual({
+      App: [],
+      onClick: [{ oldLine: 5, newLine: 5, kinds: ['removed', 'added', 'context'] }],
+    });
+  });
+
+  it('starts a new part after the lines of a function inside it: each part keeps its true numbers (qa of S53)', () => {
+    // Changes of `App` at the lines 3 and 9, and of `onClick` (the lines 5-8) at the line 6, in one part.
+    const kinds = ['added', 'context', 'context', 'added', 'context', 'context', 'added', 'context'] as const;
+    const diff = {
+      addedLineCount: 3,
+      removedLineCount: 0,
+      parts: [{ oldLine: 3, newLine: 3, lines: kinds.map((kind) => ({ kind, text: kind })) }],
+    };
+    expect(readPageParts({ file: 'page.ts', state: 'modified', diff })).toEqual({
+      App: [
+        { oldLine: 3, newLine: 3, kinds: ['added', 'context'] },
+        { oldLine: 7, newLine: 9, kinds: ['added', 'context'] },
+      ],
+      onClick: [{ oldLine: 4, newLine: 5, kinds: ['context', 'added', 'context', 'context'] }],
+    });
+  });
+
   it('gives no group for a feature without a change, and the files of a mark of the rule by file', () => {
     const repo = makeRepoWithMap();
     const empty = readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n1' }, fakeReader([], []));

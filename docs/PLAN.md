@@ -2907,6 +2907,25 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     change since your last view.»;
   - 375 px: the panel was above the panel of the feature, without a horizontal scroll; «Close» hid it. No message in
     the console.
+- qa: the Codex review of S48 to S53 gave 7 findings, all true. The owner took all 7:
+  - a commit that removed a function (dead code, or a move to another file) marked each other function of its file: the
+    removal was outside each function, and the file counted as a change of its top-level code only. Now such a removal
+    changes only the top-level code of the file;
+  - the old first line of a replaced function went to the function above it, or to the top-level code: the diff of the
+    function showed only the new line. Now removed lines with added lines just after them have the places of the added
+    lines, as `git diff -U0` of the update;
+  - a part of a diff with the lines of a function inside it kept the lines after the gap with false numbers. Now each gap
+    starts a new part;
+  - two functions with the same first line had one key, and both got the change of one of them. The key now has the name
+    of the function; two functions with the same first and last lines both change;
+  - a map without `endLine` used the rule by function. Now it keeps the rule by file, as S52 tells, and git does not run;
+  - «Close» of the panel «Changes» hid it for a feature until a reload. Now each new selection of a feature opens it again;
+  - a function without diff lines told «the code is the same as at your last view», also when git did not know the commit
+    of the last view. Now only a file without a difference tells it; else «Git shows no changed line of this function.».
+
+  6 new tests. A real run on this repo (port 4747): the changes of «Interactive map page» gave `findCodeLanguage()` with
+  «+6 −2»: the 2 old lines of `countFiles` that it replaced, at their old lines 129 and 130. «Close», then «Stored map
+  file», then «Interactive map page» showed the panel «Changes» again.
 
 ## Decisions
 

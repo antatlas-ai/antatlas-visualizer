@@ -10,7 +10,7 @@ import type {
 } from '../code-map-contract/feature-changes-schema.ts';
 import { findFeaturesBelow } from '../code-map-contract/find-feature-branch.ts';
 import {
-  findInnermostFunction,
+  findInnermostFunctions,
   listFunctionsByFile,
   toFunctionKey,
 } from '../code-map-contract/find-function-at-line.ts';
@@ -110,8 +110,9 @@ function readGroup(
 /**
  * The change of one function: only the lines of the parts of its file whose innermost function is this function
  * (as `findChangedFunctions`): not the lines of a function inside it. The top-level code of a file (the name of
- * the file) gets the lines outside each function. A part keeps a line only when it keeps a changed line. A function that changed only by the
- * top-level code of its file (a constant or a type, S52) gets the lines of the top-level code.
+ * the file) gets the lines outside each function. A part keeps a line only when it keeps a changed line. A function
+ * that changed only by the top-level code of its file (a constant or a type, S52) gets the lines of the top-level
+ * code.
  */
 function describeFunctionChange(
   changedFunction: ChangedFunction,
@@ -119,16 +120,14 @@ function describeFunctionChange(
   functions: readonly TreeNode[],
 ): FunctionChange {
   const allParts = fileChange?.diff?.parts ?? [];
-  const holderKey = (first: number, last: number) => {
-    const holder = findInnermostFunction(functions, first, last);
-    return holder && toFunctionKey(holder);
-  };
-  const isTopLevel = (first: number, last: number) => holderKey(first, last) === undefined;
+  const ownKey = toFunctionKey(changedFunction);
+  const isTopLevel = (first: number, last: number) => findInnermostFunctions(functions, first, last).length === 0;
   // A line of a function inside this function belongs to the inner function.
   const isOwnLine =
     changedFunction.name === changedFunction.file
       ? isTopLevel
-      : (first: number, last: number) => holderKey(first, last) === toFunctionKey(changedFunction);
+      : (first: number, last: number) =>
+          findInnermostFunctions(functions, first, last).some((holder) => toFunctionKey(holder) === ownKey);
   const ownParts = keepPartLines(allParts, isOwnLine);
   const parts = ownParts.length > 0 ? ownParts : keepPartLines(allParts, isTopLevel);
   const countLines = (kind: 'added' | 'removed') =>
@@ -144,31 +143,86 @@ function describeFunctionChange(
 }
 
 /**
- * The parts with only the lines whose place at the new commit passes `isKept`: an added or a context line is at
- * its own line; a removed line is between the line before it and the line after it. A part without a changed
- * line goes away. The first lines of a part are the lines of its first kept line.
+ * The parts with only the lines whose place at the new commit passes `isKept`. A line that does not pass ends
+ * the part, and the next kept line starts a new part (qa of S53): each part keeps the true numbers of its lines.
+ * A part without a changed line goes away.
  */
 function keepPartLines(parts: readonly DiffPart[], isKept: (first: number, last: number) => boolean): DiffPart[] {
   const keptParts: DiffPart[] = [];
+  const addKeptPart = (part: DiffPart | undefined): void => {
+    if (part?.lines.some((line) => line.kind !== 'context')) keptParts.push(part);
+  };
   for (const part of parts) {
-    let oldNumber = part.oldLine;
-    let newNumber = part.newLine;
-    let first: { oldLine: number; newLine: number } | undefined;
-    const lines: DiffPart['lines'] = [];
-    for (const line of part.lines) {
-      const place: [number, number] = line.kind === 'removed' ? [newNumber - 1, newNumber] : [newNumber, newNumber];
-      if (isKept(...place)) {
-        first ??= { oldLine: oldNumber, newLine: newNumber };
-        lines.push(line);
+    const places = placeDiffLines(part);
+    let keptPart: DiffPart | undefined;
+    for (const [index, line] of part.lines.entries()) {
+      const place = places[index];
+      if (place && isKept(place.first, place.last)) {
+        keptPart ??= {
+          oldLine: place.oldLine,
+          newLine: place.newLine,
+          ...(part.heading && { heading: part.heading }),
+          lines: [],
+        };
+        keptPart.lines.push(line);
+      } else {
+        addKeptPart(keptPart);
+        keptPart = undefined;
       }
-      if (line.kind !== 'added') oldNumber += 1;
-      if (line.kind !== 'removed') newNumber += 1;
     }
-    if (first && lines.some((line) => line.kind !== 'context')) {
-      keptParts.push({ ...first, ...(part.heading && { heading: part.heading }), lines });
-    }
+    addKeptPart(keptPart);
   }
   return keptParts;
+}
+
+/**
+ * The numbers of a line of a part (the first lines of a part that starts at it), and its place at the new commit:
+ * the lines from `first` to `last` that must be in its function.
+ */
+interface DiffLinePlace {
+  oldLine: number;
+  newLine: number;
+  first: number;
+  last: number;
+}
+
+/**
+ * The place of each line of a part. An added or a context line is at its own line. Removed lines with added lines
+ * just after them were replaced (as the parts of `git diff -U0` that `findChangedFunctions` reads): each removed
+ * line has the place of its added line, and the last added line takes the rest (qa of S53). Other removed lines are
+ * between the line before them and the line after them.
+ */
+function placeDiffLines({ oldLine, newLine, lines }: DiffPart): DiffLinePlace[] {
+  const places: DiffLinePlace[] = [];
+  let oldNumber = oldLine;
+  let newNumber = newLine;
+  let index = 0;
+  while (index < lines.length) {
+    if (lines[index]?.kind !== 'removed') {
+      places.push({ oldLine: oldNumber, newLine: newNumber, first: newNumber, last: newNumber });
+      if (lines[index]?.kind === 'context') oldNumber += 1;
+      newNumber += 1;
+      index += 1;
+      continue;
+    }
+    const removedCount = countLinesOfKind(lines, index, 'removed');
+    const addedCount = countLinesOfKind(lines, index + removedCount, 'added');
+    for (let removedIndex = 0; removedIndex < removedCount; removedIndex += 1) {
+      const addedLine = newNumber + Math.min(removedIndex, addedCount - 1);
+      const [first, last] = addedCount > 0 ? [addedLine, addedLine] : [newNumber - 1, newNumber];
+      places.push({ oldLine: oldNumber, newLine: newNumber, first, last });
+      oldNumber += 1;
+    }
+    index += removedCount;
+  }
+  return places;
+}
+
+/** The number of the lines of one kind in a row from `start`. */
+function countLinesOfKind(lines: DiffPart['lines'], start: number, kind: 'added' | 'removed'): number {
+  let count = 0;
+  while (lines[start + count]?.kind === kind) count += 1;
+  return count;
 }
 
 /**

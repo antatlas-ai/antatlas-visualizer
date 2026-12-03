@@ -5,7 +5,7 @@ import {
   indexNodes,
   type NodeIndex,
 } from '../code-map-contract/find-feature-branch.ts';
-import { toFunctionKey } from '../code-map-contract/find-function-at-line.ts';
+import { listFunctionsByFile, toFunctionKey } from '../code-map-contract/find-function-at-line.ts';
 import { hasChangedModule, matchEarlierFeatures } from '../code-map-contract/mark-stale-features.ts';
 import type { ChangedCode } from './find-changed-functions.ts';
 
@@ -32,8 +32,9 @@ import type { ChangedCode } from './find-changed-functions.ts';
  * changed after the last view of the user. A feature that only calls a changed function, or that has another
  * function in a changed file, gets no mark. The base commit is `changedSince` of the earlier mark, else the
  * commit of the earlier map: each update finds the changes since the last view again, thus a mark without a
- * changed function goes away. A `new` feature stays new. A mark without `changedSince` (before S50), or a
- * base commit that git does not know, keeps the rule by file.
+ * changed function goes away. A `new` feature stays new. A mark without `changedSince` (before S50), a
+ * base commit that git does not know, or a map without the last lines of its functions (`endLine`: a language that
+ * does not give them, qa of S53) keeps the rule by file.
  */
 export function markChangedFeatures(
   map: CodeMap,
@@ -54,11 +55,11 @@ export function markChangedFeatures(
   );
   if (!earlierMap) return { ...map, features: unmarkedFeatures };
   const earlierFeatureById = matchEarlierFeatures(map, earlierMap);
-  const index = readChangedCode && indexNodes(map.root);
+  const index = readChangedCode && listFunctionsByFile(map).size > 0 ? indexNodes(map.root) : undefined;
   const findChangeMark = (feature: Feature): ChangeMark => {
     const earlierFeature = earlierFeatureById.get(feature.id);
     const baseCommit = earlierFeature?.change === undefined ? earlierMap.commit : earlierFeature.changedSince;
-    const changedCode = baseCommit === undefined ? undefined : readChangedCode?.(baseCommit);
+    const changedCode = index && baseCommit !== undefined ? readChangedCode?.(baseCommit) : undefined;
     if (index && baseCommit !== undefined && changedCode) {
       const isNew = !earlierFeature || earlierFeature.change === 'new';
       const changedFunctions = findOwnChangedFunctions(index, map.features, feature, changedCode);

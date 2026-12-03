@@ -679,6 +679,26 @@ describe('the marks of the new and the changed features in the stored map (S21)'
     expect(changedFunctions).toEqual([{ file: 'src/math.ts', name: 'countdown', line: 1 }]);
   });
 
+  it('gives no mark to the other functions of a file when a commit removes a function of it (qa of S53)', async () => {
+    const repo = makeGitRepo();
+    mkdirSync(join(repo, '.antatlas'), { recursive: true });
+    const features = [
+      { name: 'Count down', file: 'src/math.ts', function: 'countdown' },
+      { name: 'Double', file: 'src/math.ts', function: 'double' },
+    ];
+    writeFileSync(join(repo, '.antatlas/features.json'), JSON.stringify({ features }));
+    const mathFile = join(repo, 'src/math.ts');
+    const mathCode = readFileSync(mathFile, 'utf8');
+    // `triple` has no caller: a commit removes it as dead code.
+    writeFileSync(mathFile, `${mathCode}\nexport function triple(n: number): number {\n  return n * 3;\n}\n`);
+    git(repo, 'commit', '--quiet', '--all', '-m', 'add triple');
+    await storeMapAndReadMarks(repo);
+
+    writeFileSync(mathFile, mathCode);
+    git(repo, 'commit', '--quiet', '--all', '-m', 'remove triple');
+    expect(await storeMapAndReadMarks(repo)).toEqual({});
+  });
+
   it('keeps a review that the user gives during a build at the same commit', async () => {
     const repo = makeGitRepo();
     writeFeatureFile(repo);
