@@ -55,14 +55,24 @@ export function describeChangeRange({ changedSince, commit, problem }: FeatureCh
   return `Since your last view at commit ${shortenCommit(changedSince)}. The map is at ${shortenCommit(commit)}.`;
 }
 
-/** Why the files have no lines, and what the user can do. */
+/**
+ * Why each file shows only its last commit (fix of S50), and what the user can do: after «Mark as viewed», the
+ * dialog shows all of the next changes.
+ */
 export function describeChangesProblem({ changedSince, problem }: FeatureChanges): string | undefined {
-  const next = 'Mark the feature as viewed: the next change shows its lines.';
+  const next =
+    'Each file shows its last commit. Mark the feature as viewed: then the dialog shows all of the next changes.';
   if (problem === 'last-view-unknown') return `The map does not know the commit of your last view. ${next}`;
   if (problem === 'commit-unknown') {
     return `Git does not have commit ${shortenCommit(changedSince ?? '')} of your last view. ${next}`;
   }
   return undefined;
+}
+
+/** «Last commit of the file: e45559b · stage(S50b): Show the changed lines…» (fix of S50). */
+export function describeLastChange({ lastChange }: FileChange): string | undefined {
+  if (!lastChange) return undefined;
+  return `Last commit of the file: ${shortenCommit(lastChange.commit)} · ${lastChange.subject}`;
 }
 
 /** «+12 −3», and the text for a screen reader: «12 lines added, 3 lines removed». */

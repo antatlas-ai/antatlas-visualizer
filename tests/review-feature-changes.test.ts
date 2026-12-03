@@ -264,37 +264,69 @@ describe('the changes of a new or changed feature since the last view (S50)', ()
     return repo;
   }
 
+  /** A fake reader of git: `between` and `last` are the answers of its two reads. */
+  function fakeReader(between: FileChange[] | undefined, last: FileChange[] | undefined) {
+    return {
+      readChangesBetween: vi.fn<FileChangesReader['readChangesBetween']>(() => between),
+      readLastChanges: vi.fn<FileChangesReader['readLastChanges']>(() => last),
+    };
+  }
+
   it('reads the changed files of the feature from the commit of the last view to the commit of the map', () => {
     const repo = makeRepoWithLastView();
-    const readFileChanges = vi.fn<FileChangesReader>(() => [REPORT_CHANGE]);
-    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, readFileChanges)).toEqual({
+    const reader = fakeReader([REPORT_CHANGE], []);
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, reader)).toEqual({
       changes: { featureId: 'n2', changedSince: LAST_VIEW, commit: COMMIT, files: [REPORT_CHANGE] },
     });
-    expect(readFileChanges).toHaveBeenCalledWith(repo, LAST_VIEW, COMMIT, ['report.ts']);
+    expect(reader.readChangesBetween).toHaveBeenCalledWith(repo, LAST_VIEW, COMMIT, ['report.ts']);
+    expect(reader.readLastChanges).not.toHaveBeenCalled();
   });
 
-  it('gives the files without lines when the map or git does not know the commit of the last view', () => {
-    const repo = makeRepoWithLastView();
-    const readFileChanges = vi.fn<FileChangesReader>(() => undefined);
-    // «Login» is a mark from before S50: it has no commit of the last view and no list of files.
-    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n1' }, readFileChanges)).toEqual({
-      changes: { featureId: 'n1', commit: COMMIT, files: [], problem: 'last-view-unknown' },
+  it('gives the last commit of each file when the map or git does not know the commit of the last view (fix of S50)', () => {
+    const repo = makeRepoWithMap();
+    // «Report» is a mark from before S50: it has the list of its files, but no commit of the last view.
+    const lastChange = { ...REPORT_CHANGE, lastChange: { commit: LAST_VIEW, subject: 'add the report' } };
+    const reader = fakeReader(undefined, [lastChange]);
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, reader)).toEqual({
+      changes: { featureId: 'n2', commit: COMMIT, files: [lastChange], problem: 'last-view-unknown' },
     });
-    expect(readFileChanges).not.toHaveBeenCalled();
-    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, readFileChanges)).toEqual({
+    expect(reader.readChangesBetween).not.toHaveBeenCalled();
+    expect(reader.readLastChanges).toHaveBeenCalledWith(repo, COMMIT, ['report.ts']);
+    const repoWithLastView = makeRepoWithLastView();
+    expect(readFeatureChanges(repoWithLastView, { ...SHOWN_MAP, featureId: 'n2' }, reader)).toEqual({
       changes: {
         featureId: 'n2',
         changedSince: LAST_VIEW,
         commit: COMMIT,
-        files: [{ file: 'report.ts', state: 'added' }],
+        files: [lastChange],
         problem: 'commit-unknown',
       },
     });
   });
 
+  it('gives the files without lines only when git knows no commit of them, and a mark without files gives none', () => {
+    const repo = makeRepoWithMap();
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, fakeReader(undefined, undefined))).toEqual({
+      changes: {
+        featureId: 'n2',
+        commit: COMMIT,
+        files: [{ file: 'report.ts', state: 'added' }],
+        problem: 'last-view-unknown',
+      },
+    });
+    const withoutCommit = fakeReader(undefined, [{ file: 'report.ts', state: 'modified' }]);
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, withoutCommit)).toMatchObject({
+      changes: { files: [{ file: 'report.ts', state: 'added' }] },
+    });
+    // «Login» has no list of files.
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n1' }, fakeReader(undefined, []))).toEqual({
+      changes: { featureId: 'n1', commit: COMMIT, files: [], problem: 'last-view-unknown' },
+    });
+  });
+
   it('refuses the map of another commit or of other entry files, a reviewed feature, and an unknown feature', () => {
     const repo = makeRepoWithLastView();
-    const readFileChanges = vi.fn<FileChangesReader>(() => []);
+    const readFileChanges = fakeReader([], []);
     const otherCommit = readFeatureChanges(repo, { ...SHOWN_MAP, commit: LAST_VIEW, featureId: 'n2' }, readFileChanges);
     expect(otherCommit).toEqual({ problem: MAP_CHANGED, isMapChanged: true });
     const otherEntries = { ...SHOWN_MAP, entries: ['main.ts'], featureId: 'n2' };
@@ -312,6 +344,7 @@ describe('the changes of a new or changed feature since the last view (S50)', ()
       problem: MAP_CHANGED,
       isMapChanged: true,
     });
-    expect(readFileChanges).not.toHaveBeenCalled();
+    expect(readFileChanges.readChangesBetween).not.toHaveBeenCalled();
+    expect(readFileChanges.readLastChanges).not.toHaveBeenCalled();
   });
 });

@@ -20,6 +20,7 @@ import {
   type FeatureNamer,
   hasStoredMap,
   readFileChangesBetween,
+  readLastFileChanges,
   runFunctionCheck,
   runMapUpdate,
   updateMap,
@@ -189,7 +190,11 @@ const { url } = startServer({
   reviewFeature: (review) => markFeatureReviewed(repoPath, review),
   reviewAllFeatures: (review) => markAllFeaturesReviewed(repoPath, review),
   // Git gives the changed lines of a marked feature (S50).
-  readFeatureChanges: (request) => readFeatureChanges(repoPath, request, readFileChangesBetween),
+  readFeatureChanges: (request) =>
+    readFeatureChanges(repoPath, request, {
+      readChangesBetween: readFileChangesBetween,
+      readLastChanges: readLastFileChanges,
+    }),
   // Without the entry file at the start, the language is not known: each file can be a change.
   watchCodeChanges: (onCodeChange) =>
     watchCodeChanges(repoPath, {

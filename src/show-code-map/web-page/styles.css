@@ -1189,9 +1189,15 @@ body {
 }
 
 .feature-changes__range,
-.feature-changes__same {
+.feature-changes__same,
+.feature-changes__last-change {
   margin: 0 0 8px;
   color: var(--muted);
+}
+
+.feature-changes__last-change {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
 }
 
 .feature-changes__problem {

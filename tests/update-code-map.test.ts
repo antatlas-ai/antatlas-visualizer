@@ -22,7 +22,11 @@ import { countWaitingSplits, runNamer } from '../src/name-and-describe-features/
 import { markFeatureReviewed, readFeatureChanges } from '../src/review-feature-changes/index.ts';
 import { decideMapUpdate } from '../src/show-code-map/web-page/map-view/decide-map-update.ts';
 import { checkMapUpdate, checkStoredMapWithoutEntry, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
-import { readChangedFilesBetween, readFileChangesBetween } from '../src/update-code-map/read-git-state.ts';
+import {
+  readChangedFilesBetween,
+  readFileChangesBetween,
+  readLastFileChanges,
+} from '../src/update-code-map/read-git-state.ts';
 import {
   EMPTY_LOAD_ENTRIES,
   LARGE_FEATURE_ENTRY,
@@ -606,7 +610,10 @@ describe('the marks of the new and the changed features in the stored map (S21)'
       entries: map ? listMapEntries(map) : [],
       featureId: countDown?.id ?? '',
     };
-    const result = readFeatureChanges(repo, request, readFileChangesBetween);
+    const result = readFeatureChanges(repo, request, {
+      readChangesBetween: readFileChangesBetween,
+      readLastChanges: readLastFileChanges,
+    });
     if (!('changes' in result)) throw new Error(result.problem);
     expect(result.changes).toMatchObject({ changedSince: lastView, commit: map?.commit });
     expect(result.changes.files.map(({ file, state }) => [file, state])).toEqual([['src/math.ts', 'modified']]);
@@ -615,6 +622,20 @@ describe('the marks of the new and the changed features in the stored map (S21)'
     );
     expect(addedLines).toContain('// The end.');
     expect(addedLines?.length).toBeGreaterThan(1);
+
+    // A mark from before S50 has no commit of the last view: each file shows its last commit (fix of S50).
+    const features = map?.features.map(({ changedSince: _changedSince, ...feature }) => feature) ?? [];
+    if (map) writeMapFile(repo, { ...map, features });
+    const oldMark = readFeatureChanges(repo, request, {
+      readChangesBetween: readFileChangesBetween,
+      readLastChanges: readLastFileChanges,
+    });
+    if (!('changes' in oldMark)) throw new Error(oldMark.problem);
+    expect(oldMark.changes.problem).toBe('last-view-unknown');
+    const [mathChange] = oldMark.changes.files;
+    expect(mathChange?.lastChange).toEqual({ commit: git(repo, 'rev-parse', 'HEAD'), subject: 'note in math' });
+    expect(mathChange?.diff).toMatchObject({ addedLineCount: 1, removedLineCount: 0 });
+    expect(mathChange?.diff?.parts[0]?.lines).toContainEqual({ kind: 'added', text: '// The end.' });
   });
 
   /** The user clicks «Viewed» on the feature of the stored map with this name. */

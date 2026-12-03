@@ -121,7 +121,8 @@ feature imports only the `index.ts` of a feature.
   `runMapUpdate`), `read-git-state.ts` (git with a list of arguments, no shell: the last commit of
   the branch, HEAD, the uncommitted changes from one `git status`: staged, unstaged and new; the
   changed and the added files between two commits; `readFileChangesBetween`: the changed lines of
-  each file between two commits, one run of `git diff` for each file, S50; `parse-file-diff.ts`:
+  each file between two commits, one run of `git diff` for each file, S50; `readLastFileChanges`: the
+  last commit of each file up to a commit, with its lines, fix of S50; `parse-file-diff.ts`:
   `parseFileDiff`), `check-map-update.ts` (why
   the map needs an update, what stops the update now, and the changed project files `changedFiles`;
   `checkStoredMapWithoutEntry`: the status of the stored map when the working tree has no entry
@@ -145,9 +146,9 @@ feature imports only the `index.ts` of a feature.
   `markAllFeaturesReviewed` removes the marks of the features that the page shows with a mark, in one
   write (S33; a mark that the page does not show yet stays). `read-feature-changes.ts`
   (`readFeatureChanges`, S50): the changed lines of each file of `changedModules` of a marked feature,
-  from `changedSince` to the commit of the map; the entry point gives the reader of git
-  (`FileChangesReader`: `readFileChangesBetween` of `update-code-map`). Without `changedSince`, or when
-  git does not know a commit, the files come without lines. The entry point gives them to the
+  from `changedSince` to the commit of the map; the entry point gives the reads of git
+  (`FileChangesReader`: `readFileChangesBetween` and `readLastFileChanges` of `update-code-map`). Without
+  `changedSince`, or when git does not know it, each file shows its last commit (`lastChange`, fix of S50). The entry point gives them to the
   server: the buttons «Mark as viewed» and «Mark all as viewed» of the page, and the changes.
 - `src/watch-code-changes/` — ◆ watches the changes of the code, live (S23a). `index.ts`
   (`watchCodeChanges(repoPath, { isProjectFile, mapFile, onCodeChange }) → { close }`),

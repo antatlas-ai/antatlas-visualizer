@@ -2762,6 +2762,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     changed file since the last view, without a horizontal scroll.
   - At 375 px, the dialog fits the screen. Escape closes it, and the focus returns to «Show the changes».
   - «Mark as viewed» in the dialog closes it and removes the mark. `scripts/gate.sh` passes.
+  - A mark from before S50 shows the last commit of each file with its lines. (added by fix)
 - Result: `FeatureChangesDialog.tsx`, `describe-feature-changes.ts`, `request-feature-changes.ts`; the line of the mark
   and the buttons of `FeaturePanel.tsx`; the colors `--removed` and `--removed-bg`. 6 new tests. A real run on a clone
   of this repo (port 4890, the map without the namer), after 4 commits since `9433355`, in Chrome (Playwright):
@@ -3276,8 +3277,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   point gives it to `readFeatureChanges` of `review-feature-changes` (`FileChangesReader`): no second runner of git.
 - **S50b** — the changed lines are in a dialog, not in the panel: the panel is 380 px wide, and a diff needs the width
   of the screen. The dialog has the form of «Test coverage» (the dialog of the browser) — accepted by the owner.
-- **S50b** — a marked feature without changed files (no list, or an empty list) has no button «Show the changes». A
-  mark from before S50 has the button: the dialog lists its files without lines — accepted by the owner.
+- **S50b** — a marked feature without changed files (no list, or an empty list) has no button «Show the changes».
+- **fix (S50)** — a mark without the commit of the last view (a mark from before S50), or with a commit that git does
+  not know, shows the last commit of each file with its lines: «Last commit of the file: e45559b · …». This replaces
+  «files without lines until the review» of S50a and S50b: the owner clicked 69 such marks and saw no change in the
+  code.
 - **S50b** — the dialog is in the panel, which is a live region (`aria-live="polite"`). The dialog has
   `aria-live="off"`: a screen reader reads only its status lines (`role="status"`), not each changed line.
 

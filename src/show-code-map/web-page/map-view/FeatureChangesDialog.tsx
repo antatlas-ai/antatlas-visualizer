@@ -5,6 +5,7 @@ import {
   cutDiffParts,
   describeChangeRange,
   describeChangesProblem,
+  describeLastChange,
   describeLineCounts,
   describePartHead,
   FILE_STATE_TAGS,
@@ -181,7 +182,9 @@ interface ChangedFileProps {
  * A changed file: its path, its tag and its counts. A click on the path opens its parts. «Show all N lines» goes away
  * after its click: the focus goes to the path of the file and stays in the dialog, and the view does not move.
  */
-function ChangedFile({ fileChange: { file, state, diff }, isOpen, isFull, onToggle, onShowAll }: ChangedFileProps) {
+function ChangedFile({ fileChange, isOpen, isFull, onToggle, onShowAll }: ChangedFileProps) {
+  const { file, state, diff } = fileChange;
+  const lastChange = describeLastChange(fileChange);
   const toggleButton = useRef<HTMLButtonElement>(null);
   const onShowAllClick = (): void => {
     onShowAll();
@@ -217,6 +220,7 @@ function ChangedFile({ fileChange: { file, state, diff }, isOpen, isFull, onTogg
           </span>
         )}
       </div>
+      {lastChange && <p className="feature-changes__last-change">{lastChange}</p>}
       {state === 'unchanged' && (
         <p className="feature-changes__same">No difference now: the file is the same as at your last view.</p>
       )}

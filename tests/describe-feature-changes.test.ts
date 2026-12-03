@@ -5,6 +5,7 @@ import {
   describeChangeMark,
   describeChangeRange,
   describeChangesProblem,
+  describeLastChange,
   describeLineCounts,
   describePartHead,
   hasChangedFiles,
@@ -54,11 +55,19 @@ describe('the texts of the dialog «Changes in …»', () => {
     const unknownCommit = { ...changes, problem: 'commit-unknown' as const };
     expect(describeChangeRange(unknownCommit)).toBeUndefined();
     expect(describeChangesProblem(unknownCommit)).toBe(
-      'Git does not have commit 27018b5 of your last view. Mark the feature as viewed: the next change shows its lines.',
+      'Git does not have commit 27018b5 of your last view. Each file shows its last commit. Mark the feature as viewed: then the dialog shows all of the next changes.',
     );
     expect(describeChangesProblem({ featureId: 'n1', commit: COMMIT, files: [], problem: 'last-view-unknown' })).toBe(
-      'The map does not know the commit of your last view. Mark the feature as viewed: the next change shows its lines.',
+      'The map does not know the commit of your last view. Each file shows its last commit. Mark the feature as viewed: then the dialog shows all of the next changes.',
     );
+  });
+
+  it('tells the last commit of a file without the commit of the last view (fix of S50)', () => {
+    const lastChange = { commit: 'e45559b'.padEnd(40, '0'), subject: 'stage(S50b): Show the changed lines' };
+    expect(describeLastChange({ file: 'a.ts', state: 'modified', lastChange })).toBe(
+      'Last commit of the file: e45559b · stage(S50b): Show the changed lines',
+    );
+    expect(describeLastChange({ file: 'a.ts', state: 'modified' })).toBeUndefined();
   });
 
   it('tells the counts of the lines, and the first line and the line of git of a part', () => {

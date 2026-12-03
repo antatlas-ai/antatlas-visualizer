@@ -137,6 +137,49 @@ export function readFileChangesBetween(
   return changes;
 }
 
+/**
+ * The last change of each file, in the order of `files`: the last commit that changed it, up to
+ * `toCommit`, with the changed lines of that commit (fix of S50). A mark without the commit of the
+ * last view shows it. `undefined` when git does not know `toCommit`. A file without a commit in git
+ * comes without lines. The first line of the output is the commit and its subject, then the diff.
+ */
+export function readLastFileChanges(
+  repoPath: string,
+  toCommit: string,
+  files: readonly string[],
+): FileChange[] | undefined {
+  // The commit comes from a file of the repo: only a commit id goes to git, never an option.
+  if (!COMMIT_ID.test(toCommit) || readCommit(repoPath, toCommit) !== toCommit) return undefined;
+  const changes: FileChange[] = [];
+  for (const file of files) {
+    const log = runGit(repoPath, [
+      '--literal-pathspecs',
+      'log',
+      '-1',
+      '-p',
+      '-U3',
+      '--no-renames',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--relative',
+      '--format=%H%x00%s',
+      toCommit,
+      '--',
+      file,
+    ]);
+    if (log.output === undefined) return undefined;
+    const headEnd = log.output.indexOf('\n');
+    const [commit, subject = ''] = (headEnd < 0 ? log.output : log.output.slice(0, headEnd)).split('\0');
+    if (!commit) {
+      changes.push({ file, state: 'modified' });
+      continue;
+    }
+    changes.push({ ...parseFileDiff(file, log.output.slice(headEnd + 1)), lastChange: { commit, subject } });
+  }
+  return changes;
+}
+
 function readCommit(repoPath: string, revision: string): string | undefined {
   return runGit(repoPath, ['rev-parse', '--verify', '--quiet', `${revision}^{commit}`]).output?.trim() || undefined;
 }

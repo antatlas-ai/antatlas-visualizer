@@ -27,13 +27,15 @@ export const DiffPartSchema = z.object({
   lines: z.array(DiffLineSchema).min(1),
 });
 
-// A changed file of the feature. `diff` is absent when the server cannot give the lines: see
-// `problem` of the changes. Then `state` comes from the marks of the map: `added` for a file of
-// `newModules`, else `modified`.
+// A changed file of the feature. Without the commit of the last view (see `problem` of the changes),
+// the file shows its last change: `lastChange` is the last commit that changed it, up to the commit of
+// the map, and `diff` has the lines of that commit. `diff` is absent when git has no commit of the file:
+// then `state` comes from the marks of the map: `added` for a file of `newModules`, else `modified`.
 export const FileChangeSchema = z.object({
   /** The path from the repo root, with `/` as the separator. */
   file: z.string().min(1),
   state: FileChangeStateSchema,
+  lastChange: z.object({ commit: z.string().min(1), subject: z.string() }).optional(),
   diff: z
     .object({
       addedLineCount: z.number().int().min(0),
@@ -43,7 +45,7 @@ export const FileChangeSchema = z.object({
     .optional(),
 });
 
-// Why the files have no lines:
+// Why each file shows only its last change, not all of the changes since the last view:
 // `last-view-unknown` — the mark has no commit of the last view (a mark from before S50);
 // `commit-unknown` — git does not know the commit of the last view, or the commit of the map (for
 // example, after a rebase).
