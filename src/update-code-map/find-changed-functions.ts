@@ -1,4 +1,9 @@
 import type { CodeMap, TreeNode } from '../code-map-contract/code-map-schema.ts';
+import {
+  findInnermostFunction,
+  listFunctionsByFile,
+  toFunctionKey,
+} from '../code-map-contract/find-function-at-line.ts';
 import type { FileLineChanges } from './parse-file-diff.ts';
 
 /**
@@ -18,11 +23,6 @@ export interface ChangedCode {
   topLevelOnlyFiles: ReadonlySet<string>;
   /** The changed files that did not exist at the earlier commit. */
   addedFiles: ReadonlySet<string>;
-}
-
-/** The key of a function node in `ChangedCode.functionKeys`. */
-export function toFunctionKey(node: Pick<TreeNode, 'file' | 'line'>): string {
-  return `${node.file}:${node.line}`;
 }
 
 /**
@@ -53,33 +53,4 @@ export function findChangedFunctions(
     if (topLevelFiles.has(file) && !hasChangedFunction) topLevelOnlyFiles.add(file);
   }
   return { functionKeys, topLevelFiles, topLevelOnlyFiles, addedFiles };
-}
-
-/** The function nodes of each file with their last line, one node for each first line. */
-function listFunctionsByFile({ root, unreached = [] }: Pick<CodeMap, 'root' | 'unreached'>): Map<string, TreeNode[]> {
-  const byFile = new Map<string, Map<number, TreeNode>>();
-  const visit = (node: TreeNode): void => {
-    if (node.mark === undefined && node.kind !== 'file' && node.endLine !== undefined) {
-      const functions = byFile.get(node.file) ?? new Map<number, TreeNode>();
-      functions.set(node.line, node);
-      byFile.set(node.file, functions);
-    }
-    node.children.forEach(visit);
-  };
-  visit(root);
-  for (const file of unreached) file.nodes.forEach(visit);
-  return new Map([...byFile].map(([file, functions]) => [file, [...functions.values()]]));
-}
-
-/** The innermost function whose lines hold the lines from `first` to `last`: the latest first line, then the earliest last line. */
-function findInnermostFunction(functions: readonly TreeNode[], first: number, last: number): TreeNode | undefined {
-  let innermost: TreeNode | undefined;
-  for (const node of functions) {
-    const endLine = node.endLine ?? node.line;
-    if (node.line > first || endLine < last) continue;
-    const isInner =
-      !innermost || node.line > innermost.line || (node.line === innermost.line && endLine < (innermost.endLine ?? 0));
-    if (isInner) innermost = node;
-  }
-  return innermost;
 }

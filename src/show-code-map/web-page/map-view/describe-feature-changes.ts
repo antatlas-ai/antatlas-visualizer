@@ -2,18 +2,19 @@ import type { Feature } from '../../../code-map-contract/code-map-schema.ts';
 import type {
   DiffLine,
   DiffPart,
-  FeatureChanges,
+  FeatureChangeGroup,
   FileChange,
   FileChangeState,
+  FunctionChange,
 } from '../../../code-map-contract/feature-changes-schema.ts';
 
-// The texts of the changes of a new or changed feature (S50): the line of the mark in the panel, and the
-// dialog «Show the changes».
+// The texts of the changes of a feature (S50, S53): the line of the mark in the panel of the feature, and the
+// panel «Changes».
 
-/** The number of the lines that an open file shows before the button «Show all N lines». */
+/** The number of the lines that a changed function shows before the button «Show all N lines». */
 export const SHOWN_LINE_LIMIT = 200;
 
-/** The tag of a changed file in the dialog. A file without a difference now has a line of text in place of a tag. */
+/** The tag of a changed file. A file without a difference now has a line of text in place of a tag. */
 export const FILE_STATE_TAGS: Readonly<Record<Exclude<FileChangeState, 'unchanged'>, string>> = {
   added: 'new file',
   modified: 'changed',
@@ -21,47 +22,50 @@ export const FILE_STATE_TAGS: Readonly<Record<Exclude<FileChangeState, 'unchange
 };
 
 /**
- * The line of the mark in the panel:
- * - «● The code of this feature changed in 6 files since your last view.»;
+ * The line of the mark in the panel of the feature:
+ * - «● 3 functions of this feature changed since your last view.» (the rule by function, S52);
+ * - «● The code of this feature changed in 6 files since your last view.» (the rule by file);
  * - «● New feature: it is not in the earlier map. 2 new files, 1 changed file.»;
  * - without the list of the files, the map does not tell them.
  */
-export function describeChangeMark(feature: Pick<Feature, 'change' | 'changedModules' | 'newModules'>): string {
-  const { changedModules } = feature;
+export function describeChangeMark(
+  feature: Pick<Feature, 'change' | 'changedModules' | 'newModules' | 'changedFunctions'>,
+): string {
+  const { changedModules, changedFunctions } = feature;
   if (feature.change === 'new') {
     const start = 'New feature: it is not in the earlier map.';
     if (changedModules === undefined) return start;
     const newCount = feature.newModules?.length ?? 0;
     const changedCount = changedModules.length - newCount;
     const counts = [
-      ...(newCount > 0 ? [`${countFiles(newCount, 'new')}`] : []),
-      ...(changedCount > 0 ? [`${countFiles(changedCount, 'changed')}`] : []),
+      ...(newCount > 0 ? [`${countItems(newCount, 'file', 'new')}`] : []),
+      ...(changedCount > 0 ? [`${countItems(changedCount, 'file', 'changed')}`] : []),
     ];
     return counts.length > 0 ? `${start} ${counts.join(', ')}.` : `${start} No file of it changed.`;
   }
+  if (changedFunctions) {
+    const verb =
+      changedFunctions.length === 1 ? 'function of this feature changed' : 'functions of this feature changed';
+    return `${changedFunctions.length} ${verb} since your last view.`;
+  }
   if (changedModules === undefined) return 'The code of this feature changed. The map does not tell which files.';
   if (changedModules.length === 0) return 'The code of this feature changed. No file of it is different now.';
-  return `The code of this feature changed in ${countFiles(changedModules.length)} since your last view.`;
+  return `The code of this feature changed in ${countItems(changedModules.length, 'file')} since your last view.`;
 }
 
-/** True when the dialog «Show the changes» has files to show: the map gives the list of the changed files. */
-export function hasChangedFiles(feature: Pick<Feature, 'change' | 'changedModules'>): boolean {
-  return feature.change !== undefined && (feature.changedModules?.length ?? 0) > 0;
-}
-
-/** The line below the title of the dialog: the commit of the last view and the commit of the map. */
-export function describeChangeRange({ changedSince, commit, problem }: FeatureChanges): string | undefined {
+/** The line of a group: the commit of the last view and the commit of the map. */
+export function describeChangeRange({ changedSince, problem }: FeatureChangeGroup, commit: string): string | undefined {
   if (changedSince === undefined || problem !== undefined) return undefined;
   return `Since your last view at commit ${shortenCommit(changedSince)}. The map is at ${shortenCommit(commit)}.`;
 }
 
 /**
- * Why each file shows only its last commit (fix of S50), and what the user can do: after «Mark as viewed», the
- * dialog shows all of the next changes.
+ * Why each file of a group shows only its last commit (fix of S50), and what the user can do: after «Mark as
+ * viewed», the panel shows all of the next changes.
  */
-export function describeChangesProblem({ changedSince, problem }: FeatureChanges): string | undefined {
+export function describeChangesProblem({ changedSince, problem }: FeatureChangeGroup): string | undefined {
   const next =
-    'Each file shows its last commit. Mark the feature as viewed: then the dialog shows all of the next changes.';
+    'Each file shows its last commit. Mark the feature as viewed: then the panel shows all of the next changes.';
   if (problem === 'last-view-unknown') return `The map does not know the commit of your last view. ${next}`;
   if (problem === 'commit-unknown') {
     return `Git does not have commit ${shortenCommit(changedSince ?? '')} of your last view. ${next}`;
@@ -70,9 +74,34 @@ export function describeChangesProblem({ changedSince, problem }: FeatureChanges
 }
 
 /** «Last commit of the file: e45559b · stage(S50b): Show the changed lines…» (fix of S50). */
-export function describeLastChange({ lastChange }: FileChange): string | undefined {
+export function describeLastChange({ lastChange }: Pick<FileChange, 'lastChange'>): string | undefined {
   if (!lastChange) return undefined;
   return `Last commit of the file: ${shortenCommit(lastChange.commit)} · ${lastChange.subject}`;
+}
+
+/** The name of a changed function: «App()», or «the code at the top of the file» for the top-level code. */
+export function describeFunctionName({ file, name }: Pick<FunctionChange, 'file' | 'name'>): string {
+  return name === file ? 'the code at the top of the file' : `${name}()`;
+}
+
+/**
+ * The block «Changed modules» (S53): each changed file with its changed functions, in the order of the groups,
+ * and the name of the feature of each function.
+ */
+export function listChangedModules(
+  groups: readonly FeatureChangeGroup[],
+): { file: string; functions: { name: string; featureName: string }[] }[] {
+  const modules = new Map<string, { name: string; featureName: string }[]>();
+  const addFunction = (file: string, name: string, featureName: string): void => {
+    const functions = modules.get(file) ?? [];
+    if (name && !functions.some((item) => item.name === name)) functions.push({ name, featureName });
+    modules.set(file, functions);
+  };
+  for (const group of groups) {
+    for (const change of group.functions) addFunction(change.file, describeFunctionName(change), group.featureName);
+    for (const change of group.files) addFunction(change.file, '', group.featureName);
+  }
+  return [...modules].map(([file, functions]) => ({ file, functions }));
 }
 
 /** «+12 −3», and the text for a screen reader: «12 lines added, 3 lines removed». */
@@ -80,7 +109,7 @@ export function describeLineCounts({ addedLineCount, removedLineCount }: NonNull
   text: string;
   label: string;
 } {
-  const lines = (count: number) => `${count} ${count === 1 ? 'line' : 'lines'}`;
+  const lines = (count: number) => countItems(count, 'line');
   return {
     text: `+${addedLineCount} −${removedLineCount}`,
     label: `${lines(addedLineCount)} added, ${lines(removedLineCount)} removed`,
@@ -93,23 +122,39 @@ export function describePartHead({ oldLine, newLine, heading }: DiffPart): strin
   return heading ? `${line} · ${heading}` : line;
 }
 
-/** The number of the lines of all of the parts of a file. */
+/** The number of the lines of all of the parts. */
 export function countDiffLines(parts: readonly DiffPart[]): number {
   return parts.reduce((count, part) => count + part.lines.length, 0);
 }
 
+/** A line of a part with its numbers, as an editor shows them: the line at the last view and the line now. */
+export interface NumberedDiffLine {
+  /** Different for each line of a part. */
+  key: string;
+  line: DiffLine;
+  /** Absent for an added line. */
+  oldNumber?: number;
+  /** Absent for a removed line. */
+  newNumber?: number;
+}
+
 /**
- * The lines of a part with a key for each line: its line at the last view and its line now. An added line
- * moves only the new line, a removed line only the old line: two lines of a part never have the same key.
+ * The lines of a part with their numbers (S53). An added line moves only the new line, a removed line only the
+ * old line: two lines of a part never have the same key.
  */
-export function listKeyedDiffLines({ oldLine, newLine, lines }: DiffPart): { key: string; line: DiffLine }[] {
+export function numberDiffLines({ oldLine, newLine, lines }: DiffPart): NumberedDiffLine[] {
   let oldNumber = oldLine;
   let newNumber = newLine;
   return lines.map((line) => {
-    const key = `${oldNumber}-${newNumber}`;
+    const numbered: NumberedDiffLine = {
+      key: `${oldNumber}-${newNumber}`,
+      line,
+      ...(line.kind !== 'added' && { oldNumber }),
+      ...(line.kind !== 'removed' && { newNumber }),
+    };
     if (line.kind !== 'added') oldNumber += 1;
     if (line.kind !== 'removed') newNumber += 1;
-    return { key, line };
+    return numbered;
   });
 }
 
@@ -125,9 +170,17 @@ export function cutDiffParts(parts: readonly DiffPart[], limit: number): DiffPar
   return shownParts;
 }
 
-/** «1 file», «6 files», «2 new files», «1 changed file». */
-function countFiles(count: number, kind?: string): string {
-  return `${count} ${kind ? `${kind} ` : ''}${count === 1 ? 'file' : 'files'}`;
+/** The language of the highlight for a file: TypeScript, TSX, JavaScript or JSX. */
+export function findCodeLanguage(file: string): 'typescript' | 'tsx' | 'javascript' | 'jsx' {
+  if (/\.tsx$/.test(file)) return 'tsx';
+  if (/\.[cm]?ts$/.test(file)) return 'typescript';
+  if (/\.jsx$/.test(file)) return 'jsx';
+  return 'javascript';
+}
+
+/** «1 file», «6 files», «2 new files», «1 changed file», «3 lines». */
+function countItems(count: number, noun: string, kind?: string): string {
+  return `${count} ${kind ? `${kind} ` : ''}${noun}${count === 1 ? '' : 's'}`;
 }
 
 /** The first 7 characters of a commit id, as git shows them. */

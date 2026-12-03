@@ -5,8 +5,9 @@ import {
   indexNodes,
   type NodeIndex,
 } from '../code-map-contract/find-feature-branch.ts';
+import { toFunctionKey } from '../code-map-contract/find-function-at-line.ts';
 import { hasChangedModule, matchEarlierFeatures } from '../code-map-contract/mark-stale-features.ts';
-import { type ChangedCode, toFunctionKey } from './find-changed-functions.ts';
+import type { ChangedCode } from './find-changed-functions.ts';
 
 // The user reviews the features that are new or changed since the earlier map (S21). The ids of the
 // nodes change from one build to the next: `matchEarlierFeatures` finds the feature of the earlier

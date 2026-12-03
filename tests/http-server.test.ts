@@ -333,7 +333,7 @@ describe('GET /api/features/changes (S50)', () => {
   };
 
   it('gives the feature and the shown map to the reader, and gives its changes', async () => {
-    const changes = { featureId: 'n4', commit: COMMIT, files: [{ file: 'src/a.ts', state: 'unchanged' as const }] };
+    const changes = { featureId: 'n4', commit: COMMIT, groups: [] };
     const readFeatureChanges = vi.fn(() => ({ changes }));
     const response = await createTestRoutes({ readFeatureChanges }).request(
       query({ featureId: 'n4', commit: COMMIT, entries: ['index.ts', 'web/main.tsx'] }),

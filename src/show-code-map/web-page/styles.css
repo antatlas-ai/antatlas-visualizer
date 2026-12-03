@@ -1144,123 +1144,127 @@ body {
   color: var(--muted);
 }
 
-/* The dialog «Changes in …» (S50): the changed lines of each changed file of a feature. Its header and its
-   footer stay in the view; a long line wraps, so the dialog has no horizontal scroll. */
-.feature-changes {
+/* The panel «Changes» (S53): at the right of the map, next to the panel of the feature. It is as high as its text,
+   and it scrolls. On a narrow screen (640 px or less) it is above the panel of the feature at the bottom. */
+.feature-changes-view {
+  position: absolute;
+  z-index: 6;
+  top: 12px;
+  right: 12px;
   box-sizing: border-box;
-  width: min(720px, calc(100vw - 32px));
-  max-height: calc(100vh - 64px);
-  padding: 0 16px;
+  width: min(60%, calc(100% - 416px));
+  max-height: calc(100% - 24px);
+  overflow-y: auto;
+  padding: 0 14px 12px;
   border: 1px solid var(--node-border);
-  border-radius: 8px;
+  border-radius: 6px;
   background: var(--node-bg);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
   color: var(--fg);
   font-size: 13px;
 }
 
-.feature-changes::backdrop {
-  background: rgb(0 0 0 / 0.35);
+/* Between 641 px and 760 px, the panel «Changes» is above the panel of the feature: «Close» shows that panel again. */
+@media (max-width: 760px) {
+  .feature-changes-view {
+    left: 12px;
+    width: auto;
+  }
 }
 
-.feature-changes__header,
-.feature-changes__footer {
+@media (max-width: 640px) {
+  .feature-changes-view {
+    top: 0;
+    right: 0;
+    left: 0;
+    max-height: calc(100% - var(--panel-height, 0px));
+    border-radius: 0;
+  }
+}
+
+.feature-changes-view__header {
   position: sticky;
   z-index: 1;
+  top: 0;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  padding: 10px 0 8px;
   background: var(--node-bg);
 }
 
-.feature-changes__header {
-  top: 0;
-  justify-content: space-between;
-  padding: 16px 0 12px;
-}
-
-.feature-changes__footer {
-  bottom: 0;
-  justify-content: flex-end;
-  padding: 12px 0 16px;
-  border-top: 1px solid var(--node-border);
-}
-
-/* The body gets the focus only from the code («Try again»): it has no outline. */
-.feature-changes__body:focus {
-  outline: none;
-}
-
-.feature-changes__title {
+.feature-changes-view__title {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   overflow-wrap: anywhere;
 }
 
-.feature-changes__range,
-.feature-changes__same,
-.feature-changes__last-change {
-  margin: 0 0 8px;
+.feature-changes-view__section {
+  margin: 0 0 12px;
+}
+
+.feature-changes-view__heading {
+  margin: 0 0 6px;
+  font-size: 13px;
+}
+
+.feature-changes-view__note,
+.feature-changes-view__none {
+  margin: 0 0 6px;
   color: var(--muted);
 }
 
-.feature-changes__reason,
-.feature-changes__last-change {
-  margin: 2px 0 0;
-  overflow-wrap: anywhere;
-}
-
-.feature-changes__reason {
-  color: var(--fg);
-}
-
-.feature-changes__problem {
-  margin: 0 0 8px;
+.feature-changes-view__problem {
+  margin: 0 0 6px;
   color: var(--lit);
 }
 
-.feature-changes__files {
-  margin: 0 0 8px;
-  padding: 0;
-  list-style: none;
-}
-
-.feature-changes__file {
-  padding: 6px 0;
-  border-top: 1px solid var(--node-border);
-}
-
-.feature-changes__file-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 4px 8px;
-}
-
-.feature-changes__toggle,
-.feature-changes__path {
-  min-width: 0;
+.feature-changes-view__modules,
+.feature-changes-view__affected {
+  margin: 0;
+  padding-left: 18px;
   overflow-wrap: anywhere;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
 }
 
-.feature-changes__toggle {
-  min-height: 24px;
+.feature-changes-view__modules li,
+.feature-changes-view__affected li {
+  padding: 1px 0;
+}
+
+.feature-changes-view__module-functions,
+.feature-changes-view__calls {
+  color: var(--muted);
+}
+
+.feature-changes-view__link {
   padding: 0;
   border: 0;
   background: none;
   color: var(--fg);
+  font: inherit;
   text-align: start;
+  text-decoration: underline;
   cursor: pointer;
 }
 
-.feature-changes__toggle:hover {
-  text-decoration: underline;
-}
-
-.feature-changes__toggle:focus-visible {
+.feature-changes-view__link:focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
+}
+
+.feature-changes-view__code {
+  margin: 0 0 10px;
+}
+
+.feature-changes-view__code-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0 0 4px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 .feature-changes__tag {
@@ -1268,6 +1272,7 @@ body {
   border: 1px solid currentcolor;
   border-radius: 999px;
   font-size: 12px;
+  font-weight: 400;
 }
 
 .feature-changes__tag--added {
@@ -1284,21 +1289,17 @@ body {
 
 .feature-changes__counts {
   color: var(--muted);
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 
-.feature-changes__parts {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-  margin: 6px 0 0;
+/* The diff of an editor: the old and the new line numbers, the sign, and the code with the colors of the theme.
+   A long line wraps: the panel has no horizontal scroll. */
+.code-diff {
+  margin: 0 0 6px;
 }
 
-.feature-changes__part {
-  width: 100%;
-}
-
-.feature-changes__part-head {
+.code-diff__head {
   margin: 0 0 2px;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -1306,42 +1307,59 @@ body {
   font-size: 12px;
 }
 
-.feature-changes__lines {
+.code-diff__lines {
+  width: 100%;
   border: 1px solid var(--node-border);
   border-radius: 4px;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
   line-height: 1.5;
 }
 
-.feature-changes__line {
-  display: block;
-  padding: 0 6px 0 22px;
-  text-decoration: none;
-  text-indent: -16px;
+.code-diff__number {
+  width: 4ch;
+  padding: 0 6px;
+  color: var(--muted);
+  text-align: end;
+  vertical-align: top;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.code-diff__sign {
+  width: 2ch;
+  padding: 0 2px;
+  vertical-align: top;
+  user-select: none;
+}
+
+.code-diff__text {
+  padding: 0 6px 0 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.feature-changes__line--added {
+.code-diff__text ins,
+.code-diff__text del {
+  text-decoration: none;
+}
+
+.code-diff__line--added {
   background: var(--new-bg);
 }
 
-.feature-changes__line--removed {
+.code-diff__line--removed {
   background: var(--removed-bg);
 }
 
-.feature-changes__sign {
-  display: inline-block;
-  width: 16px;
-  text-indent: 0;
-}
-
-.feature-changes__line--added .feature-changes__sign {
+.code-diff__line--added .code-diff__sign {
   color: var(--new);
 }
 
-.feature-changes__line--removed .feature-changes__sign {
+.code-diff__line--removed .code-diff__sign {
   color: var(--removed);
 }
 

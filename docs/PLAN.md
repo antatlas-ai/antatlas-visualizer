@@ -208,7 +208,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S50b | A click on a changed feature shows the changes: the page shows the changed lines in a dialog | — | done |
 | S51 | The page shows why each module is in a feature, and where | — | done |
 | S52 | A true mark: only the feature whose own function changed is «changed» | — | done |
-| S53 | A click on a changed feature shows the changed code at once, as a diff of an editor, and the affected modules | — | todo |
+| S53 | A click on a changed feature shows the changed code at once, as a diff of an editor, and the affected modules | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -2874,6 +2874,38 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     «Open the file lists of a feature» (`PanelModules`);
   - «Open the branches of changed code» (`findOpenedNodes` of `App.tsx`) had no mark.
 
+### S53 — A click on a changed feature shows the changed code at once, as a diff of an editor, and the affected modules
+
+- Details: the card that the owner accepted («go»), with the addition of the owner:
+  - The panel «Changes» opens at once for each selected feature, at the right of the map. No button and no dialog.
+  - «Changed modules»: each changed file of the feature and of the features below it, with its changed functions.
+  - The code of each changed function, as in Cursor: the old and the new line numbers, «+» lines in green, «−» lines
+    in red, the colors of the code (`prism-react-renderer`), only the lines of this function.
+  - A feature without its own change, with changed features below it: the modules and the code of each of them.
+    Without a change: «No change since your last view.»
+  - «Affected»: the features that call the changed functions. A click selects the feature.
+  - The dialog «Changes in …» and the button «Show the changes» of S50b go away.
+- Done when:
+  - At 1280 px or more, a click on «Interactive map page» after the commit of S51 shows at once «Changed modules» and
+    the diff of `App()` with its line numbers and colors.
+  - A feature without a change shows «No change since your last view.». At 375 px the panel has no horizontal scroll.
+  - `scripts/gate.sh` passes.
+- Result: `FeatureChangesView.tsx`, `find-affected-features.ts`, the groups by function of `readFeatureChanges`,
+  `find-function-at-line.ts` (moved from S52), the new dependency `prism-react-renderer` 2.4.1. `FeatureChangesDialog.tsx`
+  went away. 3 new tests and 12 tests rewritten for the groups. A real run on the clone of S52 (the update from `7636ec3` to `a6bbc4f`, port 4890), in Chrome
+  (Playwright):
+  - 1440 px: the header told «● 6 changed». «Interactive map page» opened the panel at once: «Changed modules» with
+    `App.tsx` (the code at the top of the file, `App()`), `explain-feature-modules.ts`, `FeaturePanel.tsx` and
+    `FeatureChangesDialog.tsx`, then a group for each changed feature, and the diff of `App()` «+7 −0» with the line
+    numbers and the colors of TSX;
+  - «Show the selected feature panel»: only `FeaturePanel()` with its 4 added lines, and «Affected»: «Interactive map
+    page — calls FeaturePanel() in src/show-code-map/web-page/App.tsx». A click on it selected «Interactive map page»;
+  - «Change the map theme»: «No change since your last view.» (a panel 81 px high);
+  - «Mark as viewed» of «Open the file lists of a feature»: «6 changed» became «5 changed», and the panel showed «No
+    change since your last view.»;
+  - 375 px: the panel was above the panel of the feature, without a horizontal scroll; «Close» hid it. No message in
+    the console.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -3387,6 +3419,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S52** — a change of only the top-level code of a file (a constant, a type, an import) counts for each function
   of the file: the engine does not know which functions use a constant. Revisit when the map knows the uses of the
   constants.
+- **S53** — the changed code is in a panel at the right of the map that opens with the selection, not in a dialog
+  behind a button: the owner wants to see the code at once. It replaces the dialog of S50b.
+- **S53** — the colors of the code come from `prism-react-renderer` 2.4.1 (React elements, no `innerHTML`; the themes
+  `vsLight` and `vsDark` of VS Code, as Cursor). A diff has one column with the old and the new line numbers, not two
+  columns side by side. Revisit if the owner wants two columns.
+- **S53** — «Affected» are the features that call a changed function: a `repeat` node of the function, or the
+  caller of its expanded node, in another feature. The features of the groups are not in it.
 
 ## Later
 

@@ -7,6 +7,7 @@ import {
   type TreeNode,
   type UnreachedFile,
 } from '../../code-map-contract/code-map-schema.ts';
+import type { FeatureChangeGroup } from '../../code-map-contract/feature-changes-schema.ts';
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import { AgentSearchStatus } from './map-view/AgentSearchStatus.tsx';
 import { addFeatureTests, findTestNames } from './map-view/add-feature-tests.ts';
@@ -31,10 +32,12 @@ import {
 import { countTestCoverage } from './map-view/count-covered-functions.ts';
 import { countFileTests } from './map-view/count-file-tests.ts';
 import { explainFeatureModules } from './map-view/explain-feature-modules.ts';
+import { FeatureChangesView } from './map-view/FeatureChangesView.tsx';
 import { FeatureMarkButtons } from './map-view/FeatureMarkButtons.tsx';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch, type MarkRequest } from './map-view/FeatureSearch.tsx';
 import { FeatureTreeView } from './map-view/FeatureTreeView.tsx';
+import { findAffectedFeatures, findNodeFeatures } from './map-view/find-affected-features.ts';
 import { findChangedBranches, findNewlyMarkedFeatures } from './map-view/find-changed-branches.ts';
 import { findOutsideEdits, markEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
@@ -310,6 +313,24 @@ export function App() {
       mapIndex && features && shownSelected ? explainFeatureModules(mapIndex, features, shownSelected) : undefined,
     [mapIndex, features, shownSelected],
   );
+  // The panel «Changes» (S53): the features that call the changed functions, from the map, and the marks that make
+  // the panel load the changes again after a review.
+  const featureByNode = useMemo(
+    () => (mapIndex && mapFeatures ? findNodeFeatures(mapIndex, mapFeatures) : undefined),
+    [mapIndex, mapFeatures],
+  );
+  const findAffected = useCallback(
+    (groups: readonly FeatureChangeGroup[]) =>
+      mapIndex && mapFeatures && featureByNode
+        ? findAffectedFeatures(mapIndex, mapFeatures, featureByNode, groups)
+        : [],
+    [mapIndex, mapFeatures, featureByNode],
+  );
+  const marksKey = useMemo(
+    () => (mapFeatures ?? []).flatMap((feature) => (feature.change ? [feature.id] : [])).join(','),
+    [mapFeatures],
+  );
+  const [closedChangesId, setClosedChangesId] = useState<string | undefined>();
   const nestedIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
   // The tree of «Classic»: with the branch of the functions that no code reaches (S40c).
   const isUnreachedEdited = outsideEdits.unreachedFiles.length > 0;
@@ -789,11 +810,20 @@ export function App() {
             testCountByFile={testCountByFile}
             moduleReasons={moduleReasons}
             onReview={() => onFeatureReview(selected)}
-            shownMap={state.commit === undefined ? undefined : { commit: state.commit, entries: state.entries }}
             onClose={() => onFeatureSelect(undefined)}
             onShowCode={theme === 'classic' ? undefined : () => onShowCode(selected)}
             isReviewing={reviewRequest !== undefined}
             reviewError={reviewError}
+          />
+        )}
+        {state.kind === 'ready' && selected && state.commit !== undefined && closedChangesId !== selected.id && (
+          <FeatureChangesView
+            feature={shownSelected ?? selected}
+            shownMap={{ commit: state.commit, entries: state.entries }}
+            marksKey={marksKey}
+            findAffected={findAffected}
+            onFeatureSelect={(featureId) => onFeatureSelect(features?.find((feature) => feature.id === featureId))}
+            onClose={() => setClosedChangesId(selected.id)}
           />
         )}
       </main>

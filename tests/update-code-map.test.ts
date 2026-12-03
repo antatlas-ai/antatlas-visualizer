@@ -591,7 +591,7 @@ describe('the marks of the new and the changed features in the stored map (S21)'
     expect(findLists('Count down')).toEqual({ changedModules: ['src/math.ts'], newModules: undefined });
   });
 
-  it('gives the commit of the last view to a marked feature, and the changed lines since it (S50)', async () => {
+  it('gives the commit of the last view to a marked feature, and the changed lines of its functions since it (S50, S53)', async () => {
     const repo = makeGitRepo();
     writeFeatureFile(repo);
     await storeMapAndReadMarks(repo);
@@ -615,24 +615,30 @@ describe('the marks of the new and the changed features in the stored map (S21)'
       readLastChanges: readLastFileChanges,
     });
     if (!('changes' in result)) throw new Error(result.problem);
-    expect(result.changes).toMatchObject({ changedSince: lastView, commit: map?.commit });
-    expect(result.changes.files.map(({ file, state }) => [file, state])).toEqual([['src/math.ts', 'modified']]);
-    const addedLines = result.changes.files[0]?.diff?.parts.flatMap((part) =>
+    const [group] = result.changes.groups;
+    expect(group).toMatchObject({ featureName: 'Count down', changedSince: lastView, files: [] });
+    expect(group?.functions.map(({ file, name, state }) => [file, name, state])).toEqual([
+      ['src/math.ts', 'countdown', 'modified'],
+    ]);
+    // Only the lines of `countdown`: the note at the end of the file is top-level code.
+    const addedLines = group?.functions[0]?.parts.flatMap((part) =>
       part.lines.filter((line) => line.kind === 'added').map((line) => line.text),
     );
-    expect(addedLines).toContain('// The end.');
-    expect(addedLines?.length).toBeGreaterThan(1);
+    expect(addedLines).toEqual(['  return n <= 1 ? 1 : countdown(n - 1);']);
 
     // A mark from before S50 has no commit of the last view: each file shows its last commit (fix of S50).
-    const features = map?.features.map(({ changedSince: _changedSince, ...feature }) => feature) ?? [];
+    const features =
+      map?.features.map(
+        ({ changedSince: _changedSince, changedFunctions: _changedFunctions, ...feature }) => feature,
+      ) ?? [];
     if (map) writeMapFile(repo, { ...map, features });
     const oldMark = readFeatureChanges(repo, request, {
       readChangesBetween: readFileChangesBetween,
       readLastChanges: readLastFileChanges,
     });
     if (!('changes' in oldMark)) throw new Error(oldMark.problem);
-    expect(oldMark.changes.problem).toBe('last-view-unknown');
-    const [mathChange] = oldMark.changes.files;
+    expect(oldMark.changes.groups[0]?.problem).toBe('last-view-unknown');
+    const [mathChange] = oldMark.changes.groups[0]?.files ?? [];
     expect(mathChange?.lastChange).toEqual({ commit: git(repo, 'rev-parse', 'HEAD'), subject: 'note in math' });
     expect(mathChange?.diff).toMatchObject({ addedLineCount: 1, removedLineCount: 0 });
     expect(mathChange?.diff?.parts[0]?.lines).toContainEqual({ kind: 'added', text: '// The end.' });

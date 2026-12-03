@@ -150,8 +150,9 @@ feature imports only the `index.ts` of a feature.
   `.antatlas/map.json`, at the same commit, without a build (`markFeatureReviewed`, S21).
   `markAllFeaturesReviewed` removes the marks of the features that the page shows with a mark, in one
   write (S33; a mark that the page does not show yet stays). `read-feature-changes.ts`
-  (`readFeatureChanges`, S50): the changed lines of each file of `changedModules` of a marked feature,
-  from `changedSince` to the commit of the map; the entry point gives the reads of git
+  (`readFeatureChanges`, S50, S53): a group for the selected feature and for each marked feature below it; each
+  changed function of a group with only its lines (the innermost function of each line), a mark of the rule by
+  file with each changed file, from `changedSince` to the commit of the map; the entry point gives the reads of git
   (`FileChangesReader`: `readFileChangesBetween` and `readLastFileChanges` of `update-code-map`). Without
   `changedSince`, or when git does not know it, each file shows its last commit (`lastChange`, fix of S50). The entry point gives them to the
   server: the buttons «Mark as viewed» and «Mark all as viewed» of the page, and the changes.
@@ -280,15 +281,17 @@ feature imports only the `index.ts` of a feature.
     not the imports),
     `FeaturePanel.tsx` (the name, the description, the tests (S43a) and the files (S47) of the selected feature; the two
     lists of the files keep their open state from feature to feature (qa of S47); «Close» and Escape close it; at the bottom of a narrow screen; «Show the code» opens «Classic» with the
-    same feature; the line of the mark tells the number of the changed files since the last view, and the buttons
-    «Show the changes» and «Mark as viewed» are below it, S50),
-    `FeatureChangesDialog.tsx` (S50: the button «Show the changes» of a marked feature with changed files, and the
-    dialog «Changes in …»: the commit of the last view and of the map, a line for each file with its tag and «+12 −3»,
-    the parts of an open file with «line 186 · <the line of git>» and the lines `ins` and `del`; one file is open; 200
-    lines, then «Show all N lines»; «Loading the changes…», «Try again», the files without lines and why; the dialog
-    loads the changes again for a map at another commit; «Mark as viewed» at the bottom; Escape returns the focus to
-    the button), `describe-feature-changes.ts` (the texts of the mark and of the dialog, `cutDiffParts`,
-    `listKeyedDiffLines`), `request-feature-changes.ts` (`GET /api/features/changes`),
+    same feature; the line of the mark tells the number of the changed functions since the last view, S52, and
+    «Mark as viewed» is below it),
+    `FeatureChangesView.tsx` (S53: the panel «Changes» at the right of the map, for each selected feature, at once:
+    «Changed modules» (each changed file with its changed functions), then the changed code of each changed function
+    of the feature and of the marked features below it, as the diff of an editor: the old and the new line numbers,
+    `ins` and `del` lines in green and red, the colors of the code (`prism-react-renderer`, the themes `vsLight` and
+    `vsDark`); 200 lines, then «Show all N lines»; «Affected»: the features that call the changed functions, a click
+    selects one; «No change since your last view.»; «Close» hides it for this feature; on a narrow screen it is
+    above the panel of the feature), `find-affected-features.ts` (`findNodeFeatures`, `findAffectedFeatures`),
+    `describe-feature-changes.ts` (the texts of the mark and of the panel «Changes», `listChangedModules`,
+    `numberDiffLines`, `cutDiffParts`, `findCodeLanguage`), `request-feature-changes.ts` (`GET /api/features/changes`),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
     when it opens and when the user returns to it; it waits when a blocker stops the update, or
     when HEAD is not at the commit of a current map; it shows a newer map that another page or
@@ -359,10 +362,12 @@ feature imports only the `index.ts` of a feature.
   (the reasons for an update, what stops it now, `isUpdating`: the server runs an update,
   `changedFiles`: the project files with uncommitted changes, without the tests (S42a), and `waitingSplitCount`: the features
   that wait for a split; it is not a reason for an update, S36).
-  `feature-changes-schema.ts`: the answer of `GET /api/features/changes` (S50): the files of a marked
-  feature with their state (`added`, `modified`, `removed`, `unchanged`) and their parts of `git diff`
-  (the first lines, the line of git above the part, the lines), or `problem` (`last-view-unknown`,
-  `commit-unknown`) without lines; `CommitIdSchema`.
+  `feature-changes-schema.ts`: the answer of `GET /api/features/changes` (S50, S53): the groups of the
+  selected feature and of the marked features below it; each changed function (`FunctionChange`) with the state
+  of its file (`added`, `modified`, `removed`, `unchanged`) and its parts of `git diff` (the first lines, the
+  line of git above the part, the lines), or the changed files of a mark of the rule by file; `problem`
+  (`last-view-unknown`, `commit-unknown`); `CommitIdSchema`. `find-function-at-line.ts` (S52, S53:
+  `listFunctionsByFile`, `findInnermostFunction`, `toFunctionKey`: the function that holds a line).
   `code-change-events.ts`: the names of the events of `GET /api/map/events` (`map-change`,
   `code-change`). `agent-search-event-schema.ts`: an event of `GET /api/agent-searches/events`
   (`id`, `agent`, `phase`, `kind`: `read`, absent for a search (S39b), `startedAt`, `endedAt`,

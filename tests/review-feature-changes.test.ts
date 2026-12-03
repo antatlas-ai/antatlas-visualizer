@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAP_FILE_PATH, readMapFile, type StoredCodeMap, writeMapFile } from '../src/analysed-repo/map-file.ts';
 import type { Feature, TreeNode } from '../src/code-map-contract/code-map-schema.ts';
-import type { FileChange } from '../src/code-map-contract/feature-changes-schema.ts';
+import type { DiffPart, FileChange } from '../src/code-map-contract/feature-changes-schema.ts';
 import {
   type FileChangesReader,
   markAllFeaturesReviewed,
@@ -241,28 +241,75 @@ describe('the review of all of the new and changed features (S33)', () => {
   });
 });
 
-describe('the changes of a new or changed feature since the last view (S50)', () => {
+describe('the changes of a feature since the last view (S50, S53)', () => {
   const LAST_VIEW = 'b'.repeat(40);
   const SHOWN_MAP = { commit: COMMIT, entries: ['index.ts'] };
-  const REPORT_CHANGE: FileChange = {
-    file: 'report.ts',
-    state: 'added',
-    diff: {
-      addedLineCount: 1,
-      removedLineCount: 0,
-      parts: [{ oldLine: 0, newLine: 1, lines: [{ kind: 'added', text: 'x' }] }],
+  // `page.ts`: `App` at the lines 1-20 holds `onClick` at the lines 5-8. The feature «Page» (App) has the feature
+  // «Click» (onClick) below it; both changed. `report` stays without a change.
+  const PAGE_MAP: StoredCodeMap = {
+    ...MAP,
+    root: {
+      id: 'n0',
+      name: 'index.ts',
+      kind: 'file',
+      file: 'index.ts',
+      line: 1,
+      children: [
+        {
+          id: 'n1',
+          name: 'App',
+          kind: 'function',
+          file: 'page.ts',
+          line: 1,
+          endLine: 20,
+          children: [
+            { id: 'n3', name: 'onClick', kind: 'function', file: 'page.ts', line: 5, endLine: 8, children: [] },
+          ],
+        },
+        { id: 'n2', name: 'report', kind: 'function', file: 'report.ts', line: 1, endLine: 3, children: [] },
+      ],
     },
+    features: [
+      {
+        id: 'n1',
+        name: 'Page',
+        source: 'file',
+        nodes: ['n1'],
+        modules: ['page.ts'],
+        change: 'changed',
+        changedModules: ['page.ts'],
+        changedSince: LAST_VIEW,
+        changedFunctions: [{ file: 'page.ts', name: 'App', line: 1 }],
+      },
+      {
+        id: 'n3',
+        name: 'Click',
+        source: 'file',
+        nodes: ['n3'],
+        parent: 'n1',
+        modules: ['page.ts'],
+        change: 'changed',
+        changedModules: ['page.ts'],
+        changedSince: LAST_VIEW,
+        changedFunctions: [{ file: 'page.ts', name: 'onClick', line: 5 }],
+      },
+      { id: 'n2', name: 'Report', source: 'file', nodes: ['n2'], modules: ['report.ts'] },
+    ],
   };
-
-  /** The stored map where «Report» has the commit of the last view. */
-  function makeRepoWithLastView(): string {
-    const repo = makeRepoWithMap();
-    const features = MAP.features.map((feature) =>
-      feature.id === 'n2' ? { ...feature, changedSince: LAST_VIEW } : feature,
-    );
-    writeMapFile(repo, { ...MAP, features });
-    return repo;
-  }
+  const part = (newLine: number, text: string): DiffPart => ({
+    oldLine: newLine,
+    newLine,
+    lines: [
+      { kind: 'context', text: 'before' },
+      { kind: 'added', text },
+    ],
+  });
+  // A change of `App` at the line 13, and a change of `onClick` at the line 7.
+  const PAGE_CHANGE: FileChange = {
+    file: 'page.ts',
+    state: 'modified',
+    diff: { addedLineCount: 2, removedLineCount: 0, parts: [part(6, 'click'), part(12, 'app')] },
+  };
 
   /** A fake reader of git: `between` and `last` are the answers of its two reads. */
   function fakeReader(between: FileChange[] | undefined, last: FileChange[] | undefined) {
@@ -272,79 +319,92 @@ describe('the changes of a new or changed feature since the last view (S50)', ()
     };
   }
 
-  it('reads the changed files of the feature from the commit of the last view to the commit of the map', () => {
-    const repo = makeRepoWithLastView();
-    const reader = fakeReader([REPORT_CHANGE], []);
-    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, reader)).toEqual({
-      changes: { featureId: 'n2', changedSince: LAST_VIEW, commit: COMMIT, files: [REPORT_CHANGE] },
+  function makeRepoWithPageMap(): string {
+    const repo = makeRepoWithMap();
+    writeMapFile(repo, PAGE_MAP);
+    return repo;
+  }
+
+  it('gives a group for the feature and for each marked feature below it, and only the parts of each function', () => {
+    const repo = makeRepoWithPageMap();
+    const reader = fakeReader([PAGE_CHANGE], []);
+    const result = readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n1' }, reader);
+    if (!('changes' in result)) throw new Error(result.problem);
+    expect(
+      result.changes.groups.map(({ featureName, functions }) => [
+        featureName,
+        functions.map(({ name, parts }) => [name, parts.map(({ newLine }) => newLine)]),
+      ]),
+    ).toEqual([
+      ['Page', [['App', [12]]]],
+      ['Click', [['onClick', [6]]]],
+    ]);
+    expect(result.changes.groups[0]).toMatchObject({ change: 'changed', changedSince: LAST_VIEW, files: [] });
+    expect(result.changes.groups[0]?.functions[0]).toMatchObject({
+      file: 'page.ts',
+      state: 'modified',
+      addedLineCount: 1,
     });
-    expect(reader.readChangesBetween).toHaveBeenCalledWith(repo, LAST_VIEW, COMMIT, ['report.ts']);
-    expect(reader.readLastChanges).not.toHaveBeenCalled();
+    expect(reader.readChangesBetween).toHaveBeenCalledWith(repo, LAST_VIEW, COMMIT, ['page.ts']);
   });
 
-  it('gives the last commit of each file when the map or git does not know the commit of the last view (fix of S50)', () => {
+  it('gives no group for a feature without a change, and the files of a mark of the rule by file', () => {
     const repo = makeRepoWithMap();
-    // «Report» is a mark from before S50: it has the list of its files, but no commit of the last view.
-    const lastChange = { ...REPORT_CHANGE, lastChange: { commit: LAST_VIEW, subject: 'add the report' } };
-    const reader = fakeReader(undefined, [lastChange]);
-    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, reader)).toEqual({
-      changes: { featureId: 'n2', commit: COMMIT, files: [lastChange], problem: 'last-view-unknown' },
-    });
-    expect(reader.readChangesBetween).not.toHaveBeenCalled();
-    expect(reader.readLastChanges).toHaveBeenCalledWith(repo, COMMIT, ['report.ts']);
-    const repoWithLastView = makeRepoWithLastView();
-    expect(readFeatureChanges(repoWithLastView, { ...SHOWN_MAP, featureId: 'n2' }, reader)).toEqual({
+    const empty = readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n1' }, fakeReader([], []));
+    // «Login» is new without a list of files: its group has no file.
+    expect(empty).toEqual({
       changes: {
-        featureId: 'n2',
-        changedSince: LAST_VIEW,
+        featureId: 'n1',
         commit: COMMIT,
-        files: [lastChange],
-        problem: 'commit-unknown',
+        groups: [
+          {
+            featureId: 'n1',
+            featureName: 'Login',
+            change: 'new',
+            problem: 'last-view-unknown',
+            functions: [],
+            files: [],
+          },
+        ],
       },
     });
+    // «Report» has no commit of the last view: each file shows its last commit (fix of S50).
+    const lastChange = {
+      file: 'report.ts',
+      state: 'modified' as const,
+      lastChange: { commit: LAST_VIEW, subject: 'add the report' },
+    };
+    const report = readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, fakeReader(undefined, [lastChange]));
+    expect(report).toMatchObject({
+      changes: { groups: [{ featureName: 'Report', problem: 'last-view-unknown', files: [lastChange] }] },
+    });
+    const unmarked = readFeatureChanges(makeRepoWithPageMap(), { ...SHOWN_MAP, featureId: 'n2' }, fakeReader([], []));
+    expect(unmarked).toEqual({ changes: { featureId: 'n2', commit: COMMIT, groups: [] } });
   });
 
-  it('gives the files without lines only when git knows no commit of them, and a mark without files gives none', () => {
-    const repo = makeRepoWithMap();
-    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, fakeReader(undefined, undefined))).toEqual({
-      changes: {
-        featureId: 'n2',
-        commit: COMMIT,
-        files: [{ file: 'report.ts', state: 'added' }],
-        problem: 'last-view-unknown',
-      },
-    });
-    const withoutCommit = fakeReader(undefined, [{ file: 'report.ts', state: 'modified' }]);
-    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, withoutCommit)).toMatchObject({
-      changes: { files: [{ file: 'report.ts', state: 'added' }] },
-    });
-    // «Login» has no list of files.
-    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n1' }, fakeReader(undefined, []))).toEqual({
-      changes: { featureId: 'n1', commit: COMMIT, files: [], problem: 'last-view-unknown' },
-    });
-  });
-
-  it('refuses the map of another commit or of other entry files, a reviewed feature, and an unknown feature', () => {
-    const repo = makeRepoWithLastView();
-    const readFileChanges = fakeReader([], []);
-    const otherCommit = readFeatureChanges(repo, { ...SHOWN_MAP, commit: LAST_VIEW, featureId: 'n2' }, readFileChanges);
-    expect(otherCommit).toEqual({ problem: MAP_CHANGED, isMapChanged: true });
-    const otherEntries = { ...SHOWN_MAP, entries: ['main.ts'], featureId: 'n2' };
-    expect(readFeatureChanges(repo, otherEntries, readFileChanges)).toEqual({
+  it('refuses the map of another commit or of other entry files, and an unknown feature', () => {
+    const repo = makeRepoWithPageMap();
+    const reader = fakeReader([], []);
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, commit: LAST_VIEW, featureId: 'n1' }, reader)).toEqual({
       problem: MAP_CHANGED,
       isMapChanged: true,
     });
-    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n9' }, readFileChanges)).toEqual({
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, entries: ['main.ts'], featureId: 'n1' }, reader)).toEqual({
+      problem: MAP_CHANGED,
+      isMapChanged: true,
+    });
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n9' }, reader)).toEqual({
       problem: 'The stored map has no feature with the id n9.',
       isMapChanged: false,
     });
-    markFeatureReviewed(repo, { ...SHOWN_MAP, featureId: 'n2' });
-    expect(readMapFile(repo)?.features[1]).not.toHaveProperty('changedSince');
-    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, readFileChanges)).toEqual({
-      problem: MAP_CHANGED,
-      isMapChanged: true,
-    });
-    expect(readFileChanges.readChangesBetween).not.toHaveBeenCalled();
-    expect(readFileChanges.readLastChanges).not.toHaveBeenCalled();
+    expect(reader.readChangesBetween).not.toHaveBeenCalled();
+  });
+
+  it('removes the commit of the last view and the changed functions with a review', () => {
+    const repo = makeRepoWithPageMap();
+    markFeatureReviewed(repo, { ...SHOWN_MAP, featureId: 'n1' });
+    const page = readMapFile(repo)?.features[0];
+    expect(page).not.toHaveProperty('changedSince');
+    expect(page).not.toHaveProperty('changedFunctions');
   });
 });

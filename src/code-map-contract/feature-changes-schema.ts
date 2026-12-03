@@ -51,15 +51,40 @@ export const FileChangeSchema = z.object({
 // example, after a rebase).
 export const FeatureChangesProblemSchema = z.enum(['last-view-unknown', 'commit-unknown']);
 
-export const FeatureChangesSchema = z.object({
+// A changed function of a feature (S53): its file, its name and its first line at the commit of the map (as
+// `changedFunctions` of the map), the state of its file, and only the parts of the changes of its lines. The
+// top-level code of a file has the name of the file. `lastChange`: as in a file change.
+export const FunctionChangeSchema = z.object({
+  file: z.string().min(1),
+  name: z.string().min(1),
+  line: z.number().int().min(1),
+  state: FileChangeStateSchema,
+  addedLineCount: z.number().int().min(0),
+  removedLineCount: z.number().int().min(0),
+  parts: z.array(DiffPartSchema),
+  lastChange: z.object({ commit: z.string().min(1), subject: z.string() }).optional(),
+});
+
+// The changes of one marked feature (S53): the selected feature, or a feature below it. `functions` — a mark of
+// the rule by function (S52). `files` — a mark of the rule by file (before S52): each changed file, as in S50.
+export const FeatureChangeGroupSchema = z.object({
   featureId: z.string().min(1),
+  featureName: z.string().min(1),
+  change: z.enum(['new', 'changed']),
   /** The commit of the last view of the user. Absent: the map does not know it. */
   changedSince: z.string().min(1).optional(),
-  /** The commit of the map: the changes go from `changedSince` to it. */
-  commit: z.string().min(1),
-  /** The files of `changedModules` of the feature, in the same order. */
-  files: z.array(FileChangeSchema),
   problem: FeatureChangesProblemSchema.optional(),
+  functions: z.array(FunctionChangeSchema),
+  files: z.array(FileChangeSchema),
+});
+
+// The answer of `GET /api/features/changes` (S50, S53): the changes of the selected feature and of the marked
+// features below it, in the order of the map. An empty list: no change since the last view.
+export const FeatureChangesSchema = z.object({
+  featureId: z.string().min(1),
+  /** The commit of the map: the changes go from `changedSince` of each group to it. */
+  commit: z.string().min(1),
+  groups: z.array(FeatureChangeGroupSchema),
 });
 
 export type FileChangeState = z.infer<typeof FileChangeStateSchema>;
@@ -67,4 +92,6 @@ export type DiffLine = z.infer<typeof DiffLineSchema>;
 export type DiffPart = z.infer<typeof DiffPartSchema>;
 export type FileChange = z.infer<typeof FileChangeSchema>;
 export type FeatureChangesProblem = z.infer<typeof FeatureChangesProblemSchema>;
+export type FunctionChange = z.infer<typeof FunctionChangeSchema>;
+export type FeatureChangeGroup = z.infer<typeof FeatureChangeGroupSchema>;
 export type FeatureChanges = z.infer<typeof FeatureChangesSchema>;
