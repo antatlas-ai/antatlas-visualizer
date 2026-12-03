@@ -120,7 +120,9 @@ feature imports only the `index.ts` of a feature.
   target branch (S19). `index.ts` (`checkMapUpdate`, `updateMap`, the `build` command:
   `runMapUpdate`), `read-git-state.ts` (git with a list of arguments, no shell: the last commit of
   the branch, HEAD, the uncommitted changes from one `git status`: staged, unstaged and new; the
-  changed and the added files between two commits), `check-map-update.ts` (why
+  changed and the added files between two commits; `readFileChangesBetween`: the changed lines of
+  each file between two commits, one run of `git diff` for each file, S50; `parse-file-diff.ts`:
+  `parseFileDiff`), `check-map-update.ts` (why
   the map needs an update, what stops the update now, and the changed project files `changedFiles`;
   `checkStoredMapWithoutEntry`: the status of the stored map when the working tree has no entry
   file: the update waits, and the changed files are the ones of the modules of the map;
@@ -129,19 +131,24 @@ feature imports only the `index.ts` of a feature.
   last commit and a working tree at its commit; a newer feature file does not stop it, S40b), `update-map.ts` (builds the map, checks again, marks the old
   descriptions from `git diff` between the commit of the earlier map and the new commit, writes
   the file (`mark-changed-features.ts`: `change` `new` or `changed` on a feature until the user
-  reviews it, S21; a marked feature gets `changedModules`, its changed files, S24, and
-  `newModules`, the part of them that git added, S25); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
+  reviews it, S21; a marked feature gets `changedModules`, its changed files, S24,
+  `newModules`, the part of them that git added, S25, and `changedSince`, the commit of the earlier
+  map when the mark starts: the last view of the user, S50); then runs the namer that the entry point gives (`FeatureNamer`, S20) when a feature
   has no current description, a feature needs a split (`findFeaturesToSplit(map)`, S32, S34) or a
   feature on a load without code can move (`findEmptyLoadFeatures(map)`, S35), and writes the
   file again at the same commit; the namer writes no
   text when the code changed (`isCodeUnchanged`); a failure of the namer or of the second write is
   only `namingProblem`). `build` and the automatic update of the page run the namer.
-- `src/review-feature-changes/` — ◆ removes the mark `change` (with `changedModules` and `newModules`) of a reviewed feature
+- `src/review-feature-changes/` — ◆ removes the mark `change` (with `changedModules`, `newModules` and `changedSince`) of a reviewed feature
   and of each feature below it (`findFeaturesBelow`) from
   `.antatlas/map.json`, at the same commit, without a build (`markFeatureReviewed`, S21).
   `markAllFeaturesReviewed` removes the marks of the features that the page shows with a mark, in one
-  write (S33; a mark that the page does not show yet stays). The entry point gives them to the
-  server: the buttons «Mark as viewed» and «Mark all as viewed» of the page.
+  write (S33; a mark that the page does not show yet stays). `read-feature-changes.ts`
+  (`readFeatureChanges`, S50): the changed lines of each file of `changedModules` of a marked feature,
+  from `changedSince` to the commit of the map; the entry point gives the reader of git
+  (`FileChangesReader`: `readFileChangesBetween` of `update-code-map`). Without `changedSince`, or when
+  git does not know a commit, the files come without lines. The entry point gives them to the
+  server: the buttons «Mark as viewed» and «Mark all as viewed» of the page, and the changes.
 - `src/watch-code-changes/` — ◆ watches the changes of the code, live (S23a). `index.ts`
   (`watchCodeChanges(repoPath, { isProjectFile, mapFile, onCodeChange }) → { close }`),
   `watch-code-changes.ts` (`fs.watch` of Node with `recursive`: the project files and the stored
@@ -177,6 +184,8 @@ feature imports only the `index.ts` of a feature.
   streams of the pages).
   - `http-server/` — Hono: `create-routes.ts` (routes: `GET /api/map`, `GET /api/map/status`,
     `POST /api/map/build`, `POST /api/features/review`, `POST /api/features/review-all` (S33),
+    `GET /api/features/changes` (S50: `featureId`, `commit`, each of `entries`; 400 for a commit that
+    is not a commit id, 409 for another map, 404 for an unknown feature),
     `GET /api/map/events` (server-sent events:
     the changes of the code), `GET /api/agent-searches/events` (server-sent events
     `agent-search`: the searches of the agents, S31a), the static page), `share-code-changes.ts`
@@ -312,8 +321,8 @@ feature imports only the `index.ts` of a feature.
   parent into the module that the feature node loads), `parent` (the nearest feature above, also
   through the parts), `modules`, and in a stored map `isStale` and `change` (`new` or `changed`:
   the user did not review it) with `changedModules` (the changed files of a marked feature; absent:
-  each module counts) and `newModules` (the files of `changedModules` that did not exist at the last
-  review, S25). A map with more than one entry file has `entries` and the root `repo`;
+  each module counts), `newModules` (the files of `changedModules` that did not exist at the last
+  review, S25) and `changedSince` (the commit of the last view, S50; only with `changedModules`). A map with more than one entry file has `entries` and the root `repo`;
   `listMapEntries` gives the entry files of each map, also of an old one, and `isSameFileList`
   compares two lists of them (S28b). `unreached` has the functions that no code of the tree reaches, by
   file: they are in no feature, and the marks of the tree and the features do not point to them (S40b).
@@ -331,6 +340,10 @@ feature imports only the `index.ts` of a feature.
   (the reasons for an update, what stops it now, `isUpdating`: the server runs an update,
   `changedFiles`: the project files with uncommitted changes, without the tests (S42a), and `waitingSplitCount`: the features
   that wait for a split; it is not a reason for an update, S36).
+  `feature-changes-schema.ts`: the answer of `GET /api/features/changes` (S50): the files of a marked
+  feature with their state (`added`, `modified`, `removed`, `unchanged`) and their parts of `git diff`
+  (the first lines, the line of git above the part, the lines), or `problem` (`last-view-unknown`,
+  `commit-unknown`) without lines; `CommitIdSchema`.
   `code-change-events.ts`: the names of the events of `GET /api/map/events` (`map-change`,
   `code-change`). `agent-search-event-schema.ts`: an event of `GET /api/agent-searches/events`
   (`id`, `agent`, `phase`, `kind`: `read`, absent for a search (S39b), `startedAt`, `endedAt`,

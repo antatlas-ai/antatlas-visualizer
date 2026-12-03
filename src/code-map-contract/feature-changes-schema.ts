@@ -1,0 +1,68 @@
+import { z } from 'zod';
+
+// The changes of the code of a new or changed feature since the last view of the user (S50): the
+// answer of `GET /api/features/changes`. The server reads them with git, and the page shows them.
+
+/** A full commit id: SHA-1 or SHA-256. Only a commit id goes to git, never an option. */
+export const CommitIdSchema = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/, 'not a commit id');
+
+// `added` — the file did not exist at the last view. `removed` — the file does not exist now.
+// `modified` — the file changed. `unchanged` — the file is the same as at the last view: a later
+// commit removed the change.
+export const FileChangeStateSchema = z.enum(['added', 'modified', 'removed', 'unchanged']);
+
+// A line of a part: `added` (+), `removed` (−), or `context` (the same at the last view and now).
+export const DiffLineSchema = z.object({
+  kind: z.enum(['added', 'removed', 'context']),
+  text: z.string(),
+});
+
+// A part of the changes of a file: the changed lines with 3 lines of context (a hunk of git).
+export const DiffPartSchema = z.object({
+  /** The first line of the part at the last view and now (1-based). 0: the file has no lines on that side. */
+  oldLine: z.number().int().min(0),
+  newLine: z.number().int().min(0),
+  /** The line of the code above the part that git shows, usually the function that holds the part. */
+  heading: z.string().min(1).optional(),
+  lines: z.array(DiffLineSchema).min(1),
+});
+
+// A changed file of the feature. `diff` is absent when the server cannot give the lines: see
+// `problem` of the changes. Then `state` comes from the marks of the map: `added` for a file of
+// `newModules`, else `modified`.
+export const FileChangeSchema = z.object({
+  /** The path from the repo root, with `/` as the separator. */
+  file: z.string().min(1),
+  state: FileChangeStateSchema,
+  diff: z
+    .object({
+      addedLineCount: z.number().int().min(0),
+      removedLineCount: z.number().int().min(0),
+      parts: z.array(DiffPartSchema),
+    })
+    .optional(),
+});
+
+// Why the files have no lines:
+// `last-view-unknown` — the mark has no commit of the last view (a mark from before S50);
+// `commit-unknown` — git does not know the commit of the last view, or the commit of the map (for
+// example, after a rebase).
+export const FeatureChangesProblemSchema = z.enum(['last-view-unknown', 'commit-unknown']);
+
+export const FeatureChangesSchema = z.object({
+  featureId: z.string().min(1),
+  /** The commit of the last view of the user. Absent: the map does not know it. */
+  changedSince: z.string().min(1).optional(),
+  /** The commit of the map: the changes go from `changedSince` to it. */
+  commit: z.string().min(1),
+  /** The files of `changedModules` of the feature, in the same order. */
+  files: z.array(FileChangeSchema),
+  problem: FeatureChangesProblemSchema.optional(),
+});
+
+export type FileChangeState = z.infer<typeof FileChangeStateSchema>;
+export type DiffLine = z.infer<typeof DiffLineSchema>;
+export type DiffPart = z.infer<typeof DiffPartSchema>;
+export type FileChange = z.infer<typeof FileChangeSchema>;
+export type FeatureChangesProblem = z.infer<typeof FeatureChangesProblemSchema>;
+export type FeatureChanges = z.infer<typeof FeatureChangesSchema>;

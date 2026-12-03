@@ -13,7 +13,8 @@ import { hasChangedModule, matchEarlierFeatures } from '../code-map-contract/mar
  *   have the files of the features below it: a change below a feature marks it too. The modules of
  *   the feature in the earlier map count too: a change can remove a module from the feature.
  * A marked feature gets `changedModules` (S24) and `newModules` (S25): the page makes the nodes of
- * the changed files blue and the nodes of the new files green. `addedFiles` is the part of
+ * the changed files blue and the nodes of the new files green. It also gets `changedSince` (S50): the
+ * commit of the last view, from which the page shows the changed lines. `addedFiles` is the part of
  * `changedFiles` that did not exist at the earlier commit. Without an earlier map, no feature has a
  * mark: the tool cannot compare. Without `changedFiles`, git does not know the earlier commit: each
  * file can be changed.
@@ -25,13 +26,19 @@ export function markChangedFeatures(
   addedFiles: ReadonlySet<string> = new Set(),
 ): CodeMap {
   const unmarkedFeatures = map.features.map(
-    ({ change: _earlierMark, changedModules: _earlierModules, newModules: _earlierNewModules, ...feature }) => feature,
+    ({
+      change: _earlierMark,
+      changedModules: _earlierModules,
+      newModules: _earlierNewModules,
+      changedSince: _earlierCommit,
+      ...feature
+    }) => feature,
   );
   if (!earlierMap) return { ...map, features: unmarkedFeatures };
   const earlierFeatureById = matchEarlierFeatures(map, earlierMap);
   const findChangeMark = (feature: Feature): ChangeMark => {
     const earlierFeature = earlierFeatureById.get(feature.id);
-    const findModules = () => findChangedModules(feature, earlierFeature, changedFiles, addedFiles);
+    const findModules = () => findChangedModules(feature, earlierFeature, earlierMap.commit, changedFiles, addedFiles);
     if (!earlierFeature || earlierFeature.change === 'new') return { change: 'new', ...findModules() };
     const isChanged = earlierFeature.change === 'changed' || hasChangedModule(feature, earlierFeature, changedFiles);
     return isChanged ? { change: 'changed', ...findModules() } : {};
@@ -41,23 +48,28 @@ export function markChangedFeatures(
 }
 
 /** The mark of a feature that the user did not review. Empty: the feature has no mark. */
-type ChangeMark = Pick<Feature, 'change' | 'changedModules' | 'newModules'>;
+type ChangeMark = Pick<Feature, 'change' | 'changedModules' | 'newModules' | 'changedSince'>;
 
 /**
  * The files of a marked feature that changed (`changedModules`), and the part of them that is new
  * (`newModules`, only when it is not empty): its modules now and its modules in the earlier map. An
  * earlier mark that the user did not review adds its files. No list: each module counts, because
  * git does not know the earlier commit, or the earlier mark has no list.
+ * `changedSince` (S50): the commit of the last view of the user. A new mark gets the commit of the
+ * earlier map: the user saw the code of the feature at that commit. An earlier mark keeps its
+ * commit, and a mark from before S50 stays without one.
  */
 function findChangedModules(
   feature: Feature,
   earlierFeature: Feature | undefined,
+  earlierCommit: string | undefined,
   changedFiles: ReadonlySet<string> | undefined,
   addedFiles: ReadonlySet<string>,
-): Pick<Feature, 'changedModules' | 'newModules'> {
+): Pick<Feature, 'changedModules' | 'newModules' | 'changedSince'> {
   const earlierMark = earlierFeature?.change === undefined ? undefined : earlierFeature;
   const earlierModules = earlierMark ? earlierMark.changedModules : [];
   if (changedFiles === undefined || earlierModules === undefined) return {};
+  const changedSince = earlierMark ? earlierMark.changedSince : earlierCommit;
   const files = new Set(earlierModules);
   const newFiles = new Set(earlierMark?.newModules);
   for (const file of [...feature.modules, ...(earlierFeature?.modules ?? [])]) {
@@ -68,5 +80,9 @@ function findChangedModules(
     files.add(file);
     if (addedFiles.has(file) && !isOldFile) newFiles.add(file);
   }
-  return { changedModules: [...files].sort(), ...(newFiles.size > 0 && { newModules: [...newFiles].sort() }) };
+  return {
+    changedModules: [...files].sort(),
+    ...(newFiles.size > 0 && { newModules: [...newFiles].sort() }),
+    ...(changedSince !== undefined && { changedSince }),
+  };
 }

@@ -36,6 +36,7 @@ function createTestRoutes(dependencies: Partial<RouteDependencies> = {}) {
     updateMap: async () => ({ isUpdated: true, map: { ...MAP, branch: 'main', commit: 'b2' } }),
     reviewFeature: () => ({ isReviewed: true }),
     reviewAllFeatures: () => ({ isReviewed: true }),
+    readFeatureChanges: () => ({ problem: 'no changes', isMapChanged: false }),
     codeChanges: { subscribe: () => () => {} },
     agentSearches: { subscribe: () => () => {} },
     ...dependencies,
@@ -318,6 +319,57 @@ describe('POST /api/features/review-all', () => {
     );
     expect(response.status).toBe(403);
     expect(reviewAllFeatures).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/features/changes (S50)', () => {
+  const COMMIT = 'c'.repeat(40);
+  const query = (parameters: Partial<Record<string, string | string[]>>) => {
+    const search = new URLSearchParams();
+    for (const [name, value] of Object.entries(parameters)) {
+      for (const item of [value ?? []].flat()) search.append(name, item);
+    }
+    return `/api/features/changes?${search}`;
+  };
+
+  it('gives the feature and the shown map to the reader, and gives its changes', async () => {
+    const changes = { featureId: 'n4', commit: COMMIT, files: [{ file: 'src/a.ts', state: 'unchanged' as const }] };
+    const readFeatureChanges = vi.fn(() => ({ changes }));
+    const response = await createTestRoutes({ readFeatureChanges }).request(
+      query({ featureId: 'n4', commit: COMMIT, entries: ['index.ts', 'web/main.tsx'] }),
+      LOCAL,
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(changes);
+    expect(readFeatureChanges).toHaveBeenCalledWith({
+      featureId: 'n4',
+      commit: COMMIT,
+      entries: ['index.ts', 'web/main.tsx'],
+    });
+  });
+
+  it('gives 409 for another map and 404 for an unknown feature', async () => {
+    const changedMap = createTestRoutes({ readFeatureChanges: () => ({ problem: 'Reload.', isMapChanged: true }) });
+    const request = query({ featureId: 'n4', commit: COMMIT, entries: 'index.ts' });
+    const conflict = await changedMap.request(request, LOCAL);
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toEqual({ error: 'Reload.' });
+    const unknown = createTestRoutes({ readFeatureChanges: () => ({ problem: 'No feature.', isMapChanged: false }) });
+    expect((await unknown.request(request, LOCAL)).status).toBe(404);
+  });
+
+  it('gives 400 and does not read git for a commit that is not a commit id, or without the feature or the entries', async () => {
+    const readFeatureChanges = vi.fn();
+    const app = createTestRoutes({ readFeatureChanges });
+    for (const parameters of [
+      { featureId: 'n4', commit: '--output=x', entries: 'index.ts' },
+      { featureId: 'n4', commit: 'HEAD~1', entries: 'index.ts' },
+      { commit: COMMIT, entries: 'index.ts' },
+      { featureId: 'n4', commit: COMMIT },
+    ]) {
+      expect((await app.request(query(parameters), LOCAL)).status).toBe(400);
+    }
+    expect(readFeatureChanges).not.toHaveBeenCalled();
   });
 });
 

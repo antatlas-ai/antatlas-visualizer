@@ -110,6 +110,9 @@ export type TestFile = z.infer<typeof TestFileSchema>;
 // module from it). Absent: the page colors the full branch, green for `new` and blue for `changed`.
 // `newModules` — the files of `changedModules` that did not exist at the last review (S25): the page
 // makes their nodes green, and the nodes of the other changed files blue.
+// `changedSince` — the commit of the last view of the user: the commit of the earlier map when the
+// mark started (S50). The changes of `changedModules` go from it to the commit of the map. Absent: a
+// mark without `changedModules`, or a mark from before S50.
 export const FeatureSchema = z
   .object({
     id: z.string().min(1),
@@ -123,10 +126,15 @@ export const FeatureSchema = z
     change: FeatureChangeSchema.optional(),
     changedModules: z.array(z.string().min(1)).optional(),
     newModules: z.array(z.string().min(1)).optional(),
+    changedSince: z.string().min(1).optional(),
   })
   .refine((feature) => feature.changedModules === undefined || feature.change !== undefined, {
     message: 'Only a new or changed feature has changedModules.',
     path: ['changedModules'],
+  })
+  .refine((feature) => feature.changedSince === undefined || feature.changedModules !== undefined, {
+    message: 'Only a feature with changedModules has changedSince.',
+    path: ['changedSince'],
   })
   .refine(
     ({ changedModules, newModules }) =>

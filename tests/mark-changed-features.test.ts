@@ -287,3 +287,57 @@ describe('the new modules of a new or changed feature (S25)', () => {
     expect(marked.features.some((feature) => 'newModules' in feature)).toBe(false);
   });
 });
+
+/** The commit of the last view of the marked features by the name of the feature. */
+const readChangedSince = (map: CodeMap): Record<string, string | undefined> =>
+  Object.fromEntries(map.features.flatMap((feature) => (feature.change ? [[feature.name, feature.changedSince]] : [])));
+
+describe('the commit of the last view of a new or changed feature (S50)', () => {
+  const FIRST = '1'.repeat(40);
+  const SECOND = '2'.repeat(40);
+
+  it('gives a new mark the commit of the earlier map: the user saw the code of the feature there', () => {
+    const earlierMap = { ...buildTestMap(), commit: FIRST };
+    const map = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b', hasAudit: true }),
+      earlierMap,
+      new Set(['src/audit.ts', 'src/db.ts']),
+      new Set(['src/audit.ts']),
+    );
+    expect(readChangedSince(map)).toEqual({ audit: FIRST, login: FIRST });
+    expect(CodeMapSchema.parse(map)).toEqual(map);
+  });
+
+  it('keeps the commit of an earlier mark that the user did not review, and a mark from before S50 stays without one', () => {
+    const earlierMap = {
+      ...buildTestMap({ changes: { login: 'changed', report: 'changed' }, changedModules: { login: [], report: [] } }),
+      commit: SECOND,
+    };
+    earlierMap.features = earlierMap.features.map((feature) =>
+      feature.name === 'login' ? { ...feature, changedSince: FIRST } : feature,
+    );
+    const map = markChangedFeatures(buildTestMap({ idPrefix: 'b' }), earlierMap, new Set(['src/db.ts']));
+    expect(readChangedSince(map)).toEqual({ login: FIRST, report: undefined });
+    expect(map.features[1]).not.toHaveProperty('changedSince');
+  });
+
+  it('gives no commit without the list of the changed files, and removes the commit of a feature without a mark', () => {
+    const unknownDiff = markChangedFeatures(
+      buildTestMap({ idPrefix: 'b' }),
+      { ...buildTestMap(), commit: FIRST },
+      undefined,
+    );
+    expect(readChangedSince(unknownDiff)).toEqual({ login: undefined, report: undefined });
+    const earlierMap = { ...buildTestMap(), commit: FIRST };
+    const withOldCommit = buildTestMap({ idPrefix: 'b', changedModules: { report: [] } });
+    withOldCommit.features = withOldCommit.features.map((feature) => ({ ...feature, changedSince: FIRST }));
+    const marked = markChangedFeatures(withOldCommit, earlierMap, new Set());
+    expect(marked.features.some((feature) => 'changedSince' in feature)).toBe(false);
+  });
+
+  it('refuses a commit of the last view without the list of the changed files', () => {
+    const map = buildTestMap({ changes: { login: 'changed' } });
+    map.features = map.features.map((feature) => ({ ...feature, changedSince: FIRST }));
+    expect(CodeMapSchema.safeParse(map).success).toBe(false);
+  });
+});

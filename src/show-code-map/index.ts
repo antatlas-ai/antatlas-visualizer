@@ -26,6 +26,8 @@ export interface ServerOptions {
   reviewFeature: RouteDependencies['reviewFeature'];
   /** Removes the marks of all of the features from the stored map: the «Mark all as viewed» button (S33). */
   reviewAllFeatures: RouteDependencies['reviewAllFeatures'];
+  /** Gives the changed lines of a marked feature since the last view: the «Show the changes» button (S50). */
+  readFeatureChanges: RouteDependencies['readFeatureChanges'];
   /**
    * Starts the observer of the code. The entry point gives it from the feature that watches the
    * code. `isMapChanged`: the stored map changed too.
@@ -52,6 +54,7 @@ export function startServer(options: ServerOptions): { url: string; close: () =>
     updateMap: options.updateMap,
     reviewFeature: options.reviewFeature,
     reviewAllFeatures: options.reviewAllFeatures,
+    readFeatureChanges: options.readFeatureChanges,
     codeChanges,
     agentSearches,
     webFolder: existsSync(options.webFolder) ? options.webFolder : undefined,

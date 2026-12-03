@@ -1,10 +1,16 @@
 import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MAP_FILE_PATH, readMapFile, type StoredCodeMap, writeMapFile } from '../src/analysed-repo/map-file.ts';
 import type { Feature, TreeNode } from '../src/code-map-contract/code-map-schema.ts';
-import { markAllFeaturesReviewed, markFeatureReviewed } from '../src/review-feature-changes/index.ts';
+import type { FileChange } from '../src/code-map-contract/feature-changes-schema.ts';
+import {
+  type FileChangesReader,
+  markAllFeaturesReviewed,
+  markFeatureReviewed,
+  readFeatureChanges,
+} from '../src/review-feature-changes/index.ts';
 
 const folders: string[] = [];
 
@@ -232,5 +238,80 @@ describe('the review of all of the new and changed features (S33)', () => {
       ['Login', 'new'],
       ['Report', undefined],
     ]);
+  });
+});
+
+describe('the changes of a new or changed feature since the last view (S50)', () => {
+  const LAST_VIEW = 'b'.repeat(40);
+  const SHOWN_MAP = { commit: COMMIT, entries: ['index.ts'] };
+  const REPORT_CHANGE: FileChange = {
+    file: 'report.ts',
+    state: 'added',
+    diff: {
+      addedLineCount: 1,
+      removedLineCount: 0,
+      parts: [{ oldLine: 0, newLine: 1, lines: [{ kind: 'added', text: 'x' }] }],
+    },
+  };
+
+  /** The stored map where «Report» has the commit of the last view. */
+  function makeRepoWithLastView(): string {
+    const repo = makeRepoWithMap();
+    const features = MAP.features.map((feature) =>
+      feature.id === 'n2' ? { ...feature, changedSince: LAST_VIEW } : feature,
+    );
+    writeMapFile(repo, { ...MAP, features });
+    return repo;
+  }
+
+  it('reads the changed files of the feature from the commit of the last view to the commit of the map', () => {
+    const repo = makeRepoWithLastView();
+    const readFileChanges = vi.fn<FileChangesReader>(() => [REPORT_CHANGE]);
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, readFileChanges)).toEqual({
+      changes: { featureId: 'n2', changedSince: LAST_VIEW, commit: COMMIT, files: [REPORT_CHANGE] },
+    });
+    expect(readFileChanges).toHaveBeenCalledWith(repo, LAST_VIEW, COMMIT, ['report.ts']);
+  });
+
+  it('gives the files without lines when the map or git does not know the commit of the last view', () => {
+    const repo = makeRepoWithLastView();
+    const readFileChanges = vi.fn<FileChangesReader>(() => undefined);
+    // «Login» is a mark from before S50: it has no commit of the last view and no list of files.
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n1' }, readFileChanges)).toEqual({
+      changes: { featureId: 'n1', commit: COMMIT, files: [], problem: 'last-view-unknown' },
+    });
+    expect(readFileChanges).not.toHaveBeenCalled();
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, readFileChanges)).toEqual({
+      changes: {
+        featureId: 'n2',
+        changedSince: LAST_VIEW,
+        commit: COMMIT,
+        files: [{ file: 'report.ts', state: 'added' }],
+        problem: 'commit-unknown',
+      },
+    });
+  });
+
+  it('refuses the map of another commit or of other entry files, a reviewed feature, and an unknown feature', () => {
+    const repo = makeRepoWithLastView();
+    const readFileChanges = vi.fn<FileChangesReader>(() => []);
+    const otherCommit = readFeatureChanges(repo, { ...SHOWN_MAP, commit: LAST_VIEW, featureId: 'n2' }, readFileChanges);
+    expect(otherCommit).toEqual({ problem: MAP_CHANGED, isMapChanged: true });
+    const otherEntries = { ...SHOWN_MAP, entries: ['main.ts'], featureId: 'n2' };
+    expect(readFeatureChanges(repo, otherEntries, readFileChanges)).toEqual({
+      problem: MAP_CHANGED,
+      isMapChanged: true,
+    });
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n9' }, readFileChanges)).toEqual({
+      problem: 'The stored map has no feature with the id n9.',
+      isMapChanged: false,
+    });
+    markFeatureReviewed(repo, { ...SHOWN_MAP, featureId: 'n2' });
+    expect(readMapFile(repo)?.features[1]).not.toHaveProperty('changedSince');
+    expect(readFeatureChanges(repo, { ...SHOWN_MAP, featureId: 'n2' }, readFileChanges)).toEqual({
+      problem: MAP_CHANGED,
+      isMapChanged: true,
+    });
+    expect(readFileChanges).not.toHaveBeenCalled();
   });
 });

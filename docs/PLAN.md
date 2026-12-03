@@ -103,6 +103,16 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > - **Constraints** — Do not show a percent on the features and the modules. Do not use the test tube icon.
 > - **Unclear** — «Module» can be a file of the code (as in S47), or a box of «Classic».
 
+> **S50a–S50b**
+>
+> - **Goal** — The user sees which changes happened in the code of a feature with the mark `changed`.
+> - **Context** — Now a click on a feature with the mark `changed` shows only the modules where the code changed.
+> - **Tasks**
+>   1. When the user clicks a feature with the mark `changed`, show which changes happened, not only the modules with
+>      the changes.
+> - **Unclear** — «Which changes» can be the changed functions of the feature, or the changed lines of the code (a
+>   diff).
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -166,6 +176,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S47 | Each feature shows the modules that only this feature includes | — | done |
 | S48 | Show the test coverage in a better form, without the test tube icons | Claude proposes | done |
 | S49 | Show the number of the tests next to each feature and each module, with a new sign | Claude proposes | done |
+| S50a | A click on a changed feature shows the changes: the map and the server give the changed lines since the last view | — | done |
+| S50b | A click on a changed feature shows the changes: the page shows the changed lines in a dialog | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -406,6 +418,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S48: at `c23c576`, 87 of the 269 features have 0 %, and 151 have 100 % (the full branch of each feature).
 - S49 removes the percent and the meter of each feature from S48. The header keeps «Test coverage · 64%» of S44.
 - S49: in S47 the owner calls the files of a feature «modules». The panel is the only place that lists them.
+- S50: the panel of a `changed` feature does not list `changedModules` now. Only the colors of «Classic» show the
+  changed files. `## Later` has this list since S24: S50 covers it.
+- S50: the mark `changed` stays until the review and collects the files of each update. The map keeps only the commit
+  of the last update, not the commit of the last review of each feature. Thus the diff of the last update can miss the
+  earlier changes of a feature.
 
 ## Stages
 
@@ -2682,6 +2699,70 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     tag inside the card;
   - no error and no warning in the console.
 
+### S50a — A click on a changed feature shows the changes: the map and the server
+
+- Details: the card that the owner accepted («go»), from the design of the designer (DESIGN mode). The owner took the
+  simple reading of each open point:
+  - «Which changes» are the changed lines (a diff), with the line of git that names the function above each part. The
+    map has the first line of a function, but not its last line: the page cannot tell the function of a line.
+  - A marked feature gets `changedSince`: the commit of the earlier map when the mark starts. A mark that stays keeps
+    it. It is the commit of the last view of the user. A mark without `changedModules` has no `changedSince`. A mark
+    from before S50 has none: its files show without lines until the user marks the feature as viewed.
+  - A review removes `changedSince` with the mark.
+  - `GET /api/features/changes` with the id of the feature, and the commit and the entry files of the map that the page
+    shows (as the review of S21). 409: another map. 404: no such feature. 400: a commit that is not a commit id.
+  - The server runs `git diff -U3 --no-renames <changedSince> <commit> -- <changedModules>` with a list of arguments,
+    without a shell. It gives each file: its state (`added`, `modified`, `removed`), the number of the added and the
+    removed lines, and its parts with their lines. Without `changedSince`, or when git does not know the commit, the
+    files come without lines, with a `problem` text.
+  - A shared file shows all of its changes, also the changes for other features.
+  - A `new` feature gets the same changes.
+  - The uncommitted edits («✎ edited») get no lines in S50.
+- Done when:
+  - In a clone with a new commit after the earlier map, the marked feature has `changedSince`, and
+    `GET /api/features/changes` gives the added and the removed lines of each changed file since the last view.
+  - A commit `--output=x` gives 400, another commit 409, and an unknown feature 404.
+  - `scripts/gate.sh` passes.
+- Result: `changedSince` on a marked feature (`mark-changed-features.ts`), removed by a review;
+  `readFileChangesBetween` and `parseFileDiff` (`update-code-map`); `readFeatureChanges` (`review-feature-changes`);
+  `feature-changes-schema.ts`; `GET /api/features/changes`. 15 new tests. A real run on a clone of this repo at
+  `9433355` (port 4890, the map without the namer), with two commits that change `src/analysed-repo/map-file.ts`:
+  - after the two updates, «Stored map file» (`n3`) and the 17 other marked features had `changedSince` `9433355`;
+  - `GET /api/features/changes` of `n3` gave `map-file.ts` `modified` +3 −1 in two parts: «line 5 · import { isFileInRepo,
+    …» with the changed comment of the first commit, and «line 44 · export function writeMapFile(» with the line of
+    the second commit;
+  - the commit `--output=x` gave 400 and wrote no file, the commit `ffff…` 409, the feature `n9999` 404, and a request
+    without `entries` 400. A `changedSince` that git does not know gave the file without lines and
+    `problem: commit-unknown`.
+
+### S50b — A click on a changed feature shows the changes: the page
+
+- Details: the card that the owner accepted («go»):
+  - The panel: the text of the mark on its own line: «● The code of this feature changed in 6 files since your last
+    view.», «● New feature: it is not in the earlier map. 2 new files, 1 changed file.». Below it the buttons «Show the
+    changes» and «Mark as viewed». Without `changedModules`: no button, and «● The code of this feature changed. The
+    map does not tell which files.».
+  - The dialog `FeatureChangesDialog.tsx` has the form of «Test coverage», with the width `min(720px, 100vw - 32px)`:
+    - the title «Changes in <feature name>» and «Close»; below it «Since your last view at commit 27018b5. The map is
+      at 41c62be.»;
+    - a line for each file: «▸ <path>», the tag «new file», «changed» or «removed», and «+12 −3» with the label «12
+      lines added, 3 lines removed». One file is open. With more files, each file is closed first;
+    - an open file shows each part: «line 186 · function FeatureCard(…)», the lines `ins` with «+» and `del` with «−»,
+      and 3 lines of context. A long line wraps: the dialog has no horizontal scroll. A file with more than 200 lines
+      shows the first 200 and the button «Show all 412 lines»;
+    - at the bottom: «Mark as viewed». It closes the dialog and removes the mark.
+  - The states: «Loading the changes…» (`aria-busy`); «The changes cannot be loaded: <message>.» with «Try again»;
+    «The map does not know the commit of your last view. Mark the feature as viewed: the next change shows its
+    lines.»; «Git does not have commit 27018b5 of your last view.» with the same last sentence; «No difference now: the
+    file is the same as at your last view.». A new map while the dialog is open: the dialog loads the changes again.
+  - The accessibility: «Show the changes» has `aria-haspopup="dialog"`. Escape closes only the dialog, and the focus
+    returns to «Show the changes». New colors `--removed-bg` and `--removed`, for the light and the dark theme.
+- Done when:
+  - At 1280 px, in a clone with a new commit, «Show the changes» of a changed feature shows the + and − lines of each
+    changed file since the last view, without a horizontal scroll.
+  - At 375 px, the dialog fits the screen. Escape closes it, and the focus returns to «Show the changes».
+  - «Mark as viewed» in the dialog closes it and removes the mark. `scripts/gate.sh` passes.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -3165,6 +3246,16 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   one time: an open group and a closed group show the same number, without «· N below» — accepted by the owner.
 - **S49** — a module is a file (S47). The panel shows the number of the test files that call the functions of each file
   themselves. A shared file can thus have more tests than the feature — accepted by the owner.
+- **S50a** — «which changes» are the changed lines of `git diff`, with the line of git above each part. The map has the
+  first line of a function, but not its last line: thus no list of the changed functions, and a shared file shows all
+  of its changes — accepted by the owner. Revisit when the map gets the last line of each function.
+- **S50a** — a marked feature keeps `changedSince`: the commit of the earlier map when its mark starts. The changes go
+  from the last view of the user, not from the last update. A mark from before S50 has none: its files show without
+  lines until the review — accepted by the owner.
+- **S50a** — the map keeps no lines: the server runs `git diff` for each request, one run for each file, synchronous.
+  Revisit if a feature with many changed files makes the request slow.
+- **S50a** — the reader of git stays in `update-code-map/read-git-state.ts`, with the other reads of git. The entry
+  point gives it to `readFeatureChanges` of `review-feature-changes` (`FileChangesReader`): no second runner of git.
 
 ## Later
 

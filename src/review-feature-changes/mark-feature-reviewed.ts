@@ -5,7 +5,7 @@ import { findFeaturesBelow } from '../code-map-contract/find-feature-branch.ts';
 /** The result of a review: `problem` tells why the mark stays. */
 export type FeatureReviewResult = { isReviewed: true } | { isReviewed: false; problem: string };
 
-const MAP_CHANGED = 'The stored map changed after the page loaded it. Reload the page.';
+export const MAP_CHANGED = 'The stored map changed after the page loaded it. Reload the page.';
 
 /** The map that the page shows: its commit and its entry files. The ids of the nodes come from them. */
 export interface ReviewedMap {
@@ -24,7 +24,7 @@ export interface AllFeaturesReview extends ReviewedMap {
 }
 
 /**
- * Removes the mark `change` and its `changedModules` and `newModules` of one feature and of each
+ * Removes the mark `change` and its `changedModules`, `newModules` and `changedSince` of one feature and of each
  * feature below it from the stored map: the user reviewed the full branch of the feature (qa of S25).
  * The map stays at the same commit and the tool does not build it again. The
  * file keeps the time of the build: a review is not a build. The ids of the nodes come from the code and the entry files: a map
@@ -60,7 +60,7 @@ export function markAllFeaturesReviewed(
 }
 
 /** Tells whether the stored map is the map that the page shows. */
-function isReviewedMap(map: StoredCodeMap | undefined, { commit, entries }: ReviewedMap): map is StoredCodeMap {
+export function isReviewedMap(map: StoredCodeMap | undefined, { commit, entries }: ReviewedMap): map is StoredCodeMap {
   return map !== undefined && map.commit === commit && isSameFileList(listMapEntries(map), entries);
 }
 
@@ -78,8 +78,14 @@ function storeReview(
   return { isReviewed: true };
 }
 
-/** The feature without its mark `change` and its lists of files. */
+/** The feature without its mark `change`, its lists of files and the commit of the last view (S50). */
 function removeChangeMark(feature: Feature): Feature {
-  const { change: _change, changedModules: _changedModules, newModules: _newModules, ...reviewedFeature } = feature;
+  const {
+    change: _change,
+    changedModules: _changedModules,
+    newModules: _newModules,
+    changedSince: _changedSince,
+    ...reviewedFeature
+  } = feature;
   return reviewedFeature;
 }

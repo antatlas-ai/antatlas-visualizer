@@ -4,6 +4,7 @@ import { type SSEStreamingApi, streamSSE } from 'hono/streaming';
 import { z } from 'zod';
 import { AGENT_SEARCH_EVENT } from '../../code-map-contract/agent-search-event-schema.ts';
 import type { CodeMap } from '../../code-map-contract/code-map-schema.ts';
+import { CommitIdSchema, type FeatureChanges } from '../../code-map-contract/feature-changes-schema.ts';
 import type { MapUpdateStatus } from '../../code-map-contract/map-update-status-schema.ts';
 import { hostGuard } from './host-guard.ts';
 import { originGuard } from './origin-guard.ts';
@@ -33,6 +34,11 @@ export interface RouteDependencies {
    * the map that the page shows.
    */
   reviewAllFeatures: (request: AllFeaturesReviewRequest) => ReviewResult | Promise<ReviewResult>;
+  /**
+   * Gives the changed lines of a new or changed feature since the last view of the user (S50).
+   * `commit` and `entries` tell the map that the page shows. `isMapChanged`: the page shows another map.
+   */
+  readFeatureChanges: (request: FeatureChangesRequest) => FeatureChangesResult | Promise<FeatureChangesResult>;
   /** The changes of the code that the observer tells: `GET /api/map/events` gives them to each open page. */
   codeChanges: CodeChangeFeed;
   /** The searches of the agents in the repo: `GET /api/agent-searches/events` gives them to each open page (S31). */
@@ -54,7 +60,14 @@ const AllFeaturesReviewRequestSchema = ShownMapRequestSchema.extend({
   featureIds: z.array(z.string().min(1)).min(1),
 });
 export type AllFeaturesReviewRequest = z.infer<typeof AllFeaturesReviewRequestSchema>;
+/** The query of `GET /api/features/changes`: a feature of the map of this commit and entry files (S50). */
+const FeatureChangesRequestSchema = ShownMapRequestSchema.extend({
+  commit: CommitIdSchema,
+  featureId: z.string().min(1),
+});
+export type FeatureChangesRequest = z.infer<typeof FeatureChangesRequestSchema>;
 type ReviewResult = { isReviewed: true } | { isReviewed: false; problem: string };
+type FeatureChangesResult = { changes: FeatureChanges } | { problem: string; isMapChanged: boolean };
 
 export function createRoutes(dependencies: RouteDependencies): Hono {
   const app = new Hono();
@@ -128,6 +141,21 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
       const result = await dependencies.reviewAllFeatures(request.data);
       if (result.isReviewed) return { isReviewed: true };
       return context.json({ error: result.problem }, 409);
+    }),
+  );
+  // The «Show the changes» button of the panel (S50): git reads the changed lines, and the map does
+  // not change. A commit goes to git: only a commit id passes, never an option such as `--output=x`.
+  app.get('/api/features/changes', (context) =>
+    respond(context, 'cannot read the changes of the feature', async () => {
+      const request = FeatureChangesRequestSchema.safeParse({
+        featureId: context.req.query('featureId'),
+        commit: context.req.query('commit'),
+        entries: context.req.queries('entries') ?? [],
+      });
+      if (!request.success) return context.json({ error: 'Give "featureId", a commit id and "entries".' }, 400);
+      const result = await dependencies.readFeatureChanges(request.data);
+      if ('changes' in result) return result.changes;
+      return context.json({ error: result.problem }, result.isMapChanged ? 409 : 404);
     }),
   );
   if (dependencies.webFolder) {

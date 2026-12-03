@@ -1,5 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,10 +19,10 @@ import { findTarget, type Target } from '../src/build-code-map/index.ts';
 import { listMapEntries, type TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 import { findFeatureAnchors, hasCurrentDescription } from '../src/code-map-contract/mark-stale-features.ts';
 import { countWaitingSplits, runNamer } from '../src/name-and-describe-features/index.ts';
-import { markFeatureReviewed } from '../src/review-feature-changes/index.ts';
+import { markFeatureReviewed, readFeatureChanges } from '../src/review-feature-changes/index.ts';
 import { decideMapUpdate } from '../src/show-code-map/web-page/map-view/decide-map-update.ts';
 import { checkMapUpdate, checkStoredMapWithoutEntry, runMapUpdate, updateMap } from '../src/update-code-map/index.ts';
-import { readChangedFilesBetween } from '../src/update-code-map/read-git-state.ts';
+import { readChangedFilesBetween, readFileChangesBetween } from '../src/update-code-map/read-git-state.ts';
 import {
   EMPTY_LOAD_ENTRIES,
   LARGE_FEATURE_ENTRY,
@@ -218,6 +228,41 @@ describe('the status of the stored map', () => {
     ]);
     // A renamed file is new: `--no-renames` gives its new path as added.
     expect(changes?.addedFiles.sort()).toEqual(['src/new file.ts', 'src/settings.ts']);
+  });
+
+  it('gives the changed lines of each file between two commits from the repo folder inside a git repo (S50)', () => {
+    const gitRoot = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-update-')));
+    folders.push(gitRoot);
+    const repo = join(gitRoot, 'packages/app');
+    cpSync(SAMPLE_APP, repo, { recursive: true });
+    writeFileSync(join(repo, 'src/:colon.ts'), 'export const colon = 1;\n');
+    git(gitRoot, 'init', '--quiet', '--initial-branch=main');
+    git(gitRoot, 'add', '.');
+    git(gitRoot, 'commit', '--quiet', '-m', 'first');
+    const fromCommit = git(gitRoot, 'rev-parse', 'HEAD');
+    writeFileSync(join(repo, 'src/math.ts'), 'export const value = 2;\n');
+    writeFileSync(join(repo, 'src/new file.ts'), 'export const value = 3;\n');
+    writeFileSync(join(repo, 'src/:colon.ts'), 'export const colon = 2;\n');
+    git(gitRoot, 'rm', '--quiet', 'packages/app/src/config.ts');
+    git(gitRoot, 'add', '.');
+    git(gitRoot, 'commit', '--quiet', '-m', 'second');
+    const toCommit = git(gitRoot, 'rev-parse', 'HEAD');
+    const files = ['src/math.ts', 'src/new file.ts', 'src/config.ts', 'src/:colon.ts', 'src/log.ts'];
+    const changes = readFileChangesBetween(repo, fromCommit, toCommit, files);
+    expect(changes?.map(({ file, state }) => [file, state])).toEqual([
+      ['src/math.ts', 'modified'],
+      ['src/new file.ts', 'added'],
+      ['src/config.ts', 'removed'],
+      ['src/:colon.ts', 'modified'],
+      ['src/log.ts', 'unchanged'],
+    ]);
+    expect(changes?.[1]?.diff?.parts).toEqual([
+      { oldLine: 0, newLine: 1, lines: [{ kind: 'added', text: 'export const value = 3;' }] },
+    ]);
+    expect(changes?.[3]?.diff).toMatchObject({ addedLineCount: 1, removedLineCount: 1 });
+    // Only a commit that git knows goes to git, and never an option.
+    expect(readFileChangesBetween(repo, '--output=x', toCommit, files)).toBeUndefined();
+    expect(readFileChangesBetween(repo, 'f'.repeat(40), toCommit, files)).toBeUndefined();
   });
 
   it('without the entry file, gives the changed files of the modules of the stored map and blocks the update', async () => {
@@ -540,6 +585,36 @@ describe('the marks of the new and the changed features in the stored map (S21)'
     // `audit` runs `log` of src/log.ts: the file existed and did not change, so it has no color.
     expect(findLists('Audit')).toEqual({ changedModules: ['src/audit.ts'], newModules: ['src/audit.ts'] });
     expect(findLists('Count down')).toEqual({ changedModules: ['src/math.ts'], newModules: undefined });
+  });
+
+  it('gives the commit of the last view to a marked feature, and the changed lines since it (S50)', async () => {
+    const repo = makeGitRepo();
+    writeFeatureFile(repo);
+    await storeMapAndReadMarks(repo);
+    const lastView = git(repo, 'rev-parse', 'HEAD');
+    commitNewFeatureAndChange(repo);
+    await storeMapAndReadMarks(repo);
+    // A second commit keeps the commit of the last view: the lines of the two commits come together.
+    writeFileSync(join(repo, 'src/math.ts'), `${readFileSync(join(repo, 'src/math.ts'), 'utf8')}// The end.\n`);
+    git(repo, 'commit', '--quiet', '--all', '-m', 'note in math');
+    await storeMapAndReadMarks(repo);
+    const map = readMapFile(repo);
+    const countDown = map?.features.find((feature) => feature.name === 'Count down');
+    expect(countDown?.changedSince).toBe(lastView);
+    const request = {
+      commit: map?.commit ?? '',
+      entries: map ? listMapEntries(map) : [],
+      featureId: countDown?.id ?? '',
+    };
+    const result = readFeatureChanges(repo, request, readFileChangesBetween);
+    if (!('changes' in result)) throw new Error(result.problem);
+    expect(result.changes).toMatchObject({ changedSince: lastView, commit: map?.commit });
+    expect(result.changes.files.map(({ file, state }) => [file, state])).toEqual([['src/math.ts', 'modified']]);
+    const addedLines = result.changes.files[0]?.diff?.parts.flatMap((part) =>
+      part.lines.filter((line) => line.kind === 'added').map((line) => line.text),
+    );
+    expect(addedLines).toContain('// The end.');
+    expect(addedLines?.length).toBeGreaterThan(1);
   });
 
   /** The user clicks «Viewed» on the feature of the stored map with this name. */

@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process';
+import type { FileChange } from '../code-map-contract/feature-changes-schema.ts';
+import { parseFileDiff } from './parse-file-diff.ts';
 
 /** A full commit id: SHA-1 or SHA-256. */
 const COMMIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -97,6 +99,44 @@ export function readChangedFilesBetween(
   return { changedFiles, addedFiles };
 }
 
+/**
+ * The changed lines of each file between two commits, in the order of `files` (S50). `undefined`
+ * when git does not know one of the commits (for example, a rebase removed it), or cannot give the
+ * changes. One run of git for each file: the output then needs no path of a file, which git can
+ * write in quotes. `--literal-pathspecs`: a path that starts with `:` is a path, not a pathspec of
+ * git. `--no-ext-diff` and `--no-textconv`: no program of the user writes the output.
+ */
+export function readFileChangesBetween(
+  repoPath: string,
+  fromCommit: string,
+  toCommit: string,
+  files: readonly string[],
+): FileChange[] | undefined {
+  // The commits come from a file of the repo: only a commit id goes to git, never an option.
+  if (!COMMIT_ID.test(fromCommit) || !COMMIT_ID.test(toCommit)) return undefined;
+  if (readCommit(repoPath, fromCommit) !== fromCommit || readCommit(repoPath, toCommit) !== toCommit) return undefined;
+  const changes: FileChange[] = [];
+  for (const file of files) {
+    const diff = runGit(repoPath, [
+      '--literal-pathspecs',
+      'diff',
+      '-U3',
+      '--no-renames',
+      '--no-color',
+      '--no-ext-diff',
+      '--no-textconv',
+      '--relative',
+      fromCommit,
+      toCommit,
+      '--',
+      file,
+    ]);
+    if (diff.output === undefined) return undefined;
+    changes.push(parseFileDiff(file, diff.output));
+  }
+  return changes;
+}
+
 function readCommit(repoPath: string, revision: string): string | undefined {
   return runGit(repoPath, ['rev-parse', '--verify', '--quiet', `${revision}^{commit}`]).output?.trim() || undefined;
 }
@@ -132,7 +172,8 @@ function readChangedFiles(repoPath: string): string[] | undefined {
 
 /**
  * Runs git in the repo with a list of arguments: no shell reads them. `output` is absent when git
- * exits with an error. `GIT_OPTIONAL_LOCKS=0`: a read does not lock the index of the user.
+ * exits with an error. `GIT_OPTIONAL_LOCKS=0`: a read does not lock the index of the user. The output
+ * can be 64 MB: the changes of a large file (S50).
  */
 function runGit(repoPath: string, args: readonly string[]): { output?: string; problem?: string } {
   try {
@@ -141,6 +182,7 @@ function runGit(repoPath: string, args: readonly string[]): { output?: string; p
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
       env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
+      maxBuffer: 64 * 1024 * 1024,
     });
     return { output };
   } catch (error) {
