@@ -202,7 +202,7 @@
     },
     {
       "name": "Show the selected feature panel",
-      "description": "This panel shows the selected feature: its path, its description and the text of its change mark. It lists the tests and the files of the feature, with the reason for each file. It has buttons to mark the feature as viewed, to show its code in Classic, to see its changed lines, and to close the panel.",
+      "description": "This feature shows a panel with the selected feature: its path, its description, its change mark, its tests and its files. The user can mark the feature as viewed, open its code in the Classic theme, or close the panel. The panel shows an error when the review fails. It uses Feature change review to remove the marks.",
       "file": "src/show-code-map/web-page/map-view/FeaturePanel.tsx",
       "function": "FeaturePanel"
     },
@@ -1652,13 +1652,13 @@
     },
     {
       "name": "Keep the panel height for the layout",
-      "description": "This feature measures the height of the open feature panel and keeps it as a value of the page. The views use this value to move a selected card or station next to the panel, so that the panel does not cover it.",
+      "description": "This feature measures the height of the open feature panel and keeps it for the page. The map views use this value to move the selected card or station next to the panel. The value changes when the panel content changes.",
       "file": "src/show-code-map/web-page/map-view/FeaturePanel.tsx",
       "function": "usePanelHeight"
     },
     {
       "name": "Write the change mark text",
-      "description": "This action writes the text of the change mark of a feature in the panel. It tells if the feature is new or changed, and it gives the number of the changed files when the map has them.",
+      "description": "This feature writes the text of the change mark of a feature in the panel. The text tells if the feature is new or changed, and it gives the number of the changed or new files with the correct word for one or many items.",
       "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
       "function": "describeChangeMark"
     },
@@ -1670,13 +1670,13 @@
     },
     {
       "name": "List the tests of a feature",
-      "description": "This feature lists the test files that call the own functions of the feature, with their type and the functions that they call. It also tells the number of the test files of the features below it.",
+      "description": "This feature lists the test files that call the functions of the selected feature. It shows the number of the tests in words, for example \"4 tests\", and the name of each test file. The data comes from the tests that the page matches to the features.",
       "file": "src/show-code-map/web-page/map-view/FeaturePanel.tsx",
       "function": "PanelTests"
     },
     {
       "name": "Open the file lists of a feature",
-      "description": "This feature shows two lists of the files of the feature: its own files and the other files that it uses. The user opens or closes each list. Each file shows its number of tests and the reason why it is in the feature.",
+      "description": "This feature shows two lists of the files of the selected feature: its own files and the other files that it uses. The user opens or closes each list. Each file shows the number of its tests and a short reason, for example the own functions, the called functions, or the features below it.",
       "file": "src/show-code-map/web-page/map-view/FeaturePanel.tsx",
       "function": "PanelModules"
     },
@@ -1718,13 +1718,13 @@
     },
     {
       "name": "Show the commit range",
-      "description": "This action writes the range of commits that the changed lines come from. It shows short commit ids, as a short git log shows them.",
+      "description": "This feature writes the range of the commits of a group of changes. It gives the first and the last commit in a short form, so the user knows which commits the changed lines come from.",
       "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
       "function": "describeChangeRange"
     },
     {
       "name": "Explain why lines are missing",
-      "description": "This action writes a message when the dialog cannot show some changed lines. The message tells the reason, for example a commit that is not available, with its short id.",
+      "description": "This feature writes a message when the page cannot show the changed lines of a group. The message tells the cause, for example a commit that is not available, and it shows the commits in a short form.",
       "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
       "function": "describeChangesProblem"
     },
@@ -1748,25 +1748,25 @@
     },
     {
       "name": "Show the last commit of the file",
-      "description": "This action makes a line with the short commit code and the commit message of the last change to the file. It uses the first seven characters of the commit code. The line shows only when the file has a last commit.",
+      "description": "This feature writes the last commit that changed a file. It shows the commit in a short form, so the user knows when the file changed last.",
       "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
       "function": "describeLastChange"
     },
     {
       "name": "Show added and removed line counts",
-      "description": "This action makes a short text such as \"+12 −3\" for the added and removed lines of the file. It also makes a full text for a screen reader, for example \"12 lines added, 3 lines removed\".",
+      "description": "This feature writes the number of the added lines and of the removed lines of a changed file. It uses the correct word for one line or for many lines.",
       "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
       "function": "describeLineCounts"
     },
     {
       "name": "Limit the lines of an open file",
-      "description": "This action keeps only the first 200 lines of the changed parts of a file. It cuts the part at the limit and removes the parts after it. The full list shows after the user asks for all of the lines.",
+      "description": "This feature limits the changed parts that an open file shows. When a file has too many changed lines, it keeps only the first parts, so that the panel stays short and fast.",
       "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
       "function": "cutDiffParts"
     },
     {
       "name": "Label each changed part",
-      "description": "This action makes the title of each changed part of a file. The title gives the line number and, when it is known, the name of the code block around the change. A removed file uses its old line number.",
+      "description": "This feature writes a short title above each changed part of a file. The title tells where the part is in the file, for example its line numbers and its function.",
       "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
       "function": "describePartHead"
     },
@@ -1790,9 +1790,57 @@
     },
     {
       "name": "Find the changed functions",
-      "description": "This feature compares the changed lines of each file with the first and last lines of the functions on the map. It gives each changed line to the innermost function that holds it. A changed line outside all functions marks a change of the top-level code of the file, for example a constant or a type.",
+      "description": "This feature finds the functions of the map that changed between two commits. It uses the changed lines of each file and the first and last lines of each function. Each changed or removed line goes to the innermost function that holds it. A line outside all functions marks a change of the top-level code of the file. If only top-level code changed, all functions of that file count as changed.",
       "file": "src/update-code-map/find-changed-functions.ts",
       "function": "findChangedFunctions"
+    },
+    {
+      "name": "Explain why files are in a feature",
+      "description": "This action tells why each file is in the selected feature. It reads the calls of the stored map and finds three reasons: the own code of the feature in the file, the shared code that it calls, and the features below it with the file. The feature panel and the changes panel show these reasons.",
+      "file": "src/show-code-map/web-page/map-view/explain-feature-modules.ts",
+      "function": "explainFeatureModules"
+    },
+    {
+      "name": "Find the owner feature of each code step",
+      "description": "This action finds the feature that owns each step of the code tree. A step belongs to a feature when it is in the branch of that feature and not in a feature below it. The changes panel uses this list to find the features that call changed code.",
+      "file": "src/show-code-map/web-page/map-view/find-affected-features.ts",
+      "function": "findNodeFeatures"
+    },
+    {
+      "name": "Find features that call changed code",
+      "description": "This action finds the features that call the changed functions of other features. It compares the changed functions from the server with the calls of the map. It gives each affected feature with the names of the called functions and the files of the calls. The features that changed themselves are not in the list.",
+      "file": "src/show-code-map/web-page/map-view/find-affected-features.ts",
+      "function": "findAffectedFeatures"
+    },
+    {
+      "name": "Count the tests of each file",
+      "description": "This action counts the test files that call functions of each code file. It reads the tests of the map, the code tree and the unreached code. A test file counts one time for each code file. The feature panel shows the count next to each file of a feature.",
+      "file": "src/show-code-map/web-page/map-view/count-file-tests.ts",
+      "function": "countFileTests"
+    },
+    {
+      "name": "List the changed files and functions",
+      "description": "This action makes the list of the changed files of a feature in the changes panel. It groups the changed functions by file and gives a readable name to each function. The code at the top of a file gets a plain name.",
+      "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
+      "function": "listChangedModules"
+    },
+    {
+      "name": "Count the lines of a code change",
+      "description": "This action counts the added lines and the removed lines in the change of one file. The changes panel uses these counts to show the size of each change.",
+      "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
+      "function": "countDiffLines"
+    },
+    {
+      "name": "Number the lines of a code change",
+      "description": "This action gives a line number to each line of a changed part of a file. Added lines get the new number, removed lines get the old number, and other lines get both numbers. The changes panel shows the numbers next to the code.",
+      "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
+      "function": "numberDiffLines"
+    },
+    {
+      "name": "Color the code of a change",
+      "description": "This action shows the code of a changed part with colors for its words. It uses the language of the file to find the keywords, the texts and the names. The user reads the changed code in the changes panel.",
+      "file": "src/show-code-map/web-page/map-view/FeatureChangesView.tsx",
+      "function": "CodeTokens"
     }
   ]
 }
