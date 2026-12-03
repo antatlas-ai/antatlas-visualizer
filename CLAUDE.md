@@ -271,7 +271,15 @@ feature imports only the `index.ts` of a feature.
     not the imports),
     `FeaturePanel.tsx` (the name, the description, the tests (S43a) and the files (S47) of the selected feature; the two
     lists of the files keep their open state from feature to feature (qa of S47); «Close» and Escape close it; at the bottom of a narrow screen; «Show the code» opens «Classic» with the
-    same feature),
+    same feature; the line of the mark tells the number of the changed files since the last view, and the buttons
+    «Show the changes» and «Mark as viewed» are below it, S50),
+    `FeatureChangesDialog.tsx` (S50: the button «Show the changes» of a marked feature with changed files, and the
+    dialog «Changes in …»: the commit of the last view and of the map, a line for each file with its tag and «+12 −3»,
+    the parts of an open file with «line 186 · <the line of git>» and the lines `ins` and `del`; one file is open; 200
+    lines, then «Show all N lines»; «Loading the changes…», «Try again», the files without lines and why; the dialog
+    loads the changes again for a map at another commit; «Mark as viewed» at the bottom; Escape returns the focus to
+    the button), `describe-feature-changes.ts` (the texts of the mark and of the dialog, `cutDiffParts`,
+    `listKeyedDiffLines`), `request-feature-changes.ts` (`GET /api/features/changes`),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
     when it opens and when the user returns to it; it waits when a blocker stops the update, or
     when HEAD is not at the commit of a current map; it shows a newer map that another page or

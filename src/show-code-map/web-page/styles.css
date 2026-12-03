@@ -11,6 +11,10 @@
   --new-bg: #dcfce7;
   --changed: #1d4ed8;
   --changed-bg: #dbeafe;
+  /* The removed lines of the changes of a feature (S50): the text has 13.8:1 on the background, and the
+     sign «−» 5.3:1. */
+  --removed: #b91c1c;
+  --removed-bg: #fee2e2;
   --progress: #1d4ed8;
   /* The live changes (S30): an amber background and glow, a dark yellow text. The text stays apart
      from the orange of the selection and of an old description, and has 6.1:1 on the amber
@@ -47,6 +51,8 @@
     --new-bg: #163a22;
     --changed: #60a5fa;
     --changed-bg: #172a4f;
+    --removed: #fca5a5;
+    --removed-bg: #3f1d1d;
     --progress: #60a5fa;
     --edited: #facc15;
     --edited-bg: #3d2a08;
@@ -553,16 +559,19 @@ body {
   color: var(--lit);
 }
 
+/* The mark of a new or changed feature: the text on its own line, the buttons below it (S50). */
 .feature-panel__change {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
   margin: 0 0 6px;
 }
 
-.feature-panel__change button {
-  flex-shrink: 0;
+.feature-panel__change-text {
+  margin: 0 0 6px;
+}
+
+.feature-panel__change-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .feature-panel__review-error {
@@ -1125,6 +1134,196 @@ body {
 .test-coverage__note {
   margin: 12px 0 0;
   color: var(--muted);
+}
+
+/* The dialog «Changes in …» (S50): the changed lines of each changed file of a feature. Its header and its
+   footer stay in the view; a long line wraps, so the dialog has no horizontal scroll. */
+.feature-changes {
+  box-sizing: border-box;
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 0 16px;
+  border: 1px solid var(--node-border);
+  border-radius: 8px;
+  background: var(--node-bg);
+  color: var(--fg);
+  font-size: 13px;
+}
+
+.feature-changes::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+
+.feature-changes__header,
+.feature-changes__footer {
+  position: sticky;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--node-bg);
+}
+
+.feature-changes__header {
+  top: 0;
+  justify-content: space-between;
+  padding: 16px 0 12px;
+}
+
+.feature-changes__footer {
+  bottom: 0;
+  justify-content: flex-end;
+  padding: 12px 0 16px;
+  border-top: 1px solid var(--node-border);
+}
+
+/* The body gets the focus only from the code («Try again»): it has no outline. */
+.feature-changes__body:focus {
+  outline: none;
+}
+
+.feature-changes__title {
+  margin: 0;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.feature-changes__range,
+.feature-changes__same {
+  margin: 0 0 8px;
+  color: var(--muted);
+}
+
+.feature-changes__problem {
+  margin: 0 0 8px;
+  color: var(--lit);
+}
+
+.feature-changes__files {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.feature-changes__file {
+  padding: 6px 0;
+  border-top: 1px solid var(--node-border);
+}
+
+.feature-changes__file-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.feature-changes__toggle,
+.feature-changes__path {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.feature-changes__toggle {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  text-align: start;
+  cursor: pointer;
+}
+
+.feature-changes__toggle:hover {
+  text-decoration: underline;
+}
+
+.feature-changes__toggle:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.feature-changes__tag {
+  padding: 0 6px;
+  border: 1px solid currentcolor;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.feature-changes__tag--added {
+  color: var(--new);
+}
+
+.feature-changes__tag--modified {
+  color: var(--changed);
+}
+
+.feature-changes__tag--removed {
+  color: var(--muted);
+}
+
+.feature-changes__counts {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.feature-changes__parts {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin: 6px 0 0;
+}
+
+.feature-changes__part {
+  width: 100%;
+}
+
+.feature-changes__part-head {
+  margin: 0 0 2px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.feature-changes__lines {
+  border: 1px solid var(--node-border);
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.feature-changes__line {
+  display: block;
+  padding: 0 6px 0 22px;
+  text-decoration: none;
+  text-indent: -16px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.feature-changes__line--added {
+  background: var(--new-bg);
+}
+
+.feature-changes__line--removed {
+  background: var(--removed-bg);
+}
+
+.feature-changes__sign {
+  display: inline-block;
+  width: 16px;
+  text-indent: 0;
+}
+
+.feature-changes__line--added .feature-changes__sign {
+  color: var(--new);
+}
+
+.feature-changes__line--removed .feature-changes__sign {
+  color: var(--removed);
 }
 
 .map-legend__list {

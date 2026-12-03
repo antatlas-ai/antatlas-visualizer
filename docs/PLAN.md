@@ -177,7 +177,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S48 | Show the test coverage in a better form, without the test tube icons | Claude proposes | done |
 | S49 | Show the number of the tests next to each feature and each module, with a new sign | Claude proposes | done |
 | S50a | A click on a changed feature shows the changes: the map and the server give the changed lines since the last view | — | done |
-| S50b | A click on a changed feature shows the changes: the page shows the changed lines in a dialog | — | todo |
+| S50b | A click on a changed feature shows the changes: the page shows the changed lines in a dialog | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -2762,6 +2762,24 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     changed file since the last view, without a horizontal scroll.
   - At 375 px, the dialog fits the screen. Escape closes it, and the focus returns to «Show the changes».
   - «Mark as viewed» in the dialog closes it and removes the mark. `scripts/gate.sh` passes.
+- Result: `FeatureChangesDialog.tsx`, `describe-feature-changes.ts`, `request-feature-changes.ts`; the line of the mark
+  and the buttons of `FeaturePanel.tsx`; the colors `--removed` and `--removed-bg`. 6 new tests. A real run on a clone
+  of this repo (port 4890, the map without the namer), after 4 commits since `9433355`, in Chrome (Playwright):
+  - 1280 px: the panel of «Stored map file» told «● The code of this feature changed in 2 files since your last
+    view.», with «Show the changes» and «Mark as viewed» below it. The dialog «Changes in Stored map file» told «Since
+    your last view at commit 9433355. The map is at b7c2f5f.», `map-file.ts` «changed» «+243 −1» and `code-map-schema.ts`
+    «+1 −1». The open file showed «line 5 · import { isFileInRepo, …» and «line 44 · export function writeMapFile(»,
+    1 `del` line and 200 lines in all, then «Show all 253 lines». The dialog was 720 px wide, without a horizontal
+    scroll;
+  - two faults of the run, fixed: after «Show all 253 lines» and after «Try again», the button went away and the focus
+    went to the page. Now the focus goes to the path of the file and to the body of the dialog;
+  - Escape closed only the dialog, and the focus returned to «Show the changes»;
+  - «Feature naming with AI» without `changedSince` showed the two files without lines and «The map does not know the
+    commit of your last view. …»;
+  - 375 px: the dialog was 343 px wide, without a horizontal scroll, and the lines wrap;
+  - «Mark as viewed» in the dialog closed it, removed the mark (32 → 31 «changed») and the mark of the stored map;
+  - the server stopped: «The changes cannot be loaded: Failed to fetch.»; the server started again, and «Try again»
+    showed the files. A new commit while the dialog was open: the dialog showed «The map is at 3fc7983.» and «+244 −1».
 
 ## Decisions
 
@@ -3256,6 +3274,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   Revisit if a feature with many changed files makes the request slow.
 - **S50a** — the reader of git stays in `update-code-map/read-git-state.ts`, with the other reads of git. The entry
   point gives it to `readFeatureChanges` of `review-feature-changes` (`FileChangesReader`): no second runner of git.
+- **S50b** — the changed lines are in a dialog, not in the panel: the panel is 380 px wide, and a diff needs the width
+  of the screen. The dialog has the form of «Test coverage» (the dialog of the browser) — accepted by the owner.
+- **S50b** — a marked feature without changed files (no list, or an empty list) has no button «Show the changes». A
+  mark from before S50 has the button: the dialog lists its files without lines — accepted by the owner.
+- **S50b** — the dialog is in the panel, which is a live region (`aria-live="polite"`). The dialog has
+  `aria-live="off"`: a screen reader reads only its status lines (`role="status"`), not each changed line.
 
 ## Later
 
@@ -3342,8 +3366,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   of the earlier map.
 - The marks `change` of S21: a box of a collapsed branch that tells the number of the marks below
   it. (S33 made the button that marks all of the features as reviewed.)
-- S24: the panel of a `changed` feature can list its `changedModules`, as it lists the edited
-  files of S23b.
+- S50: the uncommitted edits («✎ edited») have no changed lines. The panel lists only their files.
+- S50: after «Mark as viewed» (in the panel or in the dialog «Changes in …»), the line of the mark goes away, and the
+  focus goes to the page. The focus can go to the name of the feature in the panel.
 - qa of S25: a feature that starts to run a file that a commit after its last review added, but
   that the commit of the update did not change, shows that file without color. Green needs the
   commit of the last review of each feature: then the tool can ask git whether the file existed

@@ -781,6 +781,7 @@ export function App() {
             hasTests={state.tests.length > 0}
             testCountByFile={testCountByFile}
             onReview={() => onFeatureReview(selected)}
+            shownMap={state.commit === undefined ? undefined : { commit: state.commit, entries: state.entries }}
             onClose={() => onFeatureSelect(undefined)}
             onShowCode={theme === 'classic' ? undefined : () => onShowCode(selected)}
             isReviewing={reviewRequest !== undefined}
