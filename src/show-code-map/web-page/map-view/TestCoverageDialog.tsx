@@ -1,12 +1,6 @@
 import { Fragment, useId, useRef, useState } from 'react';
 import type { TestType } from '../../../code-map-contract/code-map-schema.ts';
-import { CoverageMeter } from './CoverageMeter.tsx';
-import {
-  computeCoveragePercent,
-  formatCoveragePercent,
-  formatCoveredFunctionCount,
-  type TestCoverage,
-} from './count-covered-functions.ts';
+import { formatCoveragePercent, formatCoveredFunctionCount, type TestCoverage } from './count-covered-functions.ts';
 
 interface Props {
   coverage: TestCoverage;
@@ -14,8 +8,7 @@ interface Props {
 
 const TYPE_NAMES: Readonly<Record<TestType, string>> = { unit: 'Unit', integration: 'Integration', e2e: 'E2e' };
 
-// The button «Test coverage · 64%» of the header, with the meter of the cards (S48), and the dialog with a line for
-// each type of the tests (S45).
+// The button «Test coverage · 64%» of the header, and the dialog with a line for each type of the tests (S45).
 // The total is above the table: a last row reads as a sum, and a function can run in more than one type. A line
 // opens the list of its test files (S46): each list is closed when the dialog opens. The dialog of the browser
 // closes with Escape and gives the focus back to the button.
@@ -31,12 +24,12 @@ export function TestCoverageDialog({ coverage: { total, types } }: Props) {
     <>
       <button
         type="button"
-        className="page-button test-coverage__open"
+        className="page-button"
         title="The functions that run in a test, estimated from the code: no test runs for it. Show the types of the tests."
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
       >
-        Test coverage · <CoverageMeter percent={computeCoveragePercent(total)} /> {formatCoveragePercent(total)}
+        Test coverage · {formatCoveragePercent(total)}
       </button>
       <dialog ref={dialog} className="test-coverage" aria-labelledby={titleId} onClose={() => setOpenTypes([])}>
         <div className="test-coverage__header">

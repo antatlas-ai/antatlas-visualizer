@@ -18,10 +18,18 @@ export interface FeatureTests {
   tests?: readonly FeatureTest[] | undefined;
   /** The number of the test files that call functions of the features below it. Absent: none. */
   testCountBelow?: number | undefined;
+  /**
+   * The number of the test files that call functions of the feature and of the features below it (S49). Each file
+   * counts one time. Absent: none.
+   */
+  testCount?: number | undefined;
 }
 
 /** The types of the tests, in the order of the page. */
 export const TEST_TYPES: readonly TestType[] = ['unit', 'integration', 'e2e'];
+
+/** The sign of the tests on the page (S49): a box with a check, as text and not as an emoji (U+FE0E). */
+export const TEST_SIGN = '☑\uFE0E';
 
 /**
  * The features of the page with their tests (S43a). A function belongs to its nearest feature: a feature
@@ -36,11 +44,14 @@ export function addFeatureTests<Item extends Pick<Feature, 'id' | 'nodes' | 'par
   const filesBelowById = findTestFilesBelow(features, testsById);
   return features.map((feature) => {
     const featureTests = testsById.get(feature.id);
-    const testCountBelow = filesBelowById.get(feature.id)?.size;
+    const filesBelow = filesBelowById.get(feature.id);
+    const testCountBelow = filesBelow?.size;
+    const testCount = new Set([...(featureTests ?? []).map(({ file }) => file), ...(filesBelow ?? [])]).size;
     return {
       ...feature,
       ...(featureTests && { tests: featureTests }),
       ...(testCountBelow !== undefined && { testCountBelow }),
+      ...(testCount > 0 && { testCount }),
     };
   });
 }

@@ -9,7 +9,6 @@ import {
 } from '../../code-map-contract/code-map-schema.ts';
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import { AgentSearchStatus } from './map-view/AgentSearchStatus.tsx';
-import { addFeatureCoverage } from './map-view/add-feature-coverage.ts';
 import { addFeatureTests, findTestNames } from './map-view/add-feature-tests.ts';
 import {
   addUnreachedBranch,
@@ -30,6 +29,7 @@ import {
   toggleId,
 } from './map-view/collapse-branches.ts';
 import { countTestCoverage } from './map-view/count-covered-functions.ts';
+import { countFileTests } from './map-view/count-file-tests.ts';
 import { FeatureMarkButtons } from './map-view/FeatureMarkButtons.tsx';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch, type MarkRequest } from './map-view/FeatureSearch.tsx';
@@ -316,6 +316,11 @@ export function App() {
   // The test coverage of the header (S44, S45): all of the code that the tests run, not only their own calls.
   const testCoverage = useMemo(
     () => (mapRoot && unreached && tests ? countTestCoverage(mapRoot, unreached, tests) : undefined),
+    [mapRoot, unreached, tests],
+  );
+  // The number of the tests of each file: the lists of the files of the panel show it (S49).
+  const testCountByFile = useMemo(
+    () => (mapRoot && unreached && tests ? countFileTests(mapRoot, unreached, tests) : new Map<string, number>()),
     [mapRoot, unreached, tests],
   );
   const unreachedItem = useMemo(
@@ -774,6 +779,7 @@ export function App() {
           <FeaturePanel
             feature={shownSelected ?? selected}
             hasTests={state.tests.length > 0}
+            testCountByFile={testCountByFile}
             onReview={() => onFeatureReview(selected)}
             onClose={() => onFeatureSelect(undefined)}
             onShowCode={theme === 'classic' ? undefined : () => onShowCode(selected)}
@@ -814,14 +820,10 @@ function formatMapTitle(map: CodeMap): MapTitle {
   };
 }
 
-/**
- * The features of the map with their tests (S43a), their modules in two lists (S47) and their test coverage (S48):
- * `root` is the tree of the page.
- */
+/** The features of the map with their tests (S43a) and their modules in two lists (S47): `root` is the tree of the page. */
 function listPageFeatures(map: CodeMap, root: TreeNode): FeatureListItem[] {
   const features = splitFeatureModules(map.root, map.unreached ?? [], listFeatures(root, map.features));
-  const featuresWithTests = addFeatureTests(map.root, features, map.tests ?? []);
-  return addFeatureCoverage(map.root, map.unreached ?? [], featuresWithTests, map.tests ?? []);
+  return addFeatureTests(map.root, features, map.tests ?? []);
 }
 
 /** The nodes that the page opens for the marks of the map: `root` is the tree of the page (S24). */

@@ -1,6 +1,6 @@
 import type { Edge, Node } from '@xyflow/react';
+import { formatTests, TEST_SIGN } from './add-feature-tests.ts';
 import type { UnreachedItem } from './add-unreached-branch.ts';
-import { computeCoveragePercent, formatCoveragePercent } from './count-covered-functions.ts';
 import { groupChildren } from './group-features.ts';
 import type { FeatureListItem, MarkedItem } from './list-features.ts';
 
@@ -218,17 +218,11 @@ export interface FeatureTag {
   sign: string;
   word: string;
   className: string;
-  /** The test coverage of the feature in percent: the tag shows a meter in place of the sign (S48). */
-  coveragePercent?: number;
 }
 
-/** The width of the meter of the test coverage on a tag, and the space between it and the word (S48). */
-export const COVERAGE_METER_WIDTH = 28;
-const COVERAGE_METER_SPACE = 4;
-
 /**
- * The marks of a feature as tags on its card: new, changed, edited, an old description, and its test coverage (S48).
- * The coverage counts the features below it, thus an open group and a closed group show the same percent.
+ * The marks of a feature as tags on its card: new, changed, edited, an old description, and the number of its tests
+ * (S49). The number counts the features below it, thus an open group and a closed group show the same number.
  */
 export function listFeatureTags(feature: MarkedItem | undefined): FeatureTag[] {
   if (!feature) return [];
@@ -237,24 +231,15 @@ export function listFeatureTags(feature: MarkedItem | undefined): FeatureTag[] {
   if (feature.change === 'changed') tags.push({ sign: '●', word: 'Changed', className: 'change-mark--changed' });
   if (feature.editedFiles) tags.push({ sign: '✎', word: 'Edited', className: 'change-mark--edited' });
   if (feature.isStale) tags.push({ sign: '⚠', word: 'Old description', className: 'feature-tag--stale' });
-  if (feature.coverage) {
-    const word = formatCoveragePercent(feature.coverage);
-    const coveragePercent = computeCoveragePercent(feature.coverage);
-    tags.push({ sign: '', word, className: 'feature-tag--coverage', coveragePercent });
+  if (feature.testCount) {
+    tags.push({ sign: TEST_SIGN, word: formatTests(feature.testCount), className: 'feature-tag--tests' });
   }
   return tags;
 }
 
-/** The text of a tag for a screen reader and for its title: «64%» alone does not tell the test coverage. */
-export function describeFeatureTag(tag: FeatureTag): string {
-  return tag.coveragePercent === undefined ? tag.word : `${tag.word} tested`;
-}
-
-/** The width of a tag in px: its text, the meter of the coverage, its padding and its border. */
+/** The width of a tag in px: its sign and its word, its padding and its border. */
 export function measureTagWidth(tag: FeatureTag, characterWidth: number): number {
-  const isMeter = tag.coveragePercent !== undefined;
-  const text = isMeter ? tag.word : `${tag.sign} ${tag.word}`;
-  return text.length * characterWidth + (isMeter ? COVERAGE_METER_WIDTH + COVERAGE_METER_SPACE : 0) + TAG_EDGE_WIDTH;
+  return `${tag.sign} ${tag.word}`.length * characterWidth + TAG_EDGE_WIDTH;
 }
 
 /** The words of the actions of a card: «4 actions». */

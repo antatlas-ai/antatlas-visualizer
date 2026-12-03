@@ -1,6 +1,5 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
-import { formatTests } from './add-feature-tests.ts';
-import { formatCoveragePercent } from './count-covered-functions.ts';
+import { formatTests, TEST_SIGN } from './add-feature-tests.ts';
 import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 
 interface Props {
@@ -8,6 +7,8 @@ interface Props {
   feature: FeatureListItem;
   /** The map has tests: the panel tells also that a feature has none. */
   hasTests: boolean;
+  /** The number of the test files that call the functions of each file (`countFileTests`, S49). */
+  testCountByFile: ReadonlyMap<string, number>;
   /** The «Mark as viewed» button of a new or changed feature: the user reviewed it. */
   onReview: () => void;
   /** The «Close» button: the page clears the selected feature. */
@@ -26,13 +27,22 @@ const CHANGE_TEXTS = {
 
 // The panel of the selected feature, in the corner of the map (at the bottom on a narrow screen):
 // its name, what it does, the number of the files (the modules) that only this feature includes, the
-// number of the other files that it uses (S47), and the node at its top. A feature without a
+// number of the other files that it uses (S47), with the number of the tests of each file (S49), and the node at its top. A feature without a
 // description tells the command that writes one, and an old description tells it too. A click on a number shows the list of the files. A new or changed feature has the
 // «Mark as viewed» button: the user reviewed it. A feature whose modules have uncommitted changes
 // lists the edited files, and tells the files that are in no feature (S39a): the map does not show these
 // changes before the commit. «Close» and
 // Escape close the panel (S29a).
-export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode, isReviewing, reviewError }: Props) {
+export function FeaturePanel({
+  feature,
+  hasTests,
+  testCountByFile,
+  onReview,
+  onClose,
+  onShowCode,
+  isReviewing,
+  reviewError,
+}: Props) {
   const { ownModules = [], otherModules = [] } = feature;
   const panelElement = usePanelHeight();
   // The panel keeps the open state of each list: a feature without the list does not close it (qa of S47).
@@ -88,6 +98,7 @@ export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode,
         <PanelModules
           title={`${formatFiles(ownModules.length)} only in this feature`}
           modules={ownModules}
+          testCountByFile={testCountByFile}
           isOpen={openLists.own}
           onToggle={(isOpen) => onListToggle('own', isOpen)}
         />
@@ -96,6 +107,7 @@ export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode,
         <PanelModules
           title={`${formatFiles(otherModules.length, 'other ')} that it uses`}
           modules={otherModules}
+          testCountByFile={testCountByFile}
           isOpen={openLists.other}
           onToggle={(isOpen) => onListToggle('other', isOpen)}
         />
@@ -116,20 +128,32 @@ export function FeaturePanel({ feature, hasTests, onReview, onClose, onShowCode,
 interface PanelModulesProps {
   title: string;
   modules: readonly string[];
+  testCountByFile: ReadonlyMap<string, number>;
   isOpen: boolean;
   /** The user opened or closed the list. */
   onToggle: (isOpen: boolean) => void;
 }
 
-/** A list of files, closed first: a click on its title opens it. */
-function PanelModules({ title, modules, isOpen, onToggle }: PanelModulesProps) {
+/** A list of files, closed first: a click on its title opens it. A file with tests tells their number (S49). */
+function PanelModules({ title, modules, testCountByFile, isOpen, onToggle }: PanelModulesProps) {
   return (
     <details className="feature-panel__modules" open={isOpen} onToggle={(event) => onToggle(event.currentTarget.open)}>
       <summary>{title}</summary>
       <ul>
-        {modules.map((file) => (
-          <li key={file}>{file}</li>
-        ))}
+        {modules.map((file) => {
+          const testCount = testCountByFile.get(file);
+          return (
+            <li key={file}>
+              {file}
+              {testCount !== undefined && (
+                <span className="feature-panel__file-tests">
+                  {' '}
+                  · {TEST_SIGN} {formatTests(testCount)}
+                </span>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </details>
   );
@@ -140,19 +164,12 @@ function formatFiles(count: number, kind = ''): string {
   return `${count} ${kind}${count === 1 ? 'file' : 'files'}`;
 }
 
-/**
- * The test coverage of the branch of the feature (S48), then the test files that call its own functions, and these
- * functions (S43a). The coverage also counts the code that a test of a function above the feature runs: thus a
- * feature can have coverage and no test of its own.
- */
-function PanelTests({ feature: { tests = [], testCountBelow, coverage } }: Pick<Props, 'feature'>) {
+/** The test files that call the functions of the feature, and these functions (S43a). */
+function PanelTests({ feature: { tests = [], testCountBelow } }: Pick<Props, 'feature'>) {
   return (
     <div className="feature-panel__tests">
-      <h3 className="feature-panel__tests-title">
-        Tests{coverage && ` · ${formatCoveragePercent(coverage)} of this branch runs in tests`}
-      </h3>
-      {tests.length === 0 && <p>No test calls its own functions.</p>}
-      {tests.length > 0 && <p>Tests that call its own functions:</p>}
+      <h3 className="feature-panel__tests-title">Tests</h3>
+      {tests.length === 0 && <p>No test calls the functions of this feature.</p>}
       {tests.length > 0 && (
         <ul>
           {tests.map(({ file, name, type, functions }) => (

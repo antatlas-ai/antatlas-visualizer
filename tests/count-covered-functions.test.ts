@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { TestFile, TestType, TreeNode, UnreachedFile } from '../src/code-map-contract/code-map-schema.ts';
 import {
-  computeCoveragePercent,
   countCoveredFunctions,
   countTestCoverage,
-  findCoveredFunctions,
   formatCoveragePercent,
   formatCoveredFunctionCount,
 } from '../src/show-code-map/web-page/map-view/count-covered-functions.ts';
@@ -61,14 +59,6 @@ describe('countCoveredFunctions', () => {
   });
 });
 
-describe('findCoveredFunctions', () => {
-  it('gives the ids of the functions with code that the tests run, without a load and a mark', () => {
-    const repeat = node('n3', [], { mark: 'repeat', ref: 'n4' });
-    const root = node('n0', [node('n1', [node('n2', [], { kind: 'file' }), repeat]), node('n4', [node('n5')])]);
-    expect(findCoveredFunctions(root, [], [{ nodes: ['n1'] }])).toEqual(new Set(['n1', 'n4', 'n5']));
-  });
-});
-
 describe('countTestCoverage', () => {
   const test = (type: TestType, file: string, ...nodes: string[]): TestFile => ({ file, type, nodes });
 
@@ -121,7 +111,6 @@ describe('the words of the test coverage', () => {
     expect(formatCoveragePercent({ coveredCount: 999, functionCount: 1000 })).toBe('99%');
     expect(formatCoveragePercent({ coveredCount: 1000, functionCount: 1000 })).toBe('100%');
     expect(formatCoveragePercent({ coveredCount: 0, functionCount: 0 })).toBe('0%');
-    expect(computeCoveragePercent({ coveredCount: 2, functionCount: 3 })).toBe(66);
   });
 
   it('tells the numbers of the percent', () => {

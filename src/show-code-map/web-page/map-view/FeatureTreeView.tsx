@@ -18,7 +18,6 @@ import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
 import {
   APP_CARD_ID,
-  describeFeatureTag,
   type FeatureCardData,
   type FeatureTreeLayout,
   formatActionCount,
@@ -226,7 +225,7 @@ function formatCardClassName(isSelected: boolean, isEdited: boolean): string {
 /** The text of a card for a screen reader: its name, its marks, and the state of its actions. */
 function formatCardAriaLabel(data: FeatureCardData): string {
   if (data.kind === 'app') return `${data.name}, ${data.summary ?? ''}`;
-  const marks = listFeatureTags(data.feature).map(describeFeatureTag);
+  const marks = listFeatureTags(data.feature).map((tag) => tag.word);
   if (data.kind === 'unreached') return formatUnreachedLabel(data.summary ?? '', marks);
   const actions =
     data.actionCount === 0

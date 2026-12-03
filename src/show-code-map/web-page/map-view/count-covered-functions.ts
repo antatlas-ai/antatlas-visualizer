@@ -49,24 +49,6 @@ export function countCoveredFunctions(
   unreached: readonly UnreachedFile[],
   tests: readonly Pick<TestFile, 'nodes'>[],
 ): CoveredFunctionCount {
-  const nodeById = indexMapNodes(root, unreached);
-  return {
-    coveredCount: collectCoveredFunctions(nodeById, tests).size,
-    functionCount: [...nodeById.values()].filter(isFunctionWithCode).length,
-  };
-}
-
-/** The ids of the nodes of the functions with code that the tests run, by the rule of `countCoveredFunctions` (S48). */
-export function findCoveredFunctions(
-  root: TreeNode,
-  unreached: readonly UnreachedFile[],
-  tests: readonly Pick<TestFile, 'nodes'>[],
-): Set<string> {
-  return collectCoveredFunctions(indexMapNodes(root, unreached), tests);
-}
-
-/** The nodes of the tree and of the functions that no code reaches, by their ids. */
-function indexMapNodes(root: TreeNode, unreached: readonly UnreachedFile[]): Map<string, TreeNode> {
   const nodeById = new Map<string, TreeNode>();
   const addNodes = (node: TreeNode): void => {
     nodeById.set(node.id, node);
@@ -74,36 +56,25 @@ function indexMapNodes(root: TreeNode, unreached: readonly UnreachedFile[]): Map
   };
   addNodes(root);
   for (const { nodes } of unreached) nodes.forEach(addNodes);
-  return nodeById;
-}
 
-function collectCoveredFunctions(
-  nodeById: ReadonlyMap<string, TreeNode>,
-  tests: readonly Pick<TestFile, 'nodes'>[],
-): Set<string> {
   const visitedIds = new Set<string>();
-  const coveredIds = new Set<string>();
+  let coveredCount = 0;
   const nextIds = tests.flatMap(({ nodes }) => nodes);
   for (let id = nextIds.pop(); id !== undefined; id = nextIds.pop()) {
     const node = nodeById.get(id);
     if (!node || visitedIds.has(id)) continue;
     visitedIds.add(id);
-    if (isFunctionWithCode(node)) coveredIds.add(id);
+    if (isFunctionWithCode(node)) coveredCount++;
     // A node with a mark has no children: another node expands its function.
     if (node.ref !== undefined) nextIds.push(node.ref);
     for (const child of node.children) nextIds.push(child.id);
   }
-  return coveredIds;
+  return { coveredCount, functionCount: [...nodeById.values()].filter(isFunctionWithCode).length };
 }
 
-/** 64 for «64%». The percent is rounded down: only full coverage is 100. */
-export function computeCoveragePercent({ coveredCount, functionCount }: CoveredFunctionCount): number {
-  return functionCount === 0 ? 0 : Math.floor((coveredCount * 100) / functionCount);
-}
-
-/** «64%». */
-export function formatCoveragePercent(count: CoveredFunctionCount): string {
-  return `${computeCoveragePercent(count)}%`;
+/** «64%». The percent is rounded down: only full coverage is «100%». */
+export function formatCoveragePercent({ coveredCount, functionCount }: CoveredFunctionCount): string {
+  return `${functionCount === 0 ? 0 : Math.floor((coveredCount * 100) / functionCount)}%`;
 }
 
 /** «426 of 662»: the numbers of the percent. */

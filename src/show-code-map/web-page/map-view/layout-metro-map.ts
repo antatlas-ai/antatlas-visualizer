@@ -3,7 +3,6 @@ import { formatUnreachedLabel, type UnreachedItem } from './add-unreached-branch
 import { groupChildren } from './group-features.ts';
 import {
   APP_CARD_ID,
-  describeFeatureTag,
   type FeatureTag,
   findGroupsAbove,
   formatActionCount,
@@ -563,7 +562,7 @@ export function findFirstOpenStations(features: readonly FeatureListItem[]): Set
 export function formatStationLabel(data: MetroStationData): string {
   const { kind, name, line, actionCount, isExpanded, tags, summary } = data;
   if (kind === 'hub') return `${name}, ${actionCount} ${actionCount === 1 ? 'feature' : 'features'}`;
-  const marks = tags.map(describeFeatureTag);
+  const marks = tags.map((tag) => tag.word);
   if (kind === 'unreached') return formatUnreachedLabel(summary ?? '', marks);
   const lineText = line === undefined || line === 'app' ? [] : [`line ${line}`];
   const actions =

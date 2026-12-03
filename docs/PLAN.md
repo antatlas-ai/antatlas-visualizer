@@ -92,6 +92,17 @@ The owner's plan. The owner gives the details of each stage when it starts.
 > - **Unclear** — «Test coverage» can be only the marks of the tests on the map, or also the button and the dialog
 >   of the header.
 
+> **S49**
+>
+> - **Goal** — Each feature and each module shows the number of its tests, with a new sign in place of the test tube.
+> - **Context** — After S48, each feature shows a percent and a meter («100%»). The owner does not understand «100%»,
+>   and rejects it.
+> - **Tasks**
+>   1. Show the number of the tests next to each module and next to each feature.
+>   2. Find a new sign for the tests in place of the test tube, and show it in the legend. Claude proposes it.
+> - **Constraints** — Do not show a percent on the features and the modules. Do not use the test tube icon.
+> - **Unclear** — «Module» can be a file of the code (as in S47), or a box of «Classic».
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -154,6 +165,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S46 | The list of the tests of each type is closed, and the user opens it on demand | — | done |
 | S47 | Each feature shows the modules that only this feature includes | — | done |
 | S48 | Show the test coverage in a better form, without the test tube icons | Claude proposes | done |
+| S49 | Show the number of the tests next to each feature and each module, with a new sign | Claude proposes | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -392,6 +404,8 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - S48: a percent for each feature has the limit of S44: a call through an interface counts nothing. At `c23c576`,
   «Code map engine» gets 21 %: its tests run the TypeScript adapter only through `Language.openCallGraph`.
 - S48: at `c23c576`, 87 of the 269 features have 0 %, and 151 have 100 % (the full branch of each feature).
+- S49 removes the percent and the meter of each feature from S48. The header keeps «Test coverage · 64%» of S44.
+- S49: in S47 the owner calls the files of a feature «modules». The panel is the only place that lists them.
 
 ## Stages
 
@@ -2630,6 +2644,44 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     less, and it is in the line of the search again;
   - no error and no warning in the console.
 
+### S49 — Show the number of the tests next to each feature and each module, with a new sign
+
+- Details: the card that the owner accepted («go»):
+  - The sign of the tests is «☑» in place of the test tube: «☑ 4 tests». It has the neutral color.
+  - A feature: the number of the test files that call functions of the feature and of the features below it. Each
+    file counts one time. An open group and a closed group show the same number, without «· 22 below». A feature
+    without tests has no tag.
+  - The tag is in «Feature tree», «Experimental», the tooltip, the lists of a narrow screen and the line of the feature
+    in «Classic».
+  - A module is a file, as in S47. In the two lists of the files of the panel, each file with tests has «☑ 5 tests»: the
+    test files that call its functions themselves.
+  - «Classic»: the box of a function has the names of its test files with the sign: «☑ log-in.test.ts».
+  - The panel: the title «Tests» without a percent, and the list of the tests of S43a.
+  - The header: «Test coverage · 64%» of S44, without the meter. The dialog does not change.
+  - The code of S48 goes away: the meter, the percent of each feature, `CoverageMeter.tsx` and
+    `add-feature-coverage.ts`. The legend tells «☑ 4 tests» and «☑ log-in.test.ts».
+- Done when:
+  - At `c23c576`, «Code map web viewer» shows «☑ 4 tests» and «Stored map file» «☑ 1 test». «Command project target»
+    has no tag.
+  - In the panel, `src/analysed-repo/map-file.ts` has «☑ 5 tests».
+  - In the three themes, at 1280 px and at 375 px, the page has no «🧪», and no percent on a feature or a file. The legend
+    tells «☑».
+  - `scripts/gate.sh` passes.
+- Result: `testCount` of `addFeatureTests`, `TEST_SIGN` and `countFileTests` (`map-view/count-file-tests.ts`); the tag
+  «☑ 4 tests», the labels of «Classic» and the numbers of the files in the panel. The code of S48 went away:
+  `CoverageMeter.tsx`, `add-feature-coverage.ts` and the percent of each feature. 3 new tests. A real run on a clone of
+  this repo at `c23c576` (port 4895, without the namer):
+  - «Code map web viewer» showed «☑ 4 tests» with its group open and closed, «Stored map file» «☑ 1 test», and
+    «Command project target» no tag;
+  - the panel of «Stored map file»: `src/analysed-repo/map-file.ts · ☑ 5 tests` and
+    `src/code-map-contract/code-map-schema.ts · ☑ 2 tests`;
+  - «Classic»: «◆ Stored map file / ☑ 1 test», and `isSameFileList` with «☑ code-map-schema.test.ts». The legend tells
+    «☑ 4 tests» in each theme and «☑ log-in.test.ts» in «Classic»;
+  - at 1280 px and at 375 px, in the three themes, no «🧪», no percent on a feature or a file, and no horizontal scroll.
+    At 375 px, «Test coverage · 64%» is in the line of the search. With all of the groups open, the 270 cards kept each
+    tag inside the card;
+  - no error and no warning in the console.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -3105,10 +3157,17 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   can have coverage and no test of its own — accepted by the owner.
 - **S48** — at 480 px or less, the button of the header has no meter: the button keeps its place in the line of the
   search (S44). Revisit if the header gets a different layout on a phone.
+- **S49** — the owner rejected the percent of S48: a feature shows the number of its tests, not a percent. The meter
+  and the percent of each feature go away; the header keeps «Test coverage · 64%» of S44 — accepted by the owner.
+- **S49** — the sign of the tests is «☑» (U+2611 with U+FE0E: a text sign, not an emoji), in the neutral color. It
+  replaces «🧪» on the tags, in «Classic» and in the legend — accepted by the owner.
+- **S49** — a feature counts the test files that call functions of the feature and of the features below it, each file
+  one time: an open group and a closed group show the same number, without «· N below» — accepted by the owner.
+- **S49** — a module is a file (S47). The panel shows the number of the test files that call the functions of each file
+  themselves. A shared file can thus have more tests than the feature — accepted by the owner.
 
 ## Later
 
-- S48: a color for a low test coverage (for example, below 50 %). It must not use the colors of the changes.
 - S47: the engine has no imports of constants. A file stays «only in this feature» when other code takes only a constant
   from it (`SIDES_NEXT_FIRST` of `place-feature-tooltip.ts`).
 - S47: a call through a table (`LOG_READERS[agent](line)`) is not a call of the map. «Live agent searches» runs the

@@ -89,6 +89,22 @@ describe('addFeatureTests', () => {
     ]);
     expect(items[4]).not.toHaveProperty('tests');
     expect(items[4]).not.toHaveProperty('testCountBelow');
+    expect(items[4]).not.toHaveProperty('testCount');
+  });
+
+  it('counts the test files of a feature and of the features below it, each file one time (S49)', () => {
+    const root = node('r0', [node('r1', [node('r2', [node('r3', [], 'C')], 'B'), node('r4')], 'A')]);
+    const tests = [
+      testFile('x.test.ts', 'unit', 'r3', 'r4'),
+      testFile('y.test.ts', 'unit', 'r3'),
+      testFile('z.test.ts', 'unit', 'r4'),
+    ];
+    const items = addFeatureTests(root, collectTestFeatures(root), tests);
+    expect(items.map(({ name, testCount }) => [name, testCount])).toEqual([
+      ['A', 3],
+      ['B', 2],
+      ['C', 2],
+    ]);
   });
 });
 

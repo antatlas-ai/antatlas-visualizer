@@ -244,20 +244,17 @@ feature imports only the `index.ts` of a feature.
     each mark `new` and `changed`, S33; «✎ edited» stays), `MapLegend.tsx` (the button «Legend» and the
     dialog that tells each sign of the map in the current theme, S29a; without the signs of the
     uncommitted changes while «Live changes» is off),
-    `TestCoverageDialog.tsx` (S45: the button «Test coverage · 64%» of the header, with the meter of S48 above 480 px,
-    and its dialog: the total, and a
+    `TestCoverageDialog.tsx` (S45: the button «Test coverage · 64%» of the header and its dialog: the total, and a
     line for each type of the tests with its number of test files, its functions and its percent; a line opens the
     list of its test files, closed first, S46), `count-covered-functions.ts` (`countCoveredFunctions`, S44: the part of the functions with code that run in
     a test: also the code below the functions that a test calls, with the functions that the code only names; no test
-    runs; `findCoveredFunctions`: these functions, S48; `countTestCoverage`, S45: the total and each type; a function can run in more than one type), `add-feature-tests.ts` (`addFeatureTests`: a function belongs to its nearest feature;
-    the tests of each feature with the functions that they call, and the number of the test files below it,
-    S43a; `findTestNames`: the test files on the box of a function in «Classic»: «tested by log-in.test.ts»),
-    `add-feature-coverage.ts` (`addFeatureCoverage`, S48: the test coverage of each feature: the functions with code of
-    its branch, with the features below it and without the shared code of a `repeat` node, and the part of them that
-    the tests of the full map run; none without a function with code, and none on a map without tests),
-    `CoverageMeter.tsx` (S48: the meter of the coverage, 28 px, in the color of its text: on the tags of the cards, the
-    stations, the tooltip and the lists, in the button of the header and in the legend; `listFeatureTags` gives the
-    tag «64%» with it, and «Classic» has the line «64% tested»),
+    runs; `countTestCoverage`, S45: the total and each type; a function can run in more than one type), `add-feature-tests.ts` (`addFeatureTests`: a function belongs to its nearest feature;
+    the tests of each feature with the functions that they call, the number of the test files below it, S43a, and
+    `testCount`: the test files of the feature and of the features below it, each file one time, S49; `TEST_SIGN`: the
+    sign «☑» of the tests, S49; `findTestNames`: the test files on the box of a function in «Classic»:
+    «☑ log-in.test.ts»; `listFeatureTags` gives the tag «☑ 4 tests», and «Classic» has the same line),
+    `count-file-tests.ts` (`countFileTests`, S49: the number of the test files that call the functions of each file
+    themselves; the lists of the files of the panel show it: «☑ 5 tests»),
     `split-feature-modules.ts` (`splitFeatureModules`, S47: the files of a feature in two lists: the ones that only
     this feature, with the features below it, includes, and the other files that it uses. A file with code of other
     code, or with a function that other code calls directly, is an other file; a call of the feature itself does not

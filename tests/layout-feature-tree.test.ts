@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { createUnreachedItem } from '../src/show-code-map/web-page/map-view/add-unreached-branch.ts';
 import {
   APP_CARD_ID,
-  describeFeatureTag,
   findFirstExpandedGroups,
   findFirstSentence,
   layoutFeatureTree,
@@ -154,24 +153,23 @@ describe('the layout of the feature tree', () => {
     ]);
   });
 
-  it('gives a feature the tag of its test coverage with a meter, the same in an open and a closed group', () => {
-    const coverage = { coveredCount: 2, functionCount: 3 };
+  it('gives a feature the tag of the number of its tests, the same in an open and a closed group', () => {
     const withMarks = (marks: Partial<FeatureListItem>): FeatureListItem[] =>
       featureItems().map((item) => (item.name === 'Account' ? { ...item, ...marks } : item));
-    const account = withMarks({ coverage }).find((item) => item.name === 'Account');
-    const tags = listFeatureTags(account);
-    expect(tags).toEqual([{ sign: '', word: '66%', className: 'feature-tag--coverage', coveragePercent: 66 }]);
-    expect(tags.map(describeFeatureTag)).toEqual(['66% tested']);
+    const account = withMarks({ testCount: 4 }).find((item) => item.name === 'Account');
+    expect(listFeatureTags(account)).toEqual([{ sign: '☑\uFE0E', word: '4 tests', className: 'feature-tag--tests' }]);
+    expect(listFeatureTags({ ...account, testCount: 1 } as FeatureListItem).map((tag) => tag.word)).toEqual(['1 test']);
     expect(listFeatureTags(featureItems().find((item) => item.name === 'Account'))).toEqual([]);
     const findHeight = (expandedIds: ReadonlySet<string>, list: FeatureListItem[]): number =>
       Number(
         layoutFeatureTree(list, 'cc_api', expandedIds).nodes.find((card) => card.data.name === 'Account')?.style
           ?.height,
       );
-    expect(findHeight(new Set(), withMarks({ coverage }))).toBe(findHeight(new Set(['r1']), withMarks({ coverage })));
-    // The width of the meter counts: «● Changed», the meter with «66%» and the 2 actions do not fit on one line.
+    const withTests = withMarks({ testCount: 4 });
+    expect(findHeight(new Set(), withTests)).toBe(findHeight(new Set(['r1']), withTests));
+    // «● Changed», «☑ 4 tests» and the 2 actions do not fit on one line.
     const changed = { change: 'changed' as const };
-    expect(findHeight(new Set(), withMarks({ ...changed, coverage }))).toBeGreaterThan(
+    expect(findHeight(new Set(), withMarks({ ...changed, testCount: 4 }))).toBeGreaterThan(
       findHeight(new Set(), withMarks(changed)),
     );
   });
