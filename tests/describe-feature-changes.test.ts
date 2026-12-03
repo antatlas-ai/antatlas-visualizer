@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DiffPart, FeatureChangeGroup } from '../src/code-map-contract/feature-changes-schema.ts';
 import {
+  canShowChanges,
   cutDiffParts,
   describeChangeMark,
   describeChangeRange,
@@ -67,6 +68,12 @@ describe('the line of the mark in the panel of the feature', () => {
     expect(describeChangeMark({ change: 'changed' })).toBe(
       'The code of this feature changed. The map does not tell which files.',
     );
+  });
+
+  it('gives the button «Show the changes» only to a feature with its own mark «changed» (S54)', () => {
+    expect(canShowChanges({ change: 'changed' })).toBe(true);
+    expect(canShowChanges({ change: 'new' })).toBe(false);
+    expect(canShowChanges({})).toBe(false);
   });
 });
 

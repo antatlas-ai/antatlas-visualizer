@@ -31,6 +31,7 @@ import {
 } from './map-view/collapse-branches.ts';
 import { countTestCoverage } from './map-view/count-covered-functions.ts';
 import { countFileTests } from './map-view/count-file-tests.ts';
+import { canShowChanges } from './map-view/describe-feature-changes.ts';
 import { explainFeatureModules } from './map-view/explain-feature-modules.ts';
 import { FeatureChangesView } from './map-view/FeatureChangesView.tsx';
 import { FeatureMarkButtons } from './map-view/FeatureMarkButtons.tsx';
@@ -330,8 +331,9 @@ export function App() {
     () => (mapFeatures ?? []).flatMap((feature) => (feature.change ? [feature.id] : [])).join(','),
     [mapFeatures],
   );
-  // The feature whose panel «Changes» the user closed. Each new selection of a feature opens it again (qa of S53).
-  const [closedChangesId, setClosedChangesId] = useState<string | undefined>();
+  // The changed feature whose panel «Changes» the user opened with «Show the changes» (S54). Each new selection of a
+  // feature and a review of the feature close it.
+  const [openChangesId, setOpenChangesId] = useState<string | undefined>();
   const nestedIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
   // The tree of «Classic»: with the branch of the functions that no code reaches (S40c).
   const isUnreachedEdited = outsideEdits.unreachedFiles.length > 0;
@@ -515,7 +517,7 @@ export function App() {
   const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
     setSelected(feature);
     setReviewError(undefined);
-    setClosedChangesId(undefined);
+    setOpenChangesId(undefined);
     if (!feature) return;
     if (theme !== 'classic') {
       revealInFeatureView(theme, feature);
@@ -538,7 +540,7 @@ export function App() {
     if (!feature || !features || theme === 'classic') return;
     setSelected(feature);
     setReviewError(undefined);
-    setClosedChangesId(undefined);
+    setOpenChangesId(undefined);
     const isGroup = features.some((item) => item.parent === featureId);
     setFeatureViews((previous) => {
       const { expandedIds } = previous[theme];
@@ -637,6 +639,7 @@ export function App() {
             : previous,
         );
         setSelected((previous) => previous && removeChangeMark(previous, reviewedIds));
+        setOpenChangesId((previous) => (previous !== undefined && reviewedIds.has(previous) ? undefined : previous));
         setCollapse((previous) => ({ ...previous, anchor: anchorId ?? previous.anchor, fit: undefined }));
         setFeatureViews((previous) =>
           changeFeatureViews(previous, ({ expandedIds, anchor }) => ({ expandedIds, anchor: anchorId ?? anchor })),
@@ -813,22 +816,32 @@ export function App() {
             testCountByFile={testCountByFile}
             moduleReasons={moduleReasons}
             onReview={() => onFeatureReview(selected)}
+            onChangesToggle={
+              state.commit === undefined
+                ? undefined
+                : () => setOpenChangesId((previous) => (previous === selected.id ? undefined : selected.id))
+            }
+            isChangesOpen={openChangesId === selected.id}
             onClose={() => onFeatureSelect(undefined)}
             onShowCode={theme === 'classic' ? undefined : () => onShowCode(selected)}
             isReviewing={reviewRequest !== undefined}
             reviewError={reviewError}
           />
         )}
-        {state.kind === 'ready' && selected && state.commit !== undefined && closedChangesId !== selected.id && (
-          <FeatureChangesView
-            feature={shownSelected ?? selected}
-            shownMap={{ commit: state.commit, entries: state.entries }}
-            marksKey={marksKey}
-            findAffected={findAffected}
-            onFeatureSelect={(featureId) => onFeatureSelect(features?.find((feature) => feature.id === featureId))}
-            onClose={() => setClosedChangesId(selected.id)}
-          />
-        )}
+        {state.kind === 'ready' &&
+          selected &&
+          state.commit !== undefined &&
+          openChangesId === selected.id &&
+          canShowChanges(shownSelected ?? selected) && (
+            <FeatureChangesView
+              feature={shownSelected ?? selected}
+              shownMap={{ commit: state.commit, entries: state.entries }}
+              marksKey={marksKey}
+              findAffected={findAffected}
+              onFeatureSelect={(featureId) => onFeatureSelect(features?.find((feature) => feature.id === featureId))}
+              onClose={() => setOpenChangesId(undefined)}
+            />
+          )}
       </main>
     </div>
   );

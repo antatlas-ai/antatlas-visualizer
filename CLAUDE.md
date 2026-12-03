@@ -283,15 +283,17 @@ feature imports only the `index.ts` of a feature.
     `FeaturePanel.tsx` (the name, the description, the tests (S43a) and the files (S47) of the selected feature; the two
     lists of the files keep their open state from feature to feature (qa of S47); «Close» and Escape close it; at the bottom of a narrow screen; «Show the code» opens «Classic» with the
     same feature; the line of the mark tells the number of the changed functions since the last view, S52, and
-    «Mark as viewed» is below it),
-    `FeatureChangesView.tsx` (S53: the panel «Changes» at the right of the map, for each selected feature, at once:
+    «Mark as viewed» is below it; a feature with its own mark `changed` has «Show the changes» next to it: it opens
+    and closes the panel «Changes», S54),
+    `FeatureChangesView.tsx` (S53: the panel «Changes» at the right of the map; only a feature with its own mark
+    `changed` has it, and «Show the changes» of `FeaturePanel` opens it, S54:
     «Changed modules» (each changed file with its changed functions), then the changed code of each changed function
     of the feature and of the marked features below it, as the diff of an editor: the old and the new line numbers,
     `ins` and `del` lines in green and red, the colors of the code (`prism-react-renderer`, the themes `vsLight` and
     `vsDark`); 200 lines, then «Show all N lines»; «Affected»: the features that call the changed functions, a click
-    selects one; «No change since your last view.»; «Close» hides it until the next selection of a feature; on a narrow screen it is
+    selects one; «No change since your last view.»; «Close», a new selection of a feature and «Mark as viewed» close it; on a narrow screen it is
     above the panel of the feature), `find-affected-features.ts` (`findNodeFeatures`, `findAffectedFeatures`),
-    `describe-feature-changes.ts` (the texts of the mark and of the panel «Changes», `listChangedModules`,
+    `describe-feature-changes.ts` (the texts of the mark and of the panel «Changes», `canShowChanges` (S54), `listChangedModules`,
     `numberDiffLines`, `cutDiffParts`, `findCodeLanguage`), `request-feature-changes.ts` (`GET /api/features/changes`),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
     when it opens and when the user returns to it; it waits when a blocker stops the update, or

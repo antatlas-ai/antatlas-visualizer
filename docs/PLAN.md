@@ -141,6 +141,15 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >   1. When the owner selects a feature, show which module of it changed.
 >   2. Show the code that changed.
 
+> **S54**
+>
+> - **Goal** — Only a feature with the mark «changed» has the panel «Changes», and the user opens it with a click.
+> - **Context** — Now the panel «Changes» opens at once for each selected feature. The panel of the feature is in the
+>   left corner of the map.
+> - **Tasks**
+>   1. Show the panel «Changes» only for a feature with the mark «changed».
+>   2. Open the panel «Changes» with a click in the panel of the feature.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -209,6 +218,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S51 | The page shows why each module is in a feature, and where | — | done |
 | S52 | A true mark: only the feature whose own function changed is «changed» | — | done |
 | S53 | A click on a changed feature shows the changed code at once, as a diff of an editor, and the affected modules | — | done |
+| S54 | The panel «Changes» is only for a changed feature, and a click in the panel of the feature opens it | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -2927,6 +2937,34 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   «+6 −2»: the 2 old lines of `countFiles` that it replaced, at their old lines 129 and 130. «Close», then «Stored map
   file», then «Interactive map page» showed the panel «Changes» again.
 
+### S54 — The panel «Changes» is only for a changed feature, and a click in the panel of the feature opens it
+
+- Details: the card that the owner accepted («go»):
+  - The panel «Changes» does not open at once when the user selects a feature.
+  - The line of the mark in the panel of the feature has the button «Show the changes», next to «Mark as viewed». Only
+    a feature with its own mark `changed` has it.
+  - The button opens the panel «Changes» of S53 at the right: the changed modules, the diff of each changed function,
+    «Affected». When the panel is open, the button is «Hide the changes» and closes it.
+  - «Close», the selection of another feature (also from «Affected») and «Mark as viewed» close the panel.
+  - A feature without its own mark (for example «Interactive map page» with a changed feature below it) and a feature
+    with the mark `new` have no button and no panel.
+- Done when:
+  - On port 4747, «Open the branches of changed code» has «Show the changes»; a click shows the diff of
+    `findChangedBranches()`.
+  - «Interactive map page» has no button and no panel «Changes». «Close» hides the panel. At 375 px the page has no
+    horizontal scroll.
+  - `scripts/gate.sh` passes.
+- Result: `canShowChanges` in `describe-feature-changes.ts` (1 new test), the button «Show the changes» / «Hide the
+  changes» in `FeaturePanel.tsx`, and `openChangesId` in `App.tsx` in place of `closedChangesId` of the qa of S53. A
+  real run on this repo (port 4747, Chrome with Playwright), after the test commit `c071ef8` with a comment in
+  `findChangedBranches`:
+  - 1440 px: the header told «● 1 changed». «Open the branches of changed code» had no panel «Changes» at the
+    selection, and «Show the changes» next to «Mark as viewed». A click showed the panel with the diff of
+    `findChangedBranches()` «+1 −0» and «Affected: Interactive map page»; the button became «Hide the changes»;
+  - «Hide the changes» and «Close» of the panel closed it. A click on «Interactive map page» in «Affected» selected
+    it: no mark, no button, no panel;
+  - 375 px: the panel was above the panel of the feature, without a horizontal scroll. No message in the console.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -3450,6 +3488,9 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   their names change with their code.
 - **S53** — «Affected» are the features that call a changed function: a `repeat` node of the function, or the
   caller of its expanded node, in another feature. The features of the groups are not in it.
+- **S54** — the panel «Changes» does not open with the selection: only a feature with its own mark `changed` has it, and
+  the user opens it with «Show the changes». It replaces the decision of S53 «at once». A new feature and a feature
+  with only changed features below it have no panel. Revisit if the owner wants them.
 
 ## Later
 

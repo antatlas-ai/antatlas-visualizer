@@ -22,6 +22,14 @@ export const FILE_STATE_TAGS: Readonly<Record<Exclude<FileChangeState, 'unchange
 };
 
 /**
+ * The feature has the button «Show the changes» and the panel «Changes» (S54): only a feature with its own mark
+ * `changed`. A new feature and a feature without its own mark have none.
+ */
+export function canShowChanges(feature: Pick<Feature, 'change'>): boolean {
+  return feature.change === 'changed';
+}
+
+/**
  * The line of the mark in the panel of the feature:
  * - «● 3 functions of this feature changed since your last view.» (the rule by function, S52);
  * - «● The code of this feature changed in 6 files since your last view.» (the rule by file);

@@ -49,8 +49,8 @@ type ChangesLoad =
 
 const LINE_SIGNS: Readonly<Record<DiffLine['kind'], string>> = { added: '+', removed: '−', context: ' ' };
 
-// The panel «Changes» (S53): when the user selects a feature, it shows at once which modules of the feature and of
-// the features below it changed since the last view, and the changed code of each changed function, as the diff
+// The panel «Changes» (S53): «Show the changes» of a changed feature opens it (S54). It shows which modules of the
+// feature and of the features below it changed since the last view, and the changed code of each changed function, as the diff
 // of an editor: the old and the new line numbers, the added lines in green with «+», the removed lines in red
 // with «−», and the colors of the code. Below the code: the features that call the changed functions.
 export function FeatureChangesView({ feature, shownMap, marksKey, findAffected, onFeatureSelect, onClose }: Props) {

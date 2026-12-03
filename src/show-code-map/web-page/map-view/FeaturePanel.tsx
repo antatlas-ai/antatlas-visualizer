@@ -1,6 +1,6 @@
 import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { formatTests, TEST_SIGN } from './add-feature-tests.ts';
-import { describeChangeMark } from './describe-feature-changes.ts';
+import { canShowChanges, describeChangeMark } from './describe-feature-changes.ts';
 import { describeModuleReason, type ModuleReason } from './explain-feature-modules.ts';
 import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
 
@@ -15,6 +15,13 @@ interface Props {
   moduleReasons?: ReadonlyMap<string, ModuleReason> | undefined;
   /** The «Mark as viewed» button of a new or changed feature: the user reviewed it. */
   onReview: () => void;
+  /**
+   * The «Show the changes» button of a changed feature (S54): it opens and closes the panel «Changes». Absent: a map
+   * in memory, which has no marks.
+   */
+  onChangesToggle?: (() => void) | undefined;
+  /** The panel «Changes» of this feature is open: the button is «Hide the changes». */
+  isChangesOpen?: boolean | undefined;
   /** The «Close» button: the page clears the selected feature. */
   onClose: () => void;
   /** The «Show the code» button of a theme of the features: the page shows «Classic» with this feature (S29b). */
@@ -28,7 +35,8 @@ interface Props {
 // its name, what it does, the number of the files (the modules) that only this feature includes, the
 // number of the other files that it uses (S47), with the number of the tests of each file (S49), and the node at its top. A feature without a
 // description tells the command that writes one, and an old description tells it too. A click on a number shows the list of the files. A new or changed feature has the
-// «Mark as viewed» button: the user reviewed it. The panel «Changes» shows the changed code (S53). A feature whose modules have uncommitted changes
+// «Mark as viewed» button: the user reviewed it. A changed feature has the «Show the changes» button: it opens the panel
+// «Changes» with the changed code (S53, S54). A feature whose modules have uncommitted changes
 // lists the edited files, and tells the files that are in no feature (S39a): the map does not show these
 // changes before the commit. «Close» and
 // Escape close the panel (S29a).
@@ -38,6 +46,8 @@ export function FeaturePanel({
   testCountByFile,
   moduleReasons,
   onReview,
+  onChangesToggle,
+  isChangesOpen = false,
   onClose,
   onShowCode,
   isReviewing,
@@ -61,6 +71,11 @@ export function FeaturePanel({
         <div className={`feature-panel__change change-mark--${feature.change}`}>
           <p className="feature-panel__change-text">● {describeChangeMark(feature)}</p>
           <div className="feature-panel__change-buttons">
+            {onChangesToggle && canShowChanges(feature) && (
+              <button type="button" className="page-button" aria-expanded={isChangesOpen} onClick={onChangesToggle}>
+                {isChangesOpen ? 'Hide the changes' : 'Show the changes'}
+              </button>
+            )}
             <button type="button" className="page-button" onClick={onReview} disabled={isReviewing}>
               {isReviewing ? 'Saving…' : 'Mark as viewed'}
             </button>
