@@ -27,28 +27,30 @@ const brokenStorage: ThemeStorage = {
 };
 
 describe('the choice of the theme', () => {
-  it('shows «Classic» without a stored choice', () => {
-    expect(readThemeChoice(createStorage())).toBe('classic');
-    expect(readThemeChoice(undefined)).toBe('classic');
+  it('shows «Feature tree» without a stored choice (S55)', () => {
+    expect(readThemeChoice(createStorage())).toBe('feature-tree');
+    expect(readThemeChoice(undefined)).toBe('feature-tree');
   });
 
-  it('keeps the choice of the user for the next visit', () => {
+  it('keeps the choice of the user for the next visit: a stored «Classic» wins', () => {
     const storage = createStorage();
-    storeThemeChoice(storage, 'feature-tree');
-    expect(storage.values.get(THEME_STORAGE_KEY)).toBe('feature-tree');
-    expect(readThemeChoice(storage)).toBe('feature-tree');
-    storeThemeChoice(storage, 'experimental');
-    expect(readThemeChoice(storage)).toBe('experimental');
-  });
-
-  it('shows «Classic» for a stored value that is not a theme', () => {
-    const storage = createStorage();
-    storage.setItem(THEME_STORAGE_KEY, 'radial');
+    storeThemeChoice(storage, 'classic');
+    expect(storage.values.get(THEME_STORAGE_KEY)).toBe('classic');
     expect(readThemeChoice(storage)).toBe('classic');
+    storeThemeChoice(storage, 'feature-tree');
+    expect(readThemeChoice(storage)).toBe('feature-tree');
   });
 
-  it('shows «Classic» and keeps nothing when the storage fails', () => {
-    expect(readThemeChoice(brokenStorage)).toBe('classic');
-    expect(() => storeThemeChoice(brokenStorage, 'feature-tree')).not.toThrow();
+  it('shows «Feature tree» for a value from before S55 and for a value that is not a theme', () => {
+    const storage = createStorage();
+    storage.setItem(THEME_STORAGE_KEY, 'experimental');
+    expect(readThemeChoice(storage)).toBe('feature-tree');
+    storage.setItem(THEME_STORAGE_KEY, 'radial');
+    expect(readThemeChoice(storage)).toBe('feature-tree');
+  });
+
+  it('shows «Feature tree» and keeps nothing when the storage fails', () => {
+    expect(readThemeChoice(brokenStorage)).toBe('feature-tree');
+    expect(() => storeThemeChoice(brokenStorage, 'classic')).not.toThrow();
   });
 });

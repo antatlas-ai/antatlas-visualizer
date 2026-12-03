@@ -203,40 +203,37 @@ feature imports only the `index.ts` of a feature.
     `origin-guard.ts` (accepts a POST only from the page of its own Host; the proxy of Vite keeps
     the Host: `changeOrigin: false`). The built page: each HTML page has `Cache-Control: no-cache` (fix of S53).
   - `web-page/` — React, React Flow (`@xyflow/react`) draws the map, ELK (`elkjs`) computes the
-    layout of «Classic». Three themes: «Classic» (the default: the tree of the code), «Feature tree»
-    (S29b: only the features, as cards) and «Experimental» (S37a: the features as a metro map).
-    `data-theme` on `<html>` gives the last two their colors, and each of them has its own open
-    groups (`featureViews` of `App.tsx`).
+    layout of «Classic». Two themes (S55): «Feature tree» (the default: the features as a metro map, S37a) and
+    «Classic» (the tree of the code). `data-theme="feature-tree"` on `<html>` gives «Feature tree» its colors, and
+    `metroView` of `App.tsx` keeps its open lines and branches. The cards of S29b went away in S55.
     `map-view/`: `store-theme-choice.ts` (`readThemeChoice`, `storeThemeChoice`: the choice in
-    `localStorage`, one for each browser, host and port; «Classic» when the storage fails),
+    `localStorage`, one for each browser, host and port; «Feature tree» without a stored «Classic», also for the
+    values `experimental` and `feature-tree` from before S55, and when the storage fails),
     `ThemeSwitch.tsx` (the radio group «Theme» of the header), `store-live-changes-choice.ts` and
     `LiveChangesSwitch.tsx` (the switch «Live changes» of the header, S30: on by default, the choice
-    in `localStorage`; off hides each «✎ edited» and the amber pulse), `layout-feature-tree.ts`
-    (`layoutFeatureTree`: the app, the features and the open groups from the left to the right, one
-    column for each level, without ELK; `findFirstExpandedGroups`: each group of a small map, and
-    the groups above a mark of a map with 40 features or more; `listFeatureTags`: the marks of a
-    card as words, also for the height of the card), `FeatureTreeView.tsx` (the cards, the curved
-    lines and the path of the selected feature at the zoom 1), `layout-metro-map.ts` (S37a:
-    `layoutMetroMap`: the hub, a line for each top feature with actions, its stations and
+    in `localStorage`; off hides each «✎ edited» and the amber pulse), `list-feature-tags.ts`
+    (`listFeatureTags`: the marks of a feature as words, also for the size of a station; `findFirstSentence`,
+    `formatActionCount`, `measureTagWidth`), `layout-metro-map.ts` (S37a:
+    `layoutMetroMap`: the hub (`APP_CARD_ID`), a line for each top feature with actions, its stations and
     interchanges, one line for the top features without actions, and the pipes, without ELK; no pipe
     crosses a pipe or a label; `findPipeRoute`: the pipes from the hub to a station;
     `findFirstOpenStations`: each line, and the branches above a mark; `MeasureText`: the measure of a
     name, `measure-text-width.ts` is the canvas of the browser), `MetroMapView.tsx` (the
     stations and the pipes at the zoom 1; a station that the panel covers moves next to it),
     `use-feature-view.ts` (`useFeatureView`: the first view, the place of the clicked item and the
-    fit requests of the two views), `move-next-to-panel.ts` and `measure-panel.ts` (the panel does not
+    fit requests of the view), `move-next-to-panel.ts` and `measure-panel.ts` (the panel does not
     cover a clicked or a found item),
     `FeatureTooltip.tsx`, `use-hovered-feature.ts` and `place-feature-tooltip.ts` (S38: the tooltip
     with the path, the marks and the description of a feature, on the canvas of each theme: after
     300 ms of the pointer, or with the keyboard focus; the pointer can go to it and select its text; a
     click, a move or a new size of the map and Escape hide it; it is at the first side of its node
-    that covers no other node and not the panel, above in «Classic», next to the node in the other
-    themes; the feature of the open panel has none; a text that is too high for the map gets a wider
+    that covers no other node and not the panel, above in «Classic», next to the station in «Feature
+    tree»; the feature of the open panel has none; a text that is too high for the map gets a wider
     tooltip; not in the lists of a narrow screen),
-    `FeatureTreeList.tsx` («Feature tree» at 640 px or less: an indented list), `list-metro-rows.ts` and `MetroMapList.tsx` («Experimental» at 640 px or less,
+    `list-metro-rows.ts` and `MetroMapList.tsx` («Feature tree» at 640 px or less,
     S37b: a list with the pipes and the symbols of the stations at the left), `use-list-scroll.ts`
-    (the two lists scroll to the selected feature; `--panel-height` of `FeaturePanel.tsx` is the space
-    that they keep for the panel), `StationSymbol.tsx`, `FeatureTags.tsx` (the marks
+    (the list scrolls to the selected feature; `--panel-height` of `FeaturePanel.tsx` is the space
+    that it keeps for the panel), `StationSymbol.tsx`, `FeatureTags.tsx` (the marks
     as words), `use-media-query.ts`, `layout-tree.ts` (the boxes: the label, the classes, the text for a screen
     reader, and the words «new code» and «changed code» next to their colors; `hideEditedMarks`:
     «Live changes» off removes «✎ edited» from the boxes before the next layout of ELK), `fetch-map.ts` (`GET /api/map`), `list-features.ts` (the
@@ -246,7 +243,7 @@ feature imports only the `index.ts` of a feature.
     (`addUnreachedBranch`, S40c: the branch «Not reached» of «Classic», the last one below the root: the
     folders, the files and the functions of `unreached`; a `PageNode` of the kind `group` is only on the
     page, and the lines from and to it are dashed: not calls; the groups are closed when the map opens, and
-    the measure of a large map does not count them; the two other themes and their lists have one card with
+    the measure of a large map does not count them; «Feature tree» and its list have one card with
     the number of the functions: it opens the branch in «Classic»), `collapse-branches.ts` (the
     visible tree when the user collapses branches), `MapView.tsx` (no drag, no delete and no focus
     on the links: Tab goes from box to box, S29a; after «Show the code», the box of the feature gets
@@ -256,7 +253,8 @@ feature imports only the `index.ts` of a feature.
     (`groupFeatures`: the visible lines of the tree by `parent`, S27; a query opens each group with
     a match and shows the groups above a match as context; a mark (`FeatureMark`: `new`,
     `changed`, `edited`) shows only the marked features; `countMarks`; `filterFeatures` finds the
-    path, the node name and the file), `FeatureMarkButtons.tsx` (the counts of the marks in the
+    path, the node name and the file; `listFeatureGroups`: the features with features below them, for «Expand all»;
+    `findGroupsAbove`: the features above the selected features), `FeatureMarkButtons.tsx` (the counts of the marks in the
     header: «● 1 new», «● 2 changed», «✎ 5 edited», and «✓ Mark all as viewed»: one click removes
     each mark `new` and `changed`, S33; «✎ edited» stays), `MapLegend.tsx` (the button «Legend» and the
     dialog that tells each sign of the map in the current theme, S29a; without the signs of the
@@ -320,7 +318,7 @@ feature imports only the `index.ts` of a feature.
     header show «✎ edited»; the map does not change, S23b; `markEditedFeatures`: the marks only
     while «Live changes» is on, S30; `findOutsideEdits`, S39a: a changed file that is in no feature marks the
     top features with files of its folder, or «Not reached» without them; only a file with an extension of
-    the map; the panel and the tooltip name it «in no feature»; an amber glow pulses around the box, the card and the line of
+    the map; the panel and the tooltip name it «in no feature»; an amber glow pulses around the box, the station and the line of
     the list, and stays without the pulse with `prefers-reduced-motion`),
     `find-search-lights.ts` (S31b: the violet light of the searches of the agents; a search pulses
     for its real time, then its files with a match keep a trace that fades in 5 steps of 2 s;

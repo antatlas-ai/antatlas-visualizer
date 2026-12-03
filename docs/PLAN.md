@@ -150,6 +150,16 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >   1. Show the panel «Changes» only for a feature with the mark «changed».
 >   2. Open the panel «Changes» with a click in the panel of the feature.
 
+> **S55**
+>
+> - **Goal** — The theme «Experimental» becomes the theme «Feature tree», and the old theme «Feature tree» goes away.
+> - **Context** — The page has three themes: «Classic», «Feature tree» (S29b: cards) and «Experimental» (S37a: a metro
+>   map). The owner does not support the old «Feature tree» from now on.
+> - **Tasks**
+>   1. Give the name «Feature tree» to the theme «Experimental».
+>   2. Remove the old theme «Feature tree» and its code.
+>   3. Open «Feature tree» (the metro map) by default.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -219,6 +229,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S52 | A true mark: only the feature whose own function changed is «changed» | — | done |
 | S53 | A click on a changed feature shows the changed code at once, as a diff of an editor, and the affected modules | — | done |
 | S54 | The panel «Changes» is only for a changed feature, and a click in the panel of the feature opens it | — | done |
+| S55 | The metro map of «Experimental» becomes «Feature tree», and the old «Feature tree» goes away | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -2965,6 +2976,49 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
     it: no mark, no button, no panel;
   - 375 px: the panel was above the panel of the feature, without a horizontal scroll. No message in the console.
 
+### S55 — The metro map of «Experimental» becomes «Feature tree», and the old «Feature tree» goes away
+
+- Details: the card that the owner accepted («go»), with the 6 findings of the Codex review of the card:
+  - The header has two themes: «Feature tree» (the metro map of S37a) and «Classic». «Feature tree» is the default: in
+    a browser without a stored choice, with the stored value `experimental` or `feature-tree`, or with a storage that
+    fails. A stored «Classic» still wins.
+  - The old «Feature tree» of S29b (the cards) goes away: `FeatureTreeView.tsx`, `FeatureTreeList.tsx`,
+    `layoutFeatureTree`, `findFirstExpandedGroups`, the styles of the cards and the colors of the old theme. The colors of
+    the metro map move from `data-theme="experimental"` to `data-theme="feature-tree"`, in the light and the dark mode.
+  - `layout-feature-tree.ts` goes away. `listFeatureTags`, `FeatureTag`, `measureTagWidth`, `formatActionCount` and
+    `findFirstSentence` go into `list-feature-tags.ts`; `listFeatureGroups` and `findGroupsAbove` go into
+    `group-features.ts`; `APP_CARD_ID` goes into `layout-metro-map.ts`. Each import changes, also in the tests. The
+    names `Metro*` stay.
+  - `App.tsx` keeps one full view state of the metro map (`expandedIds`, `anchor`, `fit`) in place of two.
+  - «Legend»: the signs of the cards go away, and the signs of the metro map are for `feature-tree`.
+  - The tests of the removed functions go away; the tests of the moved functions move with them.
+    `store-theme-choice.test.ts` expects «Feature tree» without a choice, for an unknown value and for a storage that
+    fails; the value `experimental` goes into the storage directly; a stored «Classic» wins.
+  - `.antatlas/features.json`: the entries of the removed code go away, and the entries of the moved functions get the
+    new file. The descriptions that the namer wrote before go into the same commit.
+  - `CLAUDE.md`, the decision of S55 (it names the decisions of S29 and S29b that it replaces), and `## Later` without
+    the item of S40c about the card of the app in the old «Feature tree».
+- Done when:
+  - The header has two themes. «Feature tree» shows the metro map at 1440 px and its list at 375 px, with its colors.
+  - A fresh browser without a stored choice opens «Feature tree». A browser with the stored value `experimental`
+    opens «Feature tree», and a stored «Classic» opens «Classic».
+  - The search moves the view to the found station, and an opened branch keeps its station in place.
+  - `scripts/gate.sh` passes.
+- Result: a Codex review of the card gave 6 findings; the owner took all 6. `list-feature-tags.ts` (new), and
+  `listFeatureGroups` and `findGroupsAbove` in `group-features.ts`; `FeatureTreeView.tsx`, `FeatureTreeList.tsx`,
+  `layout-feature-tree.ts` and their test went away; `metroView` in `App.tsx`; `DEFAULT_THEME` in
+  `store-theme-choice.ts`; 264 lines of the styles of the cards went away. 14 entries of the removed code went
+  away from `.antatlas/features.json`. `tests/typescript-calls.test.ts` finds `Hub` in place of `FeatureCard`. A real
+  run on this repo (port 4747, Chrome with Playwright):
+  - 1440 px: the header showed «Feature tree ✓» and «Classic». The stored value `feature-tree`, no stored value and the
+    value `experimental` opened the metro map with `data-theme="feature-tree"` and its colors (`--metro-1` #c4136a);
+    the stored value `classic` opened «Classic»;
+  - the search «Read the stored map» opened its branch (194 → 201 stations) and moved the view to the station, next to
+    the panel. A click on «Load and update the stored map» closed its branch and a second click opened it: the station
+    stayed at the same place. The first click moved the station 33 px to the right: the panel covered it (S37a);
+  - «Legend» showed the signs of the metro map and the tags, without the signs of the cards;
+  - 375 px: the list of the metro map, without a horizontal scroll. No message in the console.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -3491,9 +3545,16 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S54** — the panel «Changes» does not open with the selection: only a feature with its own mark `changed` has it, and
   the user opens it with «Show the changes». It replaces the decision of S53 «at once». A new feature and a feature
   with only changed features below it have no panel. Revisit if the owner wants them.
+- **S55** — «Feature tree» is the metro map of S37a, and it is the default theme. The cards of S29b went away: the owner
+  does not support them. This replaces the decisions of S29 «Classic is the default theme», «Feature tree draws only
+  the lines from a parent feature to its child features» and «without a stored choice, the page shows Classic», the
+  decisions of S29b about the cards and their tags, and the name «Experimental» of S37. A stored choice still wins,
+  and the stored values `experimental` and `feature-tree` give «Feature tree».
 
 ## Later
 
+- After S54: an open page keeps its old scripts after a new build of the page: the owner saw the panel «Changes» of
+  S53 after the commit of S54. The page can tell that a new version of the page exists, and ask for a reload.
 - S47: the engine has no imports of constants. A file stays «only in this feature» when other code takes only a constant
   from it (`SIDES_NEXT_FIRST` of `place-feature-tooltip.ts`).
 - S47: a call through a table (`LOG_READERS[agent](line)`) is not a call of the map. «Live agent searches» runs the
@@ -3509,8 +3570,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   rename (for example `watch-agent-activity`) is a stage of its own.
 - S39b: a path with `$` of the tools `Read` and `Grep` (`routes/$id.tsx`) gives no light: the reader takes it
   as a variable of the shell. `awk`, `nl`, `less` and `bat` are not reads.
-- S40c: on a large map, the card of the app in «Feature tree» is in the middle of a high column (this repo:
-  8000 px below the top), thus the first view does not show the card «Not reached». It can be at the top.
 
 - S35: 4 features stay on a load without code: each function of their modules is a feature already
   («Build the map of calls», «Naming rules and text limits», «Prepare the sub-feature check») or the

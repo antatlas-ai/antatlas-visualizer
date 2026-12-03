@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { createUnreachedItem } from '../src/show-code-map/web-page/map-view/add-unreached-branch.ts';
-import { APP_CARD_ID, listFeatureGroups } from '../src/show-code-map/web-page/map-view/layout-feature-tree.ts';
+import { listFeatureGroups } from '../src/show-code-map/web-page/map-view/group-features.ts';
 import {
+  APP_CARD_ID,
   findFirstOpenStations,
   findPipeRoute,
   formatLineClass,

@@ -1,11 +1,10 @@
 /**
- * A theme of the map: «Classic» shows the code, «Feature tree» shows only the features (S29b), and
- * «Experimental» shows the features as a metro map (S37a).
+ * A theme of the map: «Feature tree» shows the features as a metro map (S37a, S55), and «Classic» shows the code.
  */
-export type MapTheme = 'classic' | 'feature-tree' | 'experimental';
+export type MapTheme = 'feature-tree' | 'classic';
 
-/** A theme that shows only the features, with its own open groups. */
-export type FeatureTheme = Exclude<MapTheme, 'classic'>;
+/** The theme without a stored choice (S55). */
+export const DEFAULT_THEME: MapTheme = 'feature-tree';
 
 /** The part of the storage of the browser that the choice uses. A test gives a fake. */
 export type ThemeStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -13,15 +12,16 @@ export type ThemeStorage = Pick<Storage, 'getItem' | 'setItem'>;
 /** The key of the choice in the storage: one choice for each browser, host and port. */
 export const THEME_STORAGE_KEY = 'antatlas-viz.theme';
 
-const THEMES: readonly MapTheme[] = ['classic', 'feature-tree', 'experimental'];
-
-/** The theme that the user selected last. Without a stored choice, or when the storage fails: «Classic». */
+/**
+ * The theme that the user selected last. Without a stored choice, for another value (also `experimental`, the name of
+ * the metro map before S55, and `feature-tree`, the cards of S29b before S55), or when the storage fails: «Feature
+ * tree».
+ */
 export function readThemeChoice(storage: ThemeStorage | undefined): MapTheme {
   try {
-    const stored = storage?.getItem(THEME_STORAGE_KEY);
-    return THEMES.find((theme) => theme === stored) ?? 'classic';
+    return storage?.getItem(THEME_STORAGE_KEY) === 'classic' ? 'classic' : DEFAULT_THEME;
   } catch {
-    return 'classic';
+    return DEFAULT_THEME;
   }
 }
 
@@ -30,7 +30,7 @@ export function storeThemeChoice(storage: ThemeStorage | undefined, theme: MapTh
   try {
     storage?.setItem(THEME_STORAGE_KEY, theme);
   } catch {
-    // The page still shows the theme; the next visit shows «Classic».
+    // The page still shows the theme; the next visit shows «Feature tree».
   }
 }
 

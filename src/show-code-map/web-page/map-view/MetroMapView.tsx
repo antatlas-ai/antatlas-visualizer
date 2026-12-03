@@ -15,8 +15,8 @@ import { FeatureTags } from './FeatureTags.tsx';
 import { FeatureTooltip } from './FeatureTooltip.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
-import { APP_CARD_ID, formatActionCount } from './layout-feature-tree.ts';
 import {
+  APP_CARD_ID,
   findPipeRoute,
   formatLineClass,
   formatPipePath,
@@ -26,6 +26,7 @@ import {
   type MetroStation,
   SYMBOL_X,
 } from './layout-metro-map.ts';
+import { formatActionCount } from './list-feature-tags.ts';
 import type { FeatureListItem, TooltipItem } from './list-features.ts';
 import type { FitRequest } from './MapView.tsx';
 import { MetroMapList } from './MetroMapList.tsx';
@@ -79,7 +80,7 @@ const PIPE_TYPES = { pipe: Pipe };
 const VIEW_MARGIN = 24;
 const HUB_NAME_HEIGHT = 48;
 
-// The theme «Experimental» (S37a): the features as a metro map. The app is the hub, a top feature is a
+// The theme «Feature tree» (S37a, S55): the features as a metro map. The app is the hub, a top feature is a
 // line, its actions are the stations, and an action with actions is an interchange. The view opens at
 // the zoom 1, and the wheel scrolls it. At 640 px or less, the map is a list (S37b).
 export function MetroMapView(props: Props) {

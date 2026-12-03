@@ -13,7 +13,7 @@ export type TooltipSide = 'right' | 'left' | 'below' | 'above';
 
 /** «Classic»: the tree goes down, thus the tooltip is above the node. */
 export const SIDES_ABOVE_FIRST: readonly TooltipSide[] = ['above', 'below'];
-/** The themes of the features: the next nodes are below the node, thus the tooltip is at its side. */
+/** «Feature tree»: the next stations are below the station, thus the tooltip is at its side. */
 export const SIDES_NEXT_FIRST: readonly TooltipSide[] = ['right', 'left', 'below', 'above'];
 
 /** What the tooltip must not cover: the open panel, and the other nodes when a side is free of them. */

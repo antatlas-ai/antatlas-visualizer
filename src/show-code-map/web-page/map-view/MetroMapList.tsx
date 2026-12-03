@@ -3,8 +3,8 @@ import type { UnreachedItem } from './add-unreached-branch.ts';
 import { FeatureTags } from './FeatureTags.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
-import { findFirstSentence, formatActionCount, listFeatureTags } from './layout-feature-tree.ts';
 import { formatLineClass } from './layout-metro-map.ts';
+import { findFirstSentence, formatActionCount, listFeatureTags } from './list-feature-tags.ts';
 import type { FeatureListItem } from './list-features.ts';
 import { findColumnWidth, findRowLevel, listMetroRows, type MetroLineRows, type MetroRow } from './list-metro-rows.ts';
 import type { FitRequest } from './MapView.tsx';
@@ -34,7 +34,7 @@ const FIRST_COLUMN_X = 20;
 const LABEL_SPACE = 24;
 const INTERCHANGE_LABEL_SPACE = 34;
 
-// The theme «Experimental» on a narrow screen (S37b): the metro map as a list, with the pipes and the
+// The theme «Feature tree» on a narrow screen (S37b, S55): the metro map as a list, with the pipes and the
 // symbols of the stations at the left. Each row is a button: a click selects the feature, and opens
 // or closes its actions.
 export function MetroMapList({

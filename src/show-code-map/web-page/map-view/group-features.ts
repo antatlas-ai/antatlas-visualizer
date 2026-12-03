@@ -113,3 +113,26 @@ export function groupChildren(items: readonly FeatureListItem[]): Map<string | u
   }
   return childrenByParentId;
 }
+
+/** The features that have features below them: «Expand all» opens them. */
+export function listFeatureGroups(features: readonly FeatureListItem[]): Set<string> {
+  const childrenById = groupChildren(features);
+  return new Set(
+    features.filter((feature) => (childrenById.get(feature.id) ?? []).length > 0).map((feature) => feature.id),
+  );
+}
+
+/** The ids of the features above each feature that `isOpenedFor` selects. */
+export function findGroupsAbove(
+  features: readonly FeatureListItem[],
+  isOpenedFor: (feature: FeatureListItem) => boolean,
+): Set<string> {
+  const parentById = new Map(features.map((feature) => [feature.id, feature.parent]));
+  const ids = new Set<string>();
+  for (const feature of features.filter(isOpenedFor)) {
+    for (let id = parentById.get(feature.id); id !== undefined && !ids.has(id); id = parentById.get(id)) {
+      ids.add(id);
+    }
+  }
+  return ids;
+}

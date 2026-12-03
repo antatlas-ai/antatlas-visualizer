@@ -68,35 +68,10 @@
   }
 }
 
-/* The theme «Feature tree» (S29b): warm paper, the same colors of the marks as «Classic». */
-:root[data-theme="feature-tree"] {
-  --bg: #faf7f0;
-  --fg: #2b2722;
-  --muted: #6b6358;
-  --node-bg: #fffdf8;
-  --node-border: #e2d9c9;
-  --edge: #8c8270;
-  --lit-bg: #fbe8d6;
-  --card-shadow: 0 1px 2px rgb(60 40 20 / 0.06), 0 6px 16px rgb(60 40 20 / 0.07);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root[data-theme="feature-tree"] {
-    --bg: #1a1815;
-    --fg: #ece7dd;
-    --muted: #a59c8d;
-    --node-bg: #24211d;
-    --node-border: #3d3831;
-    --edge: #7a7262;
-    --lit-bg: #3b2416;
-    --card-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 6px 16px rgb(0 0 0 / 0.25);
-  }
-}
-
-/* The theme «Experimental» (S37a): a metro map. The colors of the lines are apart from the colors of
+/* The theme «Feature tree» (S37a, S55): a metro map. The colors of the lines are apart from the colors of
    the marks: green, blue, amber, violet and orange. Each line has 4.5:1 or more on the background,
    and the number of a line has 4.5:1 or more on its line. */
-:root[data-theme="experimental"] {
+:root[data-theme="feature-tree"] {
   --bg: #fbfbf9;
   --fg: #1d1d1b;
   --muted: #63635e;
@@ -111,11 +86,10 @@
   --metro-6: #6d1030;
   --metro-app: #1f2a37;
   --metro-number: #ffffff;
-  --card-shadow: none;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root[data-theme="experimental"] {
+  :root[data-theme="feature-tree"] {
     --bg: #15181c;
     --fg: #ececea;
     --muted: #a3a7ad;
@@ -778,14 +752,12 @@ body {
 }
 
 /* A feature whose modules have uncommitted changes (S23b): the map shows them after the commit.
-   An amber glow pulses around its box, its card and its line of the narrow list (S30). */
+   An amber glow pulses around its box, its station and its line of the narrow list (S30). */
 .react-flow__node.tree-node--edited {
   background: var(--edited-bg);
 }
 
 .react-flow__node.tree-node--edited::after,
-.feature-card-node--edited::after,
-.feature-list__button--edited::after,
 .metro-node--edited::after,
 .metro-unreached--edited::after,
 .map-legend__sign--edited::after,
@@ -799,11 +771,6 @@ body {
     0 0 14px 4px var(--edited-glow);
   pointer-events: none;
   animation: live-change-pulse 2s ease-in-out infinite;
-}
-
-.feature-card-node--edited::after,
-.feature-list__button--edited::after {
-  border-radius: 16px;
 }
 
 @keyframes live-change-pulse {
@@ -820,8 +787,6 @@ body {
 /* No motion: the amber glow stays and does not pulse. */
 @media (prefers-reduced-motion: reduce) {
   .react-flow__node.tree-node--edited::after,
-  .feature-card-node--edited::after,
-  .feature-list__button--edited::after,
   .metro-node--edited::after,
   .metro-unreached--edited::after,
   .map-legend__sign--edited::after,
@@ -1581,123 +1546,6 @@ body {
   }
 }
 
-/* The canvas of «Feature tree»: no dot grid, curved lines, cards with round corners. */
-.react-flow.feature-tree {
-  --xy-edge-stroke-default: var(--edge);
-  --xy-edge-stroke-width-default: 1.5;
-  --xy-background-color-default: var(--bg);
-}
-
-.feature-tree .react-flow__handle {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.feature-tree .react-flow__edge.feature-line--lit .react-flow__edge-path {
-  stroke: var(--lit);
-  stroke-width: 2.5;
-}
-
-.feature-tree .react-flow__node:focus-visible {
-  border-radius: 12px;
-  outline: 2px solid var(--fg);
-  outline-offset: 3px;
-}
-
-.feature-card {
-  display: flex;
-  box-sizing: border-box;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  height: 100%;
-  padding: 12px;
-  overflow: hidden;
-  border: 1px solid var(--node-border);
-  border-radius: 12px;
-  background: var(--node-bg);
-  box-shadow: var(--card-shadow);
-  color: var(--fg);
-  cursor: pointer;
-  animation: feature-card-in 150ms ease-out;
-}
-
-.feature-card--app {
-  border-left: 4px solid var(--lit);
-  cursor: default;
-}
-
-/* The functions that no code reaches (S40c): not a feature, thus a dashed border. */
-.feature-card--unreached {
-  border-style: dashed;
-  box-shadow: none;
-}
-
-/* The selected feature: an orange ring outside the card. */
-.feature-card-node--selected .feature-card {
-  outline: 2px solid var(--lit);
-  outline-offset: 2px;
-}
-
-/* A card with uncommitted changes is amber; its glow pulses (S30). */
-.feature-card-node--edited .feature-card {
-  background: var(--edited-bg);
-}
-
-/* The card whose tooltip shows (S38). */
-.react-flow__node[data-has-tooltip] .feature-card {
-  border-color: var(--edge);
-}
-
-.feature-card__name {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  font-family: ui-serif, Georgia, "Times New Roman", serif;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 20px;
-}
-
-.feature-card__summary {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  color: var(--muted);
-  font-size: 13px;
-  line-height: 18px;
-}
-
-.feature-card__summary--none {
-  font-style: italic;
-}
-
-.feature-card__footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-height: 22px;
-  margin-top: auto;
-  font-size: 12px;
-}
-
-/* The tags go to a new line when the line is full, and the actions when a tag does not fit next to them:
-   `computeCardHeight` counts these lines. */
-.feature-card__tags {
-  display: flex;
-  flex: 1 1 0;
-  flex-wrap: wrap;
-  gap: 4px;
-  min-width: min-content;
-  overflow: hidden;
-}
-
 /* A mark of a feature as a word: the sign, the word and the color. */
 .feature-tag {
   flex: none;
@@ -1718,25 +1566,7 @@ body {
   color: var(--muted);
 }
 
-.feature-card__actions {
-  flex: none;
-  margin-left: auto;
-  color: var(--muted);
-}
-
-@keyframes feature-card-in {
-  from {
-    opacity: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .feature-card {
-    animation: none;
-  }
-}
-
-/* The canvas of «Experimental» (S37a): a metro map, without a dot grid. */
+/* The canvas of «Feature tree» (S37a, S55): a metro map, without a dot grid. */
 .react-flow.metro-map {
   --xy-background-color-default: var(--bg);
 }
@@ -2086,7 +1916,7 @@ body {
   line-height: 18px;
 }
 
-/* «Experimental» on a narrow screen (S37b): the metro map as a list that scrolls. The rows touch each
+/* «Feature tree» on a narrow screen (S37b, S55): the metro map as a list that scrolls. The rows touch each
    other: the pipes go on from one row to the next. */
 .metro-list {
   box-sizing: border-box;
@@ -2232,89 +2062,6 @@ body {
   font-weight: 700;
 }
 
-/* «Feature tree» on a narrow screen: an indented list that scrolls, with elbow lines. */
-.feature-list {
-  box-sizing: border-box;
-  height: 100%;
-  padding: 12px 16px calc(72px + var(--panel-height, 0px));
-  overflow-y: auto;
-  scroll-padding-bottom: var(--panel-height, 0px);
-}
-
-.feature-list__app {
-  display: flex;
-  flex-direction: column;
-  margin: 0 0 12px;
-}
-
-.feature-list__lines {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.feature-list__line {
-  position: relative;
-}
-
-.feature-list__line--nested::before {
-  content: "";
-  position: absolute;
-  top: -8px;
-  left: -12px;
-  width: 10px;
-  height: 30px;
-  border-bottom: 1.5px solid var(--edge);
-  border-left: 1.5px solid var(--edge);
-  border-bottom-left-radius: 6px;
-}
-
-.feature-list__button {
-  position: relative;
-  display: flex;
-  box-sizing: border-box;
-  flex-direction: column;
-  gap: 4px;
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px solid var(--node-border);
-  border-radius: 12px;
-  background: var(--node-bg);
-  box-shadow: var(--card-shadow);
-  color: var(--fg);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.feature-list__button .feature-card__summary {
-  -webkit-line-clamp: 1;
-  line-clamp: 1;
-}
-
-.feature-list__button--selected {
-  outline: 2px solid var(--lit);
-  outline-offset: 2px;
-}
-
-.feature-list__button--edited {
-  background: var(--edited-bg);
-}
-
-/* The last line: the functions that no code reaches (S40c). */
-.feature-list__button--unreached {
-  border-style: dashed;
-  box-shadow: none;
-}
-
-.feature-list__button:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
-}
-
 .feature-panel__show-code {
   margin-top: 8px;
 }
@@ -2333,11 +2080,6 @@ body {
     0 0 16px 6px var(--searched-glow);
   pointer-events: none;
   transition: opacity 2s linear;
-}
-
-.feature-card-node.search-light::before,
-.feature-list__button.search-light::before {
-  border-radius: 18px;
 }
 
 /* A read of an agent (S39b): the same light, in turquoise. */

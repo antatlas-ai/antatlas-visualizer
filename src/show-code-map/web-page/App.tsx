@@ -37,22 +37,14 @@ import { FeatureChangesView } from './map-view/FeatureChangesView.tsx';
 import { FeatureMarkButtons } from './map-view/FeatureMarkButtons.tsx';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch, type MarkRequest } from './map-view/FeatureSearch.tsx';
-import { FeatureTreeView } from './map-view/FeatureTreeView.tsx';
 import { findAffectedFeatures, findNodeFeatures } from './map-view/find-affected-features.ts';
 import { findChangedBranches, findNewlyMarkedFeatures } from './map-view/find-changed-branches.ts';
 import { findOutsideEdits, markEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';
 import { findSearchedFeatures, findSearchedNodes } from './map-view/find-searched-features.ts';
-import { findAncestorIds } from './map-view/group-features.ts';
+import { findAncestorIds, findGroupsAbove, listFeatureGroups } from './map-view/group-features.ts';
 import { LiveChangesSwitch } from './map-view/LiveChangesSwitch.tsx';
-import {
-  APP_CARD_ID,
-  findFirstExpandedGroups,
-  findGroupsAbove,
-  layoutFeatureTree,
-  listFeatureGroups,
-} from './map-view/layout-feature-tree.ts';
-import { findFirstOpenStations, layoutMetroMap } from './map-view/layout-metro-map.ts';
+import { APP_CARD_ID, findFirstOpenStations, layoutMetroMap } from './map-view/layout-metro-map.ts';
 import {
   computeFitZoom,
   flattenTree,
@@ -76,13 +68,7 @@ import {
 } from './map-view/request-feature-review.ts';
 import { splitFeatureModules } from './map-view/split-feature-modules.ts';
 import { readLiveChangesChoice, storeLiveChangesChoice } from './map-view/store-live-changes-choice.ts';
-import {
-  type FeatureTheme,
-  findBrowserStorage,
-  type MapTheme,
-  readThemeChoice,
-  storeThemeChoice,
-} from './map-view/store-theme-choice.ts';
+import { findBrowserStorage, type MapTheme, readThemeChoice, storeThemeChoice } from './map-view/store-theme-choice.ts';
 import { TestCoverageDialog } from './map-view/TestCoverageDialog.tsx';
 import { ThemeSwitch } from './map-view/ThemeSwitch.tsx';
 import { useAgentSearches } from './map-view/use-agent-searches.ts';
@@ -118,14 +104,14 @@ interface CollapseState {
   fit?: FitRequest | undefined;
   /**
    * The collapsed nodes of a new map when its full tree is too large to read. «Classic» measures
-   * the full tree when it shows this map the first time (S29b): a theme of the features does not
+   * the full tree when it shows this map the first time (S29b): «Feature tree» does not
    * wait for this layout.
    */
   pendingCollapse?: ReadonlySet<string> | undefined;
 }
 
-/** The open groups of a theme of the features, and what its view does after the next layout. */
-interface FeatureViewState {
+/** The open lines and branches of «Feature tree», and what its view does after the next layout. */
+interface MetroViewState {
   expandedIds: ReadonlySet<string>;
   anchor?: string | undefined;
   fit?: FitRequest | undefined;
@@ -145,11 +131,8 @@ export function App() {
   const [isLiveChangesOn, setIsLiveChangesOn] = useState(() => readLiveChangesChoice(findBrowserStorage()));
   const [collapse, setCollapse] = useState<CollapseState>({ collapsed: new Set() });
   const [layout, setLayout] = useState<(TreeLayout & Omit<CollapseState, 'collapsed'>) | undefined>();
-  // The open groups of «Feature tree» and of «Experimental» are separate (S37a).
-  const [featureViews, setFeatureViews] = useState<Record<FeatureTheme, FeatureViewState>>({
-    'feature-tree': { expandedIds: new Set() },
-    experimental: { expandedIds: new Set() },
-  });
+  // The open lines and branches of «Feature tree»: the metro map (S37a, S55).
+  const [metroView, setMetroView] = useState<MetroViewState>({ expandedIds: new Set() });
   const [selected, setSelected] = useState<FeatureListItem | undefined>();
   // The selected feature for the work that ends later: the first layout of «Classic» shows it.
   const selectedRef = useRef<FeatureListItem | undefined>(undefined);
@@ -168,8 +151,7 @@ export function App() {
   // A new map clears the selected feature: the ids of the nodes change from one build to the next.
   // «Classic» opens with the features collapsed when the full tree is too large to read: the user
   // sees the parts of the app first. The branches of the new and the changed features stay open
-  // (S24). «Feature tree» opens each group of a small map, and the groups above a mark (S29b).
-  // «Experimental» opens each line, and the branches above a mark (S37a).
+  // (S24). «Feature tree» opens each line, and the branches above a mark (S37a).
   const showMap = useCallback(async (map: CodeMap) => {
     // One box for each feature: the parts of a feature are below its box.
     const root = nestFeatureParts(map.root, map.features);
@@ -185,10 +167,7 @@ export function App() {
         ...findUnreachedGroups(unreached),
       ]),
     });
-    setFeatureViews({
-      'feature-tree': { expandedIds: findFirstExpandedGroups(features) },
-      experimental: { expandedIds: findFirstOpenStations(features) },
-    });
+    setMetroView({ expandedIds: findFirstOpenStations(features) });
     shownMap.current = map;
     setState({
       kind: 'ready',
@@ -244,9 +223,7 @@ export function App() {
         }));
         const newlyMarkedIds = new Set(newlyMarkedFeatures.map((feature) => feature.id));
         const groupsAbove = findGroupsAbove(features, (feature) => newlyMarkedIds.has(feature.id));
-        setFeatureViews((previous) =>
-          changeFeatureViews(previous, (view) => ({ expandedIds: new Set([...view.expandedIds, ...groupsAbove]) })),
-        );
+        setMetroView((view) => ({ expandedIds: new Set([...view.expandedIds, ...groupsAbove]) }));
       }
       // «Mark as viewed» sends the commit of the map: a commit that does not change the tree changes it too.
       setState((previous) =>
@@ -291,19 +268,14 @@ export function App() {
     [mapFeatures, changedFiles, isLiveChangesOn, outsideEdits],
   );
   // The status of the map comes after the map: the first status of a map opens the branches above the
-  // edited features in the themes of the features (S24, qa of S37).
+  // edited features in «Feature tree» (S24, qa of S37).
   const rootWithOpenEdits = useRef<TreeNode | undefined>(undefined);
   useEffect(() => {
     if (!root || !features || changedFiles === undefined || rootWithOpenEdits.current === root) return;
     rootWithOpenEdits.current = root;
     const groupsAbove = findGroupsAbove(features, (feature) => feature.editedFiles !== undefined);
     if (groupsAbove.size === 0) return;
-    setFeatureViews((previous) =>
-      changeFeatureViews(previous, (view) => ({
-        ...view,
-        expandedIds: new Set([...view.expandedIds, ...groupsAbove]),
-      })),
-    );
+    setMetroView((view) => ({ ...view, expandedIds: new Set([...view.expandedIds, ...groupsAbove]) }));
   }, [root, features, changedFiles]);
   const shownSelected = selected && (features?.find((feature) => feature.id === selected.id) ?? selected);
 
@@ -364,7 +336,7 @@ export function App() {
     [features, unreachedItem],
   );
   // The violet light of the searches of the agents, only while «Live changes» is on (S31b). It adds
-  // a class to the boxes and the cards: ELK does not compute the layout again for each search.
+  // a class to the boxes and the stations: ELK does not compute the layout again for each search.
   const searchLights = useAgentSearches(isLiveChangesOn);
   const featureSearchLights = useMemo(
     () => findSearchedFeatures(mapFeatures ?? [], searchLights),
@@ -473,46 +445,27 @@ export function App() {
     [layout, isLiveChangesOn],
   );
 
-  // The layout of «Feature tree» comes from the features of the map: it needs no layout of the code
-  // (S29b).
-  const treeState = featureViews['feature-tree'];
-  const treeLayout = useMemo(() => {
-    if (theme !== 'feature-tree' || !features || repoName === undefined) return undefined;
-    const { expandedIds, anchor, fit } = treeState;
-    return { ...layoutFeatureTree(features, repoName, expandedIds, unreachedItem), anchor, fit };
-  }, [theme, features, repoName, treeState, unreachedItem]);
-
-  // The layout of «Experimental» comes from the features of the map too (S37a).
-  const metroState = featureViews.experimental;
+  // The layout of «Feature tree» comes from the features of the map: it needs no layout of the code (S37a).
   const metroLayout = useMemo(() => {
-    if (theme !== 'experimental' || !features || repoName === undefined) return undefined;
-    return layoutMetroMap(features, repoName, metroState.expandedIds, measureTextWidth, unreachedItem);
-  }, [theme, features, repoName, metroState.expandedIds, unreachedItem]);
+    if (theme !== 'feature-tree' || !features || repoName === undefined) return undefined;
+    return layoutMetroMap(features, repoName, metroView.expandedIds, measureTextWidth, unreachedItem);
+  }, [theme, features, repoName, metroView.expandedIds, unreachedItem]);
 
-  // A theme of the features changes the colors of the page through `data-theme` on `<html>`.
+  // «Feature tree» changes the colors of the page through `data-theme` on `<html>`.
   useEffect(() => {
     if (theme === 'classic') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
   }, [theme]);
 
-  // The path from the app to the selected feature in «Feature tree».
-  const treePathIds = useMemo(() => {
-    if (!selected || !features) return new Set<string>();
-    return new Set([APP_CARD_ID, ...findAncestorIds(features, selected.id), selected.id]);
-  }, [selected, features]);
-
-  // A theme of the features opens the groups above a feature and moves the view to it.
-  const revealInFeatureView = (featureTheme: FeatureTheme, feature: FeatureListItem): void => {
+  // «Feature tree» opens the branches above a feature and moves the view to it.
+  const revealInMetroMap = (feature: FeatureListItem): void => {
     if (!features) return;
     const ancestorIds = findAncestorIds(features, feature.id);
     const fit = { key: ++fitRequestCount.current, nodes: [feature.id] };
-    setFeatureViews((previous) => ({
-      ...previous,
-      [featureTheme]: { expandedIds: new Set([...previous[featureTheme].expandedIds, ...ancestorIds]), fit },
-    }));
+    setMetroView((previous) => ({ expandedIds: new Set([...previous.expandedIds, ...ancestorIds]), fit }));
   };
 
-  // A feature from the search: «Classic» opens its branch, the other themes open the groups above it.
+  // A feature from the search: «Classic» opens its branch, «Feature tree» opens the branches above it.
   // Then the view moves to the feature, also when the user selects the same feature again.
   const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
     setSelected(feature);
@@ -520,7 +473,7 @@ export function App() {
     setOpenChangesId(undefined);
     if (!feature) return;
     if (theme !== 'classic') {
-      revealInFeatureView(theme, feature);
+      revealInMetroMap(feature);
       return;
     }
     const reveal = findClassicReveal(feature);
@@ -533,8 +486,8 @@ export function App() {
     }));
   };
 
-  // A click on a card of «Feature tree» or a station of «Experimental»: the feature is selected, and
-  // its group opens or closes. The clicked item stays at its place on the screen.
+  // A click on a station of «Feature tree»: the feature is selected, and its branch opens or closes. The clicked
+  // station stays at its place on the screen.
   const onFeatureClick = (featureId: string): void => {
     const feature = features?.find((item) => item.id === featureId);
     if (!feature || !features || theme === 'classic') return;
@@ -542,13 +495,10 @@ export function App() {
     setReviewError(undefined);
     setOpenChangesId(undefined);
     const isGroup = features.some((item) => item.parent === featureId);
-    setFeatureViews((previous) => {
-      const { expandedIds } = previous[theme];
-      return {
-        ...previous,
-        [theme]: { expandedIds: isGroup ? toggleId(expandedIds, featureId) : expandedIds, anchor: featureId },
-      };
-    });
+    setMetroView(({ expandedIds }) => ({
+      expandedIds: isGroup ? toggleId(expandedIds, featureId) : expandedIds,
+      anchor: featureId,
+    }));
   };
 
   const onThemeChange = (nextTheme: MapTheme): void => {
@@ -560,7 +510,7 @@ export function App() {
     if (nextTheme === 'classic') setCollapse((previous) => ({ ...previous, anchor: undefined, fit: undefined }));
     if (nextTheme !== 'classic') {
       setLayout(undefined);
-      if (selected) revealInFeatureView(nextTheme, selected);
+      if (selected) revealInMetroMap(selected);
     }
   };
 
@@ -618,7 +568,7 @@ export function App() {
   }, [selected]);
 
   // A review: the server removes the marks from the stored map, then the page removes them from its
-  // features. The selected feature, the collapsed nodes and the view stay: the box or the card of
+  // features. The selected feature, the collapsed nodes and the view stay: the box or the station of
   // `anchorId` stays at the same place on the screen.
   const startReview = ({ request, sendReview, reviewedIds, anchorId, onReviewError }: FeatureReviewStart): void => {
     if (state.kind !== 'ready' || state.commit === undefined) return;
@@ -641,9 +591,7 @@ export function App() {
         setSelected((previous) => previous && removeChangeMark(previous, reviewedIds));
         setOpenChangesId((previous) => (previous !== undefined && reviewedIds.has(previous) ? undefined : previous));
         setCollapse((previous) => ({ ...previous, anchor: anchorId ?? previous.anchor, fit: undefined }));
-        setFeatureViews((previous) =>
-          changeFeatureViews(previous, ({ expandedIds, anchor }) => ({ expandedIds, anchor: anchorId ?? anchor })),
-        );
+        setMetroView(({ expandedIds, anchor }) => ({ expandedIds, anchor: anchorId ?? anchor }));
       })
       .catch((error: unknown) => onReviewError(error instanceof Error ? error.message : String(error)))
       .finally(() => setReviewRequest(undefined));
@@ -678,18 +626,18 @@ export function App() {
     });
   };
 
-  // «Expand all» and «Collapse all» act on the boxes of «Classic» or on the groups of a theme of the features.
+  // «Expand all» and «Collapse all» act on the boxes of «Classic» or on the branches of «Feature tree».
   const onExpandAll = (): void => {
     if (state.kind !== 'ready') return;
     if (theme !== 'classic') {
       const expandedIds = listFeatureGroups(state.features);
-      setFeatureViews((previous) => ({ ...previous, [theme]: { expandedIds, anchor: APP_CARD_ID } }));
+      setMetroView({ expandedIds, anchor: APP_CARD_ID });
     } else setCollapse({ collapsed: new Set(), anchor: state.root.id });
   };
   const onCollapseAll = (): void => {
     if (state.kind !== 'ready') return;
     const fit = { key: ++fitRequestCount.current };
-    if (theme !== 'classic') setFeatureViews((previous) => ({ ...previous, [theme]: { expandedIds: new Set(), fit } }));
+    if (theme !== 'classic') setMetroView({ expandedIds: new Set(), fit });
     // The root can be out of the view. Show all of the short tree that stays.
     else setCollapse({ collapsed: findBranchesBelowRoot(classicRoot ?? state.root), fit });
   };
@@ -776,33 +724,16 @@ export function App() {
             }
           />
         )}
-        {state.kind === 'ready' && theme === 'feature-tree' && treeLayout && (
-          <FeatureTreeView
-            layout={treeLayout}
-            features={features ?? state.features}
-            repoName={state.title.name}
-            expandedIds={treeState.expandedIds}
-            pathIds={treePathIds}
-            selectedId={selected?.id}
-            searchLights={featureSearchLights}
-            anchor={treeLayout.anchor}
-            fit={treeLayout.fit}
-            tooltipItems={tooltipItems}
-            unreachedItem={unreachedItem}
-            onCardSelect={onFeatureClick}
-            onUnreachedSelect={onUnreachedSelect}
-          />
-        )}
-        {state.kind === 'ready' && theme === 'experimental' && metroLayout && (
+        {state.kind === 'ready' && theme === 'feature-tree' && metroLayout && (
           <MetroMapView
             layout={metroLayout}
             features={features ?? state.features}
             repoName={state.title.name}
-            expandedIds={metroState.expandedIds}
+            expandedIds={metroView.expandedIds}
             selectedId={selected?.id}
             searchLights={featureSearchLights}
-            anchor={metroState.anchor}
-            fit={metroState.fit}
+            anchor={metroView.anchor}
+            fit={metroView.fit}
             tooltipItems={tooltipItems}
             unreachedItem={unreachedItem}
             onStationSelect={onFeatureClick}
@@ -845,14 +776,6 @@ export function App() {
       </main>
     </div>
   );
-}
-
-/** Changes the state of each theme of the features in the same way. */
-function changeFeatureViews(
-  views: Record<FeatureTheme, FeatureViewState>,
-  changeView: (view: FeatureViewState) => FeatureViewState,
-): Record<FeatureTheme, FeatureViewState> {
-  return { 'feature-tree': changeView(views['feature-tree']), experimental: changeView(views.experimental) };
 }
 
 /** The title of the header: the name of the repo, and a small line with the data of the map. */

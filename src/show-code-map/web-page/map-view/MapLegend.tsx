@@ -20,12 +20,9 @@ interface LegendSign {
 
 const CLASSIC: readonly MapTheme[] = ['classic'];
 const FEATURE_TREE: readonly MapTheme[] = ['feature-tree'];
-const METRO_MAP: readonly MapTheme[] = ['experimental'];
-const FEATURE_THEMES: readonly MapTheme[] = ['feature-tree', 'experimental'];
 
 const LEGEND_SIGNS: readonly LegendSign[] = [
   { kind: 'feature', sample: '◆ Log in', meaning: 'A feature: a part of the app that does one job.', themes: CLASSIC },
-  { kind: 'card', sample: 'Log in', meaning: 'A feature: a part of the app that does one job.', themes: FEATURE_TREE },
   {
     kind: 'step',
     sample: 'login',
@@ -33,40 +30,28 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     themes: CLASSIC,
   },
   {
-    kind: 'line',
-    sample: 'Account ─ Log in',
-    meaning: 'A line goes from a feature to its actions, on the right.',
-    themes: FEATURE_TREE,
-  },
-  {
-    kind: 'actions',
-    sample: '4 actions ▸',
-    meaning: 'The feature has 4 actions. Click the card or press Enter to open or close them.',
-    themes: FEATURE_TREE,
-  },
-  {
     kind: 'metro-line',
     sample: '1 Account',
     meaning: 'A line: a feature with actions. Its branches keep its color.',
-    themes: METRO_MAP,
+    themes: FEATURE_TREE,
   },
   {
     kind: 'metro-station',
     sample: '○ Log in',
     meaning: 'A station: a feature that does one job.',
-    themes: METRO_MAP,
+    themes: FEATURE_TREE,
   },
   {
     kind: 'metro-interchange',
     sample: '4 actions ▸',
     meaning: 'An interchange: the feature has 4 actions. Click it or press Enter to open or close its branch.',
-    themes: METRO_MAP,
+    themes: FEATURE_TREE,
   },
   {
     kind: 'metro-app-line',
     sample: '━ Reports',
     meaning: 'The line without a number: the features without actions.',
-    themes: METRO_MAP,
+    themes: FEATURE_TREE,
   },
   {
     kind: 'feature-new',
@@ -84,13 +69,13 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     kind: 'tag-new',
     sample: '● New',
     meaning: 'A new feature. The mark stays until you click «Mark as viewed».',
-    themes: FEATURE_THEMES,
+    themes: FEATURE_TREE,
   },
   {
     kind: 'tag-changed',
     sample: '● Changed',
     meaning: 'The code of this feature changed in a commit. The mark stays until you click «Mark as viewed».',
-    themes: FEATURE_THEMES,
+    themes: FEATURE_TREE,
   },
   {
     kind: 'new-code',
@@ -116,16 +101,8 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     kind: 'tag-edited',
     sample: '✎ Edited',
     meaning:
-      'A file of this feature has changes that are not in a commit yet. The card pulses in amber. A file that is in no feature marks the features of its folder, or «Not reached». The switch «Live changes» hides this sign.',
-    themes: FEATURE_TREE,
-    isLiveChange: true,
-  },
-  {
-    kind: 'tag-edited',
-    sample: '✎ Edited',
-    meaning:
       'A file of this feature has changes that are not in a commit yet. The station pulses in amber. A file that is in no feature marks the features of its folder, or «Not reached». The switch «Live changes» hides this sign.',
-    themes: METRO_MAP,
+    themes: FEATURE_TREE,
     isLiveChange: true,
   },
   {
@@ -152,7 +129,7 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     kind: 'tag-stale',
     sample: '⚠ Old description',
     meaning: 'The code changed after the description. Run antatlas-viz name to write a new one.',
-    themes: FEATURE_THEMES,
+    themes: FEATURE_TREE,
   },
   {
     kind: 'tag-tests',
@@ -190,7 +167,7 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     sample: 'Not reached',
     meaning:
       'Functions that the app does not call: for example migrations or unused code. Click the card or press Enter to show them in «Classic».',
-    themes: FEATURE_THEMES,
+    themes: FEATURE_TREE,
   },
   { kind: 'selected', sample: 'selected', meaning: 'The selected feature and the path to it from the top.' },
   {

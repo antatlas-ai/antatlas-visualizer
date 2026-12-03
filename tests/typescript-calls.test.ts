@@ -560,7 +560,7 @@ describe('the TypeScript engine on this repo', { timeout: 15_000 }, () => {
     const map = await buildMap(findTarget(THIS_REPO), readFeatureFile(THIS_REPO));
     const names = renderTree(map.root).map((line) => line.trim().split(' ')[0]);
     // The adapter of a language is in the list of the languages, a reader of a log is in a table,
-    // and React Flow draws the cards and the stations.
+    // and React Flow draws the hub and the stations of «Feature tree» (the cards went away in S55).
     expect(names).toEqual(
       expect.arrayContaining([
         'openTypeScriptCallGraph',
@@ -568,7 +568,7 @@ describe('the TypeScript engine on this repo', { timeout: 15_000 }, () => {
         'readClaudeCodeSearches',
         'readCodexSearches',
         'ClaudeCodeLanguageModel.ask',
-        'FeatureCard',
+        'Hub',
         'Station',
       ]),
     );

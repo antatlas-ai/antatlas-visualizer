@@ -1,7 +1,7 @@
 import type { Feature, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
 import { findBrighterLight, findFileLight, type SearchLight, type SearchLights } from './find-search-lights.ts';
 
-// The boxes and the cards with the light of a search (S31b) or of a read (S39b). The light does not change the
+// The boxes and the stations with the light of a search (S31b) or of a read (S39b). The light does not change the
 // features or the tree: the page adds a class to the boxes after the layout, and ELK does not
 // compute the layout again for each search.
 

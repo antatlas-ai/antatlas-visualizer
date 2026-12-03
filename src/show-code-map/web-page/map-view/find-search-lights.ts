@@ -18,7 +18,7 @@ const MAX_SEARCH_TIME = 120_000;
 const MAX_SHOWN_SEARCHES = 50;
 
 /**
- * The light of a file, a box or a card: the pulse of a running search, or a step of the trace (1–5).
+ * The light of a file, a box or a station: the pulse of a running search, or a step of the trace (1–5).
  * `isRead`: the light of a read (S39b), in turquoise.
  */
 export type SearchLight = ({ kind: 'searching' } | { kind: 'trace'; step: number }) & { isRead?: true };

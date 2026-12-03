@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-/** Below this width, a theme of the features is an indented list: the page scrolls, and it has no zoom. */
+/** Below this width, «Feature tree» is a list: the page scrolls, and it has no zoom. */
 export const NARROW_SCREEN = '(max-width: 640px)';
 
 /** The media query of the browser matches now, and after each change of the window. */

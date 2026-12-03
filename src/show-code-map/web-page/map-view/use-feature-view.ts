@@ -30,7 +30,7 @@ interface FeatureView<NodeType extends Node, EdgeType extends Edge> {
   showAll: (flow: ReactFlowInstance<NodeType, EdgeType>, view: ViewSize, duration: number) => void;
 }
 
-// Gives each new layout of a theme of the features to React Flow: the clicked node stays at its place,
+// Gives each new layout of «Feature tree» to React Flow: the clicked node stays at its place,
 // and a new fit request moves the view to its node at the zoom 1, next to the panel when the panel
 // covers it. The first view shows the map at the zoom 1, or the node of a fit request.
 export function useFeatureView<NodeType extends Node, EdgeType extends Edge>({

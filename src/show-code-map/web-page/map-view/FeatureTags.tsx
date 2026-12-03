@@ -1,4 +1,4 @@
-import type { FeatureTag } from './layout-feature-tree.ts';
+import type { FeatureTag } from './list-feature-tags.ts';
 
 /** The marks of a feature as words, each with its sign and its color. */
 export function FeatureTags({ tags }: { tags: readonly FeatureTag[] }) {

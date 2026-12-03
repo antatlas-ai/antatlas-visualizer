@@ -3,7 +3,9 @@ import {
   countMarks,
   type FeatureRow,
   findAncestorIds,
+  findGroupsAbove,
   groupFeatures,
+  listFeatureGroups,
 } from '../src/show-code-map/web-page/map-view/group-features.ts';
 import { type FeatureListItem, listFeatures } from '../src/show-code-map/web-page/map-view/list-features.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
@@ -161,5 +163,17 @@ describe('the grouped feature list', () => {
     expect(findAncestorIds(items, 'r3')).toEqual(['r2', 'r1']);
     expect(findAncestorIds(items, 'r1')).toEqual([]);
     expect(findAncestorIds(items, 'n99')).toEqual([]);
+  });
+});
+
+describe('the groups of the features (S55: before, in `layout-feature-tree.ts`)', () => {
+  it('lists the features with features below them', () => {
+    expect(listFeatureGroups(featureItems())).toEqual(new Set(['r1', 'r2', 'r5']));
+  });
+
+  it('finds the features above each selected feature', () => {
+    const items = featureItems();
+    expect(findGroupsAbove(items, (item) => item.name === 'Sign in with Google')).toEqual(new Set(['r2', 'r1']));
+    expect(findGroupsAbove(items, (item) => item.name === 'Reports')).toEqual(new Set());
   });
 });

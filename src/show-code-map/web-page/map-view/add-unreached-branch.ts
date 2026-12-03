@@ -4,7 +4,7 @@ import type { TooltipItem } from './list-features.ts';
 
 // The functions that no code of the tree reaches (S40b) are next to the tree in the map. «Classic» shows
 // them in a branch of their own, below the root (S40c): the folders, the files, then the functions with
-// their calls. The other themes show one card with the number of the functions. The map does not change.
+// their calls. «Feature tree» shows one card with the number of the functions. The map does not change.
 
 /**
  * A node of the tree of the page: a node of the map, or a `group` that only the page has: the branch
@@ -18,7 +18,7 @@ export interface PageNode extends Omit<TreeNode, 'kind' | 'children'> {
   children: PageNode[];
 }
 
-/** The id of the branch, and of its card in the other themes. No node of a map has this id. */
+/** The id of the branch, and of its card in «Feature tree». No node of a map has this id. */
 export const UNREACHED_ID = 'unreached';
 
 export const UNREACHED_NAME = 'Not reached';
@@ -34,7 +34,7 @@ export function addUnreachedBranch(root: PageNode, unreached: readonly Unreached
   return { ...root, children: [...root.children, isEdited ? { ...branch, isEdited } : branch] };
 }
 
-/** «Not reached» on the card of the themes of the features, and in the tooltip. */
+/** «Not reached» on the card of «Feature tree», and in the tooltip. */
 export interface UnreachedItem extends TooltipItem {
   /** The number of the functions, as the text of the card. */
   summary: string;

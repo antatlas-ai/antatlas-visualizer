@@ -1,18 +1,14 @@
 import type { Edge, Node } from '@xyflow/react';
 import { formatUnreachedLabel, type UnreachedItem } from './add-unreached-branch.ts';
-import { groupChildren } from './group-features.ts';
-import {
-  APP_CARD_ID,
-  type FeatureTag,
-  findGroupsAbove,
-  formatActionCount,
-  listFeatureTags,
-  measureTagWidth,
-} from './layout-feature-tree.ts';
+import { findGroupsAbove, groupChildren } from './group-features.ts';
+import { type FeatureTag, formatActionCount, listFeatureTags, measureTagWidth } from './list-feature-tags.ts';
 import type { FeatureListItem, MarkedItem } from './list-features.ts';
 
-// The layout of the theme «Experimental» (S37a): the features as a metro map. x = 0 is the center of
+// The layout of the theme «Feature tree» (S37a, S55): the features as a metro map. x = 0 is the center of
 // the hub, and y = 0 is the top of the bundle of the pipes that leave it.
+
+/** The id of the hub of the metro map: the app. No feature has this id: a feature has the id of a node. */
+export const APP_CARD_ID = 'feature-tree-app';
 
 /** Gives the width of a text on one line, in px. `font` is a font of CSS, for example `600 13px system-ui`. */
 export type MeasureText = (text: string, font: string) => number;
