@@ -255,7 +255,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S54 | The panel «Changes» is only for a changed feature, and a click in the panel of the feature opens it | — | done |
 | S55 | The metro map of «Experimental» becomes «Feature tree», and the old «Feature tree» goes away | — | done |
 | S56a | Shared queries of the map: the feature of each node moves from the page into `code-map-contract` | — | done |
-| S56b | Shared queries of the map: the callers of a function, and the test files that call it | — | todo |
+| S56b | Shared queries of the map: the callers of a function, and the test files that call it | — | done |
 | S57a | The impact of a function: its callers, their features and its tests (the new feature `report-function-impact`) | — | todo |
 | S57b | The impact of a function: the short text of the report | — | todo |
 | S58a | From the current file to the map: the ranges of the functions in the working tree | — | todo |
@@ -3131,17 +3131,53 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S56b — Shared queries of the map: the callers of a function, and the test files that call it
 
 - Plan:
-  - `src/code-map-contract/find-function-callers.ts`: `findFunctionCallers(index, functionKey)` → each call of the
-    function: the caller node and the node of the call (the expanded node or a `repeat` node). The key comes from
+  - `src/code-map-contract/find-function-callers.ts`: `findFunctionCallers(index, functionKeys)` → each call of the
+    functions with these keys, in the order of the tree: `{ functionKey, call, caller }`. The key comes from
     `toFunctionKey`: the file, the first line and the name.
+    - `call` is the node of the function: the expanded node, a `repeat` node or a `recursion` node.
+    - `caller` is the parent of `call`. It can be a node of a file: the top-level code of the file.
+    - A node of a file is never a `call`: it is not a function.
+    - The query takes a set of keys, not one key: one pass over the tree. S57a gives more than one function, and the
+      order of the calls of the page does not change.
+    - The query reads only the index that it gets. `indexNodes(root)` does not hold the trees of `unreached`.
+  - A comment of the file tells the references without a call (S40a): the map keeps them as calls. The map has such an
+    edge only from the first code that names the function, and only when no call reaches the function.
   - `src/code-map-contract/find-function-tests.ts`: `findFunctionTests(tests, nodeIds)` → the files of `tests` of the
-    map whose `nodes` hold the function.
-  - `findAffectedFeatures` of the page uses `findFunctionCallers`: one rule for «who calls a function», not two.
-  - Tests with a tree of `tests/support/feature-tree.ts`: a function with two callers in two features, a `repeat`
-    node, a recursion, a function that no test calls.
+    map whose `nodes` hold one of the ids, in the order of the map, each file one time. A map without `tests` → an
+    empty list. A test points to the node without a mark: the ids are the nodes of the function without a mark. No
+    code of the product calls it before S57a: the map shows it in «Not reached».
+  - `findAffectedFeatures` of the page gets the calls from `findFunctionCallers`, and its own loop over the nodes goes
+    away. The rule of the feature of a call does not change: a `repeat` or `recursion` node has its own feature, and
+    an expanded node has the feature of its caller.
+  - Tests: `tests/find-function-callers.test.ts` and `tests/find-function-tests.test.ts`, with a tree of
+    `tests/support/feature-tree.ts`. The cases:
+    - a function with two callers in two features;
+    - a `repeat` node;
+    - a recursion;
+    - top-level code as the caller, and a node of a file that is never a `call`;
+    - test files that hold the function and test files that do not: the order of the map, each file one time;
+    - a function that no test calls;
+    - a map without `tests`.
+  - `CLAUDE.md`: the two new files of `code-map-contract`. `tests/architecture.test.ts` does not change.
+  - The stage commit `stage(S56b): …` has the trailer `Solo-Stage: S56b`.
 - Done when:
-  - The new tests pass, and the tests of `findAffectedFeatures` pass without a change of their assertions.
+  - The new tests pass, and `tests/find-affected-features.test.ts` passes without a change of its assertions.
   - `scripts/gate.sh` passes.
+  - After the update of the map at the commit of the stage, `node bin/antatlas-viz.ts check --repo .` gives the exit
+    code 0 and «all of the N functions of the code are on the map». Before the stage: 689 functions.
+  - `.antatlas/map.json` has `findFunctionCallers` and `findFunctionTests`, each with its file.
+- Review: Codex: 5 findings — 5 in the card, 1 of them also in Later (S57a), 0 dropped.
+- Result: `findFunctionCallers(index, functionKeys)` is in `src/code-map-contract/find-function-callers.ts`: one pass
+  over the index, in the order of the tree, `{ functionKey, call, caller }` for each call; only a function or a method
+  is a call. `findFunctionTests(tests, nodeIds)` is in `src/code-map-contract/find-function-tests.ts` and gives the
+  `TestFile` items of the map. `findAffectedFeatures` gets its calls from `findFunctionCallers`. The tests use one
+  tree: `tests/support/function-call-tree.ts`. A real run:
+  - `npx vitest run` of `tests/find-function-callers.test.ts`, `tests/find-function-tests.test.ts`,
+    `tests/find-affected-features.test.ts` and `tests/find-node-features.test.ts`: 12 tests passed; the file
+    `tests/find-affected-features.test.ts` did not change;
+  - `npm run lint` passed;
+  - the map of the working tree in memory (`buildMap` and `findMissingFunctions`): 691 functions, 0 not on the map;
+    `findFunctionCallers` is in the tree below `findAffectedFeatures`, and `findFunctionTests` is in `unreached`.
 
 ### S57a — The impact of a function: its callers, their features and its tests (the new feature `report-function-impact`)
 
@@ -3982,6 +4018,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   and the stored values `experimental` and `feature-tree` give «Feature tree».
 
 ## Later
+
+- (review of S56b) S57a: `indexNodes(root)` does not hold the trees of `unreached`, and the code of `unreached` can call a
+  function (for example a migration). — In the talk of S57a, decide if the report shows these callers, and index
+  `unreached` too when it does.
 
 - (qa of S56a) S58a: the plan removes the current range of a function when the diff removes its first line. An edit
   of the signature removes the first line and adds a new one. Then the report does not tell the function, and its

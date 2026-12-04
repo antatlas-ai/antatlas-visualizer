@@ -291,7 +291,7 @@ feature imports only the `index.ts` of a feature.
     `vsDark`); 200 lines, then «Show all N lines»; «Affected»: the features that call the changed functions, a click
     selects one; «No change since your last view.»; «Close», a new selection of a feature, «Mark as viewed» and a new
     map without the mark `changed` of the feature (a review on another page, qa of S54) close it; on a narrow screen
-    it is above the panel of the feature), `find-affected-features.ts` (`findAffectedFeatures`),
+    it is above the panel of the feature), `find-affected-features.ts` (`findAffectedFeatures`, on the calls of `findFunctionCallers`),
     `describe-feature-changes.ts` (the texts of the mark and of the panel «Changes», `canShowChanges` (S54), `listChangedModules`,
     `numberDiffLines`, `cutDiffParts`, `findCodeLanguage`), `request-feature-changes.ts` (`GET /api/features/changes`),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
@@ -373,6 +373,13 @@ feature imports only the `index.ts` of a feature.
   file, the first line and the name, because two functions can start on the same line, qa of S53).
   `find-node-features.ts` (`findNodeFeatures`, S56a: the feature of each node: the feature whose own nodes, without
   the features below it, hold the node; the panel «Changes» of the page uses it).
+  `find-function-callers.ts` (`findFunctionCallers`, S56b: each call of the functions with a set of keys of
+  `toFunctionKey`, in the order of the tree, in one pass: the node of the function (the expanded node, a `repeat` or a
+  `recursion` node) and its parent, the caller; a caller can be the top-level code of a file, and a node of a file is
+  never a call; a reference without a call (S40a) is a call on the map; only the nodes of the index that it gets: no
+  `unreached`; `findAffectedFeatures` of the page uses it). `find-function-tests.ts` (`findFunctionTests`, S56b: the
+  test files of `tests` of the map that call one of the nodes, in the order of the map; the nodes without a mark; a
+  map without `tests` gives an empty list).
   `code-change-events.ts`: the names of the events of `GET /api/map/events` (`map-change`,
   `code-change`). `agent-search-event-schema.ts`: an event of `GET /api/agent-searches/events`
   (`id`, `agent`, `phase`, `kind`: `read`, absent for a search (S39b), `startedAt`, `endedAt`,
