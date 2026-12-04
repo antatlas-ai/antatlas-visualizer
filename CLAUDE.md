@@ -124,10 +124,13 @@ feature imports only the `index.ts` of a feature.
   each file between two commits, one run of `git diff` for each file, S50; `readChangedLinesBetween`: the
   changed lines of each file (`git diff -U0`, `parseChangedLines`), S52; `readLastFileChanges`: the
   last commit of each file up to a commit, with its lines, fix of S50; `readWorkingTreeDiff`: the parts of
-  `git diff -U0 --inter-hunk-context=0` of one file between a commit and the working tree, only for a commit id that
-  git knows as a commit, S58a; no code calls it yet: the entry point gives it to the report of S59;
+  `git diff -U0 --inter-hunk-context=0 --text` of one file between a commit and the working tree, only for a commit id
+  that git knows as a commit; after a staged removal, a file that is on disk again is compared with the file of the
+  commit, S58a; no code calls it yet: the entry point gives it to the report of S59; the two readers of `-U0` use
+  `--text`: a source file that git takes as binary still gives its lines (qa of S58a);
   `parse-file-diff.ts`: `parseFileDiff`; `parseDiffPartRanges`: the heads `@@ -a,b +c,d @@`, a head without a count
-  has the count 1, and `parseChangedLines` uses it, S58a), `check-map-update.ts` (why
+  has the count 1, and `parseChangedLines` uses it, S58a; one rule for a head, only at the start of a line of the
+  output, split at `\n`), `check-map-update.ts` (why
   the map needs an update, what stops the update now, and the changed project files `changedFiles`;
   `checkStoredMapWithoutEntry`: the status of the stored map when the working tree has no entry
   file: the update waits, and the changed files are the ones of the modules of the map;

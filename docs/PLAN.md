@@ -3376,6 +3376,14 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
     `find-changed-functions.ts` gave the part `-0,0 +1,3`, and `findChangedFunctions` moved from 35-62 to 38-65 with
     the key `…:35:findChangedFunctions`. After an edit of its signature (the part `-35 +38`), it stayed at 38-65. The
     script removed the clone, and the working tree of the owner had only the changes of the stage.
+- qa: Codex: 3 findings — 3 fixed, 0 in Later, 0 dropped. After a staged removal (`git rm`), a file that is on disk
+  again is compared with the file of the commit (`<commit>:./<file>`); without the file on disk, the removal stays.
+  The two readers of `git diff -U0` use `--text`: a source file that git takes as binary still gives its parts. The
+  parsers read a head only at the start of a line of the output, split at `\n`: a line separator of Unicode in the code
+  does not start a head, and `parseFileDiff` and `parseDiffPartRanges` have one rule for a head. A clone at `67e4ce3`
+  with that map: `git rm` gave no current range; `git rm` and the file again with 3 lines at the start moved
+  `findChangedFunctions` from 35-62 to 38-65; a line with a NUL byte and a line with U+2028 and the text of a head each
+  moved it to 36-63.
 
 ### S58b — From the edited lines to the changed functions of the map
 

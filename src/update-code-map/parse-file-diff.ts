@@ -1,8 +1,12 @@
 import type { DiffLine, DiffPart, FileChange } from '../code-map-contract/feature-changes-schema.ts';
 import type { DiffPartRange } from '../code-map-contract/shift-function-ranges.ts';
 
-/** The head of a part: `@@ -<old line>[,<count>] +<new line>[,<count>] @@ [heading]`. */
-const PART_HEAD = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$/;
+/**
+ * The head of a part: `@@ -<old line>[,<count>] +<new line>[,<count>] @@ [heading]`. It applies to one line of the
+ * output, split only at `\n`: the heading is a line of the code, and it can hold `\r` or a line separator of Unicode
+ * (the flag `s`).
+ */
+const PART_HEAD = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)$/s;
 
 const LINE_KINDS: Readonly<Record<string, DiffLine['kind']>> = { '+': 'added', '-': 'removed', ' ': 'context' };
 
@@ -21,8 +25,8 @@ export function parseFileDiff(file: string, output: string): FileChange {
   for (const line of output.replace(/\n$/, '').split('\n')) {
     const head = PART_HEAD.exec(line);
     if (head) {
-      const heading = head[3]?.trim();
-      part = { oldLine: Number(head[1]), newLine: Number(head[2]), ...(heading && { heading }), lines: [] };
+      const heading = head[5]?.trim();
+      part = { oldLine: Number(head[1]), newLine: Number(head[3]), ...(heading && { heading }), lines: [] };
       parts.push(part);
       continue;
     }
@@ -65,13 +69,20 @@ export function parseChangedLines(output: string): FileLineChanges {
 /**
  * The lines of each part from the output of `git diff -U0` for one file (S58a): only the heads of the parts,
  * `@@ -a,b +c,d @@`. A head without a count has the count 1. Each line of the code in the output starts with
- * `+`, `-` or `\`: only a head starts with `@@`.
+ * `+`, `-` or `\`: only a head starts with `@@`. The output splits only at `\n`: after a `\r` or a line separator of
+ * Unicode in a line of the code, the text is not the start of a line of git (qa of S58a).
  */
 export function parseDiffPartRanges(output: string): DiffPartRange[] {
-  return [...output.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].map((head) => ({
-    oldFirst: Number(head[1]),
-    oldCount: head[2] === undefined ? 1 : Number(head[2]),
-    newFirst: Number(head[3]),
-    newCount: head[4] === undefined ? 1 : Number(head[4]),
-  }));
+  const parts: DiffPartRange[] = [];
+  for (const line of output.split('\n')) {
+    const head = PART_HEAD.exec(line);
+    if (!head) continue;
+    parts.push({
+      oldFirst: Number(head[1]),
+      oldCount: head[2] === undefined ? 1 : Number(head[2]),
+      newFirst: Number(head[3]),
+      newCount: head[4] === undefined ? 1 : Number(head[4]),
+    });
+  }
+  return parts;
 }

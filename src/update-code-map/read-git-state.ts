@@ -161,6 +161,8 @@ export function readChangedLinesBetween(
       '--no-color',
       '--no-ext-diff',
       '--no-textconv',
+      // Only the heads of the parts are read: a file that git takes as binary still gives its lines.
+      '--text',
       '--relative',
       fromCommit,
       toCommit,
@@ -174,29 +176,44 @@ export function readChangedLinesBetween(
 }
 
 /**
+ * The options of `git diff` for the parts of one file in the working tree (S58a). `--inter-hunk-context=0`: git does
+ * not join two separate edits into one part. `--text`: only the heads of the parts are read, and a source file that
+ * git takes as binary still gives its parts (qa of S58a).
+ */
+const WORKING_TREE_DIFF_OPTIONS = [
+  'diff',
+  '-U0',
+  '--inter-hunk-context=0',
+  '--no-renames',
+  '--no-color',
+  '--no-ext-diff',
+  '--no-textconv',
+  '--text',
+  '--relative',
+];
+
+/**
  * The parts of the diff of one file between a commit and the working tree (S58a): the lines of the map at the commit
  * then move to the current lines (`shiftFunctionRanges`). `undefined` when `commit` is not a commit that git knows,
- * or git cannot give the diff. `--inter-hunk-context=0`: git does not join two separate edits into one part.
+ * or git cannot give the diff.
  */
 export function readWorkingTreeDiff(repoPath: string, commit: string, file: string): DiffPartRange[] | undefined {
   // The commit comes from a file of the repo: only a commit id goes to git, never an option or a tree.
   if (!COMMIT_ID.test(commit) || readCommit(repoPath, commit) !== commit) return undefined;
-  const diff = runGit(repoPath, [
+  const diff = runGit(repoPath, ['--literal-pathspecs', ...WORKING_TREE_DIFF_OPTIONS, commit, '--', file]);
+  if (diff.output === undefined) return undefined;
+  if (parseFileDiff(file, diff.output).state !== 'removed') return parseDiffPartRanges(diff.output);
+  // Git reads the working tree through the index: after a staged removal, a file that is on disk again is a removed
+  // file. The file of the commit against the file on disk then gives the parts (qa of S58a). Without the file on
+  // disk, this git fails, and the removal stays.
+  const fileDiff = runGit(repoPath, [
     '--literal-pathspecs',
-    'diff',
-    '-U0',
-    '--inter-hunk-context=0',
-    '--no-renames',
-    '--no-color',
-    '--no-ext-diff',
-    '--no-textconv',
-    '--relative',
-    commit,
+    ...WORKING_TREE_DIFF_OPTIONS,
+    `${commit}:./${file}`,
     '--',
     file,
   ]);
-  if (diff.output === undefined) return undefined;
-  return parseDiffPartRanges(diff.output);
+  return parseDiffPartRanges(fileDiff.output ?? diff.output);
 }
 
 /**

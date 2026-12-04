@@ -74,6 +74,31 @@ describe('readWorkingTreeDiff', () => {
     ]);
   });
 
+  it('compares the file of the commit with the file on disk after a staged removal (qa of S58a)', () => {
+    const repo = makeGitRepo();
+    const commit = git(repo, 'rev-parse', 'HEAD');
+    git(repo, 'rm', '--quiet', 'src/app.ts');
+    expect(readWorkingTreeDiff(repo, commit, 'src/app.ts')).toEqual([
+      { oldFirst: 1, oldCount: 12, newFirst: 0, newCount: 0 },
+    ]);
+    // `git rm` removes the empty folder too.
+    mkdirSync(join(repo, 'src'));
+    writeFileSync(join(repo, 'src/app.ts'), `${['new 1', ...LINES].join('\n')}\n`);
+    expect(git(repo, 'status', '--short', '--untracked-files=all')).toBe('D  src/app.ts\n?? src/app.ts');
+    expect(readWorkingTreeDiff(repo, commit, 'src/app.ts')).toEqual([
+      { oldFirst: 0, oldCount: 0, newFirst: 1, newCount: 1 },
+    ]);
+  });
+
+  it('gives the parts of a source file that git takes as binary (qa of S58a)', () => {
+    const repo = makeGitRepo();
+    const commit = git(repo, 'rev-parse', 'HEAD');
+    writeFileSync(join(repo, 'src/app.ts'), `${['// \0', ...LINES].join('\n')}\n`);
+    expect(readWorkingTreeDiff(repo, commit, 'src/app.ts')).toEqual([
+      { oldFirst: 0, oldCount: 0, newFirst: 1, newCount: 1 },
+    ]);
+  });
+
   it('gives undefined for a commit that git does not know and for the id of a tree', () => {
     const repo = makeGitRepo();
     expect(readWorkingTreeDiff(repo, 'f'.repeat(40), 'src/app.ts')).toBeUndefined();

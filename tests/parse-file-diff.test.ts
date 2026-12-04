@@ -126,6 +126,22 @@ describe('parseDiffPartRanges', () => {
     expect(parseDiffPartRanges('')).toEqual([]);
   });
 
+  it('reads a head only at the start of a line of git, not after a line separator of Unicode in the code (qa of S58a)', () => {
+    const output = ['@@ -1 +1,2 @@ const a = "\u2028";', '+x\u2028@@ -1 +1,9 @@', '+y\r@@ -2 +3 @@', ''].join('\n');
+    expect(parseDiffPartRanges(output)).toEqual([{ oldFirst: 1, oldCount: 1, newFirst: 1, newCount: 2 }]);
+    expect(parseFileDiff('x.ts', output).diff?.parts).toEqual([
+      {
+        oldLine: 1,
+        newLine: 1,
+        heading: 'const a = "\u2028";',
+        lines: [
+          { kind: 'added', text: 'x\u2028@@ -1 +1,9 @@' },
+          { kind: 'added', text: 'y\r@@ -2 +3 @@' },
+        ],
+      },
+    ]);
+  });
+
   it('gives the same changed lines to parseChangedLines as before', () => {
     expect(parseChangedLines(ZERO_CONTEXT)).toEqual({ addedLines: [4, 5, 5, 6], removalPoints: [8] });
   });
