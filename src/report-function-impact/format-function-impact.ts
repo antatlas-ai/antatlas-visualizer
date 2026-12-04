@@ -29,17 +29,16 @@ function formatImpactBlock({ name, file, line, feature, callers, callingFeatures
   if (callers.length === 0) {
     lines.push(`  ${NO_CALLER_LINE}`);
   } else {
-    lines.push(`  called by ${callers.length}:`, ...listFirstItems(callers.map(formatCaller)).map(indentListItem));
+    lines.push(`  called by ${callers.length}:`, ...listFirstItems(callers, formatCaller).map(indentListItem));
   }
   if (callingFeatures.length > 0) {
-    const featureNames = callingFeatures.map((callingFeature) => formatFeature(callingFeature));
-    lines.push(`  other features ${callingFeatures.length}: ${listFirstItems(featureNames).join(', ')}`);
+    const featureNames = listFirstItems(callingFeatures, formatFeature).join(', ');
+    lines.push(`  other features ${callingFeatures.length}: ${featureNames}`);
   }
   if (tests.length === 0) {
     lines.push('  tests: none');
   } else {
-    const testLines = tests.map((test) => `${toOneLineValue(test.file)} (${test.type})`);
-    lines.push(`  tests ${tests.length}:`, ...listFirstItems(testLines).map(indentListItem));
+    lines.push(`  tests ${tests.length}:`, ...listFirstItems(tests, formatTest).map(indentListItem));
   }
   return lines;
 }
@@ -56,10 +55,18 @@ function formatFeature(feature: ImpactFeature | undefined): string {
   return feature === undefined ? 'in no feature' : `«${toOneLineValue(feature.name)}»`;
 }
 
-/** The first items of a list, then «and N more» for the other items. */
-function listFirstItems(items: readonly string[]): string[] {
-  if (items.length <= MAX_LIST_ITEMS) return [...items];
-  return [...items.slice(0, MAX_LIST_ITEMS), `and ${items.length - MAX_LIST_ITEMS} more`];
+function formatTest({ file, type }: FunctionImpact['tests'][number]): string {
+  return `${toOneLineValue(file)} (${type})`;
+}
+
+/**
+ * The text of the first items of a list, then «and N more» for the other items. Only the items that the list shows
+ * get a text: a function with many callers does not format each one.
+ */
+function listFirstItems<Item>(items: readonly Item[], formatItem: (item: Item) => string): string[] {
+  const shownItems = items.slice(0, MAX_LIST_ITEMS).map((item) => formatItem(item));
+  if (items.length <= MAX_LIST_ITEMS) return shownItems;
+  return [...shownItems, `and ${items.length - MAX_LIST_ITEMS} more`];
 }
 
 function indentListItem(item: string): string {
@@ -67,11 +74,13 @@ function indentListItem(item: string): string {
 }
 
 /**
- * A value of the map on one line: a line break or a control character becomes a space. A value of more than 100
- * characters keeps its first 99 characters and gets «…». A character is a code point: the cut does not break one.
+ * A value of the map on one line: a line break or a control character becomes a space. A control of the text
+ * direction (`Bidi_Control`, for example U+202E) becomes a space too: else it can show a file or a line number in
+ * another order than the order of the text. A value of more than 100 characters keeps its first 99 characters and
+ * gets «…». A character is a code point: the cut does not break one.
  */
 function toOneLineValue(value: string): string {
-  const characters = Array.from(value.replace(/[\p{Cc}\u2028\u2029]/gu, ' '));
+  const characters = Array.from(value.replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/gu, ' '));
   if (characters.length <= MAX_VALUE_LENGTH) return characters.join('');
   return `${characters.slice(0, MAX_VALUE_LENGTH - 1).join('')}…`;
 }

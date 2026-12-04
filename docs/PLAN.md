@@ -3307,6 +3307,8 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
     text of the example above (329 bytes). The report of `toFunctionKey` has «called by 7:», 5 lines and `and 2 more`
     (914 bytes). The report of all of the 745 functions has 1,921 bytes, and its last line is
     `and 3946 more lines (the limit of 2048 bytes)`.
+- qa: Codex: 2 findings — 2 fixed, 0 in Later, 0 dropped. A control of the text direction (`Bidi_Control`, for example
+  U+202E) in a value of the map becomes a space. Each list formats only the items that it shows.
 
 ### S58a — From the current file to the map: the ranges of the functions in the working tree
 

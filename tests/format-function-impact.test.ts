@@ -143,6 +143,27 @@ describe('formatFunctionImpact', () => {
     expect(lines).toHaveLength(4);
   });
 
+  it('replaces each control of the text direction in a value of the map with a space', () => {
+    // After U+202E a terminal shows the text from right to left: «src/a.ts:35» can show as «53:st.a/crs».
+    const text = formatFunctionImpact([
+      impact({
+        name: 'find‮txt.exe',
+        file: 'src/⁦find⁩.ts',
+        feature: { id: 'f9', name: 'Find‎‏؜the changes‪‫‬' },
+        callers: [caller('read', { file: 'src/‭read‮.ts' })],
+        tests: [{ file: 'tests/⁧a⁨.test.ts', type: 'unit' }],
+      }),
+    ]);
+    expect(text).not.toMatch(/\p{Bidi_Control}/u);
+    expect(text.split('\n')).toEqual([
+      'find txt.exe — src/ find .ts:35 · «Find   the changes   »',
+      '  called by 1:',
+      '    read — src/ read .ts:7 · in no feature',
+      '  tests 1:',
+      '    tests/ a .test.ts (unit)',
+    ]);
+  });
+
   it('keeps a report of many functions with multibyte text in 2,048 bytes, and tells the number of the cut lines', () => {
     const impacts = Array.from({ length: 30 }, (_, index) =>
       impact({

@@ -197,8 +197,8 @@ feature imports only the `index.ts` of a feature.
   «no caller on the map»), `format-function-impact.ts` (`formatFunctionImpact(impacts)`, S57b: the short text of the
   report, plain text: one block for each function in the order of the impacts, «called by», «other features» and
   «tests»; each list shows its first 5 items, then «and N more»; each value of the map is on one line, at most 100
-  characters; the text has at most 2,048 bytes in UTF-8, and the last line tells the number of the cut lines; an empty
-  list gives an empty text). It imports only `code-map-contract`. No code of the product calls it before S59: the map
+  characters, and a control of the text direction becomes a space, qa of S57b; the text has at most 2,048 bytes in
+  UTF-8, and the last line tells the number of the cut lines; an empty list gives an empty text). It imports only `code-map-contract`. No code of the product calls it before S59: the map
   shows it in «Not reached».
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
