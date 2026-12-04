@@ -3697,6 +3697,8 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
     no model ran), then `check`: the exit code 0, «no feature needs a split», «all of the 736 functions of the code
     are on the map»; the 4 moved entries keep their names («Split shell commands into parts», «Extract search
     pattern and paths», «Summarize a search», «Summarize a file read»). The clone is deleted.
+- QA: Codex: 0 findings — 0 fixed, 0 in Later, 0 dropped. The move is a rename of 100%, and no code or doc
+  names the old path.
 
 ### S61b — The meter: the session logs of a repo as tasks
 

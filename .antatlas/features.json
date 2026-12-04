@@ -108,7 +108,7 @@
     },
     {
       "name": "Live agent searches",
-      "description": "This feature shows live which files of the repository the coding agents search and read. It watches the session logs of Claude Code and Codex, and gives an event for each start and each end. It uses Agent session log folders to find the logs and Agent log search readers to read them. An error in a log line or a log folder does not stop the server.",
+      "description": "This feature watches the session logs of Claude Code and Codex on this machine. It finds each search and each file read of the agents in the repository and sends start and end events to the page. It uses Agent session log folders and Agent log search readers. A log line or a log folder that it cannot read does not stop the server.",
       "file": "src/watch-agent-searches/watch-agent-searches.ts",
       "function": "watchAgentSearches"
     },
@@ -393,7 +393,7 @@
     },
     {
       "name": "Track searches in the repository",
-      "description": "This feature changes the steps of the agent logs into start and end events for searches and file reads in the repository. It ignores a start that is older than two minutes. The end event of a search gives the files that the command names and the files in its output. It keeps at most 200 calls that wait for their end.",
+      "description": "This feature gets each start and end step from an agent log and makes events for the page. It ignores a start that is older than two minutes, and it keeps at most 200 open searches. An end event gives the matched files and the named files. A search from outside the repository also gives an end event when it finds repository files. A call that only reads files gives events of the read kind.",
       "file": "src/watch-agent-searches/track-agent-searches.ts",
       "function": "trackAgentSearches"
     },
@@ -975,7 +975,7 @@
     },
     {
       "name": "Agent log search readers",
-      "description": "This feature finds the code searches and the file reads of Claude Code and Codex in their session logs. It reads each new log line and finds the search tools, the read tools and the shell commands. It gives the start and the end of each search, and each read of a file, to Live agent searches. A line or a log folder that it cannot read does not stop the server.",
+      "description": "This feature reads each new line of the session logs of Claude Code and Codex, and finds the searches and the file reads of the agent. It gives the start and the end of each search, with the pattern, the paths, the folder and the output. A line that it cannot read does not stop the server. It gives the results to Live agent searches.",
       "file": "src/watch-agent-searches/index.ts"
     },
     {
@@ -986,7 +986,7 @@
     },
     {
       "name": "Agent search feed",
-      "description": "This feature gives the map web viewer a live feed of the searches of coding agents in the project. It finds the session log folders of Claude Code and Codex on this machine, from the environment and the home folder. It then uses Live agent searches to watch these logs for the repository. It sends each new agent search to the page.",
+      "description": "This feature gives the map server a live feed of the searches that coding agents do in the project. It finds the session log folders of Claude Code and Codex on this computer from the environment and the home folder. It uses Agent session log folders for this step. Then it uses Live agent searches to read the logs and send each new search of this project to the page.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchAgentSearches"
     },
@@ -1022,19 +1022,19 @@
     },
     {
       "name": "Split shell commands into parts",
-      "description": "This feature splits a shell command of an agent into parts, each with its words. It respects quotes, escapes, comments, redirections and the text of here-documents. It marks each part that reads the output of a pipe, and it records the subshell brackets before the part. It does not run the command.",
+      "description": "This feature divides a shell command of an agent into parts, and each part into words. A part ends at a pipe, a semicolon, a new line, a bracket or an \"and\" or \"or\" operator. It knows quotes, escapes, comments and redirections. It skips the lines of here-documents, and it records pipes and subshell brackets.",
       "file": "src/agent-tool-calls/find-search-commands.ts",
       "function": "splitShellCommand"
     },
     {
       "name": "Extract search pattern and paths",
-      "description": "This feature finds the pattern, the paths and the folder of a search command. It knows grep, ripgrep, ag, ack, fd, find and git grep, and the options of each program that take a value. A program that is not a search gives no result. The same rules find the paths of the commands that read files, for example cat and sed.",
+      "description": "This feature finds the pattern and the paths of one search program, for example grep, rg, ag, ack, fd, find or git grep. It reads the options of each program, and it finds the options that contain the pattern or a value. It also finds the folder of git grep. It gives nothing when the program is not a search.",
       "file": "src/agent-tool-calls/find-search-commands.ts",
       "function": "readSearchCommand"
     },
     {
       "name": "Read searches from Codex logs",
-      "description": "This feature finds the searches and the file reads in one line of a Codex session log. It checks that the line records a completed command, and it finds the shell command, the folder and the times. It uses the command reader of Agent log search readers. It gives the start and the end of the command together, with its output, or no result when the command has no search or read.",
+      "description": "This feature reads a line of a Codex session log. It accepts only a record of a completed command. It finds the shell command, the folder and the start and end times, and it finds the searches and the file reads in the command. It gives a start step and an end step with the output of the command.",
       "file": "src/watch-agent-searches/read-codex-searches.ts",
       "function": "readCodexSearches"
     },
@@ -1310,31 +1310,31 @@
     },
     {
       "name": "Find files and folders in commands",
-      "description": "This feature finds the files and folders of the repository that the search and read commands of an agent name. It starts each relative path from the folder of the command. It ignores paths with a variable, paths outside the repository and the root folder. It uses the file checks of Code map engine and Automatic feature texts.",
+      "description": "This feature finds the files and the folders of the repository that the agent commands name. It finds each path from the folder where the command runs. It ignores a path with a variable or a home folder, a path outside the repository, and the repository root. It gives a list of files and a list of folders.",
       "file": "src/watch-agent-searches/find-searched-files.ts",
       "function": "findNamedPaths"
     },
     {
       "name": "Check if a search is in scope",
-      "description": "This feature checks if a search of an agent is about the repository. The search is in scope when one of its named paths is in the repository. If the command names no path, the folder of the command must be in the repository. A path with a variable does not count. The check does not read the disk.",
+      "description": "This feature checks if an agent search is about the repository. The search is in scope when a path that the command names is in the repository. A command without paths is in scope when it runs in a repository folder. A path with a variable does not count, because its real place is not known.",
       "file": "src/watch-agent-searches/find-searched-files.ts",
       "function": "isSearchInRepo"
     },
     {
       "name": "Summarize a file read",
-      "description": "This feature makes a short text about a file read of an agent. The text lists the files that the agent reads, with a comma between them. If the text is longer than the limit, this feature cuts it and adds an ellipsis. The events of a read show this text.",
+      "description": "This feature makes a short text for a file read of an agent. The text shows the names of the read files, with commas between them. When the text is too long, the feature cuts it and adds an ellipsis at the end.",
       "file": "src/agent-tool-calls/find-search-commands.ts",
       "function": "summarizeRead"
     },
     {
       "name": "Summarize a search",
-      "description": "This feature makes a short text about a search of an agent. The text gives the program and the pattern of each command, or its paths if it has no pattern. It removes extra spaces, and it cuts a text that is longer than the limit. The events of a search show this text.",
+      "description": "This feature makes a short text for an agent search. For each command, the text shows the program and its pattern, or its paths when there is no pattern. A dot separates the commands. When the text is too long, the feature cuts it and adds an ellipsis at the end.",
       "file": "src/agent-tool-calls/find-search-commands.ts",
       "function": "summarizeSearch"
     },
     {
       "name": "Find matched files in the output",
-      "description": "This feature finds the files of the repository in the output of a search. It checks at most 5,000 lines for a path, alone or before a colon. It ignores each line that is also in a file that the same call reads. It uses the file check and the file reader of Code map engine.",
+      "description": "This feature finds the repository files in the output of an agent search. It checks at most 5000 lines. A line can be a path, or a path with a colon and a line of text. It finds each path from the folders of the commands and keeps only repository files. It ignores the lines of files that the same call reads.",
       "file": "src/watch-agent-searches/find-searched-files.ts",
       "function": "findOutputFiles"
     },
