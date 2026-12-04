@@ -3121,6 +3121,12 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   - a local clone with the commit of the stage, and its map at that commit without the namer: `check` showed
     «[2] Find the owner feature of each code step — 1 function» at the same place as before, «all of the 689 functions
     of the code are on the map» and the exit code 0. The feature is `new` on the map: its file is new.
+- qa: Codex: 5 findings — 1 fixed, 2 in Later, 2 dropped. The tests of `findNodeFeatures` and `findAffectedFeatures`
+  use one tree: `tests/support/shared-call-tree.ts`, and `collectTestFeatures` makes the list `features` in both. Two
+  findings are on the plans of S58a and S60a: they are in `## Later` for the talk of these stages. Dropped: the plan
+  of S58b gives an edit in a new nested function to the function of the map that holds it. That is correct: the new
+  function runs only through it, and the map has no caller of the new function. Dropped: the description of «Collapse
+  all branches»: the uncommitted text of the namer tells that the view moves in the two themes.
 
 ### S56b — Shared queries of the map: the callers of a function, and the test files that call it
 
@@ -3977,6 +3983,15 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 
 ## Later
 
+- (qa of S56a) S58a: the plan removes the current range of a function when the diff removes its first line. An edit
+  of the signature removes the first line and adds a new one. Then the report does not tell the function, and its
+  callers are the most affected. — A part that replaces the first line of a function keeps the function: its first
+  line is the first new line of the part. Only a part without new lines removes it. Add a test: an edit of the
+  signature.
+- (qa of S56a) S60a: for `Write`, the plan takes the changed lines of the file since the map. Then the report also
+  tells the functions of the earlier edits of the same file. — Compare the file before and after the `Write`: use
+  `structuredPatch` or `originalFile` of the tool response when the contract of `PostToolUse` has them. Add a test: a
+  `Write` after an `Edit` of another function of the same file.
 - After S67, the engine of the agent context (`~/Obsidian/AntAtlas Product/AntAtlas Agent Context Plan.md`):
   - The card of S62 without a click of a person: the engine finds the feature from the text of the task. It needs a
     resolver: a local search first, then a small model with a time limit. Start it only when S62e shows that the card

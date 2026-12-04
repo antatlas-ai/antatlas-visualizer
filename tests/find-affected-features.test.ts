@@ -1,39 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import type { Feature, TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 import type { FeatureChangeGroup } from '../src/code-map-contract/feature-changes-schema.ts';
 import { indexNodes } from '../src/code-map-contract/find-feature-branch.ts';
 import { findNodeFeatures } from '../src/code-map-contract/find-node-features.ts';
 import { findAffectedFeatures } from '../src/show-code-map/web-page/map-view/find-affected-features.ts';
+import { collectTestFeatures } from './support/feature-tree.ts';
+import { SHARED_CALL_TREE } from './support/shared-call-tree.ts';
 
-// The features that call a changed function (S53). `App` (app.ts) calls `panel` (panel.ts), which calls `tags`
-// (tags.ts). `report` (report.ts) calls `tags` again: a `repeat` node. The features: «Page» (App), «Panel»
-// (panel, below «Page») and «Report» (report).
-function node(
-  id: string,
-  name: string,
-  file: string,
-  children: TreeNode[] = [],
-  extra: Partial<TreeNode> = {},
-): TreeNode {
-  return { id, name, kind: 'function', file, line: 1, endLine: 9, children, ...extra };
-}
-
-const root = node(
-  'n0',
-  'index.ts',
-  'index.ts',
-  [
-    node('n1', 'App', 'app.ts', [node('n2', 'panel', 'panel.ts', [node('n3', 'tags', 'tags.ts')])]),
-    node('n4', 'report', 'report.ts', [node('n5', 'tags', 'tags.ts', [], { mark: 'repeat', ref: 'n3' })]),
-  ],
-  { kind: 'file' },
-);
-
-const FEATURES: Feature[] = [
-  { id: 'n1', name: 'Page', source: 'file', nodes: ['n1'], modules: ['app.ts', 'panel.ts', 'tags.ts'] },
-  { id: 'n2', name: 'Panel', source: 'file', nodes: ['n2'], parent: 'n1', modules: ['panel.ts', 'tags.ts'] },
-  { id: 'n4', name: 'Report', source: 'file', nodes: ['n4'], modules: ['report.ts', 'tags.ts'] },
-];
+// The features that call a changed function (S53), on the tree of `tests/support/shared-call-tree.ts`.
+const FEATURES = collectTestFeatures(SHARED_CALL_TREE);
 
 const changedGroup = (featureId: string, featureName: string, file: string, name: string): FeatureChangeGroup => ({
   featureId,
@@ -44,7 +18,7 @@ const changedGroup = (featureId: string, featureName: string, file: string, name
 });
 
 describe('findAffectedFeatures', () => {
-  const index = indexNodes(root);
+  const index = indexNodes(SHARED_CALL_TREE);
   const featureByNode = findNodeFeatures(index, FEATURES);
 
   it('gives the features that call a changed function: through a call of shared code, and the caller above', () => {
