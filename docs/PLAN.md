@@ -259,7 +259,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S57a | The impact of a function: its callers, their features and its tests (the new feature `report-function-impact`) | — | done |
 | S57b | The impact of a function: the short text of the report | — | done |
 | S58a | From the current file to the map: the ranges of the functions in the working tree | — | done |
-| S58b | From the edited lines to the changed functions of the map | — | todo |
+| S58b | From the edited lines to the changed functions of the map | — | done |
 | S59 | The command `impact`: the report for the lines of a file | — | todo |
 | S60a | The hook of Claude Code: the report after each edit | — | todo |
 | S60b | The hook in this repo, and the first real session with it | — | todo |
@@ -3388,16 +3388,65 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S58b — From the edited lines to the changed functions of the map
 
 - Plan:
-  - `report-function-impact/find-edited-functions.ts`: `findEditedFunctions(map, file, editedLines, diffParts)` → the
-    keys of the innermost functions of the map that hold the edited lines now (`shiftFunctionRanges`, then
-    `findInnermostFunctions` of `code-map-contract`), and `newCodeLines`: the edited lines that no function of the map
-    holds (code that is new since the map, or top-level code).
-  - The key of a function has its first line at the commit of the map. Thus two functions with the same name in one
-    file stay two functions.
-  - Tests: an edit in a function, in a nested function, in top-level code, in a new function.
+  - Before the build: the commit `chore: Store the texts of the namer after S58a` (done: `e5aeb61`).
+  - `src/report-function-impact/find-edited-functions.ts`: `findEditedFunctions(map, file, editedLines, parts)` →
+    `{ functionKeys: Set<string>, newCodeLines: number[] }`.
+    - It is a pure function: the code that calls it gives the parts of the diff (`DiffPartRange[]`). It does not run
+      git.
+    - `editedLines` are the lines of the file now, in the working tree, not at the commit of the map.
+    - The functions of the file: the nodes of the kind `function` or `method` without a mark and with `endLine`, in
+      the tree and in `unreached`, one for each id of a node. Do not use `listFunctionsByFile`: it keeps one node for
+      each key, and a getter and a setter with one key and other lines then lose a range.
+    - `shiftFunctionRanges` gives the current ranges. A function without `current` is not in the search.
+    - Each line alone, as in `findChangedFunctions` (S52): the innermost functions whose current range holds the
+      line (`findInnermostFunctions` on copies of the nodes with the current lines). Two or more functions with the
+      same range give all of their keys. The key is the original key of the node of the map (`toFunctionKey` with
+      the first line at the commit of the map).
+    - A line that no function of the map holds goes into `newCodeLines`: new code since the map, or top-level code.
+    - `functionKeys` is in the order of the map, each key one time: the `ReadonlySet` of `findFunctionImpact`.
+      `newCodeLines` is in the order of the lines, each line one time.
+    - A file that is not on the map, or a map without `endLine` (before S52): no function, and each line is in
+      `newCodeLines`.
+  - `report-function-impact/index.ts` exports it. `tests/architecture.test.ts` does not change.
+  - `tests/find-edited-functions.test.ts`. An edit:
+    - in a function;
+    - in a nested function: the key of the inner function;
+    - in top-level code;
+    - in a new function since the map: `newCodeLines`;
+    - in a new nested function in an old function: the old function;
+    - after a shift of 3 lines;
+    - in a range over two functions: the two keys;
+    - in the signature: the function stays;
+    - in two functions with other names and the same range: the two keys;
+    - in a getter and a setter with one key and other ranges;
+    - in two functions with one name on other lines;
+    - in a file that is not on the map;
+    - with a map without `endLine`.
+  - `CLAUDE.md`: the new file of the feature. Check `.antatlas/features.json`: the new function is in «Not reached»
+    before S59, so it needs no entry. Add one only if the map shows a feature without a name.
+  - The stage commit `stage(S58b): …` has the trailer `Solo-Stage: S58b`.
 - Done when:
-  - The tests pass.
-  - `scripts/gate.sh` passes.
+  - The tests pass, and `scripts/gate.sh` passes.
+  - A script in the scratchpad imports the code of this repo. The repo that it reads is a temporary clone at the
+    commit of `.antatlas/map.json`, with a copy of that map. The working tree of the owner does not change.
+    - Add 3 lines at the start of `src/update-code-map/find-changed-functions.ts`, and give the lines 43–44.
+    - The script stops with an error when `readWorkingTreeDiff` gives no diff.
+    - `findEditedFunctions` gives the key `src/update-code-map/find-changed-functions.ts:35:findChangedFunctions`.
+    - `findFunctionImpact` and `formatFunctionImpact` print the report with the caller `readChangedCodeSince`.
+    - The lines 1–3 are in `newCodeLines`.
+    - Then delete the clone.
+- Review: Codex: 6 findings — 5 in the card, 0 in Later, 1 dropped (the code of S58a did not exist during the review;
+  now it is in `67e4ce3`).
+- Result: `findEditedFunctions(map, file, editedLines, parts)` is in `src/report-function-impact/find-edited-functions.ts`,
+  and `index.ts` exports it. It shifts the functions of the file with `shiftFunctionRanges`, and for each edited line it
+  gives the original keys of the innermost functions, or the line in `newCodeLines`. A real run:
+  - `tests/find-edited-functions.test.ts` (13 tests: each edit of the card) passed;
+  - a script in the scratchpad made a clone at `e5aeb61` with that map, and added 3 lines at the start of
+    `find-changed-functions.ts`. `readWorkingTreeDiff` gave the part `-0,0 +1,3`. The lines 1–3 and 43–44 gave the key
+    `src/update-code-map/find-changed-functions.ts:35:findChangedFunctions` and `newCodeLines` 1–3. The report named
+    the caller `readChangedCodeSince` of «Build and keep a new map» and the test `tests/find-changed-functions.test.ts`.
+  - without the edit, the script stopped with the error «readWorkingTreeDiff gives no diff». The script removed the
+    clone each time, and the working tree of the owner had only the changes of the stage.
 
 ### S59 — The command `impact`: the report for the lines of a file
 

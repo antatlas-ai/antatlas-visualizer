@@ -204,8 +204,15 @@ feature imports only the `index.ts` of a feature.
   report, plain text: one block for each function in the order of the impacts, «called by», «other features» and
   «tests»; each list shows its first 5 items, then «and N more»; each value of the map is on one line, at most 100
   characters, and a control of the text direction becomes a space, qa of S57b; the text has at most 2,048 bytes in
-  UTF-8, and the last line tells the number of the cut lines; an empty list gives an empty text). It imports only `code-map-contract`. No code of the product calls it before S59: the map
-  shows it in «Not reached».
+  UTF-8, and the last line tells the number of the cut lines; an empty list gives an empty text),
+  `find-edited-functions.ts` (`findEditedFunctions(map, file, editedLines, parts)` → `{ functionKeys, newCodeLines }`,
+  S58b: a pure function, it does not run git; `editedLines` are the lines of the file in the working tree, and `parts`
+  are the parts of the diff from the commit of the map; the functions of the file: the nodes `function` and `method`
+  without a mark and with `endLine`, in the tree and in `unreached`, one for each id; `shiftFunctionRanges` gives
+  their current lines; each line alone: the innermost functions that hold it (`findInnermostFunctions`), all of the
+  keys for one range; the key has the first line at the commit of the map; `functionKeys` in the order of the map;
+  `newCodeLines`: the lines in no function of the map, new code or top-level code, in the order of the lines). It
+  imports only `code-map-contract`. No code of the product calls it before S59: the map shows it in «Not reached».
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
   it starts the observers that the entry point gives, and its `close` stops the observers and the
