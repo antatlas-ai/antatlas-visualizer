@@ -3244,6 +3244,11 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   - a script in the scratchpad on `.antatlas/map.json` (commit `36c78f4`): `findChangedFunctions` has the feature
     «Find the changed functions», the caller `readChangedCodeSince` (`src/update-code-map/update-map.ts`, «Build and
     keep a new map») and the test `tests/find-changed-functions.test.ts` (unit).
+- qa: Codex: 1 finding — 1 fixed, 0 in Later, 0 dropped. Two functions can have one key: a getter and a setter on
+  one line. The report gave one item for them: the callers of the two functions, and only the tests of the first one.
+  Now each node of a function with the key gives one item. A `repeat` or a `recursion` call goes to the node of its
+  `ref`, and the tests come from the id of the node. A new test has the getter and the setter. On `.antatlas/map.json`
+  (commit `dd40cda`) the report of all of the 745 functions did not change.
 
 ### S57b — The impact of a function: the short text of the report
 

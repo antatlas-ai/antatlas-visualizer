@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This feature is the web page that shows the stored code map. It has two themes: a metro map of the features and a tree of the code steps. It reads the map from the server and updates an old map without a request from the user. It shows the new, changed and edited features, the test coverage and the agent searches. It sends reviews that remove the marks of the features.",
+      "description": "This feature shows the stored code map in the browser as a metro map of the features or as a tree of the code steps. It loads the map from the local server and asks for a new build after code changes. The user finds and selects features, marks them as viewed and opens their changed lines. It also shows uncommitted edits, test counts and the file searches of coding agents.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -1640,13 +1640,13 @@
     },
     {
       "name": "Find the owner feature of each code step",
-      "description": "This feature finds the owner feature of each code step of the map. The owner is the feature whose own steps hold the step, without the steps of the features below it. The changes panel uses this result to find the features that call changed code.",
+      "description": "This feature finds the owner feature of each code step on the map. The owner is the feature whose own steps hold the step, without the steps of the features below it. It also gives the feature of a call: the feature of the caller step, or the feature of a repeated step. The changes panel uses this table to find the features that call changed code.",
       "file": "src/code-map-contract/find-node-features.ts",
       "function": "findNodeFeatures"
     },
     {
       "name": "Find features that call changed code",
-      "description": "This feature finds the features that call the changed functions of a feature. It uses the calls of the map and the owner feature of each code step. It does not include the features that changed themselves or the code at the top of a file. It gives each affected feature with the changed functions that it calls and the file of each call.",
+      "description": "This feature finds the other features that call the changed functions of a selected feature. It reads the changed functions of the change groups and finds their callers on the map. It uses the owner feature of each call. It gives each calling feature with the names of the changed functions and the files of the calls, in the order of the map. It skips the changed features and the code at the top of a file.",
       "file": "src/show-code-map/web-page/map-view/find-affected-features.ts",
       "function": "findAffectedFeatures"
     },

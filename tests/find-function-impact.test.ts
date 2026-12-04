@@ -209,6 +209,67 @@ describe('findFunctionImpact', () => {
     expect(impact?.callingFeatures).toEqual([]);
   });
 
+  it('gives two functions with one key two items, each with its own callers and tests (qa of S57a)', () => {
+    // A getter and a setter on one line (`get value() {…} set value(v) {…}`) have the same file, line and name.
+    // `read` («Read») calls the getter. `write` («Write») calls the setter, and the setter calls the getter.
+    const root = node(
+      'k0',
+      'index.ts',
+      'index.ts',
+      [
+        node('k1', 'read', 'read.ts', [node('k2', 'Store.value', 'store.ts', [], { kind: 'method', line: 3 })], {
+          ...feature('Read'),
+        }),
+        node(
+          'k3',
+          'write',
+          'write.ts',
+          [
+            node('k4', 'Store.value', 'store.ts', [repeat('k5', 'Store.value', 'store.ts', 'k2', 3)], {
+              kind: 'method',
+              line: 3,
+            }),
+          ],
+          feature('Write'),
+        ),
+      ],
+      { kind: 'file' },
+    );
+    const map = CodeMapSchema.parse({
+      repo: 'sample',
+      language: 'typescript',
+      entry: 'index.ts',
+      root,
+      features: collectTestFeatures(root),
+      tests: [
+        { file: 'tests/read.test.ts', type: 'unit', nodes: ['k2'] },
+        { file: 'tests/write.test.ts', type: 'unit', nodes: ['k4'] },
+      ],
+    });
+    const read = { id: 'k1', name: 'Read' };
+    const write = { id: 'k3', name: 'Write' };
+    const value = { functionKey: 'store.ts:3:Store.value', name: 'Store.value', file: 'store.ts', line: 3 };
+    expect(findFunctionImpact(map, new Set([value.functionKey]))).toEqual([
+      {
+        ...value,
+        feature: read,
+        callers: [
+          { name: 'read', file: 'read.ts', line: 1, feature: read },
+          { name: 'Store.value', file: 'store.ts', line: 3, feature: write },
+        ],
+        callingFeatures: [write],
+        tests: [{ file: 'tests/read.test.ts', type: 'unit' }],
+      },
+      {
+        ...value,
+        feature: write,
+        callers: [{ name: 'write', file: 'write.ts', line: 1, feature: write }],
+        callingFeatures: [],
+        tests: [{ file: 'tests/write.test.ts', type: 'unit' }],
+      },
+    ]);
+  });
+
   it('gives no item for a key that is not on the map, or for the key of a node of a file', () => {
     expect(
       findFunctionImpact(MAP, new Set(['tags.ts:5:tags', 'config.ts:1:config.ts', 'index.ts:1:index.ts'])),

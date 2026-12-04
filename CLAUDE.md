@@ -188,11 +188,12 @@ feature imports only the `index.ts` of a feature.
   reader for each agent, with the tests on its lines (`tests/support/agent-log-lines.ts`).
 - `src/report-function-impact/` — ◆ tells a coding agent what a change of a function affects (S57a). `index.ts` is
   the only entrance. `find-function-impact.ts` (`findFunctionImpact(map, functionKeys)` → `FunctionImpact[]`, in the
-  order of the map: the tree, then `unreached`; for each function its name, file, line and feature; `callers`: each
-  caller one time with its feature (`findCallFeature`), also the top-level code of a file and the code of `unreached`
-  without a feature, not the function itself in a direct recursion; `callingFeatures`: the features of the callers
-  without the feature of the function; `tests`: the file and the type of each test file; a key that is not on the map
-  or the key of a file gives no item; an empty `callers` is «no caller on the map»). It imports only
+  order of the map: the tree, then `unreached`; one item for each node of a function with a key, also for two functions
+  with one key (a getter and a setter on one line), qa of S57a; for each function its name, file, line and feature;
+  `callers`: each caller one time with its feature (`findCallFeature`), also the top-level code of a file and the code
+  of `unreached` without a feature, not the function itself in a direct recursion; `callingFeatures`: the features of
+  the callers without the feature of the function; `tests`: the file and the type of each test file; a key that is not
+  on the map or the key of a file gives no item; an empty `callers` is «no caller on the map»). It imports only
   `code-map-contract`. No code of the product calls it before S59: the map shows it in «Not reached».
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;

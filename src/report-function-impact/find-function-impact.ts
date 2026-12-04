@@ -26,7 +26,10 @@ export interface FunctionCaller {
 
 /** The impact of a change of one function of the map. */
 export interface FunctionImpact {
-  /** The key of the function (`toFunctionKey`): the file, the first line and the name. */
+  /**
+   * The key of the function (`toFunctionKey`): the file, the first line and the name. Two functions can have one key,
+   * for example a getter and a setter on one line: each function has its own item.
+   */
   functionKey: string;
   name: string;
   file: string;
@@ -46,7 +49,8 @@ type ImpactMap = Pick<CodeMap, 'root' | 'unreached' | 'features' | 'tests'>;
 /**
  * The impact of each function with one of the keys, in the order of the map: the tree first, then `unreached`. The
  * node of a function is a node of the kind `function` or `method` without a mark. A key that is not on the map, or
- * the key of a node of a file, gives no item.
+ * the key of a node of a file, gives no item. Each node of a function with the key gives one item (qa of S57a): the
+ * callers and the tests come from the id of the node, not from the key.
  */
 export function findFunctionImpact(map: ImpactMap, functionKeys: ReadonlySet<string>): FunctionImpact[] {
   const index = indexMapNodes(map);
@@ -54,24 +58,24 @@ export function findFunctionImpact(map: ImpactMap, functionKeys: ReadonlySet<str
   const featureById = new Map(map.features.map(({ id, name }) => [id, { id, name }]));
   const findFeature = (featureId: string | undefined): ImpactFeature | undefined =>
     featureId === undefined ? undefined : featureById.get(featureId);
-  const callersByKey = new Map<string, Map<string, FunctionCaller>>();
+  /** The callers of each node of a function, by the id of the caller node. */
+  const callersByNode = new Map<string, Map<string, FunctionCaller>>();
   for (const functionCall of findFunctionCallers(index, functionKeys)) {
-    const { functionKey, caller } = functionCall;
-    const callerKey = toFunctionKey(caller);
-    const callers = callersByKey.get(functionKey) ?? new Map<string, FunctionCaller>();
-    callersByKey.set(functionKey, callers);
-    if (callerKey === functionKey || callers.has(callerKey)) continue;
+    const { call, caller } = functionCall;
+    // A `repeat` or a `recursion` node points to the node of its function with `ref`.
+    const functionNodeId = call.ref ?? call.id;
+    const callers = callersByNode.get(functionNodeId) ?? new Map<string, FunctionCaller>();
+    callersByNode.set(functionNodeId, callers);
+    if (caller.id === functionNodeId || callers.has(caller.id)) continue;
     const feature = findFeature(findCallFeature(featureByNode, functionCall));
-    callers.set(callerKey, { name: caller.name, file: caller.file, line: caller.line, ...(feature && { feature }) });
+    callers.set(caller.id, { name: caller.name, file: caller.file, line: caller.line, ...(feature && { feature }) });
   }
   const impacts: FunctionImpact[] = [];
-  const foundKeys = new Set<string>();
   for (const node of index.nodeById.values()) {
     const functionKey = toFunctionKey(node);
-    if (!isFunctionNode(node) || !functionKeys.has(functionKey) || foundKeys.has(functionKey)) continue;
-    foundKeys.add(functionKey);
+    if (!isFunctionNode(node) || !functionKeys.has(functionKey)) continue;
     const feature = findFeature(featureByNode.get(node.id));
-    const callers = [...(callersByKey.get(functionKey)?.values() ?? [])];
+    const callers = [...(callersByNode.get(node.id)?.values() ?? [])];
     impacts.push({
       functionKey,
       name: node.name,
