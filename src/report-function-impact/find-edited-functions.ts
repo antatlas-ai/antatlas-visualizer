@@ -7,7 +7,10 @@ import { type DiffPartRange, shiftFunctionRanges } from '../code-map-contract/sh
 
 /** The functions of the map that hold the edited lines, and the edited lines that no function of the map holds. */
 export interface EditedFunctions {
-  /** The keys of the edited functions, in the order of the map: `toFunctionKey` with the lines of the map. */
+  /**
+   * The keys of the edited functions: `toFunctionKey` with the lines of the map. They are in the order of the map: the
+   * order of the first node of each key.
+   */
   functionKeys: Set<string>;
   /** The edited lines that no function of the map holds: new code since the map, or top-level code. In line order. */
   newCodeLines: number[];
@@ -32,14 +35,16 @@ export function findEditedFunctions(
     if (current) originalByCurrent.set({ ...node, line: current.line, endLine: current.endLine }, node);
   }
   const currentFunctions = [...originalByCurrent.keys()];
-  const editedNodes = new Set<TreeNode>();
+  const editedKeys = new Set<string>();
   const newCodeLines: number[] = [];
   for (const line of [...new Set(editedLines)].sort((first, second) => first - second)) {
     const holders = findInnermostFunctions(currentFunctions, line, line);
     if (holders.length === 0) newCodeLines.push(line);
-    for (const holder of holders) editedNodes.add(originalByCurrent.get(holder) ?? holder);
+    for (const holder of holders) editedKeys.add(toFunctionKey(originalByCurrent.get(holder) ?? holder));
   }
-  const functionKeys = new Set(functions.filter((node) => editedNodes.has(node)).map(toFunctionKey));
+  // Each key at the first node of the map with the key, also when only a later node with the key holds an edit (qa of
+  // S58b): `findFunctionImpact` gives the first item of the key at that node too.
+  const functionKeys = new Set(functions.map(toFunctionKey).filter((key) => editedKeys.has(key)));
   return { functionKeys, newCodeLines };
 }
 

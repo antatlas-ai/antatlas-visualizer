@@ -102,6 +102,18 @@ describe('findEditedFunctions', () => {
     expect(findEdits([5, 7], [], map, 'src/store.ts')).toEqual({ keys: ['src/store.ts:5:value'], newCodeLines: [] });
   });
 
+  it('puts a key at the first node of the map with the key, also when only a later node holds the edit', () => {
+    // The map has the setter, then `save`, then the getter. Only the getter (the line 5) and `save` hold an edit.
+    const setter = node('set-value', 5, 9, { name: 'value', kind: 'method', file: 'src/store.ts' });
+    const save = node('save', 20, 25, { kind: 'method', file: 'src/store.ts' });
+    const getter = node('get-value', 5, 5, { name: 'value', kind: 'method', file: 'src/store.ts' });
+    const map: MapTrees = { root: entry([setter, save, getter]) };
+    expect(findEdits([5, 22], [], map, 'src/store.ts')).toEqual({
+      keys: ['src/store.ts:5:value', 'src/store.ts:20:save'],
+      newCodeLines: [],
+    });
+  });
+
   it('tells two functions with one name on other lines apart', () => {
     const map: MapTrees = {
       root: entry([node('handle-a', 5, 8, { name: 'handle' }), node('handle-b', 20, 25, { name: 'handle' })]),

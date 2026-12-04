@@ -210,7 +210,8 @@ feature imports only the `index.ts` of a feature.
   are the parts of the diff from the commit of the map; the functions of the file: the nodes `function` and `method`
   without a mark and with `endLine`, in the tree and in `unreached`, one for each id; `shiftFunctionRanges` gives
   their current lines; each line alone: the innermost functions that hold it (`findInnermostFunctions`), all of the
-  keys for one range; the key has the first line at the commit of the map; `functionKeys` in the order of the map;
+  keys for one range; the key has the first line at the commit of the map; `functionKeys` in the order of the map:
+  the first node of each key, qa of S58b;
   `newCodeLines`: the lines in no function of the map, new code or top-level code, in the order of the lines). It
   imports only `code-map-contract`. No code of the product calls it before S59: the map shows it in «Not reached».
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds

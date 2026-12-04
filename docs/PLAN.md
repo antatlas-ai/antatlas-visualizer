@@ -3447,6 +3447,9 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
     the caller `readChangedCodeSince` of «Build and keep a new map» and the test `tests/find-changed-functions.test.ts`.
   - without the edit, the script stopped with the error «readWorkingTreeDiff gives no diff». The script removed the
     clone each time, and the working tree of the owner had only the changes of the stage.
+- qa: Codex: 1 finding — 1 fixed, 0 in Later, 0 dropped. `functionKeys` is in the order of the first node of each key
+  in the map. Before the fix, a key whose later node only held an edit came after the keys of the nodes between them.
+  A new test (a setter, then `save`, then a getter with the key of the setter) failed before the fix and passes now.
 
 ### S59 — The command `impact`: the report for the lines of a file
 
