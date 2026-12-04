@@ -3753,6 +3753,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   `tests/measure-agent-work.test.ts`; `CLAUDE.md`. A real run: a read-only `node` script in a scratch folder read
   `~/.claude/projects` for this repo in 0.9 s (75 sessions with a task). With the API calls before
   2026-12-04T00:00Z: 71 sessions, 384 tasks, 5,452 API calls, the same numbers as the script of the talk.
+- QA: Codex: 3 findings — 0 fixed, 3 in Later, 0 dropped. In Later: two repo paths that differ only in a character
+  that is not a letter or a digit have one log folder; a log that Claude Code removes during the read stops
+  `readClaudeCodeSessions`; the reader accepts negative and fractional token counts. Each one is a rare input, and no
+  command reads the logs before S61c.
 
 ### S61c — The meter: the numbers of each task, and the command `meter`
 
@@ -4639,3 +4643,13 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (qa of S60a) An `Edit` that removes a whole function gives no report: the agent does not get the callers of the
   removed function, and their code breaks. — Read the removed lines in `tool_response.originalFile`: shift the
   functions of the map to that text with a diff from the commit of the map, and report the removed function.
+- (qa of S61b) Two repo paths that differ only in a character that is not a letter or a digit (`/work/a_b` and
+  `/work/a-b`) have one log folder of Claude Code: the meter then counts the prompts and the tool calls of the other
+  repo. — Keep a session only when the `cwd` of its first record is the repo path or a folder in it; add a test with
+  two sessions of the two paths in one folder.
+- (qa of S61b) A log that Claude Code removes between the list of the files and the read (the clean-up of old logs)
+  stops `readClaudeCodeSessions` with `ENOENT`, and the meter gets no session. — In `index.ts`, skip a file that
+  `readFileSync` cannot find (only `ENOENT`), and read the other logs; add a test.
+- (qa of S61b) `UsageSchema` of `read-claude-code-session.ts` accepts negative and fractional token counts: the cost
+  estimate of S61c is then wrong. — Use `z.number().int().nonnegative()` for each token count (a line with a bad
+  count gives nothing, as a line that the reader cannot parse); add tests for the two counts.
