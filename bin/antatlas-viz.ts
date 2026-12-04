@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -73,18 +73,27 @@ async function exitAfterOutput(exitCode: number): Promise<never> {
   process.exit(exitCode);
 }
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    repo: { type: 'string', default: '.' },
-    entry: { type: 'string' },
-    branch: { type: 'string', default: 'main' },
-    port: { type: 'string', default: '4747' },
-    file: { type: 'string' },
-    lines: { type: 'string' },
-    help: { type: 'boolean', short: 'h', default: false },
-  },
-});
+/** The options and the command. An unknown option or an option without its value: the usage and the exit code 2. */
+function parseCommandLine() {
+  try {
+    return parseArgs({
+      allowPositionals: true,
+      options: {
+        repo: { type: 'string', default: '.' },
+        entry: { type: 'string' },
+        branch: { type: 'string', default: 'main' },
+        port: { type: 'string', default: '4747' },
+        file: { type: 'string' },
+        lines: { type: 'string' },
+        help: { type: 'boolean', short: 'h', default: false },
+      },
+    });
+  } catch (error) {
+    exitWithUsage((error as Error).message);
+  }
+}
+
+const { values, positionals } = parseCommandLine();
 
 if (values.help) {
   console.log(USAGE);
@@ -115,20 +124,27 @@ function parseLineRange(text: string): EditedLineRange | undefined {
 
 /**
  * The real path, without symbolic links. A path that does not exist (a removed file) gets the real path of its
- * nearest folder that exists: on macOS `/tmp` is `/private/tmp`.
+ * nearest folder that exists: on macOS `/tmp` is `/private/tmp`. `undefined`: a symbolic link without its target is
+ * in the path. Its target can be outside the repo (qa of S59).
  */
-function findRealPath(path: string): string {
+function findRealPath(path: string): string | undefined {
   if (existsSync(path)) return realpathSync(path);
+  if (lstatSync(path, { throwIfNoEntry: false }) !== undefined) return undefined;
   const folder = dirname(path);
-  return folder === path ? path : join(findRealPath(folder), basename(path));
+  if (folder === path) return path;
+  const realFolder = findRealPath(folder);
+  return realFolder === undefined ? undefined : join(realFolder, basename(path));
 }
 
 /**
  * The path of `file` from the root of the repo, with `/`. `file` is a path from the repo root or an absolute path.
- * `undefined`: the real path is not inside the repo, also through a symbolic link, or it is the repo itself.
+ * `undefined`: the real path is not inside the repo, also through a symbolic link, or it is a folder (qa of S59).
+ * A file that does not exist (a removed file) is accepted.
  */
 function findFileInRepo(realRepoPath: string, file: string): string | undefined {
-  const pathFromRepo = relative(realRepoPath, findRealPath(resolve(realRepoPath, file)));
+  const realPath = findRealPath(resolve(realRepoPath, file));
+  if (realPath === undefined || statSync(realPath, { throwIfNoEntry: false })?.isFile() === false) return undefined;
+  const pathFromRepo = relative(realRepoPath, realPath);
   const isOutside = pathFromRepo === '..' || pathFromRepo.startsWith(`..${sep}`) || isAbsolute(pathFromRepo);
   return pathFromRepo === '' || isOutside ? undefined : pathFromRepo.split(sep).join('/');
 }

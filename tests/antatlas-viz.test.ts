@@ -282,39 +282,59 @@ describe('antatlas-viz impact (S59)', () => {
       exitCode: 0,
       stdout: `src/other.ts is not on the map at ${'f'.repeat(40)}\n`,
     });
+    // A line break in the commit of the map cannot add a false line to the report (qa of S59).
+    const falseCommit = `${'f'.repeat(40)}\nsrc/log.ts is safe`;
+    writeFileSync(mapFile, JSON.stringify({ ...JSON.parse(readFileSync(mapFile, 'utf8')), commit: falseCommit }));
+    expect(runCommand('impact', '--repo', repo, '--file', 'src/other.ts', '--lines', '8')).toMatchObject({
+      exitCode: 1,
+      stdout: '',
+      stderr: 'antatlas-viz: the commit of the stored map is not a full commit id\n',
+    });
   });
 
-  it('refuses a wrong range of the lines and a path outside the repo, also through a symbolic link', () => {
-    const repo = makeGitRepo();
-    const outside = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-outside-')));
-    folders.push(outside);
-    writeFileSync(join(outside, 'secret.ts'), 'export function secret(): void {}\n');
-    symlinkSync(join(outside, 'secret.ts'), join(repo, 'src/link.ts'));
-    const refusals: string[][] = [
-      ['--file', 'src/log.ts', '--lines', '5-3'],
-      ['--file', 'src/log.ts', '--lines', '1-10001'],
-      ['--file', 'src/log.ts', '--lines', '0'],
-      ['--file', 'src/log.ts', '--lines', '9007199254740993'],
-      ['--file', 'src/log.ts', '--lines', 'eight'],
-      ['--file', 'src/log.ts'],
-      ['--lines', '8'],
-      ['--file', '../outside.ts', '--lines', '8'],
-      ['--file', join(outside, 'secret.ts'), '--lines', '1'],
-      ['--file', 'src/link.ts', '--lines', '1'],
-      ['--file', '.', '--lines', '1'],
-    ];
-    for (const options of refusals) {
-      const result = runCommand('impact', '--repo', repo, ...options);
-      expect({ options, exitCode: result.exitCode, stdout: result.stdout }).toEqual({
-        options,
-        exitCode: 2,
-        stdout: '',
-      });
-      expect(result.stderr).toContain('Usage: antatlas-viz');
-    }
-    // The largest range: 10,000 lines.
-    expect(runCommand('impact', '--repo', repo, '--file', 'src/log.ts', '--lines', '1-10000').stderr).toContain(
-      'the repo has no stored map',
-    );
-  });
+  it(
+    'refuses a wrong option or range, a folder and a path outside the repo, also through a symbolic link',
+    () => {
+      const repo = makeGitRepo();
+      const outside = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-outside-')));
+      folders.push(outside);
+      writeFileSync(join(outside, 'secret.ts'), 'export function secret(): void {}\n');
+      symlinkSync(join(outside, 'secret.ts'), join(repo, 'src/link.ts'));
+      // Symbolic links without their targets: a file and a folder outside the repo that do not exist (qa of S59).
+      symlinkSync(join(outside, 'removed.ts'), join(repo, 'src/broken.ts'));
+      symlinkSync(join(outside, 'removed'), join(repo, 'src/broken-folder'));
+      const refusals: string[][] = [
+        ['--file', 'src/log.ts', '--lines', '8', '--unknown'],
+        ['--lines', '8', '--file'],
+        ['--file', 'src', '--lines', '1'],
+        ['--file', 'src/broken.ts', '--lines', '1'],
+        ['--file', 'src/broken-folder/secret.ts', '--lines', '1'],
+        ['--file', 'src/log.ts', '--lines', '5-3'],
+        ['--file', 'src/log.ts', '--lines', '1-10001'],
+        ['--file', 'src/log.ts', '--lines', '0'],
+        ['--file', 'src/log.ts', '--lines', '9007199254740993'],
+        ['--file', 'src/log.ts', '--lines', 'eight'],
+        ['--file', 'src/log.ts'],
+        ['--lines', '8'],
+        ['--file', '../outside.ts', '--lines', '8'],
+        ['--file', join(outside, 'secret.ts'), '--lines', '1'],
+        ['--file', 'src/link.ts', '--lines', '1'],
+        ['--file', '.', '--lines', '1'],
+      ];
+      for (const options of refusals) {
+        const result = runCommand('impact', '--repo', repo, ...options);
+        expect({ options, exitCode: result.exitCode, stdout: result.stdout }).toEqual({
+          options,
+          exitCode: 2,
+          stdout: '',
+        });
+        expect(result.stderr).toContain('Usage: antatlas-viz');
+      }
+      // The largest range: 10,000 lines.
+      expect(runCommand('impact', '--repo', repo, '--file', 'src/log.ts', '--lines', '1-10000').stderr).toContain(
+        'the repo has no stored map',
+      );
+    },
+    START_TIMEOUT,
+  );
 });

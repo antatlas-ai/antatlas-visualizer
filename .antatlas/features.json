@@ -142,13 +142,13 @@
     },
     {
       "name": "Command project target",
-      "description": "This feature gives the project target to the commands that make names and texts and that build the map. The target has the language and the entry files that the tool finds at the start. If the tool found no target, this feature stops the command with an error. It uses the target from Repository target detection.",
+      "description": "This feature gives the project target to the name and build commands. The target holds the language and the entry files that the start of the command line tool found in the repository. When no target exists, it stops with an error. Usually this does not occur, because the start of the tool already stops and shows the usage text.",
       "file": "bin/antatlas-viz.ts",
       "function": "findTargetOfCommand"
     },
     {
       "name": "Live project target search",
-      "description": "This feature finds the project target again each time that the running web viewer needs it, because the files can change while the server runs. It reads the repository folder and the optional entry file, and it gives the language and the entry files. It uses Repository target detection. The map status, the map update and the code change watch of the viewer use its result.",
+      "description": "This feature finds the project target again each time the map server needs it, because the files can change while the server runs. It reads the repository folder and the optional entry file that the user gave at the start. It uses Repository target detection to give the language and the entry files. The map status, the map update and the automatic texts use this result.",
       "file": "bin/antatlas-viz.ts",
       "function": "findServerTarget"
     },
@@ -980,13 +980,13 @@
     },
     {
       "name": "Project change filter",
-      "description": "This feature tells the live watch which changed files of the repository can change the code map. A file counts when it is the file of the feature texts or a code file of the project language. The watch ignores the stored map file. When the language is not known at the start, each file counts. It uses Live code changes to send each change to the map page.",
+      "description": "This feature tells the web viewer which file edits in the repository are code changes. A file counts when it is the file of the feature texts or a file that can change the map in the language of the project at the start. When the language is not known, each file counts. It gives this rule and the path of the stored map to Live code changes.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchCodeChanges"
     },
     {
       "name": "Agent search feed",
-      "description": "This feature gives the map page a live feed of the searches that coding agents make in the project. It finds the session log folders of Claude Code and Codex on this computer from the environment and the home folder. It uses Agent session log folders to find them, and Live agent searches to read each new search and send it to the page.",
+      "description": "This feature connects the map server to the searches of coding agents in the repository. It finds the session log folders of Claude Code and Codex on this computer from the environment and the home folder. Then it uses Live agent searches to watch these logs and send each new search to the map page.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchAgentSearches"
     },
@@ -1538,7 +1538,7 @@
     },
     {
       "name": "Changed lines of a feature",
-      "description": "This feature gives the changed lines of a marked feature to the map page. The page sends a request for a feature. It uses Feature change details and gives it two git readers: one compares files between two commits, and one finds the last commit of each file. The result shows the added and removed lines of each file.",
+      "description": "The web page asks for the changed lines of a marked feature. This feature uses git to find the changed lines of the files of the feature. It compares the commit of the last review with a new commit. Without a review commit, it gives the last commit of each file. It uses Feature change details.",
       "file": "bin/antatlas-viz.ts",
       "function": "readFeatureChanges"
     },
@@ -1745,6 +1745,108 @@
       "description": "This feature finds the language for the code colors from the file name extension. It gives TSX, TypeScript, JSX or JavaScript. JavaScript is the default for the other extensions. The page uses this language when it colors the changed lines of a file in the changes panel.",
       "file": "src/show-code-map/web-page/map-view/describe-feature-changes.ts",
       "function": "findCodeLanguage"
+    },
+    {
+      "name": "Edit impact report",
+      "description": "The user gives a file and a range of lines. This feature tells which functions of the stored map hold the edited lines, their callers, the features of the callers and the tests. It reads the stored map and uses git to find how uncommitted edits moved the functions. It gives a short text, or an error code when no map exists or git fails.",
+      "file": "bin/antatlas-viz.ts",
+      "function": "runEditImpact"
+    },
+    {
+      "name": "Compare a file with the map commit",
+      "description": "This feature compares one file in the working folder with the same file at the commit of the stored map. It uses git and first checks that the commit is a known commit. It gives the ranges of the changed lines. If git staged a removal but the file is on the disk again, it compares the file of the commit with the file on the disk.",
+      "file": "src/update-code-map/read-git-state.ts",
+      "function": "readWorkingTreeDiff"
+    },
+    {
+      "name": "Give the file changes to the report",
+      "description": "This feature connects the edit impact report to git. It gets a commit and a file from the report. It then gives the ranges of the changed lines between that commit and the working folder of the repository. It uses the file comparison with the map commit.",
+      "file": "bin/antatlas-viz.ts",
+      "function": "readDiffParts"
+    },
+    {
+      "name": "Read the edited line range",
+      "description": "The user gives a line number or a range of two line numbers. This step checks that the first line is 1 or more and that the last line is not before the first line. It accepts at most 10000 lines. A wrong value stops the command with the usage text.",
+      "file": "bin/antatlas-viz.ts",
+      "function": "parseLineRange"
+    },
+    {
+      "name": "Find the edited file in the repository",
+      "description": "The user gives a path from the repository root or an absolute path. This step finds the real path without symbolic links, also for a removed file. It gives the path from the repository root. A path outside the repository stops the command with the usage text.",
+      "file": "bin/antatlas-viz.ts",
+      "function": "findFileInRepo"
+    },
+    {
+      "name": "Check that the file is on the map",
+      "description": "This step looks for the file in the tree of the stored map and in the code that no entry point reaches. When the map has no code of the file, the report gives one line, and the change history of the file is not read.",
+      "file": "src/report-function-impact/report-edit-impact.ts",
+      "function": "isFileOnMap"
+    },
+    {
+      "name": "Find the functions of the edited lines",
+      "description": "This step lists the functions of the file on the stored map. It moves their line ranges with the git changes since the commit of the map. Then it finds the innermost function that holds each edited line. It also gives the edited lines that are in no function, for example new code.",
+      "file": "src/report-function-impact/find-edited-functions.ts",
+      "function": "findEditedFunctions"
+    },
+    {
+      "name": "Write the short impact report",
+      "description": "This step writes plain text with one block for each edited function: its place, its feature, its callers, the other features and the tests. Each list shows at most five items. Each value stays on one line. The text is at most 2048 bytes, and a longer text tells the number of the lines that it removes.",
+      "file": "src/report-function-impact/format-function-impact.ts",
+      "function": "formatFunctionImpact"
+    },
+    {
+      "name": "Find the callers of the edited functions",
+      "description": "This step finds each place on the map that calls an edited function. A caller can be a function or the top-level code of a file. The report then shows each caller with the feature that makes the call.",
+      "file": "src/code-map-contract/find-function-callers.ts",
+      "function": "findFunctionCallers"
+    },
+    {
+      "name": "Find the tests of the edited functions",
+      "description": "This step finds the test files on the stored map that call an edited function. It gives each test file one time, with its test type, in the order of the map. A map without tests gives an empty list.",
+      "file": "src/code-map-contract/find-function-tests.ts",
+      "function": "findFunctionTests"
+    },
+    {
+      "name": "Make safe one-line texts",
+      "description": "This step changes a name or a path from the map into a safe text on one line. It replaces line breaks, control characters and text direction marks with spaces. It cuts a text of more than 100 characters and adds an ellipsis at the end.",
+      "file": "src/report-function-impact/format-function-impact.ts",
+      "function": "toOneLineValue"
+    },
+    {
+      "name": "Index the code steps of the map",
+      "description": "This step reads the main tree of the stored map and the trees of the code that the entry point does not reach. It keeps each code step by its id, together with the parent step that calls it. The report uses this index to find the callers, the features and the tests of the edited functions.",
+      "file": "src/report-function-impact/find-function-impact.ts",
+      "function": "indexMapNodes"
+    },
+    {
+      "name": "Find the feature of each call",
+      "description": "This step finds the feature that makes a call to an edited function. A normal call belongs to the feature of the calling step. A repeated call or a recursive call keeps its own feature. The result can be empty when the call is in no feature.",
+      "file": "src/code-map-contract/find-node-features.ts",
+      "function": "findCallFeature"
+    },
+    {
+      "name": "List the other calling features",
+      "description": "This step makes a list of the features of the callers of an edited function. It removes the feature of the function itself, and it keeps each feature one time. The report shows this list as the other features that the edit can affect.",
+      "file": "src/report-function-impact/find-function-impact.ts",
+      "function": "listCallingFeatures"
+    },
+    {
+      "name": "Group the lines outside functions",
+      "description": "This step joins the edited lines that are in no function of the map into continuous ranges. The report then gives one line for each range. That line tells that the range is new code or top-level code of the file.",
+      "file": "src/report-function-impact/report-edit-impact.ts",
+      "function": "findContinuousRanges"
+    },
+    {
+      "name": "Cut the report to 2,048 bytes",
+      "description": "This action joins the lines of the report and measures the size of the text in UTF-8. When the text is too long, it keeps the first full lines that fit. Then it adds a last line that tells the number of the lines that it removes.",
+      "file": "src/report-function-impact/format-function-impact.ts",
+      "function": "cutToByteLimit"
+    },
+    {
+      "name": "Write the block of one edited function",
+      "description": "This action writes the lines for one edited function: its name, file, line and feature. It lists the first five callers, the other features that call it, and its tests, with a count of the other items. Each value from the map goes on one line and has at most 100 characters.",
+      "file": "src/report-function-impact/format-function-impact.ts",
+      "function": "formatImpactBlock"
     }
   ]
 }

@@ -3520,6 +3520,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   - a clone at `1051b1f` with that map and 3 lines above the function: `--lines 43-44` gave the same report, and
     `--lines 1-3` gave «lines 1-3 … are in no function of the map». The script removed the clone;
   - the time (`/usr/bin/time`, 5 runs on this repo): 0.26–0.30 s (real), less than 1 s; in the clone 0.31 s.
+- QA: Codex: 5 findings — 4 fixed, 0 in Later, 1 dropped. Fixed: the report does not show a commit of the map that is
+  not a full commit id (a problem, the exit code 1); an unknown option or an option without its value gives the usage
+  and the exit code 2; a symbolic link without its target and a folder are usage errors. Dropped (low): the report of
+  a removed file; the line in `## Later` from the build keeps it.
 
 ### S60a — The hook of Claude Code: the report after each edit
 
@@ -4447,4 +4451,6 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - S38, audit: the search does not read the descriptions: «uncommitted changes» gives «No match», and the
   tooltip of «Read the map status» has these words.
 - S59: `impact` on a file that git removed after the commit of the map tells «lines … are in no function of the map:
-  new code or top-level code». A line «<file> is removed since the map» tells it better.
+  new code or top-level code». A line «<file> is removed since the map» tells it better. The QA of S59 (Codex) found
+  it too. The fix changes the contract `readDiffParts` of the plan (S59, also `makeFeatureCard` of S62): it also gives
+  the removal that git tells.

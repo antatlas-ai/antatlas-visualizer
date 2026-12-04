@@ -49,8 +49,9 @@ feature imports only the `index.ts` of a feature.
   `check` reads the stored map, also without the entry file. The command `impact` (S59) runs before the search of
   the entry file: it reads the stored map (`readMapFile`) and gives `readWorkingTreeDiff` of `update-code-map` to
   `reportEditImpact`; `--file` is a path from the repo root or an absolute path, and the repo and the file become real
-  paths (a file outside the repo, also through a symbolic link, is a usage error); `--lines` is `N` or `N-M`, at most
-  10,000 lines.
+  paths (a file outside the repo, also through a symbolic link, a symbolic link without its target and a folder are
+  usage errors, qa of S59); `--lines` is `N` or `N-M`, at most 10,000 lines. An unknown option or an option without
+  its value is a usage error of each command: the exit code 2.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`, `findMissingFunctions`). `build-map.ts`: the call graph → the walk → the tests → the
   features → the list of the features → `CodeMapSchema.parse`; the caller gives the named features.
@@ -222,7 +223,8 @@ feature imports only the `index.ts` of a feature.
   the first node of each key, qa of S58b;
   `newCodeLines`: the lines in no function of the map, new code or top-level code, in the order of the lines),
   `report-edit-impact.ts` (`reportEditImpact({ map, file, lines, readDiffParts })` → `{ text }` or `{ problem }`, S59:
-  a file with no node in the tree or in `unreached` gives one line, and the diff is not read; `readDiffParts`
+  a commit of the map that is not a full commit id is a problem, and the report does not show it, qa of S59; a file
+  with no node in the tree or in `unreached` gives one line, and the diff is not read; `readDiffParts`
   (`DiffPartsReader`) gives the parts of the diff from the commit of the map, the entry point gives the reader of git;
   then `findEditedFunctions` → `findFunctionImpact` → `formatFunctionImpact`, and one line for each continuous range of
   `newCodeLines`; the name of the file is on one line with `toOneLineValue` of `format-function-impact.ts`). It

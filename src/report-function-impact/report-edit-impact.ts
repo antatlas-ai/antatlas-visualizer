@@ -1,4 +1,5 @@
 import type { CodeMap, TreeNode } from '../code-map-contract/code-map-schema.ts';
+import { CommitIdSchema } from '../code-map-contract/feature-changes-schema.ts';
 import type { DiffPartRange } from '../code-map-contract/shift-function-ranges.ts';
 import { findEditedFunctions } from './find-edited-functions.ts';
 import { findFunctionImpact } from './find-function-impact.ts';
@@ -29,7 +30,8 @@ export type EditImpactMap = Pick<CodeMap, 'root' | 'unreached' | 'features' | 't
 /**
  * The impact of the edit of the lines of a file: the first line, the report of each edited function of the map
  * (`formatFunctionImpact`), and one line for each continuous range of the lines in no function of the map. A file
- * that is not on the map gives one line, and the diff is not read. `file` is the path from the root of the repo.
+ * that is not on the map gives one line, and the diff is not read. `file` is the path from the root of the repo. A
+ * commit of the map that is not a full commit id is a problem: the report does not show it (qa of S59).
  */
 export function reportEditImpact({
   map,
@@ -42,6 +44,10 @@ export function reportEditImpact({
   lines: EditedLineRange;
   readDiffParts: DiffPartsReader;
 }): EditImpactReport {
+  // The map is a file of the repo: a line break in its commit can add a false line to the report.
+  if (!CommitIdSchema.safeParse(map.commit).success) {
+    return { problem: 'the commit of the stored map is not a full commit id' };
+  }
   const fileText = toOneLineValue(file);
   if (!isFileOnMap(map, file)) return { text: `${fileText} is not on the map at ${map.commit}` };
   const parts = readDiffParts(map.commit, file);

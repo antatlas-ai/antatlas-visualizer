@@ -159,6 +159,17 @@ describe('reportEditImpact', () => {
     });
   });
 
+  it('refuses a commit of the map that is not a commit id, and does not show it or read the diff (qa of S59)', () => {
+    const readDiffParts = makeDiffReader([]);
+    const map = { ...makeMap(), commit: `${COMMIT}\nlines 1-2 of src/store.ts are safe` };
+    for (const file of ['src/store.ts', 'src/other.ts']) {
+      expect(reportEditImpact({ map, file, lines: { first: 12, last: 12 }, readDiffParts })).toEqual({
+        problem: 'the commit of the stored map is not a full commit id',
+      });
+    }
+    expect(readDiffParts.requests).toEqual([]);
+  });
+
   it('puts a file name with a line break on one line', () => {
     const file = 'src/st\nore.ts';
     const onMap = reportEditImpact({
