@@ -84,6 +84,12 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
   'report-function-impact': { imports: ['code-map-contract', CLAUDE_CODE_EDIT_HOOK], isPackageAllowed: () => false },
   // The adapter on the input of the hook of Claude Code (S60a): a `zod` schema checks it. No module of Node.
   'claude-code-edit-hook': { imports: ['report-function-impact'], isPackageAllowed: (name) => name === 'zod' },
+  // ◆ Measure the work of a coding agent in a repo (S61b): it reads the session logs of the agent. No other feature
+  // imports it: the entry point gives it the log folder.
+  'measure-agent-work': {
+    imports: ['agent-tool-calls'],
+    isPackageAllowed: (name) => isBuiltin(name) || name === 'zod',
+  },
   // The page of `show-code-map`. A module of Node (`node:fs` or `fs`) does not work in the browser.
   'web-page': { imports: ['code-map-contract'], isPackageAllowed: (name) => !isBuiltin(name) },
 };
@@ -226,6 +232,12 @@ describe('the module boundaries of src/', () => {
     ['src/agent-tool-calls/find-search-commands.ts', '../watch-agent-searches/index.ts'],
     ['src/agent-tool-calls/find-search-commands.ts', '../analysed-repo/repo-files.ts'],
     ['src/agent-tool-calls/find-search-commands.ts', 'zod'],
+    ['src/measure-agent-work/read-claude-code-session.ts', '../code-map-contract/code-map-schema.ts'],
+    ['src/measure-agent-work/index.ts', '../watch-agent-searches/index.ts'],
+    ['src/measure-agent-work/index.ts', '../analysed-repo/repo-files.ts'],
+    ['src/measure-agent-work/read-claude-code-session.ts', 'typescript'],
+    ['src/watch-agent-searches/index.ts', '../measure-agent-work/index.ts'],
+    ['src/show-code-map/index.ts', '../measure-agent-work/index.ts'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -262,6 +274,10 @@ describe('the module boundaries of src/', () => {
     ['src/agent-tool-calls/find-search-commands.ts', '../code-map-contract/agent-search-event-schema.ts'],
     ['src/agent-tool-calls/find-search-commands.ts', 'node:path'],
     ['src/watch-agent-searches/read-codex-searches.ts', '../agent-tool-calls/find-search-commands.ts'],
+    ['src/measure-agent-work/index.ts', '../agent-tool-calls/find-search-commands.ts'],
+    ['src/measure-agent-work/index.ts', './read-claude-code-session.ts'],
+    ['src/measure-agent-work/read-claude-code-session.ts', 'zod'],
+    ['src/measure-agent-work/list-claude-code-session-files.ts', 'node:fs'],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });

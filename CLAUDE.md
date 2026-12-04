@@ -256,6 +256,25 @@ feature imports only the `index.ts` of a feature.
   edited line gives `undefined`; `writeClaudeCodeHookOutput(text)` → the JSON of the output; the tests use the real
   inputs of `tests/support/claude-code-hook-payloads.ts`). It imports only `code-map-contract`, and only the adapter
   imports `zod`. The commands `impact` and `edit-hook` of `bin/antatlas-viz.ts` call it (S59, S60a).
+- `src/measure-agent-work/` — ◆ measures the work of a coding agent in a repo: the meter (S61b). `index.ts` is the only
+  entrance (`readClaudeCodeSessions(logFolder, repoPath)` → `AgentSession[]`, in the order of the first task; a session
+  without a task is not in the list). No other feature imports it, and no command uses it yet: the command `meter` of
+  S61c gives the log folder (`findAgentLogFolders` of `watch-agent-searches`). `agent-session.ts` (the contract of a
+  reader of a log: `AgentSession` (`id`, `tasks`), `AgentTask` (`prompt`, `startedAt`, `apiCalls`: one prompt of the
+  user and the API calls up to the next prompt), `ApiCall` (`messageId`, `model`, `at`, `folder`, `usage`,
+  `toolCalls`), `TokenUsage` (`input`, `cacheRead`, `cacheWrite5m`, `cacheWrite1h`, `output`), `ToolCall`),
+  `read-claude-code-session.ts` (`readClaudeCodeSession(lines)`: a `zod` schema reads each line; one API call for each
+  `message.id` of an `assistant` record, with the `tool_use` parts of all of its lines, not the model `<synthetic>`; a
+  prompt is a `user` record with a string or a list of `text` parts only, not `isMeta`, not `isCompactSummary`, and not
+  a text that starts with `<task-notification>`, `<local-command-stdout>`, `<local-command-caveat>` or
+  `[Request interrupted by user`; a slash command is a prompt; a prompt without an API call gives no task, and an API
+  call before the first prompt is in no task; a line that it cannot parse gives nothing; without
+  `usage.cache_creation`, each cache write is a write for 5 minutes), `list-claude-code-session-files.ts`
+  (`listClaudeCodeSessionFiles(logFolder, repoPath)`: the `*.jsonl` files at the top of
+  `<logFolder>/<the repo path, each character that is not a letter or a digit becomes "-">`, by name; not the logs of
+  the subagents; no project folder gives an empty list). The format of the log is not a contract of Claude Code: the
+  tests use the builders of `tests/support/agent-log-lines.ts`. It imports only `agent-tool-calls`, `zod` and the
+  modules of Node.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
   it starts the observers that the entry point gives, and its `close` stops the observers and the
@@ -485,7 +504,7 @@ feature imports only the `index.ts` of a feature.
   file, by `file`, `function` and `line`), `feature-file.ts` (reads and writes it through
   `repo-files.ts`). In this repo, git keeps the feature file, but not the stored map.
 - `src/agent-tool-calls/` — shared: the tool calls of the agents (S61a). `watch-agent-searches` uses it now; the meter
-  (S61b–S61d) and the search hook (S63) will use it. No `index.ts`, as the other shared folders. Only
+  (S61c–S61d) and the search hook (S63) will use it. No `index.ts`, as the other shared folders. Only
   `code-map-contract` and the modules of Node. `find-search-commands.ts` (`SearchCommand`: one search or one read of a
   shell command or of a tool of the agent; `findSearchCommands`: the searches and the reads of a shell command;
   `isExpandedWord`, `summarizeSearch`, `summarizeRead`; the reads: `cat`, `head`, `tail` and `sed -n` with a file and

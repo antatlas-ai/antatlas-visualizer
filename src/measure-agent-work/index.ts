@@ -1,0 +1,25 @@
+import { readFileSync } from 'node:fs';
+import type { AgentSession } from './agent-session.ts';
+import { listClaudeCodeSessionFiles } from './list-claude-code-session-files.ts';
+import { readClaudeCodeSession } from './read-claude-code-session.ts';
+
+// The public entrance of the feature that measures the work of a coding agent in a repo (S61b). Other code imports
+// it only through this file (`tests/architecture.test.ts` checks it). The entry point gives the log folder: the
+// command `meter` of S61c uses `findAgentLogFolders` of `watch-agent-searches`.
+
+export type { AgentSession, AgentTask, ApiCall, TokenUsage, ToolCall } from './agent-session.ts';
+
+/**
+ * The sessions of Claude Code in a repo, in the order of their first task. A session without a task is not in the
+ * list: its log has no prompt with an API call.
+ */
+export function readClaudeCodeSessions(logFolder: string, repoPath: string): AgentSession[] {
+  return listClaudeCodeSessionFiles(logFolder, repoPath)
+    .map((file) => readClaudeCodeSession(readFileSync(file, 'utf8').split('\n')))
+    .filter((session) => session.tasks.length > 0)
+    .sort((first, second) => findFirstTaskTime(first) - findFirstTaskTime(second));
+}
+
+function findFirstTaskTime(session: AgentSession): number {
+  return session.tasks[0]?.startedAt ?? 0;
+}

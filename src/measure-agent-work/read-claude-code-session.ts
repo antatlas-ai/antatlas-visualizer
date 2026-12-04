@@ -1,0 +1,144 @@
+import { z } from 'zod';
+import type { AgentSession, AgentTask, ApiCall, TokenUsage, ToolCall } from './agent-session.ts';
+
+// The reader of the session log of Claude Code (`<log folder>/<project>/<session>.jsonl`). The format of the log is
+// not a contract of Claude Code: the rules come from the real logs of this repo, and the tests check them on its
+// lines (`tests/support/agent-log-lines.ts`).
+
+const TimeSchema = z.iso.datetime({ offset: true });
+
+/** The token counts of an answer. A log without `cache_creation` has only the sum of the cache writes. */
+const UsageSchema = z.object({
+  input_tokens: z.number(),
+  output_tokens: z.number(),
+  cache_read_input_tokens: z.number().nullish(),
+  cache_creation_input_tokens: z.number().nullish(),
+  cache_creation: z.object({ ephemeral_5m_input_tokens: z.number(), ephemeral_1h_input_tokens: z.number() }).nullish(),
+});
+
+/** One line of an answer of the model. An answer with more than one part has one line for each part. */
+const AssistantRecordSchema = z.object({
+  type: z.literal('assistant'),
+  sessionId: z.string(),
+  timestamp: TimeSchema,
+  cwd: z.string(),
+  message: z.object({ id: z.string(), model: z.string(), content: z.array(z.unknown()), usage: UsageSchema }),
+});
+
+/** A record of the user side: a prompt, a tool result, or a message of the harness. */
+const UserRecordSchema = z.object({
+  type: z.literal('user'),
+  sessionId: z.string(),
+  timestamp: TimeSchema,
+  isMeta: z.boolean().optional(),
+  isCompactSummary: z.boolean().optional(),
+  message: z.object({ content: z.union([z.string(), z.array(z.unknown())]) }),
+});
+
+const RecordSchema = z.discriminatedUnion('type', [AssistantRecordSchema, UserRecordSchema]);
+
+const ToolUseSchema = z.object({
+  type: z.literal('tool_use'),
+  id: z.string(),
+  name: z.string(),
+  input: z.record(z.string(), z.unknown()),
+});
+
+/** A prompt in a list: only text parts. A list with a tool result is not a prompt. */
+const TextPartsSchema = z.array(z.object({ type: z.literal('text'), text: z.string() })).min(1);
+
+/** The model of a message that the harness writes itself, without an API call (for example an API error). */
+const SYNTHETIC_MODEL = '<synthetic>';
+
+/** The starts of a text that the harness writes as a user record: the text is not a prompt. */
+const HARNESS_TEXT_STARTS = [
+  '<task-notification>',
+  '<local-command-stdout>',
+  '<local-command-caveat>',
+  '[Request interrupted by user',
+];
+
+/**
+ * The tasks of one session log, in the order of the lines. A task starts at a prompt, and has the API calls up to the
+ * next prompt. A prompt without an API call (for example `/clear`) gives no task. An API call before the first prompt
+ * is in no task. The id of the session is the `sessionId` of its records.
+ */
+export function readClaudeCodeSession(lines: Iterable<string>): AgentSession {
+  let id = '';
+  const tasks: AgentTask[] = [];
+  const apiCalls = new Map<string, ApiCall>();
+  let currentTask: AgentTask | undefined;
+  for (const line of lines) {
+    let value: unknown;
+    // The handler of one line: a line that is not JSON (for example the last line while the agent writes it) gives
+    // nothing, and the next lines still count.
+    try {
+      value = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const record = RecordSchema.safeParse(value);
+    if (!record.success) continue;
+    id ||= record.data.sessionId;
+    if (record.data.type === 'user') {
+      const prompt = readPrompt(record.data);
+      if (prompt === undefined) continue;
+      currentTask = { prompt, startedAt: Date.parse(record.data.timestamp), apiCalls: [] };
+      tasks.push(currentTask);
+      continue;
+    }
+    const { message } = record.data;
+    if (message.model === SYNTHETIC_MODEL) continue;
+    const toolCalls = readToolCalls(message.content);
+    const apiCall = apiCalls.get(message.id);
+    if (apiCall) {
+      apiCall.toolCalls.push(...toolCalls);
+      continue;
+    }
+    const newApiCall: ApiCall = {
+      messageId: message.id,
+      model: message.model,
+      at: Date.parse(record.data.timestamp),
+      folder: record.data.cwd,
+      usage: readTokenUsage(message.usage),
+      toolCalls,
+    };
+    apiCalls.set(message.id, newApiCall);
+    currentTask?.apiCalls.push(newApiCall);
+  }
+  return { id, tasks: tasks.filter((task) => task.apiCalls.length > 0) };
+}
+
+/** The text of a prompt of the user; `undefined` for a tool result and for a message of the harness. */
+function readPrompt(record: z.infer<typeof UserRecordSchema>): string | undefined {
+  if (record.isMeta || record.isCompactSummary) return undefined;
+  const text = readText(record.message.content);
+  if (text === undefined || HARNESS_TEXT_STARTS.some((start) => text.startsWith(start))) return undefined;
+  return text;
+}
+
+/** The text of a user record: a string, or a list of text parts only; `undefined` for other content. */
+function readText(content: string | readonly unknown[]): string | undefined {
+  if (typeof content === 'string') return content;
+  const textParts = TextPartsSchema.safeParse(content);
+  return textParts.success ? textParts.data.map((part) => part.text).join('\n') : undefined;
+}
+
+function readToolCalls(content: readonly unknown[]): ToolCall[] {
+  return content.flatMap((part) => {
+    const toolUse = ToolUseSchema.safeParse(part);
+    return toolUse.success ? [{ id: toolUse.data.id, tool: toolUse.data.name, input: toolUse.data.input }] : [];
+  });
+}
+
+/** Without `cache_creation`, each cache write counts as a write for 5 minutes: the default time of the API. */
+function readTokenUsage(usage: z.infer<typeof UsageSchema>): TokenUsage {
+  const cacheWrites = usage.cache_creation_input_tokens ?? 0;
+  return {
+    input: usage.input_tokens,
+    cacheRead: usage.cache_read_input_tokens ?? 0,
+    cacheWrite5m: usage.cache_creation?.ephemeral_5m_input_tokens ?? cacheWrites,
+    cacheWrite1h: usage.cache_creation?.ephemeral_1h_input_tokens ?? 0,
+    output: usage.output_tokens,
+  };
+}

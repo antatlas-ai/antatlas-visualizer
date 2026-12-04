@@ -264,7 +264,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S60a | The hook of Claude Code: the report after each edit | — | done |
 | S60b | The hook in this repo, and the first real session with it | — | done |
 | S61a | Shared: the parse of the commands of an agent moves into `agent-tool-calls` | — | done |
-| S61b | The meter: the session logs of a repo as tasks | — | todo |
+| S61b | The meter: the session logs of a repo as tasks | — | done |
 | S61c | The meter: the numbers of each task, and the command `meter` | — | todo |
 | S61d | The meter: the reports of the hook, and the searches after them | — | todo |
 | S62a | The card of a feature: its contents (the new feature `make-feature-card`) | — | todo |
@@ -3703,17 +3703,56 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S61b — The meter: the session logs of a repo as tasks
 
 - Plan:
-  - A new feature folder `src/measure-agent-work/` ◆. It measures the work of a coding agent in a repo.
-  - `agent-session.ts`: the contract of a reader of a log: `AgentSession`; `AgentTask` (one prompt of the user, and
-    the API calls up to the next prompt); `ApiCall` (the token counts of `usage`); `ToolCall`.
-  - `read-claude-code-session.ts`: `readClaudeCodeSession(lines)` → `AgentSession`. One API call for each message id.
-    A message of the harness (`isMeta`, a tool result) is not a prompt. The format of the log is not a contract of
-    Claude Code: one reader, with tests on its lines.
-  - The entry point gives the log folder (`findAgentLogFolders` of `watch-agent-searches`).
-  - Tests: more lines in `tests/support/agent-log-lines.ts` (the usage, the prompts, the messages of the harness).
+  - A new feature folder `src/measure-agent-work/` ◆ with `index.ts`. It measures the work of a coding agent in a
+    repo. Its rule in `tests/architecture.test.ts`: it imports only `agent-tool-calls`, `zod` and the modules of Node.
+    No other feature imports it in this stage.
+  - `agent-session.ts`: the contract of a reader of a log.
+    - `AgentSession`: `id`, `tasks`.
+    - `AgentTask`: `prompt` (the text of the user), `startedAt` (milliseconds), `apiCalls`.
+    - `ApiCall`: `messageId`, `model`, `at`, `folder` (the `cwd` of the record), `usage`, `toolCalls`.
+    - `TokenUsage`: `input`, `cacheRead`, `cacheWrite5m`, `cacheWrite1h`, `output` (from `usage` and
+      `usage.cache_creation`). S61c needs the two cache writes: they have different prices.
+    - `ToolCall`: `id`, `tool`, `input`.
+  - `read-claude-code-session.ts`: `readClaudeCodeSession(lines)` → `AgentSession`. A `zod` schema reads each line.
+    The rules come from the real logs of this repo:
+    - One API call for each `message.id` of an `assistant` record. The lines of one message have the same `usage`
+      (0 differences in 7,647 lines). The `tool_use` parts of all of its lines go into its `toolCalls`.
+    - A message with the model `<synthetic>` is not an API call.
+    - A prompt is a `user` record with a text: a string, or a list of `text` parts only. A record with `isMeta` or
+      `isCompactSummary` is not a prompt. A text that starts with `<task-notification>`, `<local-command-stdout>`,
+      `<local-command-caveat>` or `[Request interrupted by user` is not a prompt. A slash command
+      (`<command-name>/solo</command-name>`) is a prompt.
+    - A prompt without an API call (for example `/clear`) gives no task. An API call before the first prompt is in no
+      task.
+    - A line that the reader cannot parse gives nothing.
+  - `list-claude-code-session-files.ts`: `listClaudeCodeSessionFiles(logFolder, repoPath)` → the files
+    `<logFolder>/<the repo path, each character that is not a letter or a digit becomes "-">/*.jsonl`. Only the files
+    at the top of the folder: the logs of the subagents (`<session>/subagents/*.jsonl`) are not tasks of the user. The
+    baseline of the vault plan counts the same: 70 sessions and 5,434 API calls, without the subagents.
+  - `index.ts`: `readClaudeCodeSessions(logFolder, repoPath)` → `AgentSession[]`, in the order of the first task. A
+    session without a task is not in the list (3 files of this repo before 2026-12-04 have records and no task). No
+    command in this stage: the command `meter` of S61c gives the log folder (`findAgentLogFolders` of
+    `watch-agent-searches`).
+  - Tests: new builders in `tests/support/agent-log-lines.ts` (an `assistant` record with `usage` and a message id, a
+    prompt, a slash command, a record with `isMeta`, a task notification, a compact summary).
+    `tests/read-claude-code-session.test.ts`, `tests/list-claude-code-session-files.test.ts` (a temporary folder with
+    a subagent log), and a test of `readClaudeCodeSessions` with a session without a task.
+  - `CLAUDE.md`: the new feature.
 - Done when:
-  - The tests pass.
-  - `scripts/gate.sh` passes.
+  - The tests pass, and `scripts/gate.sh` passes.
+  - A real run of `readClaudeCodeSessions` on `~/.claude/projects` and this repo, in a read-only `node` script: it
+    keeps only the API calls with `at` before 2026-12-04T00:00Z, then counts the tasks and the sessions that still
+    have a call: 71 sessions, 384 tasks, 5,452 API calls (a separate script of the talk gives these numbers).
+- Review: Codex: 4 findings — 2 in the card (a session without a task is not in the list; the cutoff of the real
+  run), 0 in Later, 2 dropped (the new test files: each stage commit adds them, and the QA line of `CLAUDE.md` is for
+  the QA role; the feature file: no entry changes, and the new code is in `unreached` until S61c).
+- Result: the new feature `src/measure-agent-work/` ◆: `agent-session.ts`, `read-claude-code-session.ts`,
+  `list-claude-code-session-files.ts` and `index.ts` (`readClaudeCodeSessions`); its rule and 10 new cases in
+  `tests/architecture.test.ts`; 8 new builders in `tests/support/agent-log-lines.ts`; 13 tests in
+  `tests/read-claude-code-session.test.ts`, `tests/list-claude-code-session-files.test.ts` and
+  `tests/measure-agent-work.test.ts`; `CLAUDE.md`. A real run: a read-only `node` script in a scratch folder read
+  `~/.claude/projects` for this repo in 0.9 s (75 sessions with a task). With the API calls before
+  2026-12-04T00:00Z: 71 sessions, 384 tasks, 5,452 API calls, the same numbers as the script of the talk.
 
 ### S61c — The meter: the numbers of each task, and the command `meter`
 
@@ -4420,6 +4459,11 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   (`find-search-commands.ts`), without `index.ts` — the watch of the searches, the meter (S61b–S61d) and the search
   hook (S63) need it, and a feature does not import a file inside another feature. Its rule in
   `tests/architecture.test.ts`: only `code-map-contract` and the modules of Node.
+
+- **S61b** — a task of the meter is one prompt of the user with the API calls up to the next prompt. The reader of
+  Claude Code finds a prompt with rules from the real logs: a message of the harness has `isMeta`,
+  `isCompactSummary`, or a known start of its text. Revisit if: Claude Code writes a new kind of message of the
+  harness as a user record: then the number of the tasks grows with no sign.
 
 ## Later
 

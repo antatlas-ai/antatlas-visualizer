@@ -88,3 +88,124 @@ export function codexCommand(options: {
     },
   });
 }
+
+/** The token counts of an answer of Claude Code (S61b). */
+export interface ClaudeCodeUsage {
+  input: number;
+  cacheRead: number;
+  cacheWrite5m: number;
+  cacheWrite1h: number;
+  output: number;
+}
+
+const NO_USAGE: ClaudeCodeUsage = { input: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0, output: 0 };
+
+/**
+ * One line of an answer of the model in the log of Claude Code, with the message id and the usage (S61b). An answer
+ * with more than one part has one line for each part, with the same message id and the same usage.
+ * `hasCacheTimes: false` gives the usage of an older log: only the sum of the cache writes.
+ */
+export function claudeCodeAnswer(options: {
+  messageId: string;
+  at: string;
+  cwd?: string;
+  model?: string;
+  usage?: Partial<ClaudeCodeUsage>;
+  hasCacheTimes?: boolean;
+  parts?: unknown[];
+  sessionId?: string;
+}): string {
+  const usage = { ...NO_USAGE, ...options.usage };
+  const cacheCreation = {
+    ephemeral_5m_input_tokens: usage.cacheWrite5m,
+    ephemeral_1h_input_tokens: usage.cacheWrite1h,
+  };
+  return JSON.stringify({
+    parentUuid: 'parent-1',
+    isSidechain: false,
+    message: {
+      model: options.model ?? 'claude-test',
+      id: options.messageId,
+      type: 'message',
+      role: 'assistant',
+      content: options.parts ?? [{ type: 'text', text: 'An answer.' }],
+      stop_reason: 'end_turn',
+      usage: {
+        input_tokens: usage.input,
+        cache_creation_input_tokens: usage.cacheWrite5m + usage.cacheWrite1h,
+        cache_read_input_tokens: usage.cacheRead,
+        output_tokens: usage.output,
+        ...(options.hasCacheTimes === false ? {} : { cache_creation: cacheCreation }),
+        service_tier: 'standard',
+      },
+    },
+    type: 'assistant',
+    uuid: `record-${options.messageId}`,
+    timestamp: options.at,
+    cwd: options.cwd ?? '/work/repo',
+    sessionId: options.sessionId ?? 'session-1',
+    version: '2.1.0',
+  });
+}
+
+/** A tool call of an answer of Claude Code: one part of its content. */
+export function claudeCodeToolUse(id: string, tool: string, input: Record<string, unknown>): unknown {
+  return { type: 'tool_use', id, name: tool, input };
+}
+
+/**
+ * A user record of Claude Code with a text: a prompt of the user, or a message of the harness (S61b). A list of texts
+ * gives a list of text parts. `isMeta` and `isCompactSummary` mark the messages of the harness.
+ */
+export function claudeCodeUserText(options: {
+  text: string | string[];
+  at: string;
+  isMeta?: boolean;
+  isCompactSummary?: boolean;
+  sessionId?: string;
+}): string {
+  const content = Array.isArray(options.text) ? options.text.map((text) => ({ type: 'text', text })) : options.text;
+  return JSON.stringify({
+    parentUuid: 'parent-1',
+    isSidechain: false,
+    type: 'user',
+    message: { role: 'user', content },
+    ...(options.isMeta ? { isMeta: true } : {}),
+    ...(options.isCompactSummary ? { isCompactSummary: true } : {}),
+    uuid: 'record-user',
+    timestamp: options.at,
+    cwd: '/work/repo',
+    sessionId: options.sessionId ?? 'session-1',
+    version: '2.1.0',
+  });
+}
+
+/** A prompt of the user: the text that the user typed. */
+export function claudeCodePrompt(options: { text: string | string[]; at: string; sessionId?: string }): string {
+  return claudeCodeUserText(options);
+}
+
+/** A slash command of the user, as Claude Code writes it: `/clear` gives `claudeCodeSlashCommand('clear', '', at)`. */
+export function claudeCodeSlashCommand(name: string, args: string, at: string, sessionId?: string): string {
+  const text = `<command-message>${name}</command-message>\n<command-name>/${name}</command-name>\n<command-args>${args}</command-args>`;
+  return claudeCodeUserText({ text, at, sessionId });
+}
+
+/** A message of the harness with `isMeta`, for example the text of a skill. */
+export function claudeCodeMetaRecord(text: string, at: string): string {
+  return claudeCodeUserText({ text, at, isMeta: true });
+}
+
+/** The notification of a background task that stopped: the harness writes it as a user record. */
+export function claudeCodeTaskNotification(at: string): string {
+  const text =
+    '<task-notification>\n<task-id>task-1</task-id>\n<status>completed</status>\n' +
+    '<summary>Background command "Run the tests" completed (exit code 0)</summary>\n</task-notification>';
+  return claudeCodeUserText({ text, at });
+}
+
+/** The summary of the earlier conversation after a compaction of the context. */
+export function claudeCodeCompactSummary(at: string): string {
+  const text = 'This session is being continued from a previous conversation that ran out of context. The summary…';
+  return claudeCodeUserText({ text, at, isCompactSummary: true });
+}
