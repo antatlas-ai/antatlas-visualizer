@@ -25,7 +25,7 @@ const NAMED_FEATURE_NODE = 'src/analysed-repo/find-named-feature-node.ts';
 /** The adapter on the hook of Claude Code: the only file of `report-function-impact` that imports `zod` (S60a). */
 const CLAUDE_CODE_EDIT_HOOK = 'src/report-function-impact/claude-code-edit-hook.ts';
 
-// One folder for each feature of the product, and two shared folders (S16). The steps of a feature
+// One folder for each feature of the product, and the shared folders (S16, S61a). The steps of a feature
 // are modules of their own: their rules keep the map independent of the language.
 const RULES: Readonly<Record<string, ModuleRule>> = {
   // Shared: the shape of the map and the rules to read it. The page reads it too: only `zod`.
@@ -34,6 +34,8 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
   'repo-files': { imports: [], isPackageAllowed: (name) => isBuiltin(name) },
   // Shared: the feature file of the analysed repo. It reads and writes through `repo-files` only.
   'analysed-repo': { imports: ['code-map-contract', 'repo-files'], isPackageAllowed: (name) => name === 'zod' },
+  // Shared: the searches and the reads in the tool calls of the agents (S61a). Only the modules of Node.
+  'agent-tool-calls': { imports: ['code-map-contract'], isPackageAllowed: (name) => isBuiltin(name) },
   // ◆ Build the code map. The call graph: the repo and its language give the functions and their calls.
   'read-call-graph': { imports: ['code-map-contract', 'repo-files'] },
   // An adapter of a language: `src/build-code-map/read-call-graph/languages/<language>/`.
@@ -75,7 +77,7 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
   // ◆ Watch the searches of the agents, live (S31): it reads the session logs of the agents, and the
   // paths of the repo through `repo-files`. The entry point gives the observer to the server.
   'watch-agent-searches': {
-    imports: ['code-map-contract', 'repo-files'],
+    imports: ['agent-tool-calls', 'code-map-contract', 'repo-files'],
     isPackageAllowed: (name) => isBuiltin(name) || name === 'zod',
   },
   // ◆ Report the impact of a function (S57a): its callers, their features and its tests. It reads only the map.
@@ -221,6 +223,9 @@ describe('the module boundaries of src/', () => {
     ['src/report-function-impact/index.ts', 'zod'],
     [CLAUDE_CODE_EDIT_HOOK, 'node:fs'],
     [CLAUDE_CODE_EDIT_HOOK, '../update-code-map/index.ts'],
+    ['src/agent-tool-calls/find-search-commands.ts', '../watch-agent-searches/index.ts'],
+    ['src/agent-tool-calls/find-search-commands.ts', '../analysed-repo/repo-files.ts'],
+    ['src/agent-tool-calls/find-search-commands.ts', 'zod'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -254,6 +259,9 @@ describe('the module boundaries of src/', () => {
     [CLAUDE_CODE_EDIT_HOOK, 'zod'],
     [CLAUDE_CODE_EDIT_HOOK, './report-edit-impact.ts'],
     ['src/report-function-impact/index.ts', './claude-code-edit-hook.ts'],
+    ['src/agent-tool-calls/find-search-commands.ts', '../code-map-contract/agent-search-event-schema.ts'],
+    ['src/agent-tool-calls/find-search-commands.ts', 'node:path'],
+    ['src/watch-agent-searches/read-codex-searches.ts', '../agent-tool-calls/find-search-commands.ts'],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });

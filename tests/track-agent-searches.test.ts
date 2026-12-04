@@ -2,8 +2,8 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { findSearchCommands } from '../src/agent-tool-calls/find-search-commands.ts';
 import type { AgentSearchEvent } from '../src/code-map-contract/agent-search-event-schema.ts';
-import { findSearchCommands } from '../src/watch-agent-searches/find-search-commands.ts';
 import { trackAgentSearches } from '../src/watch-agent-searches/track-agent-searches.ts';
 
 /** A folder with two repos that have the same files: `repo` is the analysed one. */

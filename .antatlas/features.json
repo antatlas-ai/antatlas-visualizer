@@ -1023,13 +1023,13 @@
     {
       "name": "Split shell commands into parts",
       "description": "This feature splits a shell command of an agent into parts, each with its words. It respects quotes, escapes, comments, redirections and the text of here-documents. It marks each part that reads the output of a pipe, and it records the subshell brackets before the part. It does not run the command.",
-      "file": "src/watch-agent-searches/find-search-commands.ts",
+      "file": "src/agent-tool-calls/find-search-commands.ts",
       "function": "splitShellCommand"
     },
     {
       "name": "Extract search pattern and paths",
       "description": "This feature finds the pattern, the paths and the folder of a search command. It knows grep, ripgrep, ag, ack, fd, find and git grep, and the options of each program that take a value. A program that is not a search gives no result. The same rules find the paths of the commands that read files, for example cat and sed.",
-      "file": "src/watch-agent-searches/find-search-commands.ts",
+      "file": "src/agent-tool-calls/find-search-commands.ts",
       "function": "readSearchCommand"
     },
     {
@@ -1323,13 +1323,13 @@
     {
       "name": "Summarize a file read",
       "description": "This feature makes a short text about a file read of an agent. The text lists the files that the agent reads, with a comma between them. If the text is longer than the limit, this feature cuts it and adds an ellipsis. The events of a read show this text.",
-      "file": "src/watch-agent-searches/find-search-commands.ts",
+      "file": "src/agent-tool-calls/find-search-commands.ts",
       "function": "summarizeRead"
     },
     {
       "name": "Summarize a search",
       "description": "This feature makes a short text about a search of an agent. The text gives the program and the pattern of each command, or its paths if it has no pattern. It removes extra spaces, and it cuts a text that is longer than the limit. The events of a search show this text.",
-      "file": "src/watch-agent-searches/find-search-commands.ts",
+      "file": "src/agent-tool-calls/find-search-commands.ts",
       "function": "summarizeSearch"
     },
     {

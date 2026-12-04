@@ -1,6 +1,6 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { isExpandedWord, type SearchCommand } from '../agent-tool-calls/find-search-commands.ts';
 import { isFileInRepo, isFolderInRepo, readRepoFile } from '../analysed-repo/repo-files.ts';
-import { isExpandedWord, type SearchCommand } from './find-search-commands.ts';
 
 // The files of the repo in a search of an agent. A relative path starts from the folder where the
 // command runs, never from the repo root: a search in another repo with the same paths finds

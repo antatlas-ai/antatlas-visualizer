@@ -263,7 +263,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S59 | The command `impact`: the report for the lines of a file | — | done |
 | S60a | The hook of Claude Code: the report after each edit | — | done |
 | S60b | The hook in this repo, and the first real session with it | — | done |
-| S61a | Shared: the parse of the commands of an agent moves into `agent-tool-calls` | — | todo |
+| S61a | Shared: the parse of the commands of an agent moves into `agent-tool-calls` | — | done |
 | S61b | The meter: the session logs of a repo as tasks | — | todo |
 | S61c | The meter: the numbers of each task, and the command `meter` | — | todo |
 | S61d | The meter: the reports of the hook, and the searches after them | — | todo |
@@ -3663,15 +3663,40 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - Plan:
   - The meter (S61b–S61d) and the search hook (S63) need `findSearchCommands`. Code that two features use goes into a
     shared folder.
-  - Move `find-search-commands.ts` from `src/watch-agent-searches/` into a new shared folder `src/agent-tool-calls/`.
-    The name is a noun: the folder holds the tool calls of the agents. `watch-agent-searches` imports it from there.
-    The behaviour does not change.
-  - Its tests move with it. The rule of `agent-tool-calls` in `tests/architecture.test.ts`: `code-map-contract` and
-    the modules of Node. `CLAUDE.md`.
+  - Move `src/watch-agent-searches/find-search-commands.ts` (`findSearchCommands`, `SearchCommand`, `isExpandedWord`,
+    `summarizeSearch`, `summarizeRead`) without a change of its logic into a new shared folder
+    `src/agent-tool-calls/find-search-commands.ts`. The name is a noun: the folder holds the tool calls of the agents.
+    No `index.ts`, as the other shared folders (`code-map-contract`, `analysed-repo`).
+  - The 5 files of `watch-agent-searches` (`find-searched-files.ts`, `agent-log-reader.ts`, `read-codex-searches.ts`,
+    `track-agent-searches.ts`, `read-claude-code-searches.ts`) and the 3 tests (`tests/find-search-commands.test.ts`,
+    `tests/find-searched-files.test.ts`, `tests/track-agent-searches.test.ts`) import the new path. Organize the
+    changed imports with Biome. The assertions do not change.
+  - `tests/architecture.test.ts`: the rule of `agent-tool-calls` (only `code-map-contract` and the modules of Node);
+    `watch-agent-searches` may import `agent-tool-calls`.
+  - `.antatlas/features.json`: the 4 entries with `file: src/watch-agent-searches/find-search-commands.ts` get the new
+    path. Else the features lose their names and descriptions.
+  - `CLAUDE.md`: the new shared folder, and the text of `watch-agent-searches` without this file. The stage commit
+    `stage(S61a): …` has the trailer `Solo-Stage: S61a`.
 - Done when:
-  - The tests pass without a change of their assertions.
-  - On port 4747, a search of an agent (`rg findTarget src`) still lights in violet.
-  - `scripts/gate.sh` passes.
+  - The tests pass without a change of their assertions, and `scripts/gate.sh` passes.
+  - The dev server on 4747 (`node --watch`) runs the new code: `curl -N -m 20
+    http://127.0.0.1:4747/api/agent-searches/events` in the background, then the agent runs `rg findTarget src`. The
+    stream gives an `agent-search` event with files of `src/`: the page draws the violet light from it.
+  - After the update of the map, `node bin/antatlas-viz.ts check --repo .` gives the exit code 0 and «all of the N
+    functions of the code are on the map».
+- Review: Codex: 3 findings — 1 in the card (organize the imports: else the gate is red), 0 in Later, 2 dropped (the
+  check of «Live changes» on the page: the stage does not change the page, and the event is what the page draws; the
+  line «all of the N functions» is already in «Done when»).
+- Result: `src/agent-tool-calls/find-search-commands.ts` (moved with `git mv`, no change of its logic), the 5 files of
+  `watch-agent-searches` and the 3 tests import it (Biome organized the imports), the rule of `agent-tool-calls` and
+  6 new cases in `tests/architecture.test.ts`, the 4 entries of `.antatlas/features.json`, `CLAUDE.md`. A real run:
+  - the dev server on 4747 restarted with the new code; `curl -N` on `/api/agent-searches/events`, then
+    `rg findTarget src`: the event `agent-search` `end` «rg findTarget» with `src/show-code-map/index.ts`,
+    `src/build-code-map/index.ts` and `src/build-code-map/read-call-graph/find-target.ts`;
+  - a scratch clone with the changes of the stage in a commit, `build` without `claude` in `PATH` (the namer failed,
+    no model ran), then `check`: the exit code 0, «no feature needs a split», «all of the 736 functions of the code
+    are on the map»; the 4 moved entries keep their names («Split shell commands into parts», «Extract search
+    pattern and paths», «Summarize a search», «Summarize a file read»). The clone is deleted.
 
 ### S61b — The meter: the session logs of a repo as tasks
 
@@ -4383,6 +4408,16 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - **S60a** — the hook takes the edited lines from `tool_response.structuredPatch` of Claude Code, which the
   documentation of the hooks does not tell: the lines of this edit only, also for a `Write`. Without the patch, the
   hook gives no output. Revisit if: Claude Code stops to give `structuredPatch` to the hook.
+
+- **The loop (2026-12-04, the owner)** — a review of a card and the QA fix only a critical finding: a bug on the
+  main path of the stage, a wrong assumption about the code that breaks the card, a data loss, a security problem,
+  or a red gate. Each other true finding goes to `## Later` with the recommended change. An agent runs
+  `scripts/gate.sh` one time only, through the pre-commit hook, and never waits in a loop.
+
+- **S61a** — a third shared folder `src/agent-tool-calls/` holds the parse of the commands of an agent
+  (`find-search-commands.ts`), without `index.ts` — the watch of the searches, the meter (S61b–S61d) and the search
+  hook (S63) need it, and a feature does not import a file inside another feature. Its rule in
+  `tests/architecture.test.ts`: only `code-map-contract` and the modules of Node.
 
 ## Later
 

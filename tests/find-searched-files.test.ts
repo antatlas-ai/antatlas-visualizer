@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { findSearchCommands } from '../src/watch-agent-searches/find-search-commands.ts';
+import { findSearchCommands } from '../src/agent-tool-calls/find-search-commands.ts';
 import {
   findNamedPaths,
   findOutputFiles,

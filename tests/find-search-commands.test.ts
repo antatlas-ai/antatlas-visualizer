@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  findSearchCommands,
-  summarizeRead,
-  summarizeSearch,
-} from '../src/watch-agent-searches/find-search-commands.ts';
+import { findSearchCommands, summarizeRead, summarizeSearch } from '../src/agent-tool-calls/find-search-commands.ts';
 
 const FOLDER = '/work/repo';
 

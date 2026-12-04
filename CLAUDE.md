@@ -205,13 +205,9 @@ feature imports only the `index.ts` of a feature.
   contract of a reader: a step `start` or `end` of a search), `read-claude-code-searches.ts` (the
   tool call `Grep`, `Glob`, `Read`, or `Bash` with a search or a read, and its result: the times of the two records),
   `read-codex-searches.ts` (`item_completed` of a `CommandExecution`: `started_at_ms` and
-  `completed_at_ms`), `find-search-commands.ts` (the reads of a shell command: `cat`, `head`,
-  `tail` and `sed -n` with a file and without an output into a file, `isRead`; the search programs: `grep`,
-  `rg`, `git grep`, `ag`, `ack`, `find`, `fd`; the quotes, the escapes, the redirections, the
-  here-documents (only at a `<<` outside the quotes) and each `cd` (until the end of its subshell);
-  a filter of a pipe without a path and a folder with a variable are not searches),
-  `find-searched-files.ts` (a path starts from the folder of the command; a line of a file
-  that the same call reads is not a result of its search; only a file
+  `completed_at_ms`; the two readers parse a command with `findSearchCommands` of the shared folder
+  `src/agent-tool-calls/`, S61a), `find-searched-files.ts` (a path starts from the folder of the command; a line of a
+  file that the same call reads is not a result of its search; only a file
   or a folder that is really inside the repo), `track-agent-searches.ts` (the events of one repo; a
   start older than 2 minutes is history). The format of a log is not a contract of the agent: one
   reader for each agent, with the tests on its lines (`tests/support/agent-log-lines.ts`).
@@ -488,6 +484,14 @@ feature imports only the `index.ts` of a feature.
   contract), `find-named-feature-node.ts` (`findNamedFeatureNode`: the node of an entry of the feature
   file, by `file`, `function` and `line`), `feature-file.ts` (reads and writes it through
   `repo-files.ts`). In this repo, git keeps the feature file, but not the stored map.
+- `src/agent-tool-calls/` — shared: the tool calls of the agents (S61a). `watch-agent-searches` uses it now; the meter
+  (S61b–S61d) and the search hook (S63) will use it. No `index.ts`, as the other shared folders. Only
+  `code-map-contract` and the modules of Node. `find-search-commands.ts` (`SearchCommand`: one search or one read of a
+  shell command or of a tool of the agent; `findSearchCommands`: the searches and the reads of a shell command;
+  `isExpandedWord`, `summarizeSearch`, `summarizeRead`; the reads: `cat`, `head`, `tail` and `sed -n` with a file and
+  without an output into a file, `isRead`; the search programs: `grep`, `rg`, `git grep`, `ag`, `ack`, `find`, `fd`;
+  the quotes, the escapes, the redirections, the here-documents (only at a `<<` outside the quotes) and each `cd`
+  (until the end of its subshell); a filter of a pipe without a path and a folder with a variable are not searches).
 - `tests/` — Vitest, Node environment. `tests/fixtures/sample-app/` (TypeScript),
   `tests/fixtures/sample-js/` (CommonJS, an Express shape), `tests/fixtures/ts-cases/` (edge cases:
   classes, string keys, imports of types only), `tests/fixtures/react-app/` (a React page: JSX) and

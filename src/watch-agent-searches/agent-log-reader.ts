@@ -1,4 +1,4 @@
-import type { SearchCommand } from './find-search-commands.ts';
+import type { SearchCommand } from '../agent-tool-calls/find-search-commands.ts';
 
 // The contract of a reader of the session log of an agent. Each agent writes its log in a format of
 // its own, and a new version of the agent can change it: one reader for each agent.

@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs';
+import { type SearchCommand, summarizeRead, summarizeSearch } from '../agent-tool-calls/find-search-commands.ts';
 import type { Agent, AgentSearchEvent } from '../code-map-contract/agent-search-event-schema.ts';
 import type { LogSearchStep } from './agent-log-reader.ts';
-import { type SearchCommand, summarizeRead, summarizeSearch } from './find-search-commands.ts';
 import { findNamedPaths, findOutputFiles, isSearchInRepo } from './find-searched-files.ts';
 
 // The searches of the agents in one repo: the steps of the logs become the events of the page. A

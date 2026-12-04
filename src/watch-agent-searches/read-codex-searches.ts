@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import { findSearchCommands } from '../agent-tool-calls/find-search-commands.ts';
 import type { LogSearchStep } from './agent-log-reader.ts';
-import { findSearchCommands } from './find-search-commands.ts';
 
 // The reader of the session log of Codex (`~/.codex/sessions/<year>/<month>/<day>/rollout-*.jsonl`).
 // Codex writes one record for a command, after its end: the record has the times of the start and

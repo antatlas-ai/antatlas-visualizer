@@ -1,6 +1,6 @@
 import { z } from 'zod';
+import { findSearchCommands, type SearchCommand } from '../agent-tool-calls/find-search-commands.ts';
 import type { LogSearchStep } from './agent-log-reader.ts';
-import { findSearchCommands, type SearchCommand } from './find-search-commands.ts';
 
 // The reader of the session log of Claude Code (`~/.claude/projects/<project>/<session>.jsonl`, and
 // `subagents/*.jsonl` for its agents). Claude Code writes the record of a tool call before the tool
