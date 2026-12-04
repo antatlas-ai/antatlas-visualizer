@@ -3178,6 +3178,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   - `npm run lint` passed;
   - the map of the working tree in memory (`buildMap` and `findMissingFunctions`): 691 functions, 0 not on the map;
     `findFunctionCallers` is in the tree below `findAffectedFeatures`, and `findFunctionTests` is in `unreached`.
+- qa: Codex: 3 findings — 3 fixed, 0 in Later, 0 dropped. The three findings are on the texts of the namer in
+  `.antatlas/features.json`. «Mark a feature as viewed»: the page removes the marks only when it still shows the
+  reviewed map. «Interactive map page» and «Open the branches of changed code»: each sentence has 25 words or fewer.
+  The other texts of the namer stay as the namer wrote them.
 
 ### S57a — The impact of a function: its callers, their features and its tests (the new feature `report-function-impact`)
 
