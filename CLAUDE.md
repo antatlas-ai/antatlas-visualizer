@@ -27,6 +27,10 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   callers with their features, and the tests; S59; it reads only the stored map and git, also without the entry
   file; exit code 2 without a stored map or with a wrong argument, 1 when git cannot read the diff):
   `node bin/antatlas-viz.ts impact --repo <path> --file <file> --lines <first>[-<last>]`
+- The hook `PostToolUse` of Claude Code after an `Edit` or a `Write` (S60a; it reads the input of the hook on stdin;
+  when the edit changed a function of the stored map, it prints the JSON of the hook with the report of `impact` as
+  `additionalContext`; else it prints nothing; the exit code is always 0):
+  `node bin/antatlas-viz.ts edit-hook --repo <path>`
 - Build (the page only, Vite → `dist/web/`): `npm run build`
 - Gate (all checks; git's pre-commit hook runs it before every commit): `scripts/gate.sh`
 
@@ -51,7 +55,12 @@ feature imports only the `index.ts` of a feature.
   `reportEditImpact`; `--file` is a path from the repo root or an absolute path, and the repo and the file become real
   paths (a file outside the repo, also through a symbolic link, a symbolic link without its target and a folder are
   usage errors, qa of S59); `--lines` is `N` or `N-M`, at most 10,000 lines. An unknown option or an option without
-  its value is a usage error of each command: the exit code 2.
+  its value is a usage error of each command: the exit code 2. The command `edit-hook` (S60a) runs before the check of
+  the repo and before the search of the entry file: it reads stdin in chunks (more than 10 MB: no output), then
+  `readClaudeCodeEdit`, the same real path of the file in the repo as `impact`, `readMapFile` and
+  `reportEditImpact` with `readWorkingTreeDiff`; it prints `writeClaudeCodeHookOutput` only when the edit changed a
+  function of the map (`editedFunctionCount`). Each refusal and each error give no output and the exit code 0: the
+  hook never stops the agent. It has no timer of its own: the timeout of the hook in the settings stops it.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`, `findMissingFunctions`). `build-map.ts`: the call graph → the walk → the tests → the
   features → the list of the features → `CodeMapSchema.parse`; the caller gives the named features.
@@ -222,13 +231,22 @@ feature imports only the `index.ts` of a feature.
   keys for one range; the key has the first line at the commit of the map; `functionKeys` in the order of the map:
   the first node of each key, qa of S58b;
   `newCodeLines`: the lines in no function of the map, new code or top-level code, in the order of the lines),
-  `report-edit-impact.ts` (`reportEditImpact({ map, file, lines, readDiffParts })` → `{ text }` or `{ problem }`, S59:
+  `report-edit-impact.ts` (`reportEditImpact({ map, file, lines, readDiffParts })` → `{ text, editedFunctionCount }` or
+  `{ problem }`, S59: `lines` is a list of ranges, one for `impact` and one for each part of an edit of Claude Code,
+  S60a; the first line tells each range;
   a commit of the map that is not a full commit id is a problem, and the report does not show it, qa of S59; a file
   with no node in the tree or in `unreached` gives one line, and the diff is not read; `readDiffParts`
   (`DiffPartsReader`) gives the parts of the diff from the commit of the map, the entry point gives the reader of git;
   then `findEditedFunctions` → `findFunctionImpact` → `formatFunctionImpact`, and one line for each continuous range of
-  `newCodeLines`; the name of the file is on one line with `toOneLineValue` of `format-function-impact.ts`). It
-  imports only `code-map-contract`. The command `impact` of `bin/antatlas-viz.ts` calls it (S59).
+  `newCodeLines`; the name of the file is on one line with `toOneLineValue` of `format-function-impact.ts`),
+  `claude-code-edit-hook.ts` (S60a, the adapter on the hook `PostToolUse` of Claude Code: `readClaudeCodeEdit(payload)`
+  → `{ filePath, lineRanges }` or `undefined`: a `zod` schema checks the input; the lines come from
+  `tool_response.structuredPatch` of this edit only, also for a `Write`: each group of adjacent changed lines of a part
+  gives its `+` lines after the edit, and a group with only removed lines gives the line before the removal, at least
+  1; a failed call (a text as `tool_response`), another tool or event, an input without a patch or a patch without an
+  edited line gives `undefined`; `writeClaudeCodeHookOutput(text)` → the JSON of the output; the tests use the real
+  inputs of `tests/support/claude-code-hook-payloads.ts`). It imports only `code-map-contract`, and only the adapter
+  imports `zod`. The commands `impact` and `edit-hook` of `bin/antatlas-viz.ts` call it (S59, S60a).
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
   it starts the observers that the entry point gives, and its `close` stops the observers and the

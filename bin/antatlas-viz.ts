@@ -8,7 +8,12 @@ import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH, readMapFile } from '../src/analysed-repo/map-file.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
 import { countWaitingSplits, runNamer, runSubFeatureCheck } from '../src/name-and-describe-features/index.ts';
-import { type EditedLineRange, reportEditImpact } from '../src/report-function-impact/index.ts';
+import {
+  type EditedLineRange,
+  readClaudeCodeEdit,
+  reportEditImpact,
+  writeClaudeCodeHookOutput,
+} from '../src/report-function-impact/index.ts';
 import {
   markAllFeaturesReviewed,
   markFeatureReviewed,
@@ -36,6 +41,7 @@ const USAGE = [
   '       antatlas-viz name [--repo <path>] [--entry <file>] [--branch <name>]',
   '       antatlas-viz check [--repo <path>] [--entry <file>] [--branch <name>]',
   '       antatlas-viz impact [--repo <path>] --file <file> --lines <first>[-<last>]',
+  '       antatlas-viz edit-hook [--repo <path>]',
   '',
   '  build  build the map and store it in .antatlas/map.json of the repo, at the last commit of the',
   '         target branch (--branch, default main); HEAD must be at that commit, and the files of',
@@ -55,6 +61,9 @@ const USAGE = [
   '         --file is a path from the root of the repo or an absolute path inside the repo; --lines',
   '         is N or N-M, at most 10000 lines; the exit code is 2 without a stored map, 1 when git',
   '         cannot read the diff from the commit of the map',
+  '  edit-hook  the hook PostToolUse of Claude Code: read the input of the hook on stdin; after an',
+  '         Edit or a Write that changed a function of the stored map, print the JSON of the hook with',
+  '         the report of `impact` for the edited lines; else print nothing; the exit code is always 0',
 ].join('\n');
 
 function exitWithUsage(message: string): never {
@@ -101,9 +110,64 @@ if (values.help) {
 }
 
 const [command, ...extraArguments] = positionals;
-const COMMANDS = ['name', 'build', 'check', 'impact'];
+const COMMANDS = ['name', 'build', 'check', 'impact', 'edit-hook'];
 if ((command !== undefined && !COMMANDS.includes(command)) || extraArguments.length > 0)
   exitWithUsage(`unknown command: ${positionals.join(' ')}`);
+
+/** The largest input of the hook on stdin: a larger input gives no output (S60a). */
+const MAX_HOOK_INPUT_BYTES = 10 * 1024 * 1024;
+
+/** Reads stdin to its end, in chunks. `undefined`: the input has more than `maxBytes` bytes, and the read stops. */
+async function readStandardInput(maxBytes: number): Promise<string | undefined> {
+  const chunks: Buffer[] = [];
+  let byteCount = 0;
+  for await (const chunk of process.stdin) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    byteCount += buffer.length;
+    if (byteCount > maxBytes) return undefined;
+    chunks.push(buffer);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+/**
+ * `antatlas-viz edit-hook` (S60a): the hook `PostToolUse` of Claude Code. It reads the input of the hook on stdin.
+ * Returns the JSON of the hook with the report of the edited lines, or `undefined` (no output): the edit changed no
+ * function of the stored map, or the input, the repo, the map or git cannot give the report. It needs only the stored
+ * map and git, not the entry file. The edited lines come from the patch of the edit, the same as `impact` for a range.
+ */
+async function runEditHook(repoFolder: string): Promise<string | undefined> {
+  const input = await readStandardInput(MAX_HOOK_INPUT_BYTES);
+  if (input === undefined) return undefined;
+  const edit = readClaudeCodeEdit(JSON.parse(input));
+  if (edit === undefined || !statSync(repoFolder, { throwIfNoEntry: false })?.isDirectory()) return undefined;
+  const realRepoPath = realpathSync(repoFolder);
+  const file = findFileInRepo(realRepoPath, edit.filePath);
+  const map = file === undefined ? undefined : readMapFile(realRepoPath);
+  if (file === undefined || map === undefined) return undefined;
+  const report = reportEditImpact({
+    map,
+    file,
+    lines: edit.lineRanges,
+    readDiffParts: (commit, diffFile) => readWorkingTreeDiff(realRepoPath, commit, diffFile),
+  });
+  if ('problem' in report || report.editedFunctionCount === 0) return undefined;
+  return writeClaudeCodeHookOutput(report.text);
+}
+
+// The hook runs before the check of the repo and before `findTarget`: these stop with the exit code 2, and Claude
+// Code shows stderr of the exit code 2 to the agent.
+if (command === 'edit-hook') {
+  let output: string | undefined;
+  try {
+    output = await runEditHook(resolve(values.repo));
+  } catch {
+    // The hook never stops the agent: a broken input, a map that cannot be read or another error gives no output.
+    output = undefined;
+  }
+  if (output !== undefined) process.stdout.write(`${output}\n`);
+  await exitAfterOutput(0);
+}
 
 const repoPath = resolve(values.repo);
 if (!statSync(repoPath, { throwIfNoEntry: false })?.isDirectory()) exitWithUsage(`not a directory: ${repoPath}`);
@@ -168,7 +232,7 @@ function runEditImpact(): number {
   const report = reportEditImpact({
     map,
     file,
-    lines,
+    lines: [lines],
     readDiffParts: (commit, diffFile) => readWorkingTreeDiff(realRepoPath, commit, diffFile),
   });
   if ('problem' in report) {

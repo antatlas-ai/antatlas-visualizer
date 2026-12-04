@@ -21,8 +21,11 @@ export interface EditedLineRange {
   last: number;
 }
 
-/** The text of the report, or the problem that stops it. */
-export type EditImpactReport = { text: string } | { problem: string };
+/**
+ * The text of the report and the number of the edited functions of the map, or the problem that stops it. The hook of
+ * Claude Code (S60a) gives the report to the agent only when the edit changed a function of the map.
+ */
+export type EditImpactReport = { text: string; editedFunctionCount: number } | { problem: string };
 
 /** The stored map: the code that calls it reads `.antatlas/map.json`. */
 export type EditImpactMap = Pick<CodeMap, 'root' | 'unreached' | 'features' | 'tests'> & { commit: string };
@@ -30,8 +33,10 @@ export type EditImpactMap = Pick<CodeMap, 'root' | 'unreached' | 'features' | 't
 /**
  * The impact of the edit of the lines of a file: the first line, the report of each edited function of the map
  * (`formatFunctionImpact`), and one line for each continuous range of the lines in no function of the map. A file
- * that is not on the map gives one line, and the diff is not read. `file` is the path from the root of the repo. A
- * commit of the map that is not a full commit id is a problem: the report does not show it (qa of S59).
+ * that is not on the map gives one line, and the diff is not read. `file` is the path from the root of the repo.
+ * `lines` has one range for the command `impact`, and one range for each part of an edit of Claude Code: an `Edit`
+ * with `replace_all` changes more than one place (S60a). A commit of the map that is not a full commit id is a
+ * problem: the report does not show it (qa of S59).
  */
 export function reportEditImpact({
   map,
@@ -41,7 +46,7 @@ export function reportEditImpact({
 }: {
   map: EditImpactMap;
   file: string;
-  lines: EditedLineRange;
+  lines: readonly EditedLineRange[];
   readDiffParts: DiffPartsReader;
 }): EditImpactReport {
   // The map is a file of the repo: a line break in its commit can add a false line to the report.
@@ -49,20 +54,28 @@ export function reportEditImpact({
     return { problem: 'the commit of the stored map is not a full commit id' };
   }
   const fileText = toOneLineValue(file);
-  if (!isFileOnMap(map, file)) return { text: `${fileText} is not on the map at ${map.commit}` };
+  if (!isFileOnMap(map, file)) {
+    return { text: `${fileText} is not on the map at ${map.commit}`, editedFunctionCount: 0 };
+  }
   const parts = readDiffParts(map.commit, file);
   if (parts === undefined) {
     return { problem: `git cannot read the diff of ${fileText} from the commit of the map ${map.commit}` };
   }
-  const editedLines = Array.from({ length: lines.last - lines.first + 1 }, (_, index) => lines.first + index);
+  const editedLines = lines.flatMap(({ first, last }) =>
+    Array.from({ length: last - first + 1 }, (_, index) => first + index),
+  );
   const { functionKeys, newCodeLines } = findEditedFunctions(map, file, editedLines, parts);
   const impactText = formatFunctionImpact(findFunctionImpact(map, functionKeys));
   const newCodeTexts = findContinuousRanges(newCodeLines).map(
     ({ first, last }) =>
       `lines ${first}-${last} of ${fileText} are in no function of the map: new code or top-level code`,
   );
-  const firstLine = `The impact of the edit of ${fileText} ${lines.first}-${lines.last} (the map at ${map.commit.slice(0, 7)}):`;
-  return { text: [firstLine, ...(impactText === '' ? [] : [impactText]), ...newCodeTexts].join('\n') };
+  const rangesText = lines.map(({ first, last }) => `${first}-${last}`).join(', ');
+  const firstLine = `The impact of the edit of ${fileText} ${rangesText} (the map at ${map.commit.slice(0, 7)}):`;
+  return {
+    text: [firstLine, ...(impactText === '' ? [] : [impactText]), ...newCodeTexts].join('\n'),
+    editedFunctionCount: functionKeys.size,
+  };
 }
 
 /** True when a node of the tree or of `unreached` is in the file. */

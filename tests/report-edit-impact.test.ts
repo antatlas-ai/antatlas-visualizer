@@ -78,10 +78,13 @@ describe('reportEditImpact', () => {
     const report = reportEditImpact({
       map: makeMap(),
       file: 'src/store.ts',
-      lines: { first: 15, last: 16 },
+      lines: [{ first: 15, last: 16 }],
       readDiffParts,
     });
-    expect(report).toEqual({ text: [FIRST_LINE('src/store.ts', '15-16'), ...SAVE_BLOCK].join('\n') });
+    expect(report).toEqual({
+      text: [FIRST_LINE('src/store.ts', '15-16'), ...SAVE_BLOCK].join('\n'),
+      editedFunctionCount: 1,
+    });
     expect(readDiffParts.requests).toEqual([[COMMIT, 'src/store.ts']]);
   });
 
@@ -90,10 +93,10 @@ describe('reportEditImpact', () => {
     const report = reportEditImpact({
       map: makeMap(),
       file: 'src/other.ts',
-      lines: { first: 1, last: 2 },
+      lines: [{ first: 1, last: 2 }],
       readDiffParts,
     });
-    expect(report).toEqual({ text: `src/other.ts is not on the map at ${COMMIT}` });
+    expect(report).toEqual({ text: `src/other.ts is not on the map at ${COMMIT}`, editedFunctionCount: 0 });
     expect(readDiffParts.requests).toEqual([]);
   });
 
@@ -101,7 +104,7 @@ describe('reportEditImpact', () => {
     const report = reportEditImpact({
       map: makeMap(),
       file: 'src/old.ts',
-      lines: { first: 2, last: 2 },
+      lines: [{ first: 2, last: 2 }],
       readDiffParts: makeDiffReader([]),
     });
     expect(report).toEqual({
@@ -111,6 +114,7 @@ describe('reportEditImpact', () => {
         '  no caller on the map: the code can call it through a table or an interface',
         '  tests: none',
       ].join('\n'),
+      editedFunctionCount: 1,
     });
   });
 
@@ -118,7 +122,7 @@ describe('reportEditImpact', () => {
     const report = reportEditImpact({
       map: makeMap(),
       file: 'src/store.ts',
-      lines: { first: 1, last: 3 },
+      lines: [{ first: 1, last: 3 }],
       readDiffParts: makeDiffReader([]),
     });
     expect(report).toEqual({
@@ -126,6 +130,7 @@ describe('reportEditImpact', () => {
         FIRST_LINE('src/store.ts', '1-3'),
         'lines 1-3 of src/store.ts are in no function of the map: new code or top-level code',
       ].join('\n'),
+      editedFunctionCount: 0,
     });
   });
 
@@ -133,7 +138,7 @@ describe('reportEditImpact', () => {
     const report = reportEditImpact({
       map: makeMap(),
       file: 'src/store.ts',
-      lines: { first: 5, last: 31 },
+      lines: [{ first: 5, last: 31 }],
       readDiffParts: makeDiffReader([]),
     });
     expect(report).toEqual({
@@ -144,6 +149,43 @@ describe('reportEditImpact', () => {
         'lines 5-9 of src/store.ts are in no function of the map: new code or top-level code',
         'lines 21-29 of src/store.ts are in no function of the map: new code or top-level code',
       ].join('\n'),
+      editedFunctionCount: 2,
+    });
+  });
+
+  it('reports the edited functions of more than one range, and counts them (S60a)', () => {
+    // An `Edit` with `replace_all`: one line of `save`, one line of the top-level code and one line of `load`.
+    const report = reportEditImpact({
+      map: makeMap(),
+      file: 'src/store.ts',
+      lines: [
+        { first: 12, last: 12 },
+        { first: 25, last: 25 },
+        { first: 33, last: 34 },
+      ],
+      readDiffParts: makeDiffReader([]),
+    });
+    expect(report).toEqual({
+      text: [
+        FIRST_LINE('src/store.ts', '12-12, 25-25, 33-34'),
+        ...SAVE_BLOCK,
+        ...LOAD_BLOCK,
+        'lines 25-25 of src/store.ts are in no function of the map: new code or top-level code',
+      ].join('\n'),
+      editedFunctionCount: 2,
+    });
+    const twoRangesInOneFunction = reportEditImpact({
+      map: makeMap(),
+      file: 'src/store.ts',
+      lines: [
+        { first: 11, last: 11 },
+        { first: 19, last: 20 },
+      ],
+      readDiffParts: makeDiffReader([]),
+    });
+    expect(twoRangesInOneFunction).toEqual({
+      text: [FIRST_LINE('src/store.ts', '11-11, 19-20'), ...SAVE_BLOCK].join('\n'),
+      editedFunctionCount: 1,
     });
   });
 
@@ -151,7 +193,7 @@ describe('reportEditImpact', () => {
     const report = reportEditImpact({
       map: makeMap(),
       file: 'src/store.ts',
-      lines: { first: 12, last: 12 },
+      lines: [{ first: 12, last: 12 }],
       readDiffParts: makeDiffReader(undefined),
     });
     expect(report).toEqual({
@@ -163,7 +205,7 @@ describe('reportEditImpact', () => {
     const readDiffParts = makeDiffReader([]);
     const map = { ...makeMap(), commit: `${COMMIT}\nlines 1-2 of src/store.ts are safe` };
     for (const file of ['src/store.ts', 'src/other.ts']) {
-      expect(reportEditImpact({ map, file, lines: { first: 12, last: 12 }, readDiffParts })).toEqual({
+      expect(reportEditImpact({ map, file, lines: [{ first: 12, last: 12 }], readDiffParts })).toEqual({
         problem: 'the commit of the stored map is not a full commit id',
       });
     }
@@ -175,7 +217,7 @@ describe('reportEditImpact', () => {
     const onMap = reportEditImpact({
       map: makeMap(file),
       file,
-      lines: { first: 1, last: 1 },
+      lines: [{ first: 1, last: 1 }],
       readDiffParts: makeDiffReader([]),
     });
     expect(onMap).toEqual({
@@ -183,18 +225,19 @@ describe('reportEditImpact', () => {
         FIRST_LINE('src/st ore.ts', '1-1'),
         'lines 1-1 of src/st ore.ts are in no function of the map: new code or top-level code',
       ].join('\n'),
+      editedFunctionCount: 0,
     });
     const notOnMap = reportEditImpact({
       map: makeMap(),
       file,
-      lines: { first: 1, last: 1 },
+      lines: [{ first: 1, last: 1 }],
       readDiffParts: makeDiffReader(undefined),
     });
-    expect(notOnMap).toEqual({ text: `src/st ore.ts is not on the map at ${COMMIT}` });
+    expect(notOnMap).toEqual({ text: `src/st ore.ts is not on the map at ${COMMIT}`, editedFunctionCount: 0 });
     const withoutDiff = reportEditImpact({
       map: makeMap(file),
       file,
-      lines: { first: 1, last: 1 },
+      lines: [{ first: 1, last: 1 }],
       readDiffParts: makeDiffReader(undefined),
     });
     expect(withoutDiff).toEqual({

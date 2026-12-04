@@ -19,6 +19,7 @@ import { MAP_FILE_PATH } from '../src/analysed-repo/map-file.ts';
 import { findTarget } from '../src/build-code-map/index.ts';
 import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
 import { runFunctionCheck, updateMap } from '../src/update-code-map/index.ts';
+import { EDIT_PAYLOAD, UPDATE_WRITE_PAYLOAD } from './support/claude-code-hook-payloads.ts';
 
 // The tests start the server of the CLI on a temporary repo and read its routes.
 
@@ -334,6 +335,166 @@ describe('antatlas-viz impact (S59)', () => {
       expect(runCommand('impact', '--repo', repo, '--file', 'src/log.ts', '--lines', '1-10000').stderr).toContain(
         'the repo has no stored map',
       );
+    },
+    START_TIMEOUT,
+  );
+});
+
+describe('antatlas-viz edit-hook (S60a)', () => {
+  /** Runs the hook of Claude Code with the input on stdin. */
+  function runHook(repo: string, input: string): { exitCode: number | null; stdout: string; stderr: string } {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, 'edit-hook', '--repo', repo], {
+      encoding: 'utf8',
+      env: ENVIRONMENT_WITHOUT_GIT,
+      input,
+    });
+    return { exitCode: status, stdout, stderr };
+  }
+
+  /** The recorded input of an `Edit` or a `Write`, with another file and another patch. */
+  function makeHookInput(
+    recorded: typeof EDIT_PAYLOAD | typeof UPDATE_WRITE_PAYLOAD,
+    filePath: string,
+    structuredPatch: unknown[],
+  ): string {
+    return JSON.stringify({
+      ...recorded,
+      cwd: dirname(filePath),
+      tool_input: { ...recorded.tool_input, file_path: filePath },
+      tool_response: { ...recorded.tool_response, structuredPatch },
+    });
+  }
+
+  /** The lines of `src/log.ts` of `sample-app`: `log` has the lines 3-5, and `report` has the lines 7-9. */
+  const LOG_FILE_LINES = readFileSync(join(SAMPLE_APP, 'src/log.ts'), 'utf8').split('\n');
+  /** The line 4 of `log` after the `Edit`, and the line 8 of `report` after the `Write`. */
+  const EDITED_LOG_LINE = '  lines.push(line.trim());';
+  const WRITTEN_REPORT_LINE = (LOG_FILE_LINES[7] ?? '').replace(': ', ' = ');
+
+  /** The lines of a part of the patch: the sign, then the line of the file. */
+  const toPatchLines = (sign: string, lines: readonly string[]): string[] => lines.map((line) => `${sign}${line}`);
+
+  /** An `Edit` of the line 4 of `log`: the file on disk changes, and the patch tells the line. */
+  function editLogFunction(repo: string): string {
+    writeFileSync(join(repo, 'src/log.ts'), LOG_FILE_LINES.with(3, EDITED_LOG_LINE).join('\n'));
+    return makeHookInput(EDIT_PAYLOAD, join(repo, 'src/log.ts'), [
+      {
+        oldStart: 1,
+        oldLines: 7,
+        newStart: 1,
+        newLines: 7,
+        lines: [
+          ...toPatchLines(' ', LOG_FILE_LINES.slice(0, 3)),
+          `-${LOG_FILE_LINES[3]}`,
+          `+${EDITED_LOG_LINE}`,
+          ...toPatchLines(' ', LOG_FILE_LINES.slice(4, 7)),
+        ],
+      },
+    ]);
+  }
+
+  /** The output of the hook: one JSON object and a line break. */
+  function readAdditionalContext(stdout: string): string {
+    const output = JSON.parse(stdout) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
+    expect(output.hookSpecificOutput.hookEventName).toBe('PostToolUse');
+    expect(stdout.endsWith('}\n')).toBe(true);
+    return output.hookSpecificOutput.additionalContext;
+  }
+
+  it(
+    'prints the JSON with the report of the edit, and only the functions of this edit',
+    async () => {
+      const repo = makeGitRepo();
+      await updateMap(findTarget(repo), 'main');
+      const afterEdit = runHook(repo, editLogFunction(repo));
+      expect(afterEdit).toMatchObject({ exitCode: 0, stderr: '' });
+      const editReport = readAdditionalContext(afterEdit.stdout);
+      expect(editReport).toMatch(
+        /^The impact of the edit of src\/log\.ts 4-4 \(the map at [0-9a-f]{7}\):\nlog — src\/log\.ts:3 /,
+      );
+
+      // A `Write` of the whole file after the `Edit`: its patch tells only the line 8 of `report`.
+      expect(WRITTEN_REPORT_LINE).not.toBe(LOG_FILE_LINES[7]);
+      const writtenLines = LOG_FILE_LINES.with(3, EDITED_LOG_LINE).with(7, WRITTEN_REPORT_LINE);
+      writeFileSync(join(repo, 'src/log.ts'), writtenLines.join('\n'));
+      const writeInput = makeHookInput(UPDATE_WRITE_PAYLOAD, join(repo, 'src/log.ts'), [
+        {
+          oldStart: 5,
+          oldLines: 5,
+          newStart: 5,
+          newLines: 5,
+          lines: [
+            ...toPatchLines(' ', LOG_FILE_LINES.slice(4, 7)),
+            `-${LOG_FILE_LINES[7]}`,
+            `+${WRITTEN_REPORT_LINE}`,
+            ...toPatchLines(' ', LOG_FILE_LINES.slice(8, 9)),
+          ],
+        },
+      ]);
+      const afterWrite = runHook(repo, writeInput);
+      expect(afterWrite).toMatchObject({ exitCode: 0, stderr: '' });
+      const writeReport = readAdditionalContext(afterWrite.stdout);
+      expect(writeReport).toMatch(
+        /^The impact of the edit of src\/log\.ts 8-8 \(the map at [0-9a-f]{7}\):\nreport — src\/log\.ts:7 /,
+      );
+      expect(writeReport).toContain('\n    main — src/index.ts:6 ');
+      expect(writeReport).not.toMatch(/^log — /m);
+    },
+    START_TIMEOUT,
+  );
+
+  it(
+    'gives no output and the exit code 0 for each refusal and each error',
+    async () => {
+      const repo = makeGitRepo();
+      const noOutput = { exitCode: 0, stdout: '', stderr: '' };
+      const editInput = (): string => editLogFunction(repo);
+      // No stored map. The map then needs a working tree without the edit.
+      expect(runHook(repo, editInput())).toEqual(noOutput);
+      git(repo, 'checkout', '--', 'src/log.ts');
+
+      await updateMap(findTarget(repo), 'main');
+      const outside = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-outside-')));
+      folders.push(outside);
+      writeFileSync(join(outside, 'log.ts'), LOG_FILE_LINES.join('\n'));
+      writeFileSync(join(repo, 'src/new-file.ts'), 'export function added(): void {}\n');
+      const editPatch = JSON.parse(editInput()).tool_response.structuredPatch;
+      const topLevelPatch = [
+        {
+          oldStart: 1,
+          oldLines: 1,
+          newStart: 1,
+          newLines: 1,
+          lines: [`-${LOG_FILE_LINES[0]}`, '+const lines = [];'],
+        },
+      ];
+      const refusals: [string, string][] = [
+        ['an empty input', ''],
+        ['a broken JSON', '{"tool_name": "Edit"'],
+        ['a failed call', JSON.stringify({ ...JSON.parse(editInput()), tool_response: 'String to replace not found' })],
+        ['a file outside the repo', makeHookInput(EDIT_PAYLOAD, join(outside, 'log.ts'), editPatch)],
+        ['a file that is not on the map', makeHookInput(EDIT_PAYLOAD, join(repo, 'src/new-file.ts'), editPatch)],
+        ['an edit only in the top-level code', makeHookInput(EDIT_PAYLOAD, join(repo, 'src/log.ts'), topLevelPatch)],
+        [
+          'an input of more than 10 MB',
+          JSON.stringify({ ...JSON.parse(editInput()), padding: 'x'.repeat(10 * 1024 * 1024) }),
+        ],
+      ];
+      for (const [name, input] of refusals) {
+        expect({ name, ...runHook(repo, input) }).toEqual({ name, ...noOutput });
+      }
+      // The same edit gives the report: each refusal above has its own reason.
+      expect(runHook(repo, editInput()).stdout).toContain('log — src/log.ts:3 ');
+
+      expect(runHook(join(repo, 'no-folder'), editInput())).toEqual(noOutput);
+      const mapFile = join(repo, MAP_FILE_PATH);
+      const map = JSON.parse(readFileSync(mapFile, 'utf8'));
+      // `{ problem }`: git does not know the commit of the map.
+      writeFileSync(mapFile, JSON.stringify({ ...map, commit: 'f'.repeat(40) }));
+      expect(runHook(repo, editInput())).toEqual(noOutput);
+      // A map that cannot be read.
+      writeFileSync(mapFile, '{ "root": ');
+      expect(runHook(repo, editInput())).toEqual(noOutput);
     },
     START_TIMEOUT,
   );

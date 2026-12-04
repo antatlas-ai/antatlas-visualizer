@@ -261,7 +261,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S58a | From the current file to the map: the ranges of the functions in the working tree | — | done |
 | S58b | From the edited lines to the changed functions of the map | — | done |
 | S59 | The command `impact`: the report for the lines of a file | — | done |
-| S60a | The hook of Claude Code: the report after each edit | — | todo |
+| S60a | The hook of Claude Code: the report after each edit | — | done |
 | S60b | The hook in this repo, and the first real session with it | — | todo |
 | S61a | Shared: the parse of the commands of an agent moves into `agent-tool-calls` | — | todo |
 | S61b | The meter: the session logs of a repo as tasks | — | todo |
@@ -3527,24 +3527,85 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 
 ### S60a — The hook of Claude Code: the report after each edit
 
+- Facts before the card (the hooks reference https://code.claude.com/docs/en/hooks.md, and the session logs of this
+  repo):
+  - The input of `PostToolUse` on stdin: the common fields, `tool_name`, `tool_input` and `tool_response`. «The exact
+    schema depends on the tool». A failed call has `tool_response` as a string.
+  - The output: one JSON object on stdout, exit code 0:
+    `{"hookSpecificOutput":{"hookEventName":"PostToolUse","additionalContext":"…"}}`. The exit code 2 shows stderr to
+    Claude: the hook never uses it.
+  - The timeout of a command hook is 600 s by default. On a timeout, Claude Code drops the output, and the agent
+    continues.
+  - `MultiEdit` is not a documented tool. The edits of a subagent start the same hooks.
+  - `tool_response.structuredPatch` (`oldStart`, `oldLines`, `newStart`, `newLines`, `lines` with ` `, `-`, `+`) is not
+    documented. The session logs have it for each `Edit` and `Write`; a `Write` of the type `create` has an empty patch.
 - Plan:
-  - First, check the contract of `PostToolUse` in the docs of Claude Code: the payload on stdin, and the output
-    `hookSpecificOutput.additionalContext`.
-  - `report-function-impact/claude-code-edit-hook.ts`, an adapter (the name of the technology and of its contract):
-    `readClaudeCodeEdit(payload)` → the file and the new texts of `Edit`, `MultiEdit` and `Write`;
-    `writeClaudeCodeHookOutput(text)` → the JSON of the hook.
-  - `report-function-impact/find-edited-lines.ts`: `findEditedLines(fileText, newText)` → the lines of the new text in
-    the current file. A text that occurs more than one time gives no lines. For `Write`: the changed lines of the file
-    since the map, from the diff of S58a.
-  - The command `edit-hook --repo <path>` reads the payload from stdin and prints the output. A file outside the
-    repo, a file that is not on the map, no stored map, an error, or no result in the time limit → no output and the
-    exit code 0. The hook never stops the agent.
-  - Tests on recorded payloads: `tests/support/claude-code-hook-payloads.ts`.
+  - Before the build: the commit `chore: Store the texts of the namer after S59` (done: `106d6d4`).
+  - First, record the real input of the hook. A temporary `PostToolUse` hook writes its stdin into a file. Run
+    `claude -p --model haiku --settings <file>` in a temporary folder, with one `Edit` and one `Write` of an existing
+    file. The cost is a few cents.
+    - Select the fields from these inputs. When the input has no `structuredPatch`, stop with `RESULT: BLOCKED`.
+    - The recorded inputs become the test data `tests/support/claude-code-hook-payloads.ts`. Replace the home path and
+      the session ids with neutral values.
+  - The edited lines come from `structuredPatch` of the tool response, not from a search of `new_string` in the file.
+    They are the lines of this edit only, also for `Write`: this closes the Later line of the qa of S56a about `Write`
+    (remove it from `## Later`). Without `structuredPatch`, the hook gives no output. A line in `## Decisions`, revisit
+    if: Claude Code stops to give `structuredPatch` to the hook.
+  - `src/report-function-impact/claude-code-edit-hook.ts`, an adapter (the name of the technology and of its
+    contract). `index.ts` exports it.
+    - `readClaudeCodeEdit(payload)` → `{ filePath, lineRanges }` or `undefined`. A `zod` schema checks the input.
+      `tests/architecture.test.ts` permits `zod` only in this file of the feature, with a test for it.
+    - The lines: for each group of adjacent changed lines in a part of the patch, the new line numbers of the `+`
+      lines. A group with only removed lines gives the line before the removal, at least 1. Thus one part that
+      changes two functions gives the two functions.
+    - A failed call, another tool, or an input without a patch → `undefined`.
+    - `writeClaudeCodeHookOutput(text)` → the JSON of the output.
+  - `reportEditImpact` takes `lines: readonly EditedLineRange[]`: one `Edit` with `replace_all` gives more than one
+    part. The result gets `editedFunctionCount`. The hook prints the report only when the edit changed at least one
+    function of the map. The output of `impact` does not change.
+  - `bin/antatlas-viz.ts`: the command `edit-hook --repo <path>`.
+    - It runs before the shared check of the repo (that check exits with the code 2), and before `findTarget`.
+    - It reads stdin in chunks and counts the bytes. More than 10 MB → no output.
+    - The path: the same check of the real path in the repo as `impact`. The map: `readMapFile`. The reader:
+      `readWorkingTreeDiff`.
+    - An empty stdin, a broken JSON, a file outside the repo, no folder of the repo, no stored map, a file that is not
+      on the map, an edit only in new code, `{ problem }`, or any error → stdout and stderr stay empty, and the exit
+      code is 0. The hook never stops the agent.
+    - No timer of its own: the timeout of the hook in the settings (S60b) stops it.
+  - Tests:
+    - `tests/claude-code-edit-hook.test.ts`: `readClaudeCodeEdit` with each recorded input; a part of the patch that
+      changes two functions; a removal; the exact JSON of the output.
+    - `tests/report-edit-impact.test.ts`: more than one range, and `editedFunctionCount`.
+    - `tests/antatlas-viz.test.ts`: the input of a hook gives the JSON with the report; an `Edit` of one function, then
+      a `Write` of another function of the same file: the report names only the second function; each refusal and an
+      input of more than 10 MB give two empty streams and the exit code 0; no folder of the repo → the exit code 0.
+    - `tests/architecture.test.ts`: `zod` only in the adapter.
+  - `CLAUDE.md`: the command and the new file. The stage commit `stage(S60a): …` has the trailer `Solo-Stage: S60a`.
 - Done when:
-  - The tests pass.
-  - A recorded payload of an `Edit` of `findChangedFunctions` on stdin of `edit-hook` prints the JSON with the report.
-    An empty or a broken payload prints nothing, with the exit code 0.
-  - `scripts/gate.sh` passes.
+  - The tests pass, and `scripts/gate.sh` passes.
+  - The recorded input of an `Edit` of the lines 40–41 of `findChangedFunctions` on stdin of
+    `node bin/antatlas-viz.ts edit-hook --repo .` prints the JSON. Its `additionalContext` has the report with
+    `readChangedCodeSince` and `tests/find-changed-functions.test.ts`.
+  - An empty or a broken input prints nothing, with the exit code 0. Each run ends in at most 1 s.
+- Review: Codex: 9 findings — 8 in the card, 0 in Later, 1 dropped (no timer of its own: the timeout of the hook of
+  S60b stops it, and the agent continues).
+- Result: the adapter `src/report-function-impact/claude-code-edit-hook.ts` (`readClaudeCodeEdit`,
+  `writeClaudeCodeHookOutput`; the only file of the feature with `zod`), `reportEditImpact` with a list of ranges and
+  `editedFunctionCount`, and the command `edit-hook --repo <path>` of `bin/antatlas-viz.ts`. A real run:
+  - the record: `claude -p --model haiku` (Claude Code 2.1.332, 7 turns, $0.002) in a temporary folder, with a
+    temporary hook that wrote its stdin into a file: an `Edit` of the lines 40-41 of `findChangedFunctions`, an `Edit`
+    with `replace_all` (two parts), a `Write` of an existing file and a `Write` of a new file. Each input had
+    `tool_response.structuredPatch`; the `Write` of the new file had an empty patch. The inputs, with a neutral folder
+    and neutral ids, are `tests/support/claude-code-hook-payloads.ts`;
+  - `tests/claude-code-edit-hook.test.ts` (17 tests), 1 new test of `tests/report-edit-impact.test.ts`, the 2 new
+    tests of `tests/antatlas-viz.test.ts` (an `Edit` of `log`, then a `Write` of `report`: the second report names
+    only `report`; 11 refusals and errors give two empty streams and the exit code 0) and 7 new cases of
+    `tests/architecture.test.ts` passed;
+  - on this repo (the map at `106d6d4`), the recorded `Edit` with the path of this repo on stdin of
+    `node bin/antatlas-viz.ts edit-hook --repo .` printed the JSON in 0.27 s: its `additionalContext` named
+    `findChangedFunctions`, the caller `readChangedCodeSince` («Build and keep a new map») and
+    `tests/find-changed-functions.test.ts`. An empty input and a broken input printed nothing, with the exit code 0, in
+    0.23 s and 0.21 s.
 
 ### S60b — The hook in this repo, and the first real session with it
 
@@ -4281,13 +4342,12 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - **S57a** — the feature of a call has one rule, `findCallFeature` of `code-map-contract`: a `repeat` or a `recursion`
   node has its own feature, and an expanded node has the feature of its caller. The report of the impact and the
   panel «Changes» use it, thus they cannot disagree. The report also reads `unreached`: a caller there has no feature.
+- **S60a** — the hook takes the edited lines from `tool_response.structuredPatch` of Claude Code, which the
+  documentation of the hooks does not tell: the lines of this edit only, also for a `Write`. Without the patch, the
+  hook gives no output. Revisit if: Claude Code stops to give `structuredPatch` to the hook.
 
 ## Later
 
-- (qa of S56a) S60a: for `Write`, the plan takes the changed lines of the file since the map. Then the report also
-  tells the functions of the earlier edits of the same file. — Compare the file before and after the `Write`: use
-  `structuredPatch` or `originalFile` of the tool response when the contract of `PostToolUse` has them. Add a test: a
-  `Write` after an `Edit` of another function of the same file.
 - After S67, the engine of the agent context (`~/Obsidian/AntAtlas Product/AntAtlas Agent Context Plan.md`):
   - The card of S62 without a click of a person: the engine finds the feature from the text of the task. It needs a
     resolver: a local search first, then a small model with a time limit. Start it only when S62e shows that the card
@@ -4454,3 +4514,6 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   new code or top-level code». A line «<file> is removed since the map» tells it better. The QA of S59 (Codex) found
   it too. The fix changes the contract `readDiffParts` of the plan (S59, also `makeFeatureCard` of S62): it also gives
   the removal that git tells.
+- S60a: an `Edit` with `replace_all` in many places gives a long first line of the report (each range) and one line
+  for each range of new code. The formatter cuts only the blocks of the functions. Cut these lines as the lists of the
+  formatter: the first 5, then «and N more».

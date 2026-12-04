@@ -22,6 +22,8 @@ const BUILD_CODE_MAP_ENTRANCE = 'src/build-code-map/index.ts';
 const LANGUAGE_CONTRACT = 'src/build-code-map/read-call-graph/language.ts';
 const FEATURE_FILE_SCHEMA = 'src/analysed-repo/feature-file-schema.ts';
 const NAMED_FEATURE_NODE = 'src/analysed-repo/find-named-feature-node.ts';
+/** The adapter on the hook of Claude Code: the only file of `report-function-impact` that imports `zod` (S60a). */
+const CLAUDE_CODE_EDIT_HOOK = 'src/report-function-impact/claude-code-edit-hook.ts';
 
 // One folder for each feature of the product, and two shared folders (S16). The steps of a feature
 // are modules of their own: their rules keep the map independent of the language.
@@ -77,7 +79,9 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
     isPackageAllowed: (name) => isBuiltin(name) || name === 'zod',
   },
   // ◆ Report the impact of a function (S57a): its callers, their features and its tests. It reads only the map.
-  'report-function-impact': { imports: ['code-map-contract'], isPackageAllowed: () => false },
+  'report-function-impact': { imports: ['code-map-contract', CLAUDE_CODE_EDIT_HOOK], isPackageAllowed: () => false },
+  // The adapter on the input of the hook of Claude Code (S60a): a `zod` schema checks it. No module of Node.
+  'claude-code-edit-hook': { imports: ['report-function-impact'], isPackageAllowed: (name) => name === 'zod' },
   // The page of `show-code-map`. A module of Node (`node:fs` or `fs`) does not work in the browser.
   'web-page': { imports: ['code-map-contract'], isPackageAllowed: (name) => !isBuiltin(name) },
 };
@@ -95,6 +99,7 @@ const INNER_MODULES: readonly (readonly [path: string, rule: string])[] = [
   ['src/build-code-map/find-features.ts', 'find-features'],
   ['src/build-code-map/collect-features.ts', 'find-features'],
   ['src/show-code-map/web-page/', 'web-page'],
+  [CLAUDE_CODE_EDIT_HOOK, 'claude-code-edit-hook'],
 ];
 
 interface Module {
@@ -212,6 +217,10 @@ describe('the module boundaries of src/', () => {
     ['src/watch-agent-searches/watch-agent-searches.ts', 'chokidar'],
     ['src/report-function-impact/find-function-impact.ts', '../update-code-map/index.ts'],
     ['src/report-function-impact/find-function-impact.ts', 'zod'],
+    ['src/report-function-impact/report-edit-impact.ts', 'zod'],
+    ['src/report-function-impact/index.ts', 'zod'],
+    [CLAUDE_CODE_EDIT_HOOK, 'node:fs'],
+    [CLAUDE_CODE_EDIT_HOOK, '../update-code-map/index.ts'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -242,6 +251,9 @@ describe('the module boundaries of src/', () => {
       '../../../code-map-contract/code-change-events.ts',
     ],
     ['src/report-function-impact/find-function-impact.ts', '../code-map-contract/find-node-features.ts'],
+    [CLAUDE_CODE_EDIT_HOOK, 'zod'],
+    [CLAUDE_CODE_EDIT_HOOK, './report-edit-impact.ts'],
+    ['src/report-function-impact/index.ts', './claude-code-edit-hook.ts'],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });
