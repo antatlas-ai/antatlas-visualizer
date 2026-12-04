@@ -31,6 +31,9 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   when the edit changed a function of the stored map, it prints the JSON of the hook with the report of `impact` as
   `additionalContext`; else it prints nothing; the exit code is always 0):
   `node bin/antatlas-viz.ts edit-hook --repo <path>`
+  This repo runs it (S60b): `.claude/settings.json` → `PostToolUse` (the matcher `Edit|MultiEdit|Write`,
+  `timeout: 10`) → `node "$CLAUDE_PROJECT_DIR"/bin/antatlas-viz.ts edit-hook --repo "$CLAUDE_PROJECT_DIR"`. The
+  hook `solo-guard.sh` of `PreToolUse` stays.
 - Build (the page only, Vite → `dist/web/`): `npm run build`
 - Gate (all checks; git's pre-commit hook runs it before every commit): `scripts/gate.sh`
 

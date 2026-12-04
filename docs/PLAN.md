@@ -262,7 +262,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S58b | From the edited lines to the changed functions of the map | — | done |
 | S59 | The command `impact`: the report for the lines of a file | — | done |
 | S60a | The hook of Claude Code: the report after each edit | — | done |
-| S60b | The hook in this repo, and the first real session with it | — | todo |
+| S60b | The hook in this repo, and the first real session with it | — | done |
 | S61a | Shared: the parse of the commands of an agent moves into `agent-tool-calls` | — | todo |
 | S61b | The meter: the session logs of a repo as tasks | — | todo |
 | S61c | The meter: the numbers of each task, and the command `meter` | — | todo |
@@ -3617,14 +3617,42 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 
 - Plan:
   - `.claude/settings.json` of this repo: a `PostToolUse` hook with the matcher `Edit|MultiEdit|Write`. It runs
-    `node bin/antatlas-viz.ts edit-hook --repo "$CLAUDE_PROJECT_DIR"`, with a timeout. The hook `solo-guard.sh` stays.
-  - A restart of Claude Code loads the hook.
-  - A real session in a git worktree of this repo: an agent edits one line of `findChangedFunctions`. Before the run,
-    Claude tells the expected cost.
+    `node "$CLAUDE_PROJECT_DIR"/bin/antatlas-viz.ts edit-hook --repo "$CLAUDE_PROJECT_DIR"`, with `timeout: 10`. The
+    hook `solo-guard.sh` stays. `solo-guard` asks the owner to approve this edit: one approval.
+  - The real session, before the stage commit:
+    - A temporary git worktree at HEAD: `git worktree add --detach <scratchpad>/s60b-worktree HEAD`.
+    - In the worktree: a symbolic link to `node_modules` of this repo (without it, the hook cannot load `zod`), and a
+      copy of `.antatlas/map.json` (git does not keep it).
+    - In the folder of the worktree:
+      `claude -p --model haiku --max-turns 6 --max-budget-usd 0.5 --permission-mode acceptEdits --output-format json
+      --settings <this repo>/.claude/settings.json`. Thus the session gets the hook from the new file.
+    - The task of the session: change one line in `findChangedFunctions` of
+      `src/update-code-map/find-changed-functions.ts`, then stop.
+    - The expected cost is about $0.01 (the owner knows it). The report tells the real cost from `total_cost_usd`.
+  - The check: find the transcript by `session_id` in `${CLAUDE_CONFIG_DIR:-~/.claude}/projects/*/<session_id>.jsonl`.
+    It has the report of the hook (`The impact of the edit of src/update-code-map/find-changed-functions.ts …`) as the
+    additional context, right after the `Edit`. Copy these lines into the scratchpad as the evidence.
+  - Clean: `git worktree remove --force`. Delete only the transcript of this run, and its folder when it is empty. The
+    working tree of this repo has no change from the run.
+  - `CLAUDE.md`: a line about the hook of this repo (`.claude/settings.json` → `PostToolUse` → `edit-hook`). The stage
+    commit `stage(S60b): …` has the trailer `Solo-Stage: S60b`.
 - Done when:
-  - The session log of the run has the report as the additional context of the hook, right after the edit.
-  - The worktree goes away, and the working tree of this repo has no change from the run.
+  - The transcript of the real session has the report as the additional context of the hook, right after the edit.
+  - The worktree is removed: `git worktree list` shows only the main working tree, and `git status` is clean after the
+    commit.
   - `scripts/gate.sh` passes.
+- Review: Codex: 6 findings — 5 in the card, 1 in Later (S66), 0 dropped.
+- Result: `.claude/settings.json` has the hook `PostToolUse` (`Edit|MultiEdit|Write`, `timeout: 10`) next to
+  `solo-guard.sh`, and `CLAUDE.md` tells it. A real run:
+  - a worktree at `46c310c` with a link to `node_modules` and a copy of the map at `46c310c`;
+  - `claude -p --model haiku … --settings <this repo>/.claude/settings.json` (Claude Code 2.1.332, 3 turns,
+    $0.0069): a `Read`, then one `Edit` of the line 42 of `findChangedFunctions`;
+  - the transcript, right after the `Edit` and its result: `hook_success` (`PostToolUse:Edit`), then
+    `hook_additional_context` with «The impact of the edit of src/update-code-map/find-changed-functions.ts 42-42 (the
+    map at 46c310c)», the caller `readChangedCodeSince` and `tests/find-changed-functions.test.ts`. The agent told the
+    caller and the test in its answer;
+  - `git worktree remove --force` removed the worktree, and `git worktree list` showed only the main working tree.
+    The transcript of the run and its empty folder are deleted.
 
 ### S61a — Shared: the parse of the commands of an agent moves into `agent-tool-calls`
 
@@ -4353,6 +4381,9 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   hook gives no output. Revisit if: Claude Code stops to give `structuredPatch` to the hook.
 
 ## Later
+
+- (review of S60b) S66: when an agent enters a worktree, `CLAUDE_PROJECT_DIR` stays at the main checkout, and the
+  hook gives no output for the files of the worktree. — The hook finds the repo from `cwd` of its input.
 
 - After S67, the engine of the agent context (`~/Obsidian/AntAtlas Product/AntAtlas Agent Context Plan.md`):
   - The card of S62 without a click of a person: the engine finds the feature from the text of the task. It needs a
