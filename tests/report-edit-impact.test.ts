@@ -189,6 +189,55 @@ describe('reportEditImpact', () => {
     });
   });
 
+  it('tells each removal, and reports only the function that holds the line before and the line after it (qa of S60a)', () => {
+    // The edit removed the old lines 21-23 just after the last line of `save`, and one line in `save`.
+    const report = reportEditImpact({
+      map: makeMap(),
+      file: 'src/store.ts',
+      lines: [],
+      removalPoints: [20, 0],
+      readDiffParts: makeDiffReader([{ oldFirst: 21, oldCount: 3, newFirst: 20, newCount: 0 }]),
+    });
+    expect(report).toEqual({
+      text: FIRST_LINE('src/store.ts', 'removal after 20, removal at the start'),
+      editedFunctionCount: 0,
+    });
+    const inSave = reportEditImpact({
+      map: makeMap(),
+      file: 'src/store.ts',
+      lines: [],
+      removalPoints: [15],
+      readDiffParts: makeDiffReader([{ oldFirst: 16, oldCount: 1, newFirst: 15, newCount: 0 }]),
+    });
+    expect(inSave).toEqual({
+      text: [FIRST_LINE('src/store.ts', 'removal after 15'), ...SAVE_BLOCK].join('\n'),
+      editedFunctionCount: 1,
+    });
+  });
+
+  it('shows the first 5 places of the edit and the first 5 ranges of new code, then «and N more» (qa of S60a)', () => {
+    // An `Edit` with `replace_all` in 1,000 places: the top-level lines 1, 3, 5 and 7, then 996 lines of `save`.
+    const lines = [1, 3, 5, 7, 9, 21, 23, 25, 27].map((line) => ({ first: line, last: line }));
+    const report = reportEditImpact({
+      map: makeMap(),
+      file: 'src/store.ts',
+      lines: [...lines, ...Array.from({ length: 991 }, () => ({ first: 12, last: 12 }))],
+      removalPoints: [15],
+      readDiffParts: makeDiffReader([]),
+    });
+    const newCodeLine = (line: number) =>
+      `lines ${line}-${line} of src/store.ts are in no function of the map: new code or top-level code`;
+    expect(report).toEqual({
+      text: [
+        FIRST_LINE('src/store.ts', '1-1, 3-3, 5-5, 7-7, 9-9, and 996 more'),
+        ...SAVE_BLOCK,
+        ...[1, 3, 5, 7, 9].map(newCodeLine),
+        'and 4 more',
+      ].join('\n'),
+      editedFunctionCount: 1,
+    });
+  });
+
   it('gives a problem when git cannot read the diff', () => {
     const report = reportEditImpact({
       map: makeMap(),

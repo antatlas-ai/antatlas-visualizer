@@ -6,10 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH, readMapFile } from '../src/analysed-repo/map-file.ts';
+import { readRepoFile } from '../src/analysed-repo/repo-files.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
 import { countWaitingSplits, runNamer, runSubFeatureCheck } from '../src/name-and-describe-features/index.ts';
 import {
   type EditedLineRange,
+  isEditInFile,
   readClaudeCodeEdit,
   reportEditImpact,
   writeClaudeCodeHookOutput,
@@ -135,6 +137,8 @@ async function readStandardInput(maxBytes: number): Promise<string | undefined> 
  * Returns the JSON of the hook with the report of the edited lines, or `undefined` (no output): the edit changed no
  * function of the stored map, or the input, the repo, the map or git cannot give the report. It needs only the stored
  * map and git, not the entry file. The edited lines come from the patch of the edit, the same as `impact` for a range.
+ * The diff of git reads the file on disk: the file must have the lines of the patch at their places before and after
+ * the report. Else another edit moved the lines of this edit, and the report can name another function (qa of S60a).
  */
 async function runEditHook(repoFolder: string): Promise<string | undefined> {
   const input = await readStandardInput(MAX_HOOK_INPUT_BYTES);
@@ -145,13 +149,17 @@ async function runEditHook(repoFolder: string): Promise<string | undefined> {
   const file = findFileInRepo(realRepoPath, edit.filePath);
   const map = file === undefined ? undefined : readMapFile(realRepoPath);
   if (file === undefined || map === undefined) return undefined;
+  const fileText = readRepoFile(realRepoPath, file);
+  if (fileText === undefined || !isEditInFile(edit, fileText)) return undefined;
   const report = reportEditImpact({
     map,
     file,
     lines: edit.lineRanges,
+    removalPoints: edit.removalPoints,
     readDiffParts: (commit, diffFile) => readWorkingTreeDiff(realRepoPath, commit, diffFile),
   });
   if ('problem' in report || report.editedFunctionCount === 0) return undefined;
+  if (readRepoFile(realRepoPath, file) !== fileText) return undefined;
   return writeClaudeCodeHookOutput(report.text);
 }
 

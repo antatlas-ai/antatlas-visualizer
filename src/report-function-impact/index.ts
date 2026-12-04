@@ -1,7 +1,13 @@
 // ◆ Report the impact of a function (S57a): what a change of a function affects. This file is the only entrance of
 // the feature.
 
-export { type ClaudeCodeEdit, readClaudeCodeEdit, writeClaudeCodeHookOutput } from './claude-code-edit-hook.ts';
+export {
+  type ClaudeCodeEdit,
+  isEditInFile,
+  type LineAfterEdit,
+  readClaudeCodeEdit,
+  writeClaudeCodeHookOutput,
+} from './claude-code-edit-hook.ts';
 export { type EditedFunctions, findEditedFunctions } from './find-edited-functions.ts';
 export {
   type FunctionCaller,

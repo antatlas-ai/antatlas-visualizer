@@ -3606,6 +3606,12 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
     `findChangedFunctions`, the caller `readChangedCodeSince` («Build and keep a new map») and
     `tests/find-changed-functions.test.ts`. An empty input and a broken input printed nothing, with the exit code 0, in
     0.23 s and 0.21 s.
+- QA: Codex: 3 findings — 3 fixed, 0 in Later, 0 dropped. Fixed: a group of removed lines gives a removal point, and
+  only the function that holds the line before and the line after it changed (the stage named `reportEditImpact` after
+  the removal of `isFileOnMap` below it); the file on disk must have the lines of the patch before and after the
+  report (another edit can move them); the first line and the lines of the new code show the first 5 items, then «and
+  N more». The report of a function that the edit removes whole is a new line in `## Later`. The Later line of the
+  stage about `replace_all` is closed.
 
 ### S60b — The hook in this repo, and the first real session with it
 
@@ -4514,6 +4520,6 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   new code or top-level code». A line «<file> is removed since the map» tells it better. The QA of S59 (Codex) found
   it too. The fix changes the contract `readDiffParts` of the plan (S59, also `makeFeatureCard` of S62): it also gives
   the removal that git tells.
-- S60a: an `Edit` with `replace_all` in many places gives a long first line of the report (each range) and one line
-  for each range of new code. The formatter cuts only the blocks of the functions. Cut these lines as the lists of the
-  formatter: the first 5, then «and N more».
+- (qa of S60a) An `Edit` that removes a whole function gives no report: the agent does not get the callers of the
+  removed function, and their code breaks. — Read the removed lines in `tool_response.originalFile`: shift the
+  functions of the map to that text with a diff from the commit of the map, and report the removed function.

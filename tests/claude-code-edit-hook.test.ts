@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readClaudeCodeEdit, writeClaudeCodeHookOutput } from '../src/report-function-impact/index.ts';
+import { isEditInFile, readClaudeCodeEdit, writeClaudeCodeHookOutput } from '../src/report-function-impact/index.ts';
 import {
   CREATE_WRITE_PAYLOAD,
   EDIT_PAYLOAD,
@@ -23,14 +23,15 @@ function withPatch(structuredPatch: unknown[]): unknown {
 
 describe('readClaudeCodeEdit: the recorded inputs', () => {
   it('gives the lines 40-41 of an `Edit` of `findChangedFunctions`', () => {
-    expect(readClaudeCodeEdit(EDIT_PAYLOAD)).toEqual({
+    expect(readClaudeCodeEdit(EDIT_PAYLOAD)).toMatchObject({
       filePath: `${RECORDED_PROJECT_FOLDER}/src/update-code-map/find-changed-functions.ts`,
       lineRanges: [{ first: 40, last: 41 }],
+      removalPoints: [],
     });
   });
 
   it('gives one range for each part of an `Edit` with `replace_all`', () => {
-    expect(readClaudeCodeEdit(REPLACE_ALL_EDIT_PAYLOAD)).toEqual({
+    expect(readClaudeCodeEdit(REPLACE_ALL_EDIT_PAYLOAD)).toMatchObject({
       filePath: GREETING_FILE,
       lineRanges: [
         { first: 5, last: 5 },
@@ -40,9 +41,10 @@ describe('readClaudeCodeEdit: the recorded inputs', () => {
   });
 
   it('gives only the changed lines of a `Write` of an existing file, not each line of the file', () => {
-    expect(readClaudeCodeEdit(UPDATE_WRITE_PAYLOAD)).toEqual({
+    expect(readClaudeCodeEdit(UPDATE_WRITE_PAYLOAD)).toMatchObject({
       filePath: GREETING_FILE,
       lineRanges: [{ first: 14, last: 14 }],
+      removalPoints: [],
     });
   });
 
@@ -80,7 +82,7 @@ describe('readClaudeCodeEdit: the lines of the patch', () => {
     ]);
   });
 
-  it('gives the line before a removal, and at least the line 1', () => {
+  it('gives the line before each removal as a removal point, 0 at the start of the file (qa of S60a)', () => {
     const edit = readClaudeCodeEdit(
       withPatch([
         {
@@ -104,10 +106,31 @@ describe('readClaudeCodeEdit: the lines of the patch', () => {
         },
       ]),
     );
-    expect(edit?.lineRanges).toEqual([
-      { first: 1, last: 1 },
-      { first: 3, last: 3 },
-    ]);
+    expect(edit).toMatchObject({ lineRanges: [], removalPoints: [0, 3] });
+  });
+
+  it('gives a removal point for a function that the edit removes, not the last line of the function above it', () => {
+    // `greet` has the lines 3-6. The edit removes the empty line 7 and `farewell` below it: the point is the line 6.
+    const edit = readClaudeCodeEdit(
+      withPatch([
+        {
+          oldStart: 4,
+          oldLines: 7,
+          newStart: 4,
+          newLines: 3,
+          lines: [
+            '   const text = makeText("Hello", name);',
+            '   return text;',
+            ' }',
+            '-',
+            '-export function farewell(name: string): string {',
+            '-  return makeText("Bye", name);',
+            '-}',
+          ],
+        },
+      ]),
+    );
+    expect(edit).toMatchObject({ lineRanges: [], removalPoints: [6] });
   });
 
   it('skips the note of a missing line break at the end of the file', () => {
@@ -142,6 +165,41 @@ describe('readClaudeCodeEdit: the refusals', () => {
     ['null', null],
   ])('gives nothing for %s', (_name, payload) => {
     expect(readClaudeCodeEdit(payload)).toBeUndefined();
+  });
+});
+
+describe('isEditInFile (qa of S60a)', () => {
+  /** The text of the file just after the recorded `Edit`. */
+  const editedText = EDIT_PAYLOAD.tool_response.originalFile.replace(
+    EDIT_PAYLOAD.tool_input.old_string,
+    EDIT_PAYLOAD.tool_input.new_string,
+  );
+  const writtenText = UPDATE_WRITE_PAYLOAD.tool_input.content;
+
+  /** The edit of a recorded input: each recorded `Edit` and `Write` has an edited line. */
+  function readEdit(payload: unknown) {
+    const edit = readClaudeCodeEdit(payload);
+    if (edit === undefined) throw new Error('the recorded input has no edit');
+    return edit;
+  }
+
+  it('is true for the file just after the recorded `Edit` and `Write`', () => {
+    expect(readEdit(EDIT_PAYLOAD).linesAfterEdit[0]).toEqual({
+      line: 37,
+      text: '  linesByFile: ReadonlyMap<string, FileLineChanges>,',
+    });
+    expect(isEditInFile(readEdit(EDIT_PAYLOAD), editedText)).toBe(true);
+    expect(isEditInFile(readEdit(UPDATE_WRITE_PAYLOAD), writtenText)).toBe(true);
+  });
+
+  it('ignores the line breaks of Windows and a byte order mark', () => {
+    expect(isEditInFile(readEdit(UPDATE_WRITE_PAYLOAD), `\uFEFF${writtenText.replaceAll('\n', '\r\n')}`)).toBe(true);
+  });
+
+  it('is false for the file before the edit, and for a file with a new line above the edit', () => {
+    expect(isEditInFile(readEdit(EDIT_PAYLOAD), EDIT_PAYLOAD.tool_response.originalFile)).toBe(false);
+    expect(isEditInFile(readEdit(UPDATE_WRITE_PAYLOAD), `// A new line.\n${writtenText}`)).toBe(false);
+    expect(isEditInFile(readEdit(UPDATE_WRITE_PAYLOAD), writtenText.split('\n').slice(0, 12).join('\n'))).toBe(false);
   });
 });
 

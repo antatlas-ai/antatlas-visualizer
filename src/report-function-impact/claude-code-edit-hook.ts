@@ -9,8 +9,24 @@ import type { EditedLineRange } from './report-edit-impact.ts';
 export interface ClaudeCodeEdit {
   /** `tool_input.file_path`: an absolute path in the real inputs. */
   filePath: string;
-  /** The edited lines of the file after the edit, in the order of the patch. */
+  /** The added lines of the file after the edit, in the order of the patch. */
   lineRanges: EditedLineRange[];
+  /**
+   * The places where the edit removed lines and added no line, in the order of the patch: the line before each removal
+   * in the file after the edit, 0 at the start of the file (qa of S60a).
+   */
+  removalPoints: number[];
+  /**
+   * The lines of the file after the edit that the patch shows: the lines without a change and the added lines. The file
+   * on disk must still have them at their places: else another edit moved the lines of this edit (qa of S60a).
+   */
+  linesAfterEdit: LineAfterEdit[];
+}
+
+/** A line of the file after the edit: its number and its text. */
+export interface LineAfterEdit {
+  line: number;
+  text: string;
 }
 
 /**
@@ -50,18 +66,24 @@ const EditHookInputSchema = z.object({
 export function readClaudeCodeEdit(payload: unknown): ClaudeCodeEdit | undefined {
   const parsed = EditHookInputSchema.safeParse(payload);
   if (!parsed.success) return undefined;
-  const lineRanges = parsed.data.tool_response.structuredPatch.flatMap(findEditedLineRanges);
-  if (lineRanges.length === 0) return undefined;
-  return { filePath: parsed.data.tool_input.file_path, lineRanges };
+  const parts = parsed.data.tool_response.structuredPatch.map(readPatchPart);
+  const lineRanges = parts.flatMap((part) => part.lineRanges);
+  const removalPoints = parts.flatMap((part) => part.removalPoints);
+  if (lineRanges.length === 0 && removalPoints.length === 0) return undefined;
+  const linesAfterEdit = parts.flatMap((part) => part.linesAfterEdit);
+  return { filePath: parsed.data.tool_input.file_path, lineRanges, removalPoints, linesAfterEdit };
 }
 
 /**
- * The edited lines of one part of the patch. Each group of adjacent changed lines gives the lines of its `+` lines
- * after the edit. A group with only removed lines gives the line before the removal, at least 1. Thus one part that
- * changes two functions gives the two functions.
+ * The edited lines of one part of the patch. Each group of adjacent changed lines with `+` lines gives the lines of
+ * its `+` lines after the edit. Thus one part that changes two functions gives the two functions. A group with only
+ * removed lines gives the line before the removal: a function that is next to a removed function did not change (qa of
+ * S60a).
  */
-function findEditedLineRanges({ newStart, lines }: PatchPart): EditedLineRange[] {
-  const ranges: EditedLineRange[] = [];
+function readPatchPart({ newStart, lines }: PatchPart): Omit<ClaudeCodeEdit, 'filePath'> {
+  const lineRanges: EditedLineRange[] = [];
+  const removalPoints: number[] = [];
+  const linesAfterEdit: LineAfterEdit[] = [];
   /** The line after the edit that the next ` ` or `+` line gets. */
   let newLine = newStart;
   /** The current group of changed lines: its first line after the edit, and its `+` lines. */
@@ -71,13 +93,15 @@ function findEditedLineRanges({ newStart, lines }: PatchPart): EditedLineRange[]
     const { startLine, addedLines } = group;
     const first = addedLines[0];
     const last = addedLines.at(-1);
-    if (first !== undefined && last !== undefined) ranges.push({ first, last });
-    else ranges.push({ first: Math.max(1, startLine - 1), last: Math.max(1, startLine - 1) });
+    // A part without new lines can start at the line 0: a removal of each line of the file.
+    if (first !== undefined && last !== undefined) lineRanges.push({ first, last });
+    else removalPoints.push(Math.max(0, startLine - 1));
     group = undefined;
   };
   for (const line of lines) {
     const sign = line[0];
     if (sign === '\\') continue;
+    if (sign === ' ' || sign === '+') linesAfterEdit.push({ line: newLine, text: line.slice(1) });
     if (sign === ' ') {
       closeGroup();
       newLine += 1;
@@ -90,7 +114,20 @@ function findEditedLineRanges({ newStart, lines }: PatchPart): EditedLineRange[]
     }
   }
   closeGroup();
-  return ranges;
+  return { lineRanges, removalPoints, linesAfterEdit };
+}
+
+/**
+ * True when the text of the file has each line of the patch after the edit at its place (qa of S60a). Another edit of
+ * the file between this edit and the hook (a subagent, an editor) can move the lines: the lines of this edit then point
+ * to other code. The check ignores a byte order mark at the start of the file and `\r` at the end of a line.
+ */
+export function isEditInFile({ linesAfterEdit }: Pick<ClaudeCodeEdit, 'linesAfterEdit'>, fileText: string): boolean {
+  const fileLines = fileText.replace(/^\uFEFF/, '').split('\n');
+  const withoutCarriageReturn = (text: string | undefined): string | undefined => text?.replace(/\r$/, '');
+  return linesAfterEdit.every(
+    ({ line, text }) => withoutCarriageReturn(fileLines[line - 1]) === withoutCarriageReturn(text),
+  );
 }
 
 /**

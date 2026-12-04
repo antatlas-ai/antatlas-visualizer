@@ -121,6 +121,21 @@ describe('findEditedFunctions', () => {
     expect(findEdits([22], [], map)).toEqual({ keys: ['src/app.ts:20:handle'], newCodeLines: [] });
   });
 
+  it('gives the function that holds the line before and the line after a removal (qa of S60a)', () => {
+    const findRemovals = (removalPoints: number[], parts: DiffPartRange[] = []) => [
+      ...findEditedFunctions(MAP, 'src/app.ts', [], parts, removalPoints).functionKeys,
+    ];
+    // A removal in `alpha` above `inner`, and a removal in `inner`.
+    expect(findRemovals([13])).toEqual([ALPHA]);
+    expect(findRemovals([15])).toEqual([INNER]);
+    // The edit removed the old line 21 just after the last line of `alpha`: `alpha` did not change. `beta` is now at
+    // the lines 21-29.
+    expect(findRemovals([20], [part(21, 1, 20, 0)])).toEqual([]);
+    expect(findRemovals([21], [part(21, 1, 20, 0)])).toEqual([BETA]);
+    // A removal of the first line of the file is top-level code, and is not new code.
+    expect(findEditedFunctions(MAP, 'src/app.ts', [], [], [0])).toEqual({ functionKeys: new Set(), newCodeLines: [] });
+  });
+
   it('puts each edited line of a file that is not on the map into `newCodeLines`', () => {
     expect(findEdits([7, 3, 7], [part(0, 0, 1, 2)], MAP, 'src/other.ts')).toEqual({ keys: [], newCodeLines: [3, 7] });
   });

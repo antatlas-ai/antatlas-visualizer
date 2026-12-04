@@ -21,12 +21,16 @@ export interface EditedFunctions {
  * working tree, and `parts` are the parts of the diff between the commit of the map and the working tree. Each line
  * alone, as in `findChangedFunctions` (S52): two or more functions with the same current range give all of their keys.
  * A file that is not on the map, or a map without `endLine` (before S52), gives no function: each line is new code.
+ * `removalPoints` are the lines before the removals of an edit (qa of S60a). As in `findChangedFunctions`, a removal
+ * belongs to the innermost function that holds the line before it and the line after it. Else it is outside each
+ * function: it is not new code, and the function just above it did not change.
  */
 export function findEditedFunctions(
   map: Pick<CodeMap, 'root' | 'unreached'>,
   file: string,
   editedLines: readonly number[],
   parts: readonly DiffPartRange[],
+  removalPoints: readonly number[] = [],
 ): EditedFunctions {
   const functions = listFileFunctions(map, file);
   /** The original node of the map for each copy with the current lines. */
@@ -41,6 +45,11 @@ export function findEditedFunctions(
     const holders = findInnermostFunctions(currentFunctions, line, line);
     if (holders.length === 0) newCodeLines.push(line);
     for (const holder of holders) editedKeys.add(toFunctionKey(originalByCurrent.get(holder) ?? holder));
+  }
+  for (const point of removalPoints) {
+    for (const holder of findInnermostFunctions(currentFunctions, point, point + 1)) {
+      editedKeys.add(toFunctionKey(originalByCurrent.get(holder) ?? holder));
+    }
   }
   // Each key at the first node of the map with the key, also when only a later node with the key holds an edit (qa of
   // S58b): `findFunctionImpact` gives the first item of the key at that node too.

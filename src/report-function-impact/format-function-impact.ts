@@ -61,9 +61,10 @@ function formatTest({ file, type }: FunctionImpact['tests'][number]): string {
 
 /**
  * The text of the first items of a list, then «and N more» for the other items. Only the items that the list shows
- * get a text: a function with many callers does not format each one.
+ * get a text: a function with many callers does not format each one. The report of an edit (S59) uses it for the
+ * places of the edit too (qa of S60a).
  */
-function listFirstItems<Item>(items: readonly Item[], formatItem: (item: Item) => string): string[] {
+export function listFirstItems<Item>(items: readonly Item[], formatItem: (item: Item) => string): string[] {
   const shownItems = items.slice(0, MAX_LIST_ITEMS).map((item) => formatItem(item));
   if (items.length <= MAX_LIST_ITEMS) return shownItems;
   return [...shownItems, `and ${items.length - MAX_LIST_ITEMS} more`];

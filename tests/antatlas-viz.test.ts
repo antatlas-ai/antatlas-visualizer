@@ -439,6 +439,26 @@ describe('antatlas-viz edit-hook (S60a)', () => {
       );
       expect(writeReport).toContain('\n    main — src/index.ts:6 ');
       expect(writeReport).not.toMatch(/^log — /m);
+
+      // Another edit adds 4 lines at the top before the hook runs (qa of S60a): the line 8 of the `Write` is now in
+      // `log`. The file does not have the lines of the patch at their places: no output.
+      const fourNewLines = ['// 1', '// 2', '// 3', '// 4'];
+      writeFileSync(join(repo, 'src/log.ts'), [...fourNewLines, ...writtenLines].join('\n'));
+      expect(runHook(repo, writeInput)).toEqual({ exitCode: 0, stdout: '', stderr: '' });
+
+      // An `Edit` that removes `report` and the empty line above it, just after the last line of `log` (qa of S60a):
+      // the edit did not change `log`, and the hook gives no output.
+      writeFileSync(join(repo, 'src/log.ts'), [...writtenLines.slice(0, 5), ...writtenLines.slice(9)].join('\n'));
+      const removalInput = makeHookInput(EDIT_PAYLOAD, join(repo, 'src/log.ts'), [
+        {
+          oldStart: 3,
+          oldLines: 7,
+          newStart: 3,
+          newLines: 3,
+          lines: [...toPatchLines(' ', writtenLines.slice(2, 5)), ...toPatchLines('-', writtenLines.slice(5, 9))],
+        },
+      ]);
+      expect(runHook(repo, removalInput)).toEqual({ exitCode: 0, stdout: '', stderr: '' });
     },
     START_TIMEOUT,
   );
@@ -459,13 +479,23 @@ describe('antatlas-viz edit-hook (S60a)', () => {
       writeFileSync(join(outside, 'log.ts'), LOG_FILE_LINES.join('\n'));
       writeFileSync(join(repo, 'src/new-file.ts'), 'export function added(): void {}\n');
       const editPatch = JSON.parse(editInput()).tool_response.structuredPatch;
+      // Each patch below has the lines of the file on disk: the check of the lines (qa of S60a) does not refuse it.
+      const newFilePatch = [
+        {
+          oldStart: 1,
+          oldLines: 1,
+          newStart: 1,
+          newLines: 1,
+          lines: ['-export function added() {}', '+export function added(): void {}'],
+        },
+      ];
       const topLevelPatch = [
         {
           oldStart: 1,
           oldLines: 1,
           newStart: 1,
           newLines: 1,
-          lines: [`-${LOG_FILE_LINES[0]}`, '+const lines = [];'],
+          lines: ['-const lines = [];', `+${LOG_FILE_LINES[0]}`],
         },
       ];
       const refusals: [string, string][] = [
@@ -473,7 +503,7 @@ describe('antatlas-viz edit-hook (S60a)', () => {
         ['a broken JSON', '{"tool_name": "Edit"'],
         ['a failed call', JSON.stringify({ ...JSON.parse(editInput()), tool_response: 'String to replace not found' })],
         ['a file outside the repo', makeHookInput(EDIT_PAYLOAD, join(outside, 'log.ts'), editPatch)],
-        ['a file that is not on the map', makeHookInput(EDIT_PAYLOAD, join(repo, 'src/new-file.ts'), editPatch)],
+        ['a file that is not on the map', makeHookInput(EDIT_PAYLOAD, join(repo, 'src/new-file.ts'), newFilePatch)],
         ['an edit only in the top-level code', makeHookInput(EDIT_PAYLOAD, join(repo, 'src/log.ts'), topLevelPatch)],
         [
           'an input of more than 10 MB',

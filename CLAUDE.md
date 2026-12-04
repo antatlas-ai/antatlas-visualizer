@@ -58,7 +58,9 @@ feature imports only the `index.ts` of a feature.
   its value is a usage error of each command: the exit code 2. The command `edit-hook` (S60a) runs before the check of
   the repo and before the search of the entry file: it reads stdin in chunks (more than 10 MB: no output), then
   `readClaudeCodeEdit`, the same real path of the file in the repo as `impact`, `readMapFile` and
-  `reportEditImpact` with `readWorkingTreeDiff`; it prints `writeClaudeCodeHookOutput` only when the edit changed a
+  `reportEditImpact` with `readWorkingTreeDiff`; the file on disk must have the lines of the patch at their places
+  (`isEditInFile`) before the report, and the same text after it: else another edit moved the lines of this edit, and
+  the hook gives no output (qa of S60a); it prints `writeClaudeCodeHookOutput` only when the edit changed a
   function of the map (`editedFunctionCount`). Each refusal and each error give no output and the exit code 0: the
   hook never stops the agent. It has no timer of its own: the timeout of the hook in the settings stops it.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
@@ -223,27 +225,35 @@ feature imports only the `index.ts` of a feature.
   «tests»; each list shows its first 5 items, then «and N more»; each value of the map is on one line, at most 100
   characters, and a control of the text direction becomes a space, qa of S57b; the text has at most 2,048 bytes in
   UTF-8, and the last line tells the number of the cut lines; an empty list gives an empty text),
-  `find-edited-functions.ts` (`findEditedFunctions(map, file, editedLines, parts)` → `{ functionKeys, newCodeLines }`,
+  `find-edited-functions.ts` (`findEditedFunctions(map, file, editedLines, parts, removalPoints)` →
+  `{ functionKeys, newCodeLines }`,
   S58b: a pure function, it does not run git; `editedLines` are the lines of the file in the working tree, and `parts`
   are the parts of the diff from the commit of the map; the functions of the file: the nodes `function` and `method`
   without a mark and with `endLine`, in the tree and in `unreached`, one for each id; `shiftFunctionRanges` gives
   their current lines; each line alone: the innermost functions that hold it (`findInnermostFunctions`), all of the
   keys for one range; the key has the first line at the commit of the map; `functionKeys` in the order of the map:
   the first node of each key, qa of S58b;
-  `newCodeLines`: the lines in no function of the map, new code or top-level code, in the order of the lines),
-  `report-edit-impact.ts` (`reportEditImpact({ map, file, lines, readDiffParts })` → `{ text, editedFunctionCount }` or
-  `{ problem }`, S59: `lines` is a list of ranges, one for `impact` and one for each part of an edit of Claude Code,
-  S60a; the first line tells each range;
+  `newCodeLines`: the lines in no function of the map, new code or top-level code, in the order of the lines;
+  `removalPoints`: the lines before the removals of an edit, each one belongs to the innermost function that holds the
+  line before it and the line after it, as in `findChangedFunctions`, qa of S60a),
+  `report-edit-impact.ts` (`reportEditImpact({ map, file, lines, removalPoints, readDiffParts })` →
+  `{ text, editedFunctionCount }` or `{ problem }`, S59: `lines` is a list of ranges, one for `impact` and one for each
+  part of an edit of Claude Code, S60a; `removalPoints` are the removals of an edit of Claude Code; the first line
+  tells the first 5 places, then «and N more», and the lines of the new code too (`listFirstItems` of
+  `format-function-impact.ts`), qa of S60a;
   a commit of the map that is not a full commit id is a problem, and the report does not show it, qa of S59; a file
   with no node in the tree or in `unreached` gives one line, and the diff is not read; `readDiffParts`
   (`DiffPartsReader`) gives the parts of the diff from the commit of the map, the entry point gives the reader of git;
   then `findEditedFunctions` → `findFunctionImpact` → `formatFunctionImpact`, and one line for each continuous range of
   `newCodeLines`; the name of the file is on one line with `toOneLineValue` of `format-function-impact.ts`),
   `claude-code-edit-hook.ts` (S60a, the adapter on the hook `PostToolUse` of Claude Code: `readClaudeCodeEdit(payload)`
-  → `{ filePath, lineRanges }` or `undefined`: a `zod` schema checks the input; the lines come from
-  `tool_response.structuredPatch` of this edit only, also for a `Write`: each group of adjacent changed lines of a part
-  gives its `+` lines after the edit, and a group with only removed lines gives the line before the removal, at least
-  1; a failed call (a text as `tool_response`), another tool or event, an input without a patch or a patch without an
+  → `{ filePath, lineRanges, removalPoints, linesAfterEdit }` or `undefined`: a `zod` schema checks the input; the
+  lines come from `tool_response.structuredPatch` of this edit only, also for a `Write`: each group of adjacent changed
+  lines of a part gives its `+` lines after the edit, and a group with only removed lines gives a removal point, the
+  line before the removal (0 at the start of the file): the function just above a removed function did not change,
+  qa of S60a; `linesAfterEdit`: the lines without a change and the added lines of the patch, and
+  `isEditInFile(edit, fileText)` tells if the file still has them at their places (without a byte order mark and `\r`);
+  a failed call (a text as `tool_response`), another tool or event, an input without a patch or a patch without an
   edited line gives `undefined`; `writeClaudeCodeHookOutput(text)` → the JSON of the output; the tests use the real
   inputs of `tests/support/claude-code-hook-payloads.ts`). It imports only `code-map-contract`, and only the adapter
   imports `zod`. The commands `impact` and `edit-hook` of `bin/antatlas-viz.ts` call it (S59, S60a).

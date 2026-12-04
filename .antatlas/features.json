@@ -142,13 +142,13 @@
     },
     {
       "name": "Command project target",
-      "description": "This feature gives the project target to the name and build commands. The target is the language and the entry files that the start of the command found in the repository. When no target exists, it stops with an error. Usually the start already stopped earlier and showed the usage text. It uses the target of Repository target detection.",
+      "description": "This feature gives the project target to the name and build commands. The target is the language and the entry files of the repository. The tool finds the target at the start with Repository target detection. When the target is not there, this feature stops the command with an error, but the start of the tool usually stops before with the usage text.",
       "file": "bin/antatlas-viz.ts",
       "function": "findTargetOfCommand"
     },
     {
       "name": "Live project target search",
-      "description": "This feature finds the project target again each time that the web viewer needs it, because the files can change while the viewer runs. It uses the repository folder and the entry file that the user gave at the start. It uses Repository target detection to find the language and the entry files. The viewer uses the result to check the status of the stored map and to update the map.",
+      "description": "This feature finds the language and the entry files of the project again each time that the map viewer server needs them. The working tree can change while the server runs, and a commit can rename or remove the entry file. It uses the search of Repository target detection, with the repository folder and the entry file option from the command line. The server uses the result to check and update the map.",
       "file": "bin/antatlas-viz.ts",
       "function": "findServerTarget"
     },
@@ -980,13 +980,13 @@
     },
     {
       "name": "Project change filter",
-      "description": "This feature tells the live watch of the project which edited files are changes for the map page. A file is a change when it is the file of the feature texts, or a file that can change the map in the language of the project. It uses the Live code changes feature and also gives it the path of the stored map file. When the language is not known at the start, each edited file is a change.",
+      "description": "This feature tells the web viewer which changed files of the project can change the code map. A file counts when it is the feature text file, or when the project language at the start says that it can change the map. When the language is not known at the start, each file counts. It uses Live code changes to watch the files, and it also gives the path of the stored map file.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchCodeChanges"
     },
     {
       "name": "Agent search feed",
-      "description": "This feature gives the web viewer a live feed of the searches that AI agents do in the repository. It finds the session log folders of Claude Code and Codex on this machine with Agent session log folders. Then it uses Live agent searches to read these logs and send each new search to the page.",
+      "description": "This feature gives the web viewer a live feed of the searches that AI coding agents do in the project. It finds the session log folders of Claude Code and Codex on this machine from the home folder and the environment settings. Then it uses Live agent searches to watch these logs and sends each new search to the page.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchAgentSearches"
     },
@@ -1538,7 +1538,7 @@
     },
     {
       "name": "Changed lines of a feature",
-      "description": "The map page asks for the changed lines of a feature that has a mark for an old description. This feature sends the request to Feature change details and gives it two readers that use git in the repository. One reader compares the files of the feature between two commits. The other reader finds the last commit of each file and its changed lines.",
+      "description": "The map page asks for the changed lines of a feature with an old description. This feature sends the request to Feature change details, together with two readers that use git. One reader compares the files of the feature between two commits. The other reader finds the last commit of each file and its changed lines when no commit of the last review is known.",
       "file": "bin/antatlas-viz.ts",
       "function": "readFeatureChanges"
     },
@@ -1748,7 +1748,7 @@
     },
     {
       "name": "Edit impact report",
-      "description": "The user gives a file and a range of edited lines. This feature finds the functions of the stored map that hold the lines now, with their callers, their features and their tests. It uses the Stored map file and git to compare the file with the commit of the map. It shows a short text report. The exit code is 2 without a stored map and 1 when git cannot read the changes.",
+      "description": "The user gives a file and a range of edited lines. This feature finds the functions of the stored map that hold the lines, their callers, the features of the callers and the tests. It uses the stored map file and the git difference from the commit of the map. It gives the exit code 2 without a stored map and 1 when git cannot give the difference.",
       "file": "bin/antatlas-viz.ts",
       "function": "runEditImpact"
     },
@@ -1760,25 +1760,25 @@
     },
     {
       "name": "Give the file changes to the report",
-      "description": "This feature gives the report a way to read the changes of the edited file. It compares the file on disk with the commit of the stored map through git. The report uses these changes to find the current lines of the functions.",
+      "description": "This feature gives the report a way to read the changes of the edited file. For the map commit and the file, it uses git in the real repository folder. Git compares the file at the map commit with the file on the disk. The report uses these changes to move the lines of the map functions to their current lines.",
       "file": "bin/antatlas-viz.ts",
       "function": "readDiffParts"
     },
     {
       "name": "Read the edited line range",
-      "description": "This feature reads the line range that the user gives as one number or as two numbers with a dash. It accepts only whole numbers where the first line is 1 or more and the last line is not before the first line. The range has at most 10,000 lines. For a different text, the command shows the usage and stops.",
+      "description": "This feature reads the line range that the user gives as one number or as two numbers with a dash. It checks that the first line is 1 or more and is not after the last line. It also checks that the range has 10000 lines or fewer. Other text gives no range, and the command then shows the usage.",
       "file": "bin/antatlas-viz.ts",
       "function": "parseLineRange"
     },
     {
       "name": "Find the edited file in the repository",
-      "description": "This feature finds the path of the edited file from the root of the repository. The user can give a path from the root or a full path. It follows symbolic links and accepts a removed file. It refuses a folder, a path outside the repository and a broken symbolic link. Then the command shows the usage and stops.",
+      "description": "This feature finds the real path of the edited file, without symbolic links. The path can start at the repository root, or it can be an absolute path. For a removed file, it uses the real path of the nearest folder on the disk. It gives the path from the repository root. It gives no path for a folder, a broken link, or a file outside the repository.",
       "file": "bin/antatlas-viz.ts",
       "function": "findFileInRepo"
     },
     {
       "name": "Check that the file is on the map",
-      "description": "This feature checks that a code step of the map is in the edited file. It looks in the main tree and in the code that the entry file does not reach. When the file is not on the map, the report gives one line, and it does not read the file changes.",
+      "description": "This feature looks for the edited file in the code steps of the map tree and of the code that the map cannot reach. When no code step is in the file, the report has only one line: the file is not on the map at the map commit. In this case, git does not compare the file.",
       "file": "src/report-function-impact/report-edit-impact.ts",
       "function": "isFileOnMap"
     },
@@ -1832,7 +1832,7 @@
     },
     {
       "name": "Group the lines outside functions",
-      "description": "This feature groups the edited lines that no function of the map holds into continuous ranges. Each range gives one line in the report. That line tells that the lines are new code or top-level code.",
+      "description": "This feature takes the sorted edited lines that no function of the map holds. It joins the adjacent lines into ranges. For each range, the report gets one line. This line tells that the lines are new code or top-level code of the file.",
       "file": "src/report-function-impact/report-edit-impact.ts",
       "function": "findContinuousRanges"
     },
@@ -1847,6 +1847,24 @@
       "description": "This action writes the lines for one edited function: its name, file, line and feature. It lists the first five callers, the other features that call it, and its tests, with a count of the other items. Each value from the map goes on one line and has at most 100 characters.",
       "file": "src/report-function-impact/format-function-impact.ts",
       "function": "formatImpactBlock"
+    },
+    {
+      "name": "Claude Code edit hook",
+      "description": "After the Claude Code agent edits or writes a file, this feature tells the agent what the edit can affect. It reads the edit, finds the file in the repository and reads the stored map. Git compares the file with the commit of the map. When the edit changes a function on the map, the agent gets the impact report. In all other cases, the feature gives no output.",
+      "file": "bin/antatlas-viz.ts",
+      "function": "runEditHook"
+    },
+    {
+      "name": "Read the hook input",
+      "description": "This feature reads the hook input from the standard input until the input ends. It counts the bytes of each part. When the input is larger than 10 MB, it stops the read and gives no input. Then the hook gives no output.",
+      "file": "bin/antatlas-viz.ts",
+      "function": "readStandardInput"
+    },
+    {
+      "name": "Find the lines of the agent edit",
+      "description": "This feature checks the hook input. The input must come after a successful edit or write by the agent, and it must have the file path and the patch. In each part of the patch, the feature groups the adjacent changed lines. It gives the new lines of each group, or the line before a removal. A failed call, another tool or a new file gives no result.",
+      "file": "src/report-function-impact/claude-code-edit-hook.ts",
+      "function": "readClaudeCodeEdit"
     }
   ]
 }
