@@ -15,13 +15,15 @@ export interface ImpactFeature {
   name: string;
 }
 
-/** A function that calls the function, or the top-level code of a file (the name of the file, the line 1). */
+/** A function that calls the function, or the top-level code of a file (`isTopLevelCode`). */
 export interface FunctionCaller {
   name: string;
   file: string;
   line: number;
   /** The feature of the call (`findCallFeature`). Absent: the call is in no feature, for example in `unreached`. */
   feature?: ImpactFeature;
+  /** True when the caller node has the kind `file`: the top-level code of the file (S57b). Absent: a function. */
+  isTopLevelCode?: boolean;
 }
 
 /** The impact of a change of one function of the map. */
@@ -68,7 +70,13 @@ export function findFunctionImpact(map: ImpactMap, functionKeys: ReadonlySet<str
     callersByNode.set(functionNodeId, callers);
     if (caller.id === functionNodeId || callers.has(caller.id)) continue;
     const feature = findFeature(findCallFeature(featureByNode, functionCall));
-    callers.set(caller.id, { name: caller.name, file: caller.file, line: caller.line, ...(feature && { feature }) });
+    callers.set(caller.id, {
+      name: caller.name,
+      file: caller.file,
+      line: caller.line,
+      ...(feature && { feature }),
+      ...(caller.kind === 'file' && { isTopLevelCode: true }),
+    });
   }
   const impacts: FunctionImpact[] = [];
   for (const node of index.nodeById.values()) {

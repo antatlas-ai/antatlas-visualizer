@@ -257,7 +257,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S56a | Shared queries of the map: the feature of each node moves from the page into `code-map-contract` | — | done |
 | S56b | Shared queries of the map: the callers of a function, and the test files that call it | — | done |
 | S57a | The impact of a function: its callers, their features and its tests (the new feature `report-function-impact`) | — | done |
-| S57b | The impact of a function: the short text of the report | — | todo |
+| S57b | The impact of a function: the short text of the report | — | done |
 | S58a | From the current file to the map: the ranges of the functions in the working tree | — | todo |
 | S58b | From the edited lines to the changed functions of the map | — | todo |
 | S59 | The command `impact`: the report for the lines of a file | — | todo |
@@ -3253,17 +3253,60 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S57b — The impact of a function: the short text of the report
 
 - Plan:
-  - `format-function-impact.ts`: `formatFunctionImpact(impacts)` → plain text, not JSON. For each function: the name
-    and the file; «called by»: the name, the file and the feature of each caller; «tests»: the test files. A function
-    without a caller gets the line «no caller on the map: the code can call it through a table or an interface».
-  - At most 2,048 bytes. A long list shows its first items and «and N more». The items are in the order of the map:
-    the same map gives the same text.
-  - The names and the texts of the map are data: each one is on one line, without line breaks.
-  - `tests/format-function-impact.test.ts`: a short report, a long report that the limit cuts, a function without a
-    caller.
+  - `src/report-function-impact/format-function-impact.ts`: `formatFunctionImpact(impacts)` → plain text, not JSON.
+    `index.ts` exports it. One block for each function, in the order of `impacts` (the order of the map):
+
+    ```text
+    findChangedFunctions — src/update-code-map/find-changed-functions.ts:35 · «Find the changed functions»
+      called by 1:
+        readChangedCodeSince — src/update-code-map/update-map.ts:179 · «Build and keep a new map»
+      other features 1: «Build and keep a new map»
+      tests 1:
+        tests/find-changed-functions.test.ts (unit)
+    ```
+
+    - A function or a caller in no feature → `· in no feature`.
+    - The top-level code of a file as a caller → `top-level code — <file> · «<feature>»`, with its feature too.
+    - `FunctionCaller` gets `isTopLevelCode` from `findFunctionImpact`: the caller node has the kind `file`. The text
+      does not compare the name with the file.
+    - An empty `callers` → the line `no caller on the map: the code can call it through a table or an interface`.
+    - An empty `callingFeatures` → no line «other features».
+    - An empty `tests` → `tests: none`.
+    - An empty list `impacts` → an empty text. The code that calls it tells the reason (S59).
+  - The limits:
+    - Each list shows its first 5 items, then `and N more`.
+    - Each value of the map (a name, a file, the name of a feature) is on one line: a line break or a control
+      character becomes a space. A value of more than 100 characters is cut, with `…` at the end.
+    - The full text has at most 2,048 bytes in UTF-8 (`TextEncoder`, no `node:` module). The budget includes the
+      line breaks and the last line `and N more lines (the limit of 2048 bytes)`.
+  - The same input gives the same text: no time, no random value, no sort other than the order of `impacts`.
+  - `tests/format-function-impact.test.ts`. The cases:
+    - a short report: the exact text;
+    - a function without a caller and without a test;
+    - a function in no feature;
+    - top-level code as a caller, with a feature and without one;
+    - 7 callers → 5 lines and `and 2 more`;
+    - a name with a line break, and a name of more than 100 characters;
+    - many functions with multibyte text: at most 2,048 bytes, and the correct number in the line of the limit;
+    - an empty list.
+  - `CLAUDE.md`: the new file of the feature. `tests/architecture.test.ts` does not change.
+  - The stage commit `stage(S57b): …` has the trailer `Solo-Stage: S57b`.
 - Done when:
-  - The tests pass.
-  - `scripts/gate.sh` passes.
+  - The tests pass, and `scripts/gate.sh` passes.
+  - A script in the scratchpad reads `.antatlas/map.json` of this repo. It prints the report of
+    `findChangedFunctions` (as in the example above), and the report of `toFunctionKey`: 7 callers on the map → 5
+    lines and `and 2 more`. Each text has at most 2,048 bytes.
+- Review: Codex: 3 findings — 3 in the card, 0 in Later, 0 dropped.
+- Result: `formatFunctionImpact(impacts)` is in `src/report-function-impact/format-function-impact.ts`, and `index.ts`
+  exports it. `FunctionCaller` has `isTopLevelCode` when the caller node has the kind `file`. Each value of the map is
+  on one line (`\p{Cc}`, U+2028 and U+2029 become a space) and has at most 100 code points. The cut of the text keeps
+  the most full lines that fit in 2,048 bytes with the line of the limit. A real run:
+  - `tests/format-function-impact.test.ts`: 9 tests passed; `tests/find-function-impact.test.ts` passed, with
+    `isTopLevelCode: true` on the 3 callers of a file;
+  - a script in the scratchpad on `.antatlas/map.json` (commit `c4c4f4a`): the report of `findChangedFunctions` is the
+    text of the example above (329 bytes). The report of `toFunctionKey` has «called by 7:», 5 lines and `and 2 more`
+    (914 bytes). The report of all of the 745 functions has 1,921 bytes, and its last line is
+    `and 3946 more lines (the limit of 2048 bytes)`.
 
 ### S58a — From the current file to the map: the ranges of the functions in the working tree
 

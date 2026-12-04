@@ -132,7 +132,7 @@ describe('findFunctionImpact', () => {
         callers: [
           { name: 'panel', file: 'panel.ts', line: 1, feature: PANEL },
           { name: 'report', file: 'report.ts', line: 1, feature: REPORT },
-          { name: 'config.ts', file: 'config.ts', line: 1 },
+          { name: 'config.ts', file: 'config.ts', line: 1, isTopLevelCode: true },
           { name: 'migrate', file: 'migrations.ts', line: 1 },
         ],
         callingFeatures: [REPORT],
@@ -165,8 +165,8 @@ describe('findFunctionImpact', () => {
     const [impact] = findImpact(RUN_CLI);
     expect(impact?.feature).toEqual(CLI);
     expect(impact?.callers).toEqual([
-      { name: 'cli.ts', file: 'cli.ts', line: 1, feature: CLI },
-      { name: 'index.ts', file: 'index.ts', line: 1, feature: CLI },
+      { name: 'cli.ts', file: 'cli.ts', line: 1, feature: CLI, isTopLevelCode: true },
+      { name: 'index.ts', file: 'index.ts', line: 1, feature: CLI, isTopLevelCode: true },
     ]);
     expect(impact?.callingFeatures).toEqual([]);
   });

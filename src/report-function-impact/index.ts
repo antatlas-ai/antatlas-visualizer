@@ -6,3 +6,4 @@ export {
   findFunctionImpact,
   type ImpactFeature,
 } from './find-function-impact.ts';
+export { formatFunctionImpact } from './format-function-impact.ts';

@@ -190,11 +190,16 @@ feature imports only the `index.ts` of a feature.
   the only entrance. `find-function-impact.ts` (`findFunctionImpact(map, functionKeys)` → `FunctionImpact[]`, in the
   order of the map: the tree, then `unreached`; one item for each node of a function with a key, also for two functions
   with one key (a getter and a setter on one line), qa of S57a; for each function its name, file, line and feature;
-  `callers`: each caller one time with its feature (`findCallFeature`), also the top-level code of a file and the code
-  of `unreached` without a feature, not the function itself in a direct recursion; `callingFeatures`: the features of
-  the callers without the feature of the function; `tests`: the file and the type of each test file; a key that is not
-  on the map or the key of a file gives no item; an empty `callers` is «no caller on the map»). It imports only
-  `code-map-contract`. No code of the product calls it before S59: the map shows it in «Not reached».
+  `callers`: each caller one time with its feature (`findCallFeature`), also the top-level code of a file
+  (`isTopLevelCode`, S57b) and the code of `unreached` without a feature, not the function itself in a direct
+  recursion; `callingFeatures`: the features of the callers without the feature of the function; `tests`: the file and
+  the type of each test file; a key that is not on the map or the key of a file gives no item; an empty `callers` is
+  «no caller on the map»), `format-function-impact.ts` (`formatFunctionImpact(impacts)`, S57b: the short text of the
+  report, plain text: one block for each function in the order of the impacts, «called by», «other features» and
+  «tests»; each list shows its first 5 items, then «and N more»; each value of the map is on one line, at most 100
+  characters; the text has at most 2,048 bytes in UTF-8, and the last line tells the number of the cut lines; an empty
+  list gives an empty text). It imports only `code-map-contract`. No code of the product calls it before S59: the map
+  shows it in «Not reached».
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
   it starts the observers that the entry point gives, and its `close` stops the observers and the
