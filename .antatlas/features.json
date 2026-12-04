@@ -68,18 +68,18 @@
     },
     {
       "name": "Stored map updates",
-      "description": "This feature uses the Code map engine to make the map and keeps it in the map file at the last commit of the target branch. It stops when the current commit is not that commit or when project files have changes without a commit. It marks new features, changed features and old descriptions. Then it starts Feature naming with AI and keeps the map again.",
+      "description": "This feature keeps the stored map at the last commit of the target branch. It compares the map with Git, the entry files and the feature texts, and tells why an update is necessary or blocked. It builds the map with Code map engine, marks new, changed and old-text features, and writes it with Stored map file. Then Feature naming with AI gives texts, and this feature stores the map again.",
       "file": "src/update-code-map/index.ts"
     },
     {
       "name": "Check if the map is current",
-      "description": "This feature compares the stored map with the target branch and the working tree. It gives reasons for an update: no map, another commit, another branch, other entry files, a newer feature file or uncommitted project files. It gives blockers when HEAD is not at the branch commit, when git has a problem, or when project files have uncommitted changes.",
+      "description": "This feature compares the stored map with the target branch and with the files of the repository. It gives the reasons for an update: no map, an other commit, branch or entry file, a newer feature file, or project files with changes that are not committed. It also gives the blockers that stop an update. For the page, it can count the features that wait for a split.",
       "file": "src/update-code-map/check-map-update.ts",
       "function": "checkMapUpdate"
     },
     {
       "name": "Build and keep a new map",
-      "description": "This feature builds the map with the Code map engine and writes it at the last commit of the target branch. It checks the repository before and after the build and stops when the code changes. It marks old descriptions and new or changed features against the earlier map. When features need texts, it runs Feature naming with AI and keeps the map again at the same commit.",
+      "description": "This feature checks the repository, builds the map from the files, and checks again that the code did not change. It marks old descriptions and new or changed features, and then writes the map file at the last branch commit. When a feature has no current description or needs a split, it uses Feature naming with AI. Then it stores the map again at the same commit.",
       "file": "src/update-code-map/update-map.ts",
       "function": "updateMap"
     },
@@ -309,13 +309,13 @@
     },
     {
       "name": "Read the git state of the repository",
-      "description": "This feature asks git for the state of the repository. It checks that the folder is a git repository and that the branch name is correct. It gives the last commit of the branch, the HEAD commit and the number of new commits since the map commit. It also gives the files with uncommitted changes, together with new files that git does not ignore.",
+      "description": "This feature uses git to find the last commit of the target branch and the commit of HEAD. It counts the new commits after the commit of the map. It lists the files with changes that are not committed, and also the new files that git does not ignore. It gives a problem text when git is not installed, the folder is not a git repository, or the branch name is not correct.",
       "file": "src/update-code-map/read-git-state.ts",
       "function": "readGitState"
     },
     {
       "name": "List files changed between commits",
-      "description": "This feature asks git for the files that changed between two commits, for example between the earlier map and the new map. It gives the changed files and the added files in them. It accepts only full commit ids. It gives no result when git does not know a commit.",
+      "description": "This feature asks git for the files that changed between two commits. It also gives the files that did not exist at the first commit. A renamed file counts as a removed old path and an added new path. It sends only full commit ids to git, and it gives no result when git does not know a commit.",
       "file": "src/update-code-map/read-git-state.ts",
       "function": "readChangedFilesBetween"
     },
@@ -549,7 +549,7 @@
     },
     {
       "name": "Confirm the code stays at the commit",
-      "description": "While Feature naming with AI works, this feature checks the repository again. It gives true only when no blocker exists and the branch is still at the commit of the stored map. When it gives false, the namer writes no texts, because the texts are for other code.",
+      "description": "This feature checks again that HEAD and the target branch are at the commit of the stored map. It also checks that the project files have no changes that are not committed. AI naming uses this check before it writes texts. When the code changed, the namer writes no texts. It uses the check of the stored map against the branch.",
       "file": "src/update-code-map/update-map.ts",
       "function": "isCodeUnchanged"
     },
@@ -1196,7 +1196,7 @@
     },
     {
       "name": "Map build command",
-      "description": "The user starts the build command with a repository, an entry file and a branch. This feature builds the map, keeps it at the last commit of the branch and shows a summary. The summary gives the count of features, new features, changed features and old descriptions. When the map cannot be kept, it shows the reasons and the blockers and gives exit code 1.",
+      "description": "The user runs the build command with a repository, an entry file and a target branch. This feature builds the map, keeps it at the last commit of the branch, and gives AI names to new features. It shows the number of features, new features, changed features and old descriptions. When the map cannot be stored, it shows the reasons and the blockers and gives the exit code 1.",
       "file": "src/update-code-map/index.ts",
       "function": "runMapUpdate"
     },
@@ -1538,7 +1538,7 @@
     },
     {
       "name": "Changed lines of a feature",
-      "description": "The map page asks for the changed lines of a marked feature. This feature uses git to read the changed lines of the files of the feature. It gives the request to Feature change details, with a comparison of two commits and a reader of the last commit of each file.",
+      "description": "This feature gives the changed lines of a marked feature to the map page. The page sends a request for a feature. It uses Feature change details and gives it two git readers: one compares files between two commits, and one finds the last commit of each file. The result shows the added and removed lines of each file.",
       "file": "bin/antatlas-viz.ts",
       "function": "readFeatureChanges"
     },
@@ -1586,13 +1586,13 @@
     },
     {
       "name": "Compare files between two commits",
-      "description": "This feature compares each file of a list between two commits with git, and gives the changed lines of each file. It accepts only full commit ids that git knows. For each file, it gives the state (added, removed, modified or unchanged), the parts of the change and the counts of added and removed lines. It gives no result when git cannot give the changes.",
+      "description": "This feature compares a list of files between two commits with git. It checks that each commit id is a full and known commit. For each file, it reads the git differences with three lines of context and makes the parts and lines. It gives the state and the changed lines of each file, or no result when git cannot give them.",
       "file": "src/update-code-map/read-git-state.ts",
       "function": "readFileChangesBetween"
     },
     {
       "name": "Show last commit of each file",
-      "description": "This feature finds the last commit that changed each file, up to a given commit, with git. For each file, it gives the commit id, the commit subject and the changed lines of that commit. A file without a commit comes as modified, without lines. It gives no result when git does not know the given commit.",
+      "description": "This feature finds the last commit that changed each file, up to a given commit. It checks that the commit id is full and known to git. For each file, it gives the commit id, the commit subject and the changed lines of that commit. A file without a commit in git has no lines.",
       "file": "src/update-code-map/read-git-state.ts",
       "function": "readLastFileChanges"
     },
@@ -1622,7 +1622,7 @@
     },
     {
       "name": "Read changed lines between commits",
-      "description": "This feature asks git for the changes of each file between two commits, with one git run for each file. It gives the added or changed lines and the places of removed lines at the new commit. It accepts only full commit ids. It gives no result when git cannot give a change.",
+      "description": "This feature runs git one time for each file to compare two commits without context lines. It reads only the heads of the changed parts. For each file, it gives the numbers of the added or changed lines at the new commit and the places of the removed lines. It gives no result when a commit is not a full commit id or git cannot give the changes.",
       "file": "src/update-code-map/read-git-state.ts",
       "function": "readChangedLinesBetween"
     },
