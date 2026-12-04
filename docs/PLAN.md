@@ -3653,6 +3653,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
     caller and the test in its answer;
   - `git worktree remove --force` removed the worktree, and `git worktree list` showed only the main working tree.
     The transcript of the run and its empty folder are deleted.
+- QA: Codex: 3 findings — 1 fixed, 1 in Later, 1 dropped. Fixed: the description of «Live project target search»
+  does not name the code change watch: the watch keeps the language from the start. In Later: the hook in a worktree
+  (S66, the owner accepted it at «go»). Dropped: «Give the file changes to the report» is the reader of the hook only
+  (`readDiffParts` on the line 159, below `runEditHook`); the reader of `impact` is another node.
 
 ### S61a — Shared: the parse of the commands of an agent moves into `agent-tool-calls`
 

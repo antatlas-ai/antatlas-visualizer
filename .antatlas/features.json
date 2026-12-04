@@ -148,7 +148,7 @@
     },
     {
       "name": "Live project target search",
-      "description": "This feature finds the project target again each time that the web server needs it, because the files can change while the server runs. It uses the repository folder and the optional entry file from the start command. It gives the language and the entry files from Repository target detection. The map status, the map update and the code change watch use this result.",
+      "description": "This feature finds the project target again each time that the web server needs it, because the files can change while the server runs. It uses the repository folder and the optional entry file from the start command. It gives the language and the entry files from Repository target detection. The map status, the map update and the map of a repository without a stored map use this result. The code change watch does not use it: it keeps the language from the start.",
       "file": "bin/antatlas-viz.ts",
       "function": "findServerTarget"
     },
