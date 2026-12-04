@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import type { FileChange } from '../code-map-contract/feature-changes-schema.ts';
-import { type FileLineChanges, parseChangedLines, parseFileDiff } from './parse-file-diff.ts';
+import type { DiffPartRange } from '../code-map-contract/shift-function-ranges.ts';
+import { type FileLineChanges, parseChangedLines, parseDiffPartRanges, parseFileDiff } from './parse-file-diff.ts';
 
 /** A full commit id: SHA-1 or SHA-256. */
 const COMMIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -170,6 +171,32 @@ export function readChangedLinesBetween(
     changes.set(file, parseChangedLines(diff.output));
   }
   return changes;
+}
+
+/**
+ * The parts of the diff of one file between a commit and the working tree (S58a): the lines of the map at the commit
+ * then move to the current lines (`shiftFunctionRanges`). `undefined` when `commit` is not a commit that git knows,
+ * or git cannot give the diff. `--inter-hunk-context=0`: git does not join two separate edits into one part.
+ */
+export function readWorkingTreeDiff(repoPath: string, commit: string, file: string): DiffPartRange[] | undefined {
+  // The commit comes from a file of the repo: only a commit id goes to git, never an option or a tree.
+  if (!COMMIT_ID.test(commit) || readCommit(repoPath, commit) !== commit) return undefined;
+  const diff = runGit(repoPath, [
+    '--literal-pathspecs',
+    'diff',
+    '-U0',
+    '--inter-hunk-context=0',
+    '--no-renames',
+    '--no-color',
+    '--no-ext-diff',
+    '--no-textconv',
+    '--relative',
+    commit,
+    '--',
+    file,
+  ]);
+  if (diff.output === undefined) return undefined;
+  return parseDiffPartRanges(diff.output);
 }
 
 /**

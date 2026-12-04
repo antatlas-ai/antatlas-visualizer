@@ -258,7 +258,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S56b | Shared queries of the map: the callers of a function, and the test files that call it | — | done |
 | S57a | The impact of a function: its callers, their features and its tests (the new feature `report-function-impact`) | — | done |
 | S57b | The impact of a function: the short text of the report | — | done |
-| S58a | From the current file to the map: the ranges of the functions in the working tree | — | todo |
+| S58a | From the current file to the map: the ranges of the functions in the working tree | — | done |
 | S58b | From the edited lines to the changed functions of the map | — | todo |
 | S59 | The command `impact`: the report for the lines of a file | — | todo |
 | S60a | The hook of Claude Code: the report after each edit | — | todo |
@@ -3314,19 +3314,68 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 
 - Plan:
   - The map tells the lines of each function at the commit of the map. An uncommitted edit moves them.
-  - `update-code-map`: `readWorkingTreeChanges(repoPath, commit, file)` in `read-git-state.ts` runs
-    `git diff -U0 <commit> -- <file>`, with a list of arguments and no shell. `parse-file-diff.ts` gives each part of
-    the diff with its first old line, its old count, its first new line and its new count. `update-code-map/index.ts`
-    exports the reader.
-  - `src/code-map-contract/shift-function-ranges.ts`: `shiftFunctionRanges(functions, diffParts)` → each function of
-    the file with its current `line` and `endLine`. It is shared: the card of a feature (S62b) uses it too. A part above a function moves the function. A part inside it moves
-    its last line. A function whose first line the diff removed has no current range.
-  - The entry point gives the reader of git to the feature, as it gives `FileChangesReader` to
-    `review-feature-changes`. `report-function-impact` does not import `update-code-map`.
-  - Tests: a part above, inside and below a function; an added function; a removed function.
+  - The type `DiffPartRange` (`oldFirst`, `oldCount`, `newFirst`, `newCount`) is in
+    `src/code-map-contract/shift-function-ranges.ts`. The name `DiffPart` is already the part of a diff with its lines.
+  - `update-code-map/parse-file-diff.ts`: `parseDiffPartRanges(output)` → `DiffPartRange[]` from the heads
+    `@@ -a,b +c,d @@` of the output of `git diff -U0`. A head without a count has the count 1. `parseChangedLines` uses
+    it: one rule for the head of a part.
+  - `update-code-map/read-git-state.ts`: `readWorkingTreeDiff(repoPath, commit, file)` → `DiffPartRange[] | undefined`.
+    - It runs `git --literal-pathspecs diff -U0 --inter-hunk-context=0 --no-renames --no-color --no-ext-diff
+      --no-textconv --relative <commit> -- <file>`, with a list of arguments and no shell.
+    - `--inter-hunk-context=0`: without it, git can join two separate edits into one part.
+    - `commit` must have the form of `COMMIT_ID`, and `readCommit` must find a commit, not a tree. Else git does not
+      run the diff.
+    - `undefined`: the commit is not correct, or git cannot read the diff.
+    - `update-code-map/index.ts` exports the reader.
+  - `src/code-map-contract/shift-function-ranges.ts`: `shiftFunctionRanges(functions, parts)` → for each function of
+    the file: its node of the map (with the original key), and its current `line` and `endLine`, or no current range.
+    It is shared: the card of a feature (S62b) uses it too. The rules:
+    - A part fully above the function moves the two lines by `newCount − oldCount`. An insertion after a line above
+      the first line is above the function.
+    - A part inside the function moves only its last line.
+    - A part below the function changes nothing. An insertion just after the last line is below the function.
+    - A part that covers the first line and has new lines keeps the function: its first line is the first new line
+      of the part. This is the edit of the signature: the Later line of the qa of S56a goes into this card. Remove it
+      from `## Later`.
+    - A part without new lines that removes the first line: the function has no current range.
+    - A part that covers the last line puts the last line at the end of the new lines of the part. For a removal only,
+      this is `newFirst`: the line before the removal. The last line is never above the first line.
+  - The entry point gives the reader to `reportEditImpact` in S59 (the owner accepted it at «go»): no code calls the
+    reader in S58a.
+  - Tests:
+    - `tests/shift-function-ranges.test.ts`: a part above, inside and below a function; an insertion just after the
+      last line; a new function between two functions (the lower function moves, and the new lines are in no range);
+      a removed function; an edit of the signature; a removal that covers the last line; nested functions; two edits
+      with an unchanged line of the function between them; a moved function keeps its original key.
+    - `tests/parse-file-diff.test.ts`: `parseDiffPartRanges` with `@@ -5 +5,2 @@`, `@@ -3,0 +4,2 @@` and
+      `@@ -7,2 +8,0 @@`. `parseChangedLines` gives the same result as before.
+    - The reader, with a temporary git repo as in `tests/watch-code-changes.test.ts`: an uncommitted edit → the parts;
+      an unknown commit → `undefined`; the id of a tree → `undefined`; an option in place of a commit → `undefined`,
+      and git does not run.
+  - `CLAUDE.md`: the new functions and the new file. The stage commit `stage(S58a): …` has the trailer
+    `Solo-Stage: S58a`.
 - Done when:
-  - The tests pass.
-  - `scripts/gate.sh` passes.
+  - The tests pass, and `scripts/gate.sh` passes.
+  - A script in the scratchpad makes a temporary clone of this repo at the commit of `.antatlas/map.json`, and copies
+    that map into the clone. The working tree of the owner and the dev server do not change.
+    - Add 3 lines at the start of `src/update-code-map/find-changed-functions.ts`. `readWorkingTreeDiff` and
+      `shiftFunctionRanges` give `findChangedFunctions` with the line 35 → 38, and `endLine` + 3.
+    - Edit the signature of the same function: the function stays.
+    - Then delete the clone.
+- Review: Codex: 7 findings — 6 in the card, 0 in Later, 1 dropped (the move of the reader to S59 is the decision of
+  the owner, and the owner accepted it).
+- Result: `shiftFunctionRanges(functions, parts)` and the type `DiffPartRange` are in
+  `src/code-map-contract/shift-function-ranges.ts`; each result keeps its node of the map, and `current` is absent when
+  a part without new lines removes the first line. `parseDiffPartRanges` reads the heads of `git diff -U0`, and
+  `parseChangedLines` uses it. `readWorkingTreeDiff` runs git only for a commit id that git knows as a commit, and
+  `update-code-map/index.ts` exports it. A real run:
+  - `tests/shift-function-ranges.test.ts` (11 tests), `tests/parse-file-diff.test.ts` and `tests/read-git-state.test.ts`
+    (real git: two edits with one unchanged line between them give two parts; an unknown commit and the id of a tree
+    give `undefined`; for `--output=…` in place of a commit, `execFileSync` does not run) passed;
+  - a script in the scratchpad made a clone at `00e94a2` with that map. 3 lines at the start of
+    `find-changed-functions.ts` gave the part `-0,0 +1,3`, and `findChangedFunctions` moved from 35-62 to 38-65 with
+    the key `…:35:findChangedFunctions`. After an edit of its signature (the part `-35 +38`), it stayed at 38-65. The
+    script removed the clone, and the working tree of the owner had only the changes of the stage.
 
 ### S58b — From the edited lines to the changed functions of the map
 
@@ -4121,11 +4170,6 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 
 ## Later
 
-- (qa of S56a) S58a: the plan removes the current range of a function when the diff removes its first line. An edit
-  of the signature removes the first line and adds a new one. Then the report does not tell the function, and its
-  callers are the most affected. — A part that replaces the first line of a function keeps the function: its first
-  line is the first new line of the part. Only a part without new lines removes it. Add a test: an edit of the
-  signature.
 - (qa of S56a) S60a: for `Write`, the plan takes the changed lines of the file since the map. Then the report also
   tells the functions of the earlier edits of the same file. — Compare the file before and after the `Write`: use
   `structuredPatch` or `originalFile` of the tool response when the contract of `PostToolUse` has them. Add a test: a

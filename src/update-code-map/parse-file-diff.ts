@@ -1,4 +1,5 @@
 import type { DiffLine, DiffPart, FileChange } from '../code-map-contract/feature-changes-schema.ts';
+import type { DiffPartRange } from '../code-map-contract/shift-function-ranges.ts';
 
 /** The head of a part: `@@ -<old line>[,<count>] +<new line>[,<count>] @@ [heading]`. */
 const PART_HEAD = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@ ?(.*)$/;
@@ -54,11 +55,23 @@ export interface FileLineChanges {
  */
 export function parseChangedLines(output: string): FileLineChanges {
   const changes: FileLineChanges = { addedLines: [], removalPoints: [] };
-  for (const head of output.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
-    const first = Number(head[1]);
-    const count = head[2] === undefined ? 1 : Number(head[2]);
-    if (count === 0) changes.removalPoints.push(first);
-    for (let line = first; line < first + count; line += 1) changes.addedLines.push(line);
+  for (const { newFirst, newCount } of parseDiffPartRanges(output)) {
+    if (newCount === 0) changes.removalPoints.push(newFirst);
+    for (let line = newFirst; line < newFirst + newCount; line += 1) changes.addedLines.push(line);
   }
   return changes;
+}
+
+/**
+ * The lines of each part from the output of `git diff -U0` for one file (S58a): only the heads of the parts,
+ * `@@ -a,b +c,d @@`. A head without a count has the count 1. Each line of the code in the output starts with
+ * `+`, `-` or `\`: only a head starts with `@@`.
+ */
+export function parseDiffPartRanges(output: string): DiffPartRange[] {
+  return [...output.matchAll(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/gm)].map((head) => ({
+    oldFirst: Number(head[1]),
+    oldCount: head[2] === undefined ? 1 : Number(head[2]),
+    newFirst: Number(head[3]),
+    newCount: head[4] === undefined ? 1 : Number(head[4]),
+  }));
 }

@@ -1,0 +1,89 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readWorkingTreeDiff } from '../src/update-code-map/index.ts';
+
+// The reader of the diff between a commit and the working tree (S58a), with real git in a temporary repo. The spy on
+// `execFileSync` counts the runs of git.
+
+vi.mock('node:child_process', async (importOriginal) => {
+  const original = await importOriginal<typeof import('node:child_process')>();
+  return { ...original, execFileSync: vi.fn(original.execFileSync) };
+});
+
+const folders: string[] = [];
+
+afterEach(() => {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+});
+
+/**
+ * The environment without the variables of git: the gate runs the tests in the pre-commit hook,
+ * where `GIT_INDEX_FILE` is `.git/index`.
+ */
+const ENVIRONMENT_WITHOUT_GIT = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+);
+
+/** Runs git without the hooks, the identity of the user and the background maintenance. */
+function git(repo: string, ...args: string[]): string {
+  return execFileSync(
+    'git',
+    [
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.com',
+      '-c',
+      'core.hooksPath=/dev/null',
+      '-c',
+      'maintenance.auto=false',
+      ...args,
+    ],
+    { cwd: repo, encoding: 'utf8', env: ENVIRONMENT_WITHOUT_GIT },
+  ).trim();
+}
+
+const LINES = Array.from({ length: 12 }, (_, index) => `line ${index + 1}`);
+
+/** A git repo with one commit of `src/app.ts`: 12 lines. The real path: on macOS, the temporary folder is a link. */
+function makeGitRepo(): string {
+  const repo = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-diff-')));
+  folders.push(repo);
+  mkdirSync(join(repo, 'src'));
+  writeFileSync(join(repo, 'src/app.ts'), `${LINES.join('\n')}\n`);
+  git(repo, 'init', '--quiet', '--initial-branch=main');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '--quiet', '-m', 'first');
+  return repo;
+}
+
+describe('readWorkingTreeDiff', () => {
+  it('gives the parts of an uncommitted edit, and keeps two edits with one unchanged line between them apart', () => {
+    const repo = makeGitRepo();
+    const commit = git(repo, 'rev-parse', 'HEAD');
+    expect(readWorkingTreeDiff(repo, commit, 'src/app.ts')).toEqual([]);
+    const edited = ['new 1', 'new 2', ...LINES.slice(0, 5), 'changed 6', 'line 7', ...LINES.slice(8)];
+    writeFileSync(join(repo, 'src/app.ts'), `${edited.join('\n')}\n`);
+    expect(readWorkingTreeDiff(repo, commit, 'src/app.ts')).toEqual([
+      { oldFirst: 0, oldCount: 0, newFirst: 1, newCount: 2 },
+      { oldFirst: 6, oldCount: 1, newFirst: 8, newCount: 1 },
+      { oldFirst: 8, oldCount: 1, newFirst: 9, newCount: 0 },
+    ]);
+  });
+
+  it('gives undefined for a commit that git does not know and for the id of a tree', () => {
+    const repo = makeGitRepo();
+    expect(readWorkingTreeDiff(repo, 'f'.repeat(40), 'src/app.ts')).toBeUndefined();
+    expect(readWorkingTreeDiff(repo, git(repo, 'rev-parse', 'HEAD^{tree}'), 'src/app.ts')).toBeUndefined();
+  });
+
+  it('gives undefined for an option in place of a commit, and git does not run', () => {
+    const repo = makeGitRepo();
+    vi.mocked(execFileSync).mockClear();
+    expect(readWorkingTreeDiff(repo, `--output=${join(repo, 'diff.txt')}`, 'src/app.ts')).toBeUndefined();
+    expect(execFileSync).not.toHaveBeenCalled();
+  });
+});

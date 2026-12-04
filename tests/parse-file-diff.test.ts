@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FileChangeSchema } from '../src/code-map-contract/feature-changes-schema.ts';
-import { parseFileDiff } from '../src/update-code-map/parse-file-diff.ts';
+import { parseChangedLines, parseDiffPartRanges, parseFileDiff } from '../src/update-code-map/parse-file-diff.ts';
 
 // The output of `git diff -U3 --no-renames` for one file (S50).
 
@@ -95,5 +95,38 @@ describe('parseFileDiff', () => {
       { kind: 'added', text: '+++ b/y.ts' },
       { kind: 'context', text: 'new file mode' },
     ]);
+  });
+});
+
+// The heads of the parts of `git diff -U0` (S58a): a replaced line, an insertion and a removal.
+const ZERO_CONTEXT = [
+  'diff --git a/x.ts b/x.ts',
+  '--- a/x.ts',
+  '+++ b/x.ts',
+  '@@ -3,0 +4,2 @@ function first() {',
+  '+a',
+  '+b',
+  '@@ -5 +5,2 @@',
+  '-c',
+  '+@@ -1 +1 @@',
+  '+d',
+  '@@ -7,2 +8,0 @@',
+  '-e',
+  '-f',
+  '',
+].join('\n');
+
+describe('parseDiffPartRanges', () => {
+  it('gives the old and the new lines of each part, with the count 1 for a head without a count', () => {
+    expect(parseDiffPartRanges(ZERO_CONTEXT)).toEqual([
+      { oldFirst: 3, oldCount: 0, newFirst: 4, newCount: 2 },
+      { oldFirst: 5, oldCount: 1, newFirst: 5, newCount: 2 },
+      { oldFirst: 7, oldCount: 2, newFirst: 8, newCount: 0 },
+    ]);
+    expect(parseDiffPartRanges('')).toEqual([]);
+  });
+
+  it('gives the same changed lines to parseChangedLines as before', () => {
+    expect(parseChangedLines(ZERO_CONTEXT)).toEqual({ addedLines: [4, 5, 5, 6], removalPoints: [8] });
   });
 });

@@ -123,8 +123,11 @@ feature imports only the `index.ts` of a feature.
   changed and the added files between two commits; `readFileChangesBetween`: the changed lines of
   each file between two commits, one run of `git diff` for each file, S50; `readChangedLinesBetween`: the
   changed lines of each file (`git diff -U0`, `parseChangedLines`), S52; `readLastFileChanges`: the
-  last commit of each file up to a commit, with its lines, fix of S50; `parse-file-diff.ts`:
-  `parseFileDiff`), `check-map-update.ts` (why
+  last commit of each file up to a commit, with its lines, fix of S50; `readWorkingTreeDiff`: the parts of
+  `git diff -U0 --inter-hunk-context=0` of one file between a commit and the working tree, only for a commit id that
+  git knows as a commit, S58a; no code calls it yet: the entry point gives it to the report of S59;
+  `parse-file-diff.ts`: `parseFileDiff`; `parseDiffPartRanges`: the heads `@@ -a,b +c,d @@`, a head without a count
+  has the count 1, and `parseChangedLines` uses it, S58a), `check-map-update.ts` (why
   the map needs an update, what stops the update now, and the changed project files `changedFiles`;
   `checkStoredMapWithoutEntry`: the status of the stored map when the working tree has no entry
   file: the update waits, and the changed files are the ones of the modules of the map;
@@ -385,6 +388,11 @@ feature imports only the `index.ts` of a feature.
   (`last-view-unknown`, `commit-unknown`); `CommitIdSchema`. `find-function-at-line.ts` (S52, S53:
   `listFunctionsByFile`, `findInnermostFunctions`, `toFunctionKey`: the function that holds a line; the key has the
   file, the first line and the name, because two functions can start on the same line, qa of S53).
+  `shift-function-ranges.ts` (`shiftFunctionRanges`, S58a: the current `line` and `endLine` of each function of a file
+  from the parts of the diff (`DiffPartRange`) between the commit of the map and the working tree; each result keeps
+  its node of the map, and thus the key of the map. A part above moves the two lines, a part inside moves the last
+  line; a part that covers the first line and has new lines keeps the function (an edit of the signature); a removal
+  of the first line without new lines gives no current range).
   `find-node-features.ts` (`findNodeFeatures`, S56a: the feature of each node: the feature whose own nodes, without
   the features below it, hold the node; the panel «Changes» of the page uses it; `findCallFeature`, S57a: the one rule
   for the feature of a call: a `repeat` or a `recursion` node has its own feature, an expanded node has the feature of

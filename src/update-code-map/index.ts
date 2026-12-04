@@ -12,7 +12,7 @@ import { type MapUpdateNaming, updateMap } from './update-map.ts';
 
 export { runFunctionCheck } from './check-map-functions.ts';
 export { checkMapUpdate, checkStoredMapWithoutEntry, type WaitingSplitCounter } from './check-map-update.ts';
-export { readFileChangesBetween, readLastFileChanges } from './read-git-state.ts';
+export { readFileChangesBetween, readLastFileChanges, readWorkingTreeDiff } from './read-git-state.ts';
 export {
   type FeatureNamer,
   type MapUpdateNaming,
