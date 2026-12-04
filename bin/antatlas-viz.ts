@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-import { statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
-import { MAP_FILE_PATH } from '../src/analysed-repo/map-file.ts';
+import { MAP_FILE_PATH, readMapFile } from '../src/analysed-repo/map-file.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
 import { countWaitingSplits, runNamer, runSubFeatureCheck } from '../src/name-and-describe-features/index.ts';
+import { type EditedLineRange, reportEditImpact } from '../src/report-function-impact/index.ts';
 import {
   markAllFeaturesReviewed,
   markFeatureReviewed,
@@ -21,6 +22,7 @@ import {
   hasStoredMap,
   readFileChangesBetween,
   readLastFileChanges,
+  readWorkingTreeDiff,
   runFunctionCheck,
   runMapUpdate,
   updateMap,
@@ -33,6 +35,7 @@ const USAGE = [
   '       antatlas-viz build [--repo <path>] [--entry <file>] [--branch <name>]',
   '       antatlas-viz name [--repo <path>] [--entry <file>] [--branch <name>]',
   '       antatlas-viz check [--repo <path>] [--entry <file>] [--branch <name>]',
+  '       antatlas-viz impact [--repo <path>] --file <file> --lines <first>[-<last>]',
   '',
   '  build  build the map and store it in .antatlas/map.json of the repo, at the last commit of the',
   '         target branch (--branch, default main); HEAD must be at that commit, and the files of',
@@ -47,6 +50,11 @@ const USAGE = [
   '         features with the level and the functions of each feature, and the features that the',
   '         namer splits; then compare the functions of the code with the map; the exit code is 1',
   '         when a feature needs a split or a function is not on the map, 2 without a stored map',
+  '  impact report what an edit of the lines of a file affects: the functions of the stored map',
+  '         that hold the lines now, their callers, the features of the callers and the tests;',
+  '         --file is a path from the root of the repo or an absolute path inside the repo; --lines',
+  '         is N or N-M, at most 10000 lines; the exit code is 2 without a stored map, 1 when git',
+  '         cannot read the diff from the commit of the map',
 ].join('\n');
 
 function exitWithUsage(message: string): never {
@@ -72,6 +80,8 @@ const { values, positionals } = parseArgs({
     entry: { type: 'string' },
     branch: { type: 'string', default: 'main' },
     port: { type: 'string', default: '4747' },
+    file: { type: 'string' },
+    lines: { type: 'string' },
     help: { type: 'boolean', short: 'h', default: false },
   },
 });
@@ -82,12 +92,88 @@ if (values.help) {
 }
 
 const [command, ...extraArguments] = positionals;
-const COMMANDS = ['name', 'build', 'check'];
+const COMMANDS = ['name', 'build', 'check', 'impact'];
 if ((command !== undefined && !COMMANDS.includes(command)) || extraArguments.length > 0)
   exitWithUsage(`unknown command: ${positionals.join(' ')}`);
 
 const repoPath = resolve(values.repo);
 if (!statSync(repoPath, { throwIfNoEntry: false })?.isDirectory()) exitWithUsage(`not a directory: ${repoPath}`);
+
+/** The largest range of `impact --lines`. */
+const MAX_IMPACT_LINES = 10_000;
+
+/** `--lines`: `N` or `N-M`, safe integers, 1 ≤ N ≤ M, at most 10,000 lines. `undefined`: another text. */
+function parseLineRange(text: string): EditedLineRange | undefined {
+  const match = /^(\d+)(?:-(\d+))?$/.exec(text);
+  if (!match) return undefined;
+  const first = Number(match[1]);
+  const last = Number(match[2] ?? match[1]);
+  if (!Number.isSafeInteger(first) || !Number.isSafeInteger(last)) return undefined;
+  if (first < 1 || last < first || last - first + 1 > MAX_IMPACT_LINES) return undefined;
+  return { first, last };
+}
+
+/**
+ * The real path, without symbolic links. A path that does not exist (a removed file) gets the real path of its
+ * nearest folder that exists: on macOS `/tmp` is `/private/tmp`.
+ */
+function findRealPath(path: string): string {
+  if (existsSync(path)) return realpathSync(path);
+  const folder = dirname(path);
+  return folder === path ? path : join(findRealPath(folder), basename(path));
+}
+
+/**
+ * The path of `file` from the root of the repo, with `/`. `file` is a path from the repo root or an absolute path.
+ * `undefined`: the real path is not inside the repo, also through a symbolic link, or it is the repo itself.
+ */
+function findFileInRepo(realRepoPath: string, file: string): string | undefined {
+  const pathFromRepo = relative(realRepoPath, findRealPath(resolve(realRepoPath, file)));
+  const isOutside = pathFromRepo === '..' || pathFromRepo.startsWith(`..${sep}`) || isAbsolute(pathFromRepo);
+  return pathFromRepo === '' || isOutside ? undefined : pathFromRepo.split(sep).join('/');
+}
+
+/**
+ * `antatlas-viz impact` (S59): the report of the edited lines of a file. It needs only the stored map and git, not
+ * the entry file. Returns the exit code: 2 without a stored map, 1 when git cannot read the diff, else 0.
+ */
+function runEditImpact(): number {
+  const lines = parseLineRange(values.lines ?? '');
+  if (!lines) exitWithUsage(`impact needs --lines N or N-M, 1 ≤ N ≤ M, at most ${MAX_IMPACT_LINES} lines`);
+  if (values.file === undefined) exitWithUsage('impact needs --file <file>');
+  const realRepoPath = realpathSync(repoPath);
+  const file = findFileInRepo(realRepoPath, values.file);
+  if (file === undefined) exitWithUsage(`not a file inside the repo: ${values.file}`);
+  const map = readMapFile(realRepoPath);
+  if (!map) {
+    console.error('antatlas-viz: the repo has no stored map. Run `antatlas-viz build` first.');
+    return 2;
+  }
+  const report = reportEditImpact({
+    map,
+    file,
+    lines,
+    readDiffParts: (commit, diffFile) => readWorkingTreeDiff(realRepoPath, commit, diffFile),
+  });
+  if ('problem' in report) {
+    console.error(`antatlas-viz: ${report.problem}`);
+    return 1;
+  }
+  console.log(report.text);
+  return 0;
+}
+
+if (command === 'impact') {
+  let exitCode: number;
+  try {
+    exitCode = runEditImpact();
+  } catch (error) {
+    // A map that cannot be read, or a path that cannot be read: as `check`, the exit code 2.
+    console.error(`antatlas-viz: ${(error as Error).message}`);
+    exitCode = 2;
+  }
+  await exitAfterOutput(exitCode);
+}
 
 let target: Target | undefined;
 /** Why the working tree has no target: the status of the stored map tells it. */

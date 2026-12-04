@@ -260,7 +260,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S57b | The impact of a function: the short text of the report | — | done |
 | S58a | From the current file to the map: the ranges of the functions in the working tree | — | done |
 | S58b | From the edited lines to the changed functions of the map | — | done |
-| S59 | The command `impact`: the report for the lines of a file | — | todo |
+| S59 | The command `impact`: the report for the lines of a file | — | done |
 | S60a | The hook of Claude Code: the report after each edit | — | todo |
 | S60b | The hook in this repo, and the first real session with it | — | todo |
 | S61a | Shared: the parse of the commands of an agent moves into `agent-tool-calls` | — | todo |
@@ -3454,22 +3454,72 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S59 — The command `impact`: the report for the lines of a file
 
 - Plan:
-  - `report-function-impact/index.ts`: `reportEditImpact({ map, file, lines, readDiffParts })` → the text of S57b.
-    The command of this stage and the hook of S60a use it.
-  - `bin/antatlas-viz.ts`: the command `impact --repo <path> --file <file> --lines <first>-<last>`. It reads the
-    stored map, gives the reader of git of S58a and prints the report.
-  - No stored map → a message and the exit code 2, as `check`. A file that is not on the map, or lines in no function
-    → one line that tells it, and the exit code 0.
-  - `CLAUDE.md`: the command in «Commands».
+  - `src/report-function-impact/report-edit-impact.ts`: `reportEditImpact({ map, file, lines, readDiffParts })` →
+    `{ text }` or `{ problem }`. `index.ts` only exports it. The command of this stage and the hook of S60a use it.
+    - First, it finds if the file is on the map: a node in the tree or in `unreached`. A file that is not on the map
+      gives one line `<file> is not on the map at <commit>`, and the diff is not read.
+    - Then: `readDiffParts(map.commit, file)` → `findEditedFunctions` → `findFunctionImpact` →
+      `formatFunctionImpact`.
+    - `readDiffParts` is a small interface of the feature: `(commit, file) => DiffPartRange[] | undefined`. The entry
+      point gives `readWorkingTreeDiff` of `update-code-map` with its `repoPath`, as it gives `FileChangesReader`. The
+      feature does not import `update-code-map`.
+    - The first line: `The impact of the edit of <file> <first>-<last> (the map at <7 characters of the commit>):`.
+    - One line for each continuous range of `newCodeLines`:
+      `lines <a>-<b> of <file> are in no function of the map: new code or top-level code`.
+    - `readDiffParts` gives `undefined` → `{ problem: 'git cannot read the diff of <file> from the commit of the map
+      <commit>' }`.
+    - The name of the file in each line outside the formatter follows the one-line rule of S57b: `toOneLineValue` of
+      `format-function-impact.ts` becomes shared in the feature.
+  - `bin/antatlas-viz.ts`: the command `impact --repo <path> --file <file> --lines <first>[-<last>]`.
+    - `impact` runs before `findTarget`: it needs only the stored map and git. It works in a repo without the entry
+      file.
+    - `--file`: a path from the repo root, or an absolute path. The repo and an existing file become real paths
+      (`realpath`): on macOS `/tmp` is `/private/tmp`, and the hook of S60a gives an absolute path. A path outside the
+      repo, also through a symbolic link → the usage and the exit code 2. The map and git get the normal path from the
+      repo root.
+    - `--lines`: `N` or `N-M`, safe integers, `1 ≤ N ≤ M`, at most 10,000 lines. Else the usage and the exit code 2.
+    - The map: `readMapFile` of `analysed-repo`. No stored map, or a map that cannot be read → a message and the exit
+      code 2, as `check`. `{ problem }` → stderr and the exit code 1. Else the text goes to stdout, and the exit code
+      is 0.
+    - `USAGE` tells the command.
+  - Tests:
+    - `tests/report-edit-impact.test.ts`, with a fake `readDiffParts`: an edit in a function; a file that is not on the
+      map (the diff is not read); lines in no function; lines in functions and in no function (separate ranges);
+      `readDiffParts` gives `undefined`; a file name with a line break.
+    - `tests/antatlas-viz.test.ts`, a temporary repo with a stored map: the report and the exit code 0; the report
+      after the removal of the entry file; no stored map → 2; `--lines 5-3` and a range that is too large → 2; a path
+      outside the repo and a symbolic link to the outside → 2.
+  - `CLAUDE.md`: the command in «Commands», the new file of the feature, and a line about `impact` in the text of
+    `bin/antatlas-viz.ts`. The report is now reachable: after the update of the map, check that the new features have
+    names, and add entries to `.antatlas/features.json` when the namer gives none.
+  - The stage commit `stage(S59): …` has the trailer `Solo-Stage: S59`.
 - Done when:
+  - The tests pass, and `scripts/gate.sh` passes.
   - On this repo,
     `node bin/antatlas-viz.ts impact --repo . --file src/update-code-map/find-changed-functions.ts --lines 40-41`
-    prints `findChangedFunctions`, its caller `readChangedCodeSince` (`update-map.ts`, «Build and keep a new map»)
-    and `tests/find-changed-functions.test.ts`.
-  - After an uncommitted edit that adds 3 lines above the function, the command with the lines 43-44 gives the same
-    function. Then the edit goes away.
-  - The command ends in at most 1 s. The result tells the measured time.
-  - `scripts/gate.sh` passes.
+    prints `findChangedFunctions`, its caller `readChangedCodeSince` (`update-map.ts`, «Build and keep a new map») and
+    `tests/find-changed-functions.test.ts`.
+  - A temporary clone at the commit of `.antatlas/map.json`, with a copy of that map (the working tree of the owner
+    does not change): add 3 lines above the function; the command with `--repo <clone> --lines 43-44` gives the same
+    function. Then delete the clone.
+  - The command ends in at most 1 s (`/usr/bin/time`). The report of the stage tells the measured time. Before the
+    stage: `--help` 0.22 s, the read of the map 15 ms.
+- Review: Codex: 9 findings — 8 in the card, 0 in Later, 1 dropped (the code of S58b did not exist during the review;
+  now it is in `8ecb664`).
+- Result: `reportEditImpact({ map, file, lines, readDiffParts })` is in
+  `src/report-function-impact/report-edit-impact.ts`, and `index.ts` exports it with the type `DiffPartsReader`.
+  `toOneLineValue` of `format-function-impact.ts` is shared in the feature. The command `impact` of
+  `bin/antatlas-viz.ts` runs before `findTarget`, and gives `readWorkingTreeDiff` with the real path of the repo. A
+  real run:
+  - `tests/report-edit-impact.test.ts` (7 tests) and the 3 new tests of `tests/antatlas-viz.test.ts` (the report, a
+    repo through a symbolic link, an uncommitted edit, no entry file, no stored map → 2, an unknown commit of the map
+    → 1, 11 wrong arguments → 2) passed;
+  - on this repo (the map at `1051b1f`), `impact --file src/update-code-map/find-changed-functions.ts --lines 40-41`
+    printed `findChangedFunctions`, the caller `readChangedCodeSince` (`update-map.ts`, «Build and keep a new map») and
+    `tests/find-changed-functions.test.ts` (unit);
+  - a clone at `1051b1f` with that map and 3 lines above the function: `--lines 43-44` gave the same report, and
+    `--lines 1-3` gave «lines 1-3 … are in no function of the map». The script removed the clone;
+  - the time (`/usr/bin/time`, 5 runs on this repo): 0.26–0.30 s (real), less than 1 s; in the clone 0.31 s.
 
 ### S60a — The hook of Claude Code: the report after each edit
 
@@ -4396,3 +4446,5 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - S38, audit: a tap on a box of «Classic» at 375 px shows no tooltip and no panel (not verified).
 - S38, audit: the search does not read the descriptions: «uncommitted changes» gives «No match», and the
   tooltip of «Read the map status» has these words.
+- S59: `impact` on a file that git removed after the commit of the map tells «lines … are in no function of the map:
+  new code or top-level code». A line «<file> is removed since the map» tells it better.

@@ -77,9 +77,10 @@ function indentListItem(item: string): string {
  * A value of the map on one line: a line break or a control character becomes a space. A control of the text
  * direction (`Bidi_Control`, for example U+202E) becomes a space too: else it can show a file or a line number in
  * another order than the order of the text. A value of more than 100 characters keeps its first 99 characters and
- * gets «…». A character is a code point: the cut does not break one.
+ * gets «…». A character is a code point: the cut does not break one. The report of an edit (S59) uses it for the name
+ * of the file too.
  */
-function toOneLineValue(value: string): string {
+export function toOneLineValue(value: string): string {
   const characters = Array.from(value.replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/gu, ' '));
   if (characters.length <= MAX_VALUE_LENGTH) return characters.join('');
   return `${characters.slice(0, MAX_VALUE_LENGTH - 1).join('')}…`;

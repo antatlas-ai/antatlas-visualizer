@@ -9,3 +9,10 @@ export {
   type ImpactFeature,
 } from './find-function-impact.ts';
 export { formatFunctionImpact } from './format-function-impact.ts';
+export {
+  type DiffPartsReader,
+  type EditedLineRange,
+  type EditImpactMap,
+  type EditImpactReport,
+  reportEditImpact,
+} from './report-edit-impact.ts';

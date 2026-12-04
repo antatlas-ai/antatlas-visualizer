@@ -1,0 +1,77 @@
+import type { CodeMap, TreeNode } from '../code-map-contract/code-map-schema.ts';
+import type { DiffPartRange } from '../code-map-contract/shift-function-ranges.ts';
+import { findEditedFunctions } from './find-edited-functions.ts';
+import { findFunctionImpact } from './find-function-impact.ts';
+import { formatFunctionImpact, toOneLineValue } from './format-function-impact.ts';
+
+// The report for the edited lines of a file (S59): the command `impact` and the hook of Claude Code (S60a) use it.
+// The map tells the functions at the commit of the map; the diff from that commit to the working tree tells how the
+// uncommitted edits moved them.
+
+/**
+ * The parts of the diff of one file between the commit of the map and the working tree. `undefined`: git cannot
+ * read the diff. The entry point gives the reader of git: this feature reads only the map.
+ */
+export type DiffPartsReader = (commit: string, file: string) => readonly DiffPartRange[] | undefined;
+
+/** The edited lines of the file in the working tree: `first` ≤ `last`. */
+export interface EditedLineRange {
+  first: number;
+  last: number;
+}
+
+/** The text of the report, or the problem that stops it. */
+export type EditImpactReport = { text: string } | { problem: string };
+
+/** The stored map: the code that calls it reads `.antatlas/map.json`. */
+export type EditImpactMap = Pick<CodeMap, 'root' | 'unreached' | 'features' | 'tests'> & { commit: string };
+
+/**
+ * The impact of the edit of the lines of a file: the first line, the report of each edited function of the map
+ * (`formatFunctionImpact`), and one line for each continuous range of the lines in no function of the map. A file
+ * that is not on the map gives one line, and the diff is not read. `file` is the path from the root of the repo.
+ */
+export function reportEditImpact({
+  map,
+  file,
+  lines,
+  readDiffParts,
+}: {
+  map: EditImpactMap;
+  file: string;
+  lines: EditedLineRange;
+  readDiffParts: DiffPartsReader;
+}): EditImpactReport {
+  const fileText = toOneLineValue(file);
+  if (!isFileOnMap(map, file)) return { text: `${fileText} is not on the map at ${map.commit}` };
+  const parts = readDiffParts(map.commit, file);
+  if (parts === undefined) {
+    return { problem: `git cannot read the diff of ${fileText} from the commit of the map ${map.commit}` };
+  }
+  const editedLines = Array.from({ length: lines.last - lines.first + 1 }, (_, index) => lines.first + index);
+  const { functionKeys, newCodeLines } = findEditedFunctions(map, file, editedLines, parts);
+  const impactText = formatFunctionImpact(findFunctionImpact(map, functionKeys));
+  const newCodeTexts = findContinuousRanges(newCodeLines).map(
+    ({ first, last }) =>
+      `lines ${first}-${last} of ${fileText} are in no function of the map: new code or top-level code`,
+  );
+  const firstLine = `The impact of the edit of ${fileText} ${lines.first}-${lines.last} (the map at ${map.commit.slice(0, 7)}):`;
+  return { text: [firstLine, ...(impactText === '' ? [] : [impactText]), ...newCodeTexts].join('\n') };
+}
+
+/** True when a node of the tree or of `unreached` is in the file. */
+function isFileOnMap({ root, unreached = [] }: Pick<CodeMap, 'root' | 'unreached'>, file: string): boolean {
+  const hasFileNode = (node: TreeNode): boolean => node.file === file || node.children.some(hasFileNode);
+  return hasFileNode(root) || unreached.some((unreachedFile) => unreachedFile.nodes.some(hasFileNode));
+}
+
+/** The continuous ranges of the lines. The lines are in order, each line one time. */
+function findContinuousRanges(sortedLines: readonly number[]): EditedLineRange[] {
+  const ranges: EditedLineRange[] = [];
+  for (const line of sortedLines) {
+    const lastRange = ranges.at(-1);
+    if (lastRange !== undefined && lastRange.last === line - 1) lastRange.last = line;
+    else ranges.push({ first: line, last: line });
+  }
+  return ranges;
+}

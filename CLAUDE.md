@@ -23,6 +23,10 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   of the code that are not on the map, S40b; exit code 1 when a feature needs a split or a function is
   not on the map, 2 without a stored map):
   `node bin/antatlas-viz.ts check --repo <path> [--branch <name>]`
+- Report what an edit of the lines of a file affects (the functions of the stored map that hold the lines now, their
+  callers with their features, and the tests; S59; it reads only the stored map and git, also without the entry
+  file; exit code 2 without a stored map or with a wrong argument, 1 when git cannot read the diff):
+  `node bin/antatlas-viz.ts impact --repo <path> --file <file> --lines <first>[-<last>]`
 - Build (the page only, Vite → `dist/web/`): `npm run build`
 - Gate (all checks; git's pre-commit hook runs it before every commit): `scripts/gate.sh`
 
@@ -42,7 +46,11 @@ feature imports only the `index.ts` of a feature.
   the server still starts when the repo has a stored map. The server finds the entry file again for
   each status and each update: a commit can rename or remove it (`tests/antatlas-viz.test.ts`
   starts the CLI). The command `name` runs the namer instead; the command `build` stores the map; the command
-  `check` reads the stored map, also without the entry file.
+  `check` reads the stored map, also without the entry file. The command `impact` (S59) runs before the search of
+  the entry file: it reads the stored map (`readMapFile`) and gives `readWorkingTreeDiff` of `update-code-map` to
+  `reportEditImpact`; `--file` is a path from the repo root or an absolute path, and the repo and the file become real
+  paths (a file outside the repo, also through a symbolic link, is a usage error); `--lines` is `N` or `N-M`, at most
+  10,000 lines.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`, `findMissingFunctions`). `build-map.ts`: the call graph → the walk → the tests → the
   features → the list of the features → `CodeMapSchema.parse`; the caller gives the named features.
@@ -212,8 +220,13 @@ feature imports only the `index.ts` of a feature.
   their current lines; each line alone: the innermost functions that hold it (`findInnermostFunctions`), all of the
   keys for one range; the key has the first line at the commit of the map; `functionKeys` in the order of the map:
   the first node of each key, qa of S58b;
-  `newCodeLines`: the lines in no function of the map, new code or top-level code, in the order of the lines). It
-  imports only `code-map-contract`. No code of the product calls it before S59: the map shows it in «Not reached».
+  `newCodeLines`: the lines in no function of the map, new code or top-level code, in the order of the lines),
+  `report-edit-impact.ts` (`reportEditImpact({ map, file, lines, readDiffParts })` → `{ text }` or `{ problem }`, S59:
+  a file with no node in the tree or in `unreached` gives one line, and the diff is not read; `readDiffParts`
+  (`DiffPartsReader`) gives the parts of the diff from the commit of the map, the entry point gives the reader of git;
+  then `findEditedFunctions` → `findFunctionImpact` → `formatFunctionImpact`, and one line for each continuous range of
+  `newCodeLines`; the name of the file is on one line with `toOneLineValue` of `format-function-impact.ts`). It
+  imports only `code-map-contract`. The command `impact` of `bin/antatlas-viz.ts` calls it (S59).
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
   it starts the observers that the entry point gives, and its `close` stops the observers and the
