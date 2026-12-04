@@ -186,6 +186,14 @@ feature imports only the `index.ts` of a feature.
   or a folder that is really inside the repo), `track-agent-searches.ts` (the events of one repo; a
   start older than 2 minutes is history). The format of a log is not a contract of the agent: one
   reader for each agent, with the tests on its lines (`tests/support/agent-log-lines.ts`).
+- `src/report-function-impact/` — ◆ tells a coding agent what a change of a function affects (S57a). `index.ts` is
+  the only entrance. `find-function-impact.ts` (`findFunctionImpact(map, functionKeys)` → `FunctionImpact[]`, in the
+  order of the map: the tree, then `unreached`; for each function its name, file, line and feature; `callers`: each
+  caller one time with its feature (`findCallFeature`), also the top-level code of a file and the code of `unreached`
+  without a feature, not the function itself in a direct recursion; `callingFeatures`: the features of the callers
+  without the feature of the function; `tests`: the file and the type of each test file; a key that is not on the map
+  or the key of a file gives no item; an empty `callers` is «no caller on the map»). It imports only
+  `code-map-contract`. No code of the product calls it before S59: the map shows it in «Not reached».
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
   it starts the observers that the entry point gives, and its `close` stops the observers and the
@@ -291,7 +299,7 @@ feature imports only the `index.ts` of a feature.
     `vsDark`); 200 lines, then «Show all N lines»; «Affected»: the features that call the changed functions, a click
     selects one; «No change since your last view.»; «Close», a new selection of a feature, «Mark as viewed» and a new
     map without the mark `changed` of the feature (a review on another page, qa of S54) close it; on a narrow screen
-    it is above the panel of the feature), `find-affected-features.ts` (`findAffectedFeatures`, on the calls of `findFunctionCallers`),
+    it is above the panel of the feature), `find-affected-features.ts` (`findAffectedFeatures`, on the calls of `findFunctionCallers` and the rule `findCallFeature`),
     `describe-feature-changes.ts` (the texts of the mark and of the panel «Changes», `canShowChanges` (S54), `listChangedModules`,
     `numberDiffLines`, `cutDiffParts`, `findCodeLanguage`), `request-feature-changes.ts` (`GET /api/features/changes`),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
@@ -372,7 +380,9 @@ feature imports only the `index.ts` of a feature.
   `listFunctionsByFile`, `findInnermostFunctions`, `toFunctionKey`: the function that holds a line; the key has the
   file, the first line and the name, because two functions can start on the same line, qa of S53).
   `find-node-features.ts` (`findNodeFeatures`, S56a: the feature of each node: the feature whose own nodes, without
-  the features below it, hold the node; the panel «Changes» of the page uses it).
+  the features below it, hold the node; the panel «Changes» of the page uses it; `findCallFeature`, S57a: the one rule
+  for the feature of a call: a `repeat` or a `recursion` node has its own feature, an expanded node has the feature of
+  its caller; `findAffectedFeatures` and `report-function-impact` use it).
   `find-function-callers.ts` (`findFunctionCallers`, S56b: each call of the functions with a set of keys of
   `toFunctionKey`, in the order of the tree, in one pass: the node of the function (the expanded node, a `repeat` or a
   `recursion` node) and its parent, the caller; a caller can be the top-level code of a file, and a node of a file is

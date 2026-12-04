@@ -256,7 +256,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S55 | The metro map of «Experimental» becomes «Feature tree», and the old «Feature tree» goes away | — | done |
 | S56a | Shared queries of the map: the feature of each node moves from the page into `code-map-contract` | — | done |
 | S56b | Shared queries of the map: the callers of a function, and the test files that call it | — | done |
-| S57a | The impact of a function: its callers, their features and its tests (the new feature `report-function-impact`) | — | todo |
+| S57a | The impact of a function: its callers, their features and its tests (the new feature `report-function-impact`) | — | done |
 | S57b | The impact of a function: the short text of the report | — | todo |
 | S58a | From the current file to the map: the ranges of the functions in the working tree | — | todo |
 | S58b | From the edited lines to the changed functions of the map | — | todo |
@@ -3187,18 +3187,63 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 
 - Plan:
   - A new feature folder `src/report-function-impact/` ◆. It tells a coding agent what a change of a function
-    affects. The name is a verb: what the feature does.
+    affects. The name is a verb: what the feature does. `index.ts` is the only entrance of the feature.
   - `find-function-impact.ts`: `findFunctionImpact(map, functionKeys)` → `FunctionImpact[]`, one for each function:
-    the name, the file and the feature of the function; its callers (the name, the file and the feature of each); the
-    features that call it from outside its own feature; the test files that call it. A function without a caller on
-    the map gets `hasNoCaller`: the code can call it through a table or an interface, and the map does not see it.
-  - `index.ts`: the only entrance of the feature.
-  - `tests/architecture.test.ts`: the rule of `report-function-impact`. Now it imports only `code-map-contract`.
-  - `tests/find-function-impact.test.ts`, with a feature tree.
+    - `functionKey`, `name`, `file`, `line` and `feature` (`{ id, name }`) of the function. The node of the function
+      is a node without a mark of the kind `function` or `method`. A node of `repo` or of a file is never the
+      function. A function in no feature has no `feature`.
+    - `callers`: the `name`, the `file`, the `line` and the `feature` of each caller, each caller one time, in the
+      order of the map. The top-level code of a file can be a caller. The function itself is not a caller in a
+      direct recursion.
+    - `callingFeatures`: the features of the callers without the feature of the function, each feature one time.
+    - `tests`: the file and the type of each test file (`findFunctionTests`).
+    - The items are in the order of the map: the tree first, then `unreached`. A key that is not on the map gives no
+      item.
+  - The decision of the Later line of the review of S56b: the index holds the tree and the trees of `unreached`. The
+    node of a function can be only in `unreached`, and the tests point to it. A caller in `unreached` (for example a
+    migration) is real code too: it has no feature. Remove that Later line.
+  - No field `hasNoCaller` (the owner accepted it at «go»): it is `callers.length === 0`, and a second field can
+    disagree with the data. The text of S57b tells «no caller on the map» from an empty `callers`.
+  - One rule for the feature of a call: it moves from `findAffectedFeatures` into
+    `src/code-map-contract/find-node-features.ts` as `findCallFeature(featureByNode, { call, caller })`. A `repeat` or
+    `recursion` node has its own feature, and an expanded node has the feature of its caller. `callers[].feature`,
+    `callingFeatures` and the page use it. Thus the two lists cannot disagree.
+  - `tests/architecture.test.ts`: the rule of `report-function-impact`. It imports only `code-map-contract`, and no
+    package.
+  - `tests/find-function-impact.test.ts`, with a tree of `tests/support/feature-tree.ts`. The cases:
+    - callers in two features, and one of them is the feature of the function;
+    - two callers in one other feature: `callingFeatures` has the feature one time;
+    - a query of two functions in the reverse order of the map: the result has the order of the map;
+    - a `repeat` call in another feature than the feature of its caller node;
+    - a function without a caller, and a function that no test calls;
+    - a caller in `unreached`, and a function only in `unreached` that a test calls;
+    - a direct recursion;
+    - a key that is not on the map, and the key of a node of a file.
+  - `CLAUDE.md`: the new folder in «Structure». No code of the product calls it before S59: the map shows it in «Not
+    reached».
+  - The stage commit `stage(S57a): …` has the trailer `Solo-Stage: S57a`.
 - Done when:
-  - The tests pass: a function with callers in two features, a function without a caller, a function that no test
-    calls.
-  - `scripts/gate.sh` passes.
+  - The new tests pass, and `tests/find-affected-features.test.ts` passes without a change of its assertions.
+    `scripts/gate.sh` passes.
+  - A script in the scratchpad reads `.antatlas/map.json` of this repo. `findFunctionImpact` for
+    `findChangedFunctions` gives the feature «Find the changed functions», the caller `readChangedCodeSince`
+    (`src/update-code-map/update-map.ts`) with its feature, and the test `tests/find-changed-functions.test.ts`
+    (unit).
+  - After the update of the map at the commit of the stage, `node bin/antatlas-viz.ts check --repo .` gives the exit
+    code 0 and «all of the N functions of the code are on the map». `.antatlas/map.json` has `findFunctionImpact` in
+    `unreached`.
+- Review: Codex: 5 findings — 4 in the card, 1 dropped (the removal of `hasNoCaller` is the decision of the owner,
+  and the owner accepted it).
+- Result: `findFunctionImpact(map, functionKeys)` is in `src/report-function-impact/find-function-impact.ts`, and
+  `index.ts` is the only entrance of the feature. The index holds the tree and the trees of `unreached`.
+  `findCallFeature` of `src/code-map-contract/find-node-features.ts` gives the feature of each call to the report and
+  to `findAffectedFeatures` of the page. `tests/architecture.test.ts` has the rule of `report-function-impact`: only
+  `code-map-contract`, no package. A real run:
+  - `tests/find-function-impact.test.ts`: 8 tests passed; `tests/find-affected-features.test.ts` passed without a
+    change; `npm run lint` passed;
+  - a script in the scratchpad on `.antatlas/map.json` (commit `36c78f4`): `findChangedFunctions` has the feature
+    «Find the changed functions», the caller `readChangedCodeSince` (`src/update-code-map/update-map.ts`, «Build and
+    keep a new map») and the test `tests/find-changed-functions.test.ts` (unit).
 
 ### S57b — The impact of a function: the short text of the report
 
@@ -4020,12 +4065,11 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   the lines from a parent feature to its child features» and «without a stored choice, the page shows Classic», the
   decisions of S29b about the cards and their tags, and the name «Experimental» of S37. A stored choice still wins,
   and the stored values `experimental` and `feature-tree` give «Feature tree».
+- **S57a** — the feature of a call has one rule, `findCallFeature` of `code-map-contract`: a `repeat` or a `recursion`
+  node has its own feature, and an expanded node has the feature of its caller. The report of the impact and the
+  panel «Changes» use it, thus they cannot disagree. The report also reads `unreached`: a caller there has no feature.
 
 ## Later
-
-- (review of S56b) S57a: `indexNodes(root)` does not hold the trees of `unreached`, and the code of `unreached` can call a
-  function (for example a migration). — In the talk of S57a, decide if the report shows these callers, and index
-  `unreached` too when it does.
 
 - (qa of S56a) S58a: the plan removes the current range of a function when the diff removes its first line. An edit
   of the signature removes the first line and adds a new one. Then the report does not tell the function, and its

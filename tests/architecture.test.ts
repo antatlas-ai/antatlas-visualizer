@@ -76,6 +76,8 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
     imports: ['code-map-contract', 'repo-files'],
     isPackageAllowed: (name) => isBuiltin(name) || name === 'zod',
   },
+  // ◆ Report the impact of a function (S57a): its callers, their features and its tests. It reads only the map.
+  'report-function-impact': { imports: ['code-map-contract'], isPackageAllowed: () => false },
   // The page of `show-code-map`. A module of Node (`node:fs` or `fs`) does not work in the browser.
   'web-page': { imports: ['code-map-contract'], isPackageAllowed: (name) => !isBuiltin(name) },
 };
@@ -208,6 +210,8 @@ describe('the module boundaries of src/', () => {
     ['src/watch-agent-searches/watch-agent-searches.ts', '../analysed-repo/feature-file.ts'],
     ['src/watch-agent-searches/watch-agent-searches.ts', '../watch-code-changes/index.ts'],
     ['src/watch-agent-searches/watch-agent-searches.ts', 'chokidar'],
+    ['src/report-function-impact/find-function-impact.ts', '../update-code-map/index.ts'],
+    ['src/report-function-impact/find-function-impact.ts', 'zod'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -237,6 +241,7 @@ describe('the module boundaries of src/', () => {
       'src/show-code-map/web-page/map-view/listen-to-code-changes.ts',
       '../../../code-map-contract/code-change-events.ts',
     ],
+    ['src/report-function-impact/find-function-impact.ts', '../code-map-contract/find-node-features.ts'],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });
