@@ -160,6 +160,30 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >   2. Remove the old theme «Feature tree» and its code.
 >   3. Open «Feature tree» (the metro map) by default.
 
+> **S56a–S61d, S63–S67**
+>
+> - **Goal** — Get a detailed plan of the engine in many small stages that development can follow after a `/clear`.
+> - **Context** — The engine now is the report of the impact of an edit: after the agent edits a function, it gets the
+>   callers of the function and the tests that call it.
+> - **Tasks**
+>   1. Build a detailed plan of the engine.
+>   2. Split each large entity into as many small stages as possible. Build one entity after the other, each in a
+>      stage of its own.
+>   3. Put the stages in a logical order: the core first, then the scaling, step by step.
+>   4. In each stage, give attention to the structure of the code, the names, the clarity and the correct place in the
+>      architecture.
+> - **Constraints** — Do not try to do everything in one stage.
+
+> **S62a–S62e**
+>
+> - **Goal** — The agent gets the context of a feature before a task, and does not search for it.
+> - **Context** — The main idea of the owner: make a map from the features that exist, and send it to the agent for
+>   each task. Then the agent understands what to do. The owner accepted the proposal of Claude (2026-12-04): this
+>   comes after S61d, and in the first version a person selects the feature on the map.
+> - **Tasks**
+>   1. Make the card of a feature from the map.
+>   2. Send the card to the agent with the task.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -230,6 +254,29 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S53 | A click on a changed feature shows the changed code at once, as a diff of an editor, and the affected modules | — | done |
 | S54 | The panel «Changes» is only for a changed feature, and a click in the panel of the feature opens it | — | done |
 | S55 | The metro map of «Experimental» becomes «Feature tree», and the old «Feature tree» goes away | — | done |
+| S56a | Shared queries of the map: the feature of each node moves from the page into `code-map-contract` | — | done |
+| S56b | Shared queries of the map: the callers of a function, and the test files that call it | — | todo |
+| S57a | The impact of a function: its callers, their features and its tests (the new feature `report-function-impact`) | — | todo |
+| S57b | The impact of a function: the short text of the report | — | todo |
+| S58a | From the current file to the map: the ranges of the functions in the working tree | — | todo |
+| S58b | From the edited lines to the changed functions of the map | — | todo |
+| S59 | The command `impact`: the report for the lines of a file | — | todo |
+| S60a | The hook of Claude Code: the report after each edit | — | todo |
+| S60b | The hook in this repo, and the first real session with it | — | todo |
+| S61a | Shared: the parse of the commands of an agent moves into `agent-tool-calls` | — | todo |
+| S61b | The meter: the session logs of a repo as tasks | — | todo |
+| S61c | The meter: the numbers of each task, and the command `meter` | — | todo |
+| S61d | The meter: the reports of the hook, and the searches after them | — | todo |
+| S62a | The card of a feature: its contents (the new feature `make-feature-card`) | — | todo |
+| S62b | The card of a feature: the short text | — | todo |
+| S62c | The command `card`: the card of a feature in the terminal | — | todo |
+| S62d | The page: the button «Copy for the agent» in the panel of a feature | — | todo |
+| S62e | The meter: the tasks that start with a card | — | todo |
+| S63 | The report after a search for the name of a function | — | todo |
+| S64 | The tests of the callers, when no test calls the function | — | todo |
+| S65 | The command of the test runner in the report | — | todo |
+| S66 | The setup of the hooks in any repo | — | todo |
+| S67 | The card of the repo at the start of a session | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -3019,6 +3066,383 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   - «Legend» showed the signs of the metro map and the tags, without the signs of the cards;
   - 375 px: the list of the metro map, without a horizontal scroll. No message in the console.
 
+### The engine of the agent context: S56a–S67
+
+The design is in the vault: `~/Obsidian/AntAtlas Product/AntAtlas Agent Context Plan.md`. The core comes first: after
+an edit, the agent gets the callers and the tests of the edited function (S56a–S60b). Then the meter tells if the
+report saves steps and money (S61a–S61d). Then the card of a feature before a task: a person selects the feature on
+the map, and the agent gets its card with the task (S62a–S62e). Then the scaling (S63–S67). Each stage below is the
+plan of Claude of 2026-12-04; the talk of the stage can change it. Each stage ends with `scripts/gate.sh`,
+`CLAUDE.md` and `.antatlas/features.json` up to date.
+
+New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (shared, S61a),
+`src/measure-agent-work/` ◆ (S61b), `src/make-feature-card/` ◆ (S62a). Each one gets its rule in
+`tests/architecture.test.ts`.
+
+### S56a — Shared queries of the map: the feature of each node moves from the page into `code-map-contract`
+
+- Plan:
+  - The engine needs the feature of each node on the server side. Now `findNodeFeatures` is in the page:
+    `src/show-code-map/web-page/map-view/find-affected-features.ts`. Code that two features use goes into a shared
+    folder.
+  - Move `findNodeFeatures(index, features)` into a new file `src/code-map-contract/find-node-features.ts`. Do not
+    change its logic. The type of a feature there has only the fields that the function reads:
+    `Pick<Feature, 'id' | 'parent' | 'nodes'>`.
+  - `find-affected-features.ts` of the page keeps only `findAffectedFeatures` and `AffectedFeature`. Remove its
+    imports of `findFeatureNodes` and `findFeaturesBelow`: after the move, the file does not use them. `App.tsx`
+    imports `findNodeFeatures` from `code-map-contract`.
+  - Move the test «gives the feature of each node…» into `tests/find-node-features.test.ts`. Its tree writes the
+    feature of a node next to the node, and `collectTestFeatures` of `tests/support/feature-tree.ts` makes the list
+    `features` (the rule of `CLAUDE.md`). The assertion does not change. In `tests/find-affected-features.test.ts`,
+    only the import of `findNodeFeatures` changes.
+  - `.antatlas/features.json`: the entry «Find the owner feature of each code step» gets
+    `file: src/code-map-contract/find-node-features.ts`. Without this change, the entry does not find its node, and
+    the feature loses its name and its description. The description does not change.
+  - `CLAUDE.md`: the new file `find-node-features.ts` of `code-map-contract`; the line of `find-affected-features.ts`
+    has only `findAffectedFeatures`.
+  - `tests/architecture.test.ts` does not change: its rules already permit these imports.
+  - The uncommitted plan S56a–S67 of `docs/PLAN.md` goes into the stage commit `stage(S56a): …`, with the trailer
+    `Solo-Stage: S56a`.
+- Done when:
+  - `npx vitest run tests/find-node-features.test.ts tests/find-affected-features.test.ts` passes, without a change
+    of the assertions.
+  - `scripts/gate.sh` passes.
+  - After the update of the map at the commit of the stage, `node bin/antatlas-viz.ts check --repo .` shows
+    «[2] Find the owner feature of each code step — 1 function», the exit code 0 and «all of the N functions of the
+    code are on the map». Before the stage: 689 functions, the exit code 0.
+- Review: Codex: 3 findings — 3 in the card, 0 in Later, 0 dropped.
+- Result: `findNodeFeatures` is in `src/code-map-contract/find-node-features.ts`, with the same logic and the type
+  `Pick<Feature, 'id' | 'parent' | 'nodes'>`. `find-affected-features.ts` keeps only `findAffectedFeatures`, and
+  `App.tsx` imports `findNodeFeatures` from `code-map-contract`. The test of the feature of each node is in
+  `tests/find-node-features.test.ts`: a feature tree and `collectTestFeatures`, with the same assertion. The entry
+  «Find the owner feature of each code step» of `.antatlas/features.json` has the new file. A real run:
+  - `npx vitest run tests/find-node-features.test.ts tests/find-affected-features.test.ts`: 3 tests passed;
+    `scripts/gate.sh` passed;
+  - a local clone with the commit of the stage, and its map at that commit without the namer: `check` showed
+    «[2] Find the owner feature of each code step — 1 function» at the same place as before, «all of the 689 functions
+    of the code are on the map» and the exit code 0. The feature is `new` on the map: its file is new.
+
+### S56b — Shared queries of the map: the callers of a function, and the test files that call it
+
+- Plan:
+  - `src/code-map-contract/find-function-callers.ts`: `findFunctionCallers(index, functionKey)` → each call of the
+    function: the caller node and the node of the call (the expanded node or a `repeat` node). The key comes from
+    `toFunctionKey`: the file, the first line and the name.
+  - `src/code-map-contract/find-function-tests.ts`: `findFunctionTests(tests, nodeIds)` → the files of `tests` of the
+    map whose `nodes` hold the function.
+  - `findAffectedFeatures` of the page uses `findFunctionCallers`: one rule for «who calls a function», not two.
+  - Tests with a tree of `tests/support/feature-tree.ts`: a function with two callers in two features, a `repeat`
+    node, a recursion, a function that no test calls.
+- Done when:
+  - The new tests pass, and the tests of `findAffectedFeatures` pass without a change of their assertions.
+  - `scripts/gate.sh` passes.
+
+### S57a — The impact of a function: its callers, their features and its tests (the new feature `report-function-impact`)
+
+- Plan:
+  - A new feature folder `src/report-function-impact/` ◆. It tells a coding agent what a change of a function
+    affects. The name is a verb: what the feature does.
+  - `find-function-impact.ts`: `findFunctionImpact(map, functionKeys)` → `FunctionImpact[]`, one for each function:
+    the name, the file and the feature of the function; its callers (the name, the file and the feature of each); the
+    features that call it from outside its own feature; the test files that call it. A function without a caller on
+    the map gets `hasNoCaller`: the code can call it through a table or an interface, and the map does not see it.
+  - `index.ts`: the only entrance of the feature.
+  - `tests/architecture.test.ts`: the rule of `report-function-impact`. Now it imports only `code-map-contract`.
+  - `tests/find-function-impact.test.ts`, with a feature tree.
+- Done when:
+  - The tests pass: a function with callers in two features, a function without a caller, a function that no test
+    calls.
+  - `scripts/gate.sh` passes.
+
+### S57b — The impact of a function: the short text of the report
+
+- Plan:
+  - `format-function-impact.ts`: `formatFunctionImpact(impacts)` → plain text, not JSON. For each function: the name
+    and the file; «called by»: the name, the file and the feature of each caller; «tests»: the test files. A function
+    without a caller gets the line «no caller on the map: the code can call it through a table or an interface».
+  - At most 2,048 bytes. A long list shows its first items and «and N more». The items are in the order of the map:
+    the same map gives the same text.
+  - The names and the texts of the map are data: each one is on one line, without line breaks.
+  - `tests/format-function-impact.test.ts`: a short report, a long report that the limit cuts, a function without a
+    caller.
+- Done when:
+  - The tests pass.
+  - `scripts/gate.sh` passes.
+
+### S58a — From the current file to the map: the ranges of the functions in the working tree
+
+- Plan:
+  - The map tells the lines of each function at the commit of the map. An uncommitted edit moves them.
+  - `update-code-map`: `readWorkingTreeChanges(repoPath, commit, file)` in `read-git-state.ts` runs
+    `git diff -U0 <commit> -- <file>`, with a list of arguments and no shell. `parse-file-diff.ts` gives each part of
+    the diff with its first old line, its old count, its first new line and its new count. `update-code-map/index.ts`
+    exports the reader.
+  - `src/code-map-contract/shift-function-ranges.ts`: `shiftFunctionRanges(functions, diffParts)` → each function of
+    the file with its current `line` and `endLine`. It is shared: the card of a feature (S62b) uses it too. A part above a function moves the function. A part inside it moves
+    its last line. A function whose first line the diff removed has no current range.
+  - The entry point gives the reader of git to the feature, as it gives `FileChangesReader` to
+    `review-feature-changes`. `report-function-impact` does not import `update-code-map`.
+  - Tests: a part above, inside and below a function; an added function; a removed function.
+- Done when:
+  - The tests pass.
+  - `scripts/gate.sh` passes.
+
+### S58b — From the edited lines to the changed functions of the map
+
+- Plan:
+  - `report-function-impact/find-edited-functions.ts`: `findEditedFunctions(map, file, editedLines, diffParts)` → the
+    keys of the innermost functions of the map that hold the edited lines now (`shiftFunctionRanges`, then
+    `findInnermostFunctions` of `code-map-contract`), and `newCodeLines`: the edited lines that no function of the map
+    holds (code that is new since the map, or top-level code).
+  - The key of a function has its first line at the commit of the map. Thus two functions with the same name in one
+    file stay two functions.
+  - Tests: an edit in a function, in a nested function, in top-level code, in a new function.
+- Done when:
+  - The tests pass.
+  - `scripts/gate.sh` passes.
+
+### S59 — The command `impact`: the report for the lines of a file
+
+- Plan:
+  - `report-function-impact/index.ts`: `reportEditImpact({ map, file, lines, readDiffParts })` → the text of S57b.
+    The command of this stage and the hook of S60a use it.
+  - `bin/antatlas-viz.ts`: the command `impact --repo <path> --file <file> --lines <first>-<last>`. It reads the
+    stored map, gives the reader of git of S58a and prints the report.
+  - No stored map → a message and the exit code 2, as `check`. A file that is not on the map, or lines in no function
+    → one line that tells it, and the exit code 0.
+  - `CLAUDE.md`: the command in «Commands».
+- Done when:
+  - On this repo,
+    `node bin/antatlas-viz.ts impact --repo . --file src/update-code-map/find-changed-functions.ts --lines 40-41`
+    prints `findChangedFunctions`, its caller `readChangedCodeSince` (`update-map.ts`, «Build and keep a new map»)
+    and `tests/find-changed-functions.test.ts`.
+  - After an uncommitted edit that adds 3 lines above the function, the command with the lines 43-44 gives the same
+    function. Then the edit goes away.
+  - The command ends in at most 1 s. The result tells the measured time.
+  - `scripts/gate.sh` passes.
+
+### S60a — The hook of Claude Code: the report after each edit
+
+- Plan:
+  - First, check the contract of `PostToolUse` in the docs of Claude Code: the payload on stdin, and the output
+    `hookSpecificOutput.additionalContext`.
+  - `report-function-impact/claude-code-edit-hook.ts`, an adapter (the name of the technology and of its contract):
+    `readClaudeCodeEdit(payload)` → the file and the new texts of `Edit`, `MultiEdit` and `Write`;
+    `writeClaudeCodeHookOutput(text)` → the JSON of the hook.
+  - `report-function-impact/find-edited-lines.ts`: `findEditedLines(fileText, newText)` → the lines of the new text in
+    the current file. A text that occurs more than one time gives no lines. For `Write`: the changed lines of the file
+    since the map, from the diff of S58a.
+  - The command `edit-hook --repo <path>` reads the payload from stdin and prints the output. A file outside the
+    repo, a file that is not on the map, no stored map, an error, or no result in the time limit → no output and the
+    exit code 0. The hook never stops the agent.
+  - Tests on recorded payloads: `tests/support/claude-code-hook-payloads.ts`.
+- Done when:
+  - The tests pass.
+  - A recorded payload of an `Edit` of `findChangedFunctions` on stdin of `edit-hook` prints the JSON with the report.
+    An empty or a broken payload prints nothing, with the exit code 0.
+  - `scripts/gate.sh` passes.
+
+### S60b — The hook in this repo, and the first real session with it
+
+- Plan:
+  - `.claude/settings.json` of this repo: a `PostToolUse` hook with the matcher `Edit|MultiEdit|Write`. It runs
+    `node bin/antatlas-viz.ts edit-hook --repo "$CLAUDE_PROJECT_DIR"`, with a timeout. The hook `solo-guard.sh` stays.
+  - A restart of Claude Code loads the hook.
+  - A real session in a git worktree of this repo: an agent edits one line of `findChangedFunctions`. Before the run,
+    Claude tells the expected cost.
+- Done when:
+  - The session log of the run has the report as the additional context of the hook, right after the edit.
+  - The worktree goes away, and the working tree of this repo has no change from the run.
+  - `scripts/gate.sh` passes.
+
+### S61a — Shared: the parse of the commands of an agent moves into `agent-tool-calls`
+
+- Plan:
+  - The meter (S61b–S61d) and the search hook (S63) need `findSearchCommands`. Code that two features use goes into a
+    shared folder.
+  - Move `find-search-commands.ts` from `src/watch-agent-searches/` into a new shared folder `src/agent-tool-calls/`.
+    The name is a noun: the folder holds the tool calls of the agents. `watch-agent-searches` imports it from there.
+    The behaviour does not change.
+  - Its tests move with it. The rule of `agent-tool-calls` in `tests/architecture.test.ts`: `code-map-contract` and
+    the modules of Node. `CLAUDE.md`.
+- Done when:
+  - The tests pass without a change of their assertions.
+  - On port 4747, a search of an agent (`rg findTarget src`) still lights in violet.
+  - `scripts/gate.sh` passes.
+
+### S61b — The meter: the session logs of a repo as tasks
+
+- Plan:
+  - A new feature folder `src/measure-agent-work/` ◆. It measures the work of a coding agent in a repo.
+  - `agent-session.ts`: the contract of a reader of a log: `AgentSession`; `AgentTask` (one prompt of the user, and
+    the API calls up to the next prompt); `ApiCall` (the token counts of `usage`); `ToolCall`.
+  - `read-claude-code-session.ts`: `readClaudeCodeSession(lines)` → `AgentSession`. One API call for each message id.
+    A message of the harness (`isMeta`, a tool result) is not a prompt. The format of the log is not a contract of
+    Claude Code: one reader, with tests on its lines.
+  - The entry point gives the log folder (`findAgentLogFolders` of `watch-agent-searches`).
+  - Tests: more lines in `tests/support/agent-log-lines.ts` (the usage, the prompts, the messages of the harness).
+- Done when:
+  - The tests pass.
+  - `scripts/gate.sh` passes.
+
+### S61c — The meter: the numbers of each task, and the command `meter`
+
+- Plan:
+  - `count-task-work.ts`: `countTaskWork(task)` → the API calls; the search-only calls (each tool call of the answer
+    is a search or a read, by `agent-tool-calls`); the search-only calls before the first edit; the test runs; the
+    estimated cost. The estimate: the token counts × the price ratios (cache read 0.1, cache write 2.0 for 1 h and 1.25
+    for 5 min, output 5.0).
+  - `format-work-report.ts`: the totals and the shares, as in the baseline of the vault plan.
+  - The command `meter --repo <path> [--since <date>] [--until <date>]`. `CLAUDE.md`.
+- Done when:
+  - On the logs of this repo up to 2026-12-03, `meter` gives the baseline of the vault plan (§1): the search-only
+    calls are 45% of the cost (±1 pp) and 46% of the calls; the median of the search-only calls before the first edit
+    is 4.
+  - `scripts/gate.sh` passes.
+
+### S61d — The meter: the reports of the hook, and the searches after them
+
+- Plan:
+  - The meter finds each report of `edit-hook` in the log (the additional context of the hook), and counts the
+    reports of each task.
+  - A miss: after a report, a search for the name of the reported function or of one of its callers. A full test run
+    (`npm test`) after a report that named the test files is a miss too.
+  - `meter --since <date>` compares the tasks after the date with the tasks before it.
+- Done when:
+  - On the sessions after S60b, `meter` shows the reports, the misses and the comparison with the baseline.
+  - `scripts/gate.sh` passes.
+
+### S62a — The card of a feature: its contents (the new feature `make-feature-card`)
+
+- Plan:
+  - A new feature folder `src/make-feature-card/` ◆. It makes the card of one feature for a coding agent: what the
+    agent must know before a task. The name is a verb: what the feature does.
+  - `collect-feature-card.ts`: `collectFeatureCard(map, featureId)` → `FeatureCard`: the path of the feature in the
+    tree; its description; its own functions (the name, the file, the lines); the features below it, by name only; the
+    callers of its functions from other features; the shared code that it calls; the test files that call its
+    functions; the changes that a person did not review (`changedFunctions`). It uses the shared queries of
+    S56a–S56b.
+  - `index.ts`: the only entrance of the feature. The rule of `make-feature-card` in `tests/architecture.test.ts`:
+    only `code-map-contract`.
+  - `tests/collect-feature-card.test.ts`, with a feature tree.
+- Done when:
+  - The tests pass: a feature with callers from another feature, a feature with sub-features, a feature without tests.
+  - `scripts/gate.sh` passes.
+
+### S62b — The card of a feature: the short text
+
+- Plan:
+  - `make-feature-card/format-feature-card.ts`: `formatFeatureCard(card)` → plain text, at most 8 KB. The first line is
+    a mark that the meter finds: «AntAtlas card of the feature «<name>»».
+  - The lines of each function are current: `shiftFunctionRanges` of S58a, with the reader of git that the entry point
+    gives.
+  - A large feature: its own functions first, the rest by name only, and «and N more».
+  - The texts of the map are data: each one is on one line.
+  - `index.ts`: `makeFeatureCard(map, featureId, readDiffParts)` → the text.
+- Done when:
+  - The tests pass: a short card, a card that the limit cuts, a function that an uncommitted edit moved.
+  - `scripts/gate.sh` passes.
+
+### S62c — The command `card`: the card of a feature in the terminal
+
+- Plan:
+  - `bin/antatlas-viz.ts`: the command `card --repo <path> --feature <name or id>` prints the card. Two features with
+    the same name → the list of their paths, and the exit code 1. No stored map → the exit code 2.
+  - `CLAUDE.md`: the command in «Commands».
+- Done when:
+  - On this repo, `card --feature "Build and keep a new map"` prints the card: at most 8 KB, with its own functions,
+    their callers from other features and its test files.
+  - The command ends in at most 1 s.
+  - `scripts/gate.sh` passes.
+
+### S62d — The page: the button «Copy for the agent» in the panel of a feature
+
+- Plan:
+  - The entry point gives `makeFeatureCard` to the server: the server does not import the feature. A route
+    `GET /api/features/card?featureId=…` gives the text; an unknown feature → 404.
+  - `FeaturePanel.tsx`: the button «Copy for the agent». It copies the card to the clipboard and shows «Copied» for
+    2 s. `request-feature-card.ts` makes the request.
+  - The user pastes the card into the prompt of the agent, with the task.
+- Done when:
+  - On port 4747, the button copies the card of the selected feature. The pasted text is the output of `card` of S62c.
+  - At 375 px the button is in the panel, without a horizontal scroll.
+  - `scripts/gate.sh` passes.
+
+### S62e — The meter: the tasks that start with a card
+
+- Plan:
+  - The meter finds the mark of S62b in the prompt of a task, and puts the tasks into two groups: with a card and
+    without a card.
+  - For each group: the search-only calls before the first edit, the API calls and the estimated cost of a task.
+- Done when:
+  - After at least 5 tasks with a card on this repo, `meter` shows the two groups side by side.
+  - `scripts/gate.sh` passes.
+  - The owner decides with these numbers if the engine must find the feature from the text of the task (`## Later`).
+
+### S63 — The report after a search for the name of a function
+
+- Plan:
+  - `report-function-impact/find-searched-functions.ts`: `findSearchedFunctions(map, commands)` → the functions of the
+    map whose name is the pattern of a search (a plain identifier). `findSearchCommands` of `agent-tool-calls` reads
+    the command.
+  - `report-function-impact/claude-code-search-hook.ts` (an adapter) and the command `search-hook --repo <path>` for
+    `PostToolUse` on `Bash` and `Grep`. Another search (`git diff`, `git log`, a text, a regular expression) → no
+    output.
+  - The hook in `.claude/settings.json` of this repo.
+- Done when:
+  - In a real session, `grep -rn findChangedFunctions src` of an agent gets the report after its result. `git log`
+    gets none.
+  - `meter` counts the reports of the search hook.
+  - `scripts/gate.sh` passes.
+
+### S64 — The tests of the callers, when no test calls the function
+
+- Plan:
+  - `findFunctionImpact` gives the test files of the nearest callers (one level up) when no test file calls the
+    function. The report marks them «through <caller>».
+- Done when:
+  - The tests pass.
+  - On this repo, the report of a function without a test file of its own names the test files of its caller.
+  - `scripts/gate.sh` passes.
+
+### S65 — The command of the test runner in the report
+
+- Plan:
+  - `report-function-impact/find-test-command.ts`: `findTestCommand(packageJson, testFiles)` → from `package.json` of
+    the repo: Vitest → `npx vitest run <files>`; Jest → `npx jest <files>`; `node --test` → `node --test <files>`;
+    another runner → no command. The entry point reads `package.json` through `repo-files`.
+  - The report gets one line: «run: …».
+- Done when:
+  - The tests pass.
+  - On this repo, the report of `findChangedFunctions` has «run: npx vitest run tests/find-changed-functions.test.ts».
+  - `scripts/gate.sh` passes.
+
+### S66 — The setup of the hooks in any repo
+
+- Plan:
+  - The command `setup --repo <path>` adds the hooks of S60a and S63 into `.claude/settings.local.json` of the repo
+    (git does not keep this file). It keeps the other settings and hooks, and it shows the change. The command of each
+    hook has the absolute path of `bin/antatlas-viz.ts`.
+  - `setup --remove` removes only these hooks.
+- Done when:
+  - On a copy of `~/dev/antatlas/cc_api`: `setup` adds the hooks; a second `setup` changes nothing; `setup --remove`
+    gives back the file byte for byte, or no file when there was none.
+  - `scripts/gate.sh` passes.
+
+### S67 — The card of the repo at the start of a session
+
+- Plan:
+  - The command `session-hook --repo <path>` for `SessionStart` (`startup`, `clear`, `compact`): the top features, one
+    line each (the name and the first sentence of the description); the commit of the map and its date; the
+    uncommitted files that are on the map; the line «after each edit, the map tells the callers and the tests of the
+    function».
+  - At most 4 KB.
+  - `setup` of S66 adds this hook too.
+- Done when:
+  - A new session of this repo gets the card, at most 4 KB.
+  - `meter` shows the size of the card and its cost in the session.
+  - `scripts/gate.sh` passes.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -3553,6 +3977,17 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 
 ## Later
 
+- After S67, the engine of the agent context (`~/Obsidian/AntAtlas Product/AntAtlas Agent Context Plan.md`):
+  - The card of S62 without a click of a person: the engine finds the feature from the text of the task. It needs a
+    resolver: a local search first, then a small model with a time limit. Start it only when S62e shows that the card
+    saves searches before the first edit.
+  - The offline replay of the stages for the resolver (§8 of the vault plan).
+  - The signatures of the functions and the lines of the calls on the map.
+  - An index of the strings: the texts of the interface, the routes, the events and the error messages, each with its
+    function.
+  - The hooks of Codex. MCP for the agents without hooks.
+  - The agent writes what it found into the feature file, as `inferred`, with the review mark of S21.
+  - Embeddings: only when the replay shows that the resolver picks a wrong feature.
 - After S55: remove the theme «Classic». The owner keeps it for now (2026-12-03). Only «Classic» shows the order of
   the calls between the functions of a feature, and the list of the functions of `unreached`. The panel «Changes»,
   the panel of the feature and the stations show the rest. «Classic» costs `elkjs` (1.65 MB of the 2.2 MB bundle),

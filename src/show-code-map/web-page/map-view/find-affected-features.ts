@@ -1,6 +1,6 @@
 import type { Feature } from '../../../code-map-contract/code-map-schema.ts';
 import type { FeatureChangeGroup } from '../../../code-map-contract/feature-changes-schema.ts';
-import { findFeatureNodes, findFeaturesBelow, type NodeIndex } from '../../../code-map-contract/find-feature-branch.ts';
+import type { NodeIndex } from '../../../code-map-contract/find-feature-branch.ts';
 import { toFunctionKey } from '../../../code-map-contract/find-function-at-line.ts';
 
 /** A feature that calls a changed function of another feature (S53): the list «Affected» of the panel «Changes». */
@@ -12,17 +12,6 @@ export interface AffectedFeature {
 }
 
 type MapFeature = Pick<Feature, 'id' | 'name' | 'parent' | 'nodes'>;
-
-/** The feature of each node: the feature whose own nodes (without the features below it) hold the node. */
-export function findNodeFeatures(index: NodeIndex, features: readonly MapFeature[]): Map<string, string> {
-  const featureByNode = new Map<string, string>();
-  for (const feature of features) {
-    const belowIds = findFeaturesBelow(features, feature.id);
-    const belowNodes = new Set(features.filter(({ id }) => belowIds.has(id)).flatMap(({ nodes }) => nodes));
-    for (const id of findFeatureNodes(index, feature, belowNodes)) featureByNode.set(id, feature.id);
-  }
-  return featureByNode;
-}
 
 /**
  * The features that call the changed functions of the groups (S53), in the order of the map. A call is the node

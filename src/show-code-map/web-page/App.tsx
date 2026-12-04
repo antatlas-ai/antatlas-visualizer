@@ -9,6 +9,7 @@ import {
 } from '../../code-map-contract/code-map-schema.ts';
 import type { FeatureChangeGroup } from '../../code-map-contract/feature-changes-schema.ts';
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
+import { findNodeFeatures } from '../../code-map-contract/find-node-features.ts';
 import { AgentSearchStatus } from './map-view/AgentSearchStatus.tsx';
 import { addFeatureTests, findTestNames } from './map-view/add-feature-tests.ts';
 import {
@@ -37,7 +38,7 @@ import { FeatureChangesView } from './map-view/FeatureChangesView.tsx';
 import { FeatureMarkButtons } from './map-view/FeatureMarkButtons.tsx';
 import { FeaturePanel } from './map-view/FeaturePanel.tsx';
 import { FeatureSearch, type MarkRequest } from './map-view/FeatureSearch.tsx';
-import { findAffectedFeatures, findNodeFeatures } from './map-view/find-affected-features.ts';
+import { findAffectedFeatures } from './map-view/find-affected-features.ts';
 import { findChangedBranches, findNewlyMarkedFeatures } from './map-view/find-changed-branches.ts';
 import { findOutsideEdits, markEditedFeatures } from './map-view/find-edited-features.ts';
 import { findMapDifference } from './map-view/find-map-difference.ts';

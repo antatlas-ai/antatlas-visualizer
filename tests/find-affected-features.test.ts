@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Feature, TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 import type { FeatureChangeGroup } from '../src/code-map-contract/feature-changes-schema.ts';
 import { indexNodes } from '../src/code-map-contract/find-feature-branch.ts';
-import {
-  findAffectedFeatures,
-  findNodeFeatures,
-} from '../src/show-code-map/web-page/map-view/find-affected-features.ts';
+import { findNodeFeatures } from '../src/code-map-contract/find-node-features.ts';
+import { findAffectedFeatures } from '../src/show-code-map/web-page/map-view/find-affected-features.ts';
 
 // The features that call a changed function (S53). `App` (app.ts) calls `panel` (panel.ts), which calls `tags`
 // (tags.ts). `report` (report.ts) calls `tags` again: a `repeat` node. The features: «Page» (App), «Panel»
@@ -48,10 +46,6 @@ const changedGroup = (featureId: string, featureName: string, file: string, name
 describe('findAffectedFeatures', () => {
   const index = indexNodes(root);
   const featureByNode = findNodeFeatures(index, FEATURES);
-
-  it('gives the feature of each node: its own nodes, without the nodes of the features below it', () => {
-    expect(Object.fromEntries(featureByNode)).toEqual({ n1: 'n1', n2: 'n2', n3: 'n2', n4: 'n4', n5: 'n4' });
-  });
 
   it('gives the features that call a changed function: through a call of shared code, and the caller above', () => {
     // `tags` of «Panel» changed: «Report» calls it again (the `repeat` node).

@@ -291,7 +291,7 @@ feature imports only the `index.ts` of a feature.
     `vsDark`); 200 lines, then «Show all N lines»; «Affected»: the features that call the changed functions, a click
     selects one; «No change since your last view.»; «Close», a new selection of a feature, «Mark as viewed» and a new
     map without the mark `changed` of the feature (a review on another page, qa of S54) close it; on a narrow screen
-    it is above the panel of the feature), `find-affected-features.ts` (`findNodeFeatures`, `findAffectedFeatures`),
+    it is above the panel of the feature), `find-affected-features.ts` (`findAffectedFeatures`),
     `describe-feature-changes.ts` (the texts of the mark and of the panel «Changes», `canShowChanges` (S54), `listChangedModules`,
     `numberDiffLines`, `cutDiffParts`, `findCodeLanguage`), `request-feature-changes.ts` (`GET /api/features/changes`),
     `decide-map-update.ts` (`decideMapUpdate`: the page starts the update of an old map itself,
@@ -371,6 +371,8 @@ feature imports only the `index.ts` of a feature.
   (`last-view-unknown`, `commit-unknown`); `CommitIdSchema`. `find-function-at-line.ts` (S52, S53:
   `listFunctionsByFile`, `findInnermostFunctions`, `toFunctionKey`: the function that holds a line; the key has the
   file, the first line and the name, because two functions can start on the same line, qa of S53).
+  `find-node-features.ts` (`findNodeFeatures`, S56a: the feature of each node: the feature whose own nodes, without
+  the features below it, hold the node; the panel «Changes» of the page uses it).
   `code-change-events.ts`: the names of the events of `GET /api/map/events` (`map-change`,
   `code-change`). `agent-search-event-schema.ts`: an event of `GET /api/agent-searches/events`
   (`id`, `agent`, `phase`, `kind`: `read`, absent for a search (S39b), `startedAt`, `endedAt`,

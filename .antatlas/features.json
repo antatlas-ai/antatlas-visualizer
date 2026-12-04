@@ -1641,7 +1641,7 @@
     {
       "name": "Find the owner feature of each code step",
       "description": "This action finds the feature that owns each step of the code tree. A step belongs to a feature when it is in the branch of that feature and not in a feature below it. The changes panel uses this list to find the features that call changed code.",
-      "file": "src/show-code-map/web-page/map-view/find-affected-features.ts",
+      "file": "src/code-map-contract/find-node-features.ts",
       "function": "findNodeFeatures"
     },
     {
