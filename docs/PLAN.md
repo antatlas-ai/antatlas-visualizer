@@ -786,8 +786,16 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   of the kind `station` with `ref` in its data: the page of S71b chooses how it shows it. A snapshot of the
   positions from before the change (`tests/__snapshots__/layout-metro-map.test.ts.snap`) keeps the layout of
   «Feature tree» the same. Revisit if: the code needs a station kind that a feature does not have.
+  QA: Codex: 2 findings — 0 fixed, 2 in Later, 0 dropped.
 
 ## Later
+
+- (qa of S71a) In «Code calls», a `recursion` or a `repeat` to the entry keeps the id of the entry node as `ref`,
+  but the hub has the id `APP_CARD_ID`, so the `ref` has no station on the map. — In S71b, give the hub the id of
+  the entry node (a `hubId` input of `layoutMetroMap`), or resolve this `ref` to the hub.
+- (qa of S71a) A top station without children that has a `ref` gets the kind `app-station`, but the decision of
+  S71a gives it the kind `station`. — In S71b, give a node with a `ref` the kind `station` on each line, or change
+  the decision.
 
 - (review of S60b) S66: when an agent enters a worktree, `CLAUDE_PROJECT_DIR` stays at the main checkout, and the
   hook gives no output for the files of the worktree. — The hook finds the repo from `cwd` of its input.
