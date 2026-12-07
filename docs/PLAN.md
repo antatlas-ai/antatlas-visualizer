@@ -1095,3 +1095,18 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   feature. — Use `findCallFeature`, and test a `repeat` call with two different features.
 - (qa of S68a) `Shared code` shows at most 10 files (`MAX_SHARED_CODE_FILES`) also when the card has space: for n59 it
   shows 10 of 12 files. — Show each file when the card fits, and use the smaller limit only in the steps of the cut.
+- (qa of S68b) At the time limit, `runCommand` sends SIGTERM only to the `claude` process: that process or its child
+  processes can keep running, and their pipes keep `context` alive. — Start the command in its own process group,
+  stop the group at the limit, and close the pipes.
+- (qa of S68b) `findNamedFeatures` skips a plain function name such as `run`, also in code quotes or as `run()`. —
+  Match a plain name when code quotes or a call form mark it.
+- (qa of S68b) A full path of the map also matches the end of a longer path, so an unrelated feature can take one of
+  the 3 slots of the card. — Use the exact path when it is on the map, and the path endings only when it is not.
+- (qa of S68b) `findNamedFeatures` splits a quoted file path at its spaces, and a task with an exact path can go to
+  the model. — Read each quoted text as one value before the match.
+- (qa of S68b) The index of the model calls `findFeaturesByName` for each feature, and each call makes the map of the
+  features again (n² steps; 407 features now). — Make the map of the features one time.
+- (qa of S68b) The CLI accepts `--task` on the other commands and ignores its value. — Refuse `--task`, except for
+  `context`.
+- (qa of S68b) `makeTaskCard` repeats the steps that assemble a feature card, so the commands `card` and `context` can
+  show different content after a change. — Share the steps, and keep the byte limit in the formatter.

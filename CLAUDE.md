@@ -1,7 +1,8 @@
 # antatlas-visualizer
 
 A local tool that shows an existing codebase as a tree of features and code workflow, for a vibe coder and for an AI
-agent. Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md` (read only the section of your stage).
+agent. Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md` (the table of the stages; the card of a stage
+is in the prompt).
 
 ## Commands
 
