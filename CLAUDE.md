@@ -260,10 +260,13 @@ feature imports only the `index.ts` of a feature.
   `callers`: each caller one time with its feature (`findCallFeature`), also the top-level code of a file
   (`isTopLevelCode`, S57b) and the code of `unreached` without a feature, not the function itself in a direct
   recursion; `callingFeatures`: the features of the callers without the feature of the function; `tests`: the file and
-  the type of each test file; a key that is not on the map or the key of a file gives no item; an empty `callers` is
+  the type of each test file; `callerTests`, S64: only for a function without a test file of its own, the test files of
+  its callers one level up (also the top-level code of a file and the code of `unreached`), each file one time with its
+  first caller; a key that is not on the map or the key of a file gives no item; an empty `callers` is
   «no caller on the map»), `format-function-impact.ts` (`formatFunctionImpact(impacts)`, S57b: the short text of the
   report, plain text: one block for each function in the order of the impacts, «called by», «other features» and
-  «tests»; each list shows its first 5 items, then «and N more» (`listFirstItems`); each value of the map is on one
+  «tests» (without a test file of its own: the tests of the callers, `<file> (<type>) · through <caller>`, S64; without
+  them too: `tests: none`); each list shows its first 5 items, then «and N more» (`listFirstItems`); each value of the map is on one
   line, at most 100 characters, and a control of the text direction becomes a space (`toOneLineValue`), qa of S57b;
   the two rules are in `code-map-contract/to-one-line-value.ts` since S62b; the text has at most 2,048 bytes in
   UTF-8, and the last line tells the number of the cut lines; an empty list gives an empty text),

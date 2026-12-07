@@ -1,5 +1,5 @@
 import { listFirstItems, toOneLineValue } from '../code-map-contract/to-one-line-value.ts';
-import type { FunctionCaller, FunctionImpact, ImpactFeature } from './find-function-impact.ts';
+import type { CallerTest, FunctionCaller, FunctionImpact, ImpactFeature } from './find-function-impact.ts';
 
 // The short text of the report (S57b): a coding agent reads it after an edit of a function. It is plain text, not
 // JSON: one block for each function, in the order of the impacts. The same impacts give the same text: no time, no
@@ -22,7 +22,16 @@ export function formatFunctionImpact(impacts: readonly FunctionImpact[]): string
 }
 
 /** The lines of one function: the function, its callers, the other features and the tests. */
-function formatImpactBlock({ name, file, line, feature, callers, callingFeatures, tests }: FunctionImpact): string[] {
+function formatImpactBlock({
+  name,
+  file,
+  line,
+  feature,
+  callers,
+  callingFeatures,
+  tests,
+  callerTests,
+}: FunctionImpact): string[] {
   const lines = [`${toOneLineValue(name)} — ${toOneLineValue(file)}:${line} · ${formatFeature(feature)}`];
   if (callers.length === 0) {
     lines.push(`  ${NO_CALLER_LINE}`);
@@ -33,10 +42,13 @@ function formatImpactBlock({ name, file, line, feature, callers, callingFeatures
     const featureNames = listFirstItems(callingFeatures, formatFeature).join(', ');
     lines.push(`  other features ${callingFeatures.length}: ${featureNames}`);
   }
-  if (tests.length === 0) {
-    lines.push('  tests: none');
-  } else {
+  if (tests.length > 0) {
     lines.push(`  tests ${tests.length}:`, ...listFirstItems(tests, formatTest).map(indentListItem));
+  } else if (callerTests.length > 0) {
+    // S64: no test file calls the function; the tests of its callers run it.
+    lines.push(`  tests ${callerTests.length}:`, ...listFirstItems(callerTests, formatCallerTest).map(indentListItem));
+  } else {
+    lines.push('  tests: none');
   }
   return lines;
 }
@@ -55,6 +67,14 @@ function formatFeature(feature: ImpactFeature | undefined): string {
 
 function formatTest({ file, type }: FunctionImpact['tests'][number]): string {
   return `${toOneLineValue(file)} (${type})`;
+}
+
+/** A test file of a caller: `<file> (<type>) · through <caller>`; a caller can be the top-level code of a file. */
+function formatCallerTest({ caller, ...test }: CallerTest): string {
+  const through = caller.isTopLevelCode
+    ? `top-level code — ${toOneLineValue(caller.file)}`
+    : toOneLineValue(caller.name);
+  return `${formatTest(test)} · through ${through}`;
 }
 
 function indentListItem(item: string): string {

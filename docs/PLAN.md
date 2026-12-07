@@ -274,7 +274,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S62e | The meter: the tasks that start with a card | — | done |
 | S63a | The report after a search for the name of a function: the code and the command `search-hook` | — | done |
 | S63b | The search hook in this repo, the meter, and a real session with it | — | done |
-| S64 | The tests of the callers, when no test calls the function | — | todo |
+| S64 | The tests of the callers, when no test calls the function | — | done |
 | S65 | The command of the test runner in the report | — | todo |
 | S66 | The setup of the hooks in any repo | — | todo |
 | S67 | The card of the repo at the start of a session | — | todo |
@@ -4285,12 +4285,28 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S64 — The tests of the callers, when no test calls the function
 
 - Plan:
-  - `findFunctionImpact` gives the test files of the nearest callers (one level up) when no test file calls the
-    function. The report marks them «through <caller>».
+  - `src/report-function-impact/find-function-impact.ts`: `FunctionImpact` gets `callerTests` (the file and the type
+    of a test file, and the name of the caller). Only a function without a test file of its own gets them: one level
+    up, `findFunctionTests` with the id of each caller node (also the top-level code of a file and the code of
+    `unreached`). Each test file one time, with its first caller in the order of the callers.
+  - `src/report-function-impact/format-function-impact.ts`: for a function without a test file of its own, the block
+    `tests N:` lists the test files of the callers, and each item is `<file> (<type>) · through <caller>`. The first 5
+    items, then «and N more». No test of the function and no test of its callers → `tests: none`, as before. The
+    limit of 2,048 bytes stays.
+  - The meter does not change: `read-impact-report.ts` finds the same head `tests N:`. Thus
+    `fullTestRunsAfterReport` also counts a full test run after a report with the tests of the callers.
+  - The report of an edit, the report of a search and the command `impact` get it through `formatFunctionImpact`.
+    The card of a feature does not change.
+  - Tests: new cases in `tests/find-function-impact.test.ts` and `tests/format-function-impact.test.ts`.
+  - `CLAUDE.md`: the tests of the callers in `find-function-impact.ts` and `format-function-impact.ts`.
 - Done when:
-  - The tests pass.
-  - On this repo, the report of a function without a test file of its own names the test files of its caller.
+  - On this repo, `node bin/antatlas-viz.ts impact --repo . --file <file> --lines <line>` for a function without a
+    test file of its own shows `tests N:` with the items `· through <caller>`.
   - `scripts/gate.sh` passes.
+- Result: `FunctionImpact` has `callerTests` (`CallerTest`: the file, the type and the caller); the block `tests N:`
+  lists them with `· through <caller>` (`through top-level code — <file>` for the code of a file). The real run:
+  `impact --repo . --file src/report-function-impact/format-function-impact.ts --lines 35` gives `formatImpactBlock`
+  with `tests 1:` and `tests/format-function-impact.test.ts (unit) · through formatFunctionImpact`.
 
 ### S65 — The command of the test runner in the report
 

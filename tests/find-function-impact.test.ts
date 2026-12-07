@@ -140,6 +140,7 @@ describe('findFunctionImpact', () => {
           { file: 'tests/app.e2e.ts', type: 'e2e' },
           { file: 'tests/tags.test.ts', type: 'unit' },
         ],
+        callerTests: [],
       },
     ]);
   });
@@ -182,6 +183,7 @@ describe('findFunctionImpact', () => {
         callers: [],
         callingFeatures: [],
         tests: [],
+        callerTests: [],
       },
     ]);
     expect(findImpact(WALK)[0]?.tests).toEqual([]);
@@ -198,6 +200,7 @@ describe('findFunctionImpact', () => {
         callers: [{ name: 'migrate', file: 'migrations.ts', line: 1 }],
         callingFeatures: [],
         tests: [{ file: 'tests/seed.test.ts', type: 'unit' }],
+        callerTests: [],
       },
     ]);
   });
@@ -259,6 +262,7 @@ describe('findFunctionImpact', () => {
         ],
         callingFeatures: [write],
         tests: [{ file: 'tests/read.test.ts', type: 'unit' }],
+        callerTests: [],
       },
       {
         ...value,
@@ -266,7 +270,43 @@ describe('findFunctionImpact', () => {
         callers: [{ name: 'write', file: 'write.ts', line: 1, feature: write }],
         callingFeatures: [],
         tests: [{ file: 'tests/write.test.ts', type: 'unit' }],
+        callerTests: [],
       },
+    ]);
+  });
+
+  it('gives the test files of the callers, one level up, only to a function without a test file of its own (S64)', () => {
+    // `walk` has no test file: `tags` calls it, and two test files call `tags`.
+    expect(findImpact(WALK)[0]?.callerTests).toEqual([
+      { file: 'tests/app.e2e.ts', type: 'e2e', caller: { name: 'tags', file: 'tags.ts', line: 1, feature: PANEL } },
+      { file: 'tests/tags.test.ts', type: 'unit', caller: { name: 'tags', file: 'tags.ts', line: 1, feature: PANEL } },
+    ]);
+    // `label`: only the test file of `App`; `summary` and `chart` have none. Not two levels up.
+    expect(findImpact(LABEL)[0]?.callerTests).toEqual([
+      { file: 'tests/app.e2e.ts', type: 'e2e', caller: { name: 'App', file: 'app.ts', line: 1, feature: PAGE } },
+    ]);
+    // `tags` has test files of its own: the tests of `panel` and of `report` do not count.
+    expect(findImpact(TAGS)[0]?.callerTests).toEqual([]);
+    // No test file calls `runCli` or its callers.
+    expect(findImpact(RUN_CLI)[0]?.callerTests).toEqual([]);
+  });
+
+  it('gives the test files of the top-level code of a file and of a caller in `unreached`, each file one time (S64)', () => {
+    const map = {
+      ...MAP,
+      tests: [
+        { file: 'tests/index.test.ts', type: 'integration' as const, nodes: ['n0', 'n10'] },
+        { file: 'tests/cli.test.ts', type: 'integration' as const, nodes: ['n10'] },
+        { file: 'tests/migrate.test.ts', type: 'unit' as const, nodes: ['m1'] },
+      ],
+    };
+    const cliCode = { name: 'cli.ts', file: 'cli.ts', line: 1, feature: CLI, isTopLevelCode: true };
+    expect(findFunctionImpact(map, new Set([RUN_CLI]))[0]?.callerTests).toEqual([
+      { file: 'tests/index.test.ts', type: 'integration', caller: cliCode },
+      { file: 'tests/cli.test.ts', type: 'integration', caller: cliCode },
+    ]);
+    expect(findFunctionImpact(map, new Set([SEED]))[0]?.callerTests).toEqual([
+      { file: 'tests/migrate.test.ts', type: 'unit', caller: { name: 'migrate', file: 'migrations.ts', line: 1 } },
     ]);
   });
 

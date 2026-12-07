@@ -44,6 +44,16 @@ export interface FunctionImpact {
   callingFeatures: ImpactFeature[];
   /** The test files that call the function, in the order of the map. */
   tests: Pick<TestFile, 'file' | 'type'>[];
+  /**
+   * The test files of the callers (S64), one level up: only for a function without a test file of its own, else an
+   * empty list. Each test file one time, with its first caller in the order of `callers`.
+   */
+  callerTests: CallerTest[];
+}
+
+/** A test file that calls a caller of the function (S64): a test of the function through this caller. */
+export interface CallerTest extends Pick<TestFile, 'file' | 'type'> {
+  caller: FunctionCaller;
 }
 
 type ImpactMap = Pick<CodeMap, 'root' | 'unreached' | 'features' | 'tests'>;
@@ -83,7 +93,9 @@ export function findFunctionImpact(map: ImpactMap, functionKeys: ReadonlySet<str
     const functionKey = toFunctionKey(node);
     if (!isFunctionNode(node) || !functionKeys.has(functionKey)) continue;
     const feature = findFeature(featureByNode.get(node.id));
-    const callers = [...(callersByNode.get(node.id)?.values() ?? [])];
+    const callerById = callersByNode.get(node.id) ?? new Map<string, FunctionCaller>();
+    const callers = [...callerById.values()];
+    const tests = findFunctionTests(map.tests, new Set([node.id])).map(({ file, type }) => ({ file, type }));
     impacts.push({
       functionKey,
       name: node.name,
@@ -92,10 +104,25 @@ export function findFunctionImpact(map: ImpactMap, functionKeys: ReadonlySet<str
       ...(feature && { feature }),
       callers,
       callingFeatures: listCallingFeatures(callers, feature),
-      tests: findFunctionTests(map.tests, new Set([node.id])).map(({ file, type }) => ({ file, type })),
+      tests,
+      callerTests: tests.length === 0 ? findCallerTests(map.tests, callerById) : [],
     });
   }
   return impacts;
+}
+
+/**
+ * The test files of the callers, by the id of each caller node (S64): also the top-level code of a file and the code
+ * of `unreached`. Each test file one time, with its first caller in the order of the callers.
+ */
+function findCallerTests(tests: ImpactMap['tests'], callerById: ReadonlyMap<string, FunctionCaller>): CallerTest[] {
+  const callerTests = new Map<string, CallerTest>();
+  for (const [callerId, caller] of callerById) {
+    for (const { file, type } of findFunctionTests(tests, new Set([callerId]))) {
+      if (!callerTests.has(file)) callerTests.set(file, { file, type, caller });
+    }
+  }
+  return [...callerTests.values()];
 }
 
 /**

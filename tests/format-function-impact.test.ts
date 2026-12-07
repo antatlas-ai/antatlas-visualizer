@@ -16,6 +16,7 @@ function impact(extra: Partial<FunctionImpact> = {}): FunctionImpact {
     callers: [],
     callingFeatures: [],
     tests: [],
+    callerTests: [],
     ...extra,
   };
 }
@@ -195,6 +196,51 @@ describe('formatFunctionImpact', () => {
       `and ${cutLineCount - 1} more lines (the limit of 2048 bytes)`,
     ].join('\n');
     expect(measureBytes(longerText)).toBeGreaterThan(2048);
+  });
+
+  it('lists the test files of the callers «through <caller>» for a function without a test file of its own (S64)', () => {
+    const read = caller('read', { feature: UPDATE });
+    const config = caller('config.ts', { file: 'src/config.ts', line: 1, isTopLevelCode: true });
+    const names = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const text = formatFunctionImpact([
+      impact({
+        callers: [read, config],
+        callingFeatures: [UPDATE],
+        callerTests: [
+          ...names.map((name) => ({ file: `tests/${name}.test.ts`, type: 'unit' as const, caller: read })),
+          { file: 'tests/config.e2e.ts', type: 'e2e', caller: config },
+        ],
+      }),
+    ]);
+    expect(text.split('\n').slice(5)).toEqual([
+      '  tests 7:',
+      '    tests/a.test.ts (unit) · through read',
+      '    tests/b.test.ts (unit) · through read',
+      '    tests/c.test.ts (unit) · through read',
+      '    tests/d.test.ts (unit) · through read',
+      '    tests/e.test.ts (unit) · through read',
+      '    and 2 more',
+    ]);
+    const topLevelText = formatFunctionImpact([
+      impact({ callers: [config], callerTests: [{ file: 'tests/config.e2e.ts', type: 'e2e', caller: config }] }),
+    ]);
+    expect(topLevelText.split('\n').slice(3)).toEqual([
+      '  tests 1:',
+      '    tests/config.e2e.ts (e2e) · through top-level code — src/config.ts',
+    ]);
+  });
+
+  it('shows the own test files of a function and not the test files of its callers (S64)', () => {
+    const read = caller('read');
+    const text = formatFunctionImpact([
+      impact({
+        callers: [read],
+        tests: [{ file: 'tests/find.test.ts', type: 'unit' }],
+        callerTests: [{ file: 'tests/read.test.ts', type: 'unit', caller: read }],
+      }),
+    ]);
+    expect(text).not.toContain('through');
+    expect(text.split('\n').slice(-2)).toEqual(['  tests 1:', '    tests/find.test.ts (unit)']);
   });
 
   it('gives the same text for the same impacts', () => {

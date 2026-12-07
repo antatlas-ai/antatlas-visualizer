@@ -12,6 +12,7 @@ export {
 export { type ClaudeCodeSearch, type RepoPathCheck, readClaudeCodeSearch } from './claude-code-search-hook.ts';
 export { type EditedFunctions, findEditedFunctions } from './find-edited-functions.ts';
 export {
+  type CallerTest,
   type FunctionCaller,
   type FunctionImpact,
   findFunctionImpact,
