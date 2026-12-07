@@ -4244,6 +4244,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   src` and the recorded `Grep` input, with `cwd` of this repo, print the JSON with `findChangedFunctions —
   src/update-code-map/find-changed-functions.ts:35`, its caller `readChangedCodeSince` and its test; the input of
   `git log` prints nothing; the exit code is 0 each time.
+- QA: Codex: 6 findings — 0 fixed, 5 in Later, 1 dropped. The hook only adds a report of the stored map to the
+  context of the agent: a wrong path check or a wrong pattern gives a wrong report, not a security problem. Later:
+  `..` after a link, a glob of Bash, an input redirection, more than one `-e` pattern, a pattern that Bash expands.
+  Dropped: `EPIPE` of the hook output is in Later (qa of S61d: `exitAfterOutput`).
 
 ### S63b — The search hook in this repo, the meter, and a real session with it
 
@@ -5155,3 +5159,15 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (qa of S62e) `formatCardComparison` rounds the cost of each task before it calculates the median. Two groups with
   different medians can then show the same value. — Calculate the median from the original costs, and round only the
   shown median.
+- (qa of S63a) `isPathInRepo` of `bin/antatlas-viz.ts` removes `..` before it resolves the symbolic links: with
+  `link` to a folder outside the repo, `grep -rn save link/..` passes the check of the repo. — Resolve the links
+  of each part of the path before each `..`, and test a link to a folder outside the repo.
+- (qa of S63a) The search hook takes a glob of Bash as a plain path: `grep -rn save link*` passes the check of the
+  repo when the glob finds a link to a folder outside the repo. — Refuse a path with a glob character that has no
+  quotes; `findSearchCommands` must then keep the quotes of each word.
+- (qa of S63a) `findSearchCommands` removes the path of an input redirection: `rg save < /tmp/input` gives a report
+  of the repo. — Keep the paths of the input redirections, and check them as the paths of the search.
+- (qa of S63a) `findSearchCommands` keeps only the first pattern: `rg -e save -e load src` reports only `save`. —
+  Keep each pattern of `-e` (and of `--regexp`), and check each one as a plain identifier.
+- (qa of S63a) The search hook takes `"$symbol"` and `$x` as a function name, but Bash expands them (`'$x'` is a real
+  name). — Keep the quotes of each word in `findSearchCommands`, and refuse a pattern that Bash expands.
