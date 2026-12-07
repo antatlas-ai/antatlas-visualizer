@@ -28,6 +28,8 @@ export interface ServerOptions {
   reviewAllFeatures: RouteDependencies['reviewAllFeatures'];
   /** Gives the changed lines of a marked feature since the last view: the «Show the changes» button (S50). */
   readFeatureChanges: RouteDependencies['readFeatureChanges'];
+  /** Gives the card of a feature for a coding agent: the «Copy for the agent» button (S62d). */
+  readFeatureCard: RouteDependencies['readFeatureCard'];
   /**
    * Starts the observer of the code. The entry point gives it from the feature that watches the
    * code. `isMapChanged`: the stored map changed too.
@@ -55,6 +57,7 @@ export function startServer(options: ServerOptions): { url: string; close: () =>
     reviewFeature: options.reviewFeature,
     reviewAllFeatures: options.reviewAllFeatures,
     readFeatureChanges: options.readFeatureChanges,
+    readFeatureCard: options.readFeatureCard,
     codeChanges,
     agentSearches,
     webFolder: existsSync(options.webFolder) ? options.webFolder : undefined,

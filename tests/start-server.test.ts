@@ -32,6 +32,7 @@ describe('startServer', () => {
       reviewFeature: () => ({ isReviewed: false, problem: 'no review' }),
       reviewAllFeatures: () => ({ isReviewed: false, problem: 'no review' }),
       readFeatureChanges: () => ({ problem: 'no changes', isMapChanged: false }),
+      readFeatureCard: () => ({ problem: 'no card', isMapChanged: false }),
       watchCodeChanges: () => ({ close: () => {} }),
       watchAgentSearches: (onSearch) => {
         onAgentSearch = onSearch;

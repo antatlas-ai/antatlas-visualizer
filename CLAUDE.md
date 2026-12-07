@@ -93,6 +93,8 @@ feature imports only the `index.ts` of a feature.
   `--feature` in a message goes through `toOneLineValue`. A map that `readMapFile` cannot read gives the exit code 2;
   each line of its error goes through `toOneLineValue` without a cut (`replaceControlCharacters`, qa of S62c): the
   error can show a value of the map or a part of the bad JSON.
+  The server gets `readFeatureCard` (S62d): `makeShownFeatureCard` of `make-feature-card` with `readMapFile` and
+  `readWorkingTreeDiff` of `repoPath` of the server start. The server does not import `make-feature-card`.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`, `findMissingFunctions`). `build-map.ts`: the call graph → the walk → the tests → the
   features → the list of the features → `CodeMapSchema.parse`; the caller gives the named features.
@@ -361,8 +363,13 @@ feature imports only the `index.ts` of a feature.
   items, the own functions too; a cut of the last lines with «and N more lines (the limit of 8192 bytes)»).
   `find-features-by-name.ts` (`findFeaturesByName(map, nameOrId)` → `FoundFeature[]`, S62c: the feature whose `id` is
   the value; when no id is the value, each feature whose `name` is the value exactly, in the order of the map; each one
-  with its `id` and `path` (`findFeaturePath` of `collect-feature-card.ts`, the same path as the card)). The command
-  `card` (S62c) calls `findFeaturesByName` and `makeFeatureCard`. It imports only `code-map-contract`, and no package.
+  with its `id` and `path` (`findFeaturePath` of `collect-feature-card.ts`, the same path as the card)).
+  `make-shown-feature-card.ts` (`makeShownFeatureCard({ map, commit, entries, featureId, readDiffParts })` →
+  `{ text }` or `{ problem, isMapChanged }`, S62d: the card of the feature of the panel of the page; no stored map,
+  another commit or other entry files (`isSameFileList`, `listMapEntries`) → `isMapChanged: true`; an unknown feature →
+  `isMapChanged: false`; else the text of `makeFeatureCard`; a pure function: the caller reads the stored map). The
+  command `card` (S62c) calls `findFeaturesByName` and `makeFeatureCard`; the server of the page calls
+  `makeShownFeatureCard` through the entry point (S62d). It imports only `code-map-contract`, and no package.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
   it starts the observers that the entry point gives, and its `close` stops the observers and the
@@ -371,6 +378,8 @@ feature imports only the `index.ts` of a feature.
     `POST /api/map/build`, `POST /api/features/review`, `POST /api/features/review-all` (S33),
     `GET /api/features/changes` (S50: `featureId`, `commit`, each of `entries`; 400 for a commit that
     is not a commit id, 409 for another map, 404 for an unknown feature),
+    `GET /api/features/card` (S62d: the same query and the same errors as `GET /api/features/changes`, as JSON; the
+    card in `text/plain; charset=utf-8`, without a line end at the end: `readFeatureCard` of the entry point),
     `GET /api/map/events` (server-sent events:
     the changes of the code), `GET /api/agent-searches/events` (server-sent events
     `agent-search`: the searches of the agents, S31a), the static page), `share-code-changes.ts`
@@ -459,7 +468,14 @@ feature imports only the `index.ts` of a feature.
     lists of the files keep their open state from feature to feature (qa of S47); «Close» and Escape close it; at the bottom of a narrow screen; «Show the code» opens «Classic» with the
     same feature; the line of the mark tells the number of the changed functions since the last view, S52, and
     «Mark as viewed» is below it; a feature with its own mark `changed` has «Show the changes» next to it: it opens
-    and closes the panel «Changes», S54),
+    and closes the panel «Changes», S54; «Copy for the agent» in the two themes, S62d: `App.tsx` gives `onCopyCard`
+    with the shown map and the id of the selected feature, and a map without a commit has no button; «Copying…» and
+    disabled during the request, then «Copied» for 2 s; a failure: «Cannot copy: <the message>» with `role="status"`
+    for 4 s), `copy-feature-card.ts` (`copyFeatureCard(cardText, pageClipboard)`, S62d: in the click handler, before
+    the text comes: `navigator.clipboard.write` with a `ClipboardItem` of `text/plain` whose Blob comes later, so that
+    the browser keeps the user gesture; without `ClipboardItem`, `writeText` after the request; a failed request gives
+    the message of the server; `readPageClipboard`: the clipboard of the page, with its own small types, because the
+    tests run in Node), `request-feature-card.ts` (`requestFeatureCard`: `GET /api/features/card`, S62d),
     `FeatureChangesView.tsx` (S53: the panel «Changes» at the right of the map; only a feature with its own mark
     `changed` has it, and «Show the changes» of `FeaturePanel` opens it, S54:
     «Changed modules» (each changed file with its changed functions), then the changed code of each changed function

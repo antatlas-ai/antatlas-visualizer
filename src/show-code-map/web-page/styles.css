@@ -2062,8 +2062,21 @@ body {
   font-weight: 700;
 }
 
-.feature-panel__show-code {
+/* «Show the code» and «Copy for the agent» (S62d): on a narrow screen, a button that does not fit goes to the next
+   line, and the problem of the copy has a full line. */
+.feature-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin-top: 8px;
+}
+
+.feature-panel__copy-problem {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--lit);
+  overflow-wrap: anywhere;
 }
 
 /* A search of an agent (S31b). The files of a running search pulse in violet for the real time of

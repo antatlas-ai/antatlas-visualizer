@@ -61,6 +61,7 @@ import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { MetroMapView } from './map-view/MetroMapView.tsx';
 import { measureTextWidth } from './map-view/measure-text-width.ts';
 import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
+import { requestFeatureCard } from './map-view/request-feature-card.ts';
 import {
   type ReviewRequest,
   requestAllFeaturesReview,
@@ -616,6 +617,14 @@ export function App() {
     });
   };
 
+  // The «Copy for the agent» button of the panel (S62d): the card of the selected feature, in the map that the page
+  // shows. A map in memory has no commit: the panel has no button.
+  const cardRequest =
+    state.kind === 'ready' && state.commit !== undefined && selected
+      ? { commit: state.commit, entries: state.entries, featureId: selected.id }
+      : undefined;
+  const onCopyCard = cardRequest && (() => requestFeatureCard(cardRequest));
+
   // The «Mark all as viewed» button of the header (S33): one click removes each mark «new» and «changed».
   // The page sends the features that it shows with a mark: a mark that it does not show yet stays
   // (qa of S34).
@@ -761,6 +770,7 @@ export function App() {
             isChangesOpen={openChangesId === selected.id}
             onClose={() => onFeatureSelect(undefined)}
             onShowCode={theme === 'classic' ? undefined : () => onShowCode(selected)}
+            onCopyCard={onCopyCard}
             isReviewing={reviewRequest !== undefined}
             reviewError={reviewError}
           />

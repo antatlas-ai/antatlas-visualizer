@@ -39,6 +39,11 @@ export interface RouteDependencies {
    * `commit` and `entries` tell the map that the page shows. `isMapChanged`: the page shows another map.
    */
   readFeatureChanges: (request: FeatureChangesRequest) => FeatureChangesResult | Promise<FeatureChangesResult>;
+  /**
+   * Gives the card of a feature for a coding agent (S62d): the button «Copy for the agent» of the panel. `commit` and
+   * `entries` tell the map that the page shows. `isMapChanged`: the page shows another map.
+   */
+  readFeatureCard: (request: FeatureCardRequest) => FeatureCardResult | Promise<FeatureCardResult>;
   /** The changes of the code that the observer tells: `GET /api/map/events` gives them to each open page. */
   codeChanges: CodeChangeFeed;
   /** The searches of the agents in the repo: `GET /api/agent-searches/events` gives them to each open page (S31). */
@@ -66,8 +71,13 @@ const FeatureChangesRequestSchema = ShownMapRequestSchema.extend({
   featureId: z.string().min(1),
 });
 export type FeatureChangesRequest = z.infer<typeof FeatureChangesRequestSchema>;
+/** The query of `GET /api/features/card`: the same as the query of `GET /api/features/changes` (S62d). */
+export type FeatureCardRequest = FeatureChangesRequest;
+/** The answer of the two routes to a query that `FeatureChangesRequestSchema` refuses. */
+const SHOWN_FEATURE_QUERY_ERROR = 'Give "featureId", a commit id and "entries".';
 type ReviewResult = { isReviewed: true } | { isReviewed: false; problem: string };
 type FeatureChangesResult = { changes: FeatureChanges } | { problem: string; isMapChanged: boolean };
+type FeatureCardResult = { text: string } | { problem: string; isMapChanged: boolean };
 
 export function createRoutes(dependencies: RouteDependencies): Hono {
   const app = new Hono();
@@ -147,14 +157,21 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
   // not change. A commit goes to git: only a commit id passes, never an option such as `--output=x`.
   app.get('/api/features/changes', (context) =>
     respond(context, 'cannot read the changes of the feature', async () => {
-      const request = FeatureChangesRequestSchema.safeParse({
-        featureId: context.req.query('featureId'),
-        commit: context.req.query('commit'),
-        entries: context.req.queries('entries') ?? [],
-      });
-      if (!request.success) return context.json({ error: 'Give "featureId", a commit id and "entries".' }, 400);
+      const request = readShownFeatureQuery(context);
+      if (!request.success) return context.json({ error: SHOWN_FEATURE_QUERY_ERROR }, 400);
       const result = await dependencies.readFeatureChanges(request.data);
       if ('changes' in result) return result.changes;
+      return context.json({ error: result.problem }, result.isMapChanged ? 409 : 404);
+    }),
+  );
+  // The «Copy for the agent» button of the panel (S62d): the card in plain text, without a line end at the end. The
+  // user pastes it into the prompt of the agent. Git reads the diff of the working tree: only a commit id passes.
+  app.get('/api/features/card', (context) =>
+    respond(context, 'cannot make the card of the feature', async () => {
+      const request = readShownFeatureQuery(context);
+      if (!request.success) return context.json({ error: SHOWN_FEATURE_QUERY_ERROR }, 400);
+      const result = await dependencies.readFeatureCard(request.data);
+      if ('text' in result) return context.body(result.text, 200, { 'content-type': 'text/plain; charset=utf-8' });
       return context.json({ error: result.problem }, result.isMapChanged ? 409 : 404);
     }),
   );
@@ -171,6 +188,15 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
     app.use('/*', serveStatic({ root: dependencies.webFolder }));
   }
   return app;
+}
+
+/** Reads the query of a feature of the map that the page shows: `featureId`, `commit` and each `entries`. */
+function readShownFeatureQuery(context: Context) {
+  return FeatureChangesRequestSchema.safeParse({
+    featureId: context.req.query('featureId'),
+    commit: context.req.query('commit'),
+    entries: context.req.queries('entries') ?? [],
+  });
 }
 
 /**

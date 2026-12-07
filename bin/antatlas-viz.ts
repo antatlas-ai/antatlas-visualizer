@@ -9,7 +9,12 @@ import { MAP_FILE_PATH, readMapFile } from '../src/analysed-repo/map-file.ts';
 import { readRepoFile } from '../src/analysed-repo/repo-files.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
 import { toOneLineValue } from '../src/code-map-contract/to-one-line-value.ts';
-import { type FoundFeature, findFeaturesByName, makeFeatureCard } from '../src/make-feature-card/index.ts';
+import {
+  type FoundFeature,
+  findFeaturesByName,
+  makeFeatureCard,
+  makeShownFeatureCard,
+} from '../src/make-feature-card/index.ts';
 import {
   countTaskWork,
   formatWorkReport,
@@ -522,6 +527,14 @@ const { url } = startServer({
     readFeatureChanges(repoPath, request, {
       readChangesBetween: readFileChangesBetween,
       readLastChanges: readLastFileChanges,
+    }),
+  // The card of a feature of the map that the page shows (S62d): the same text as `card`, with the lines of the
+  // working tree. The server does not import the feature that makes the card.
+  readFeatureCard: (request) =>
+    makeShownFeatureCard({
+      map: readMapFile(repoPath),
+      ...request,
+      readDiffParts: (commit, file) => readWorkingTreeDiff(repoPath, commit, file),
     }),
   // Without the entry file at the start, the language is not known: each file can be a change.
   watchCodeChanges: (onCodeChange) =>

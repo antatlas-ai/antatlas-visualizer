@@ -270,7 +270,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S62a | The card of a feature: its contents (the new feature `make-feature-card`) | — | done |
 | S62b | The card of a feature: the short text | — | done |
 | S62c | The command `card`: the card of a feature in the terminal | — | done |
-| S62d | The page: the button «Copy for the agent» in the panel of a feature | — | talk |
+| S62d | The page: the button «Copy for the agent» in the panel of a feature | — | done |
 | S62e | The meter: the tasks that start with a card | — | todo |
 | S63 | The report after a search for the name of a function | — | todo |
 | S64 | The tests of the callers, when no test calls the function | — | todo |
@@ -4081,7 +4081,7 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 
 ### S62d — The page: the button «Copy for the agent» in the panel of a feature
 
-- Plan (the card of the talk; it waits for «go»):
+- Plan:
   - `src/make-feature-card/make-shown-feature-card.ts`: `makeShownFeatureCard({ map, commit, entries, featureId,
     readDiffParts })` → `{ text }` or `{ problem, isMapChanged }`. The page shows the map of `commit` and `entries`,
     and the ids of the nodes come from them: no map, another commit or other entry files (`isSameFileList`,
@@ -4126,15 +4126,25 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   - The button is in the panel in «Feature tree» and in «Classic». At 375 px it is in the panel, without a
     horizontal scroll.
   - `scripts/gate.sh` passes.
-- Review: Codex: 8 findings — 5 in the card, 2 for Later on «go», 1 dropped.
-  The 5 in the card: `repoPath` of the server start (not `realRepoPath`); the line end of `card` and the text of the
-  route; `startServer` and the tests give `readFeatureCard`; `App.tsx` gives the shown map, and a map without a
-  commit has no button; the button in the two themes.
-  The 2 for Later: (1) a new build at the same commit and entry files can give another feature to an id — check that
-  the id still names the selected feature (the review and the changes have the same rule); (2) `App.tsx` keeps the
-  same `FeaturePanel` when the selection changes, so «Copied» of an earlier click can show on another feature — tie
-  the state of the copy to the feature of the click, and stop its timers on a new selection or a close.
-  Dropped: «use port 4747» — the owner's dev servers use 4747 and 4749; a check of an agent uses 4848.
+- Review: Codex: 8 findings — 5 in the card, 2 in Later, 1 dropped (the last review of a card: solo 0.16.0).
+- Result: `src/make-feature-card/make-shown-feature-card.ts` (`makeShownFeatureCard`; it uses the parts of
+  `makeFeatureCard`: `index.ts` exports it, and a test compares the two texts). `GET /api/features/card` in
+  `create-routes.ts`: the routes of the card and of the changes read the query with one function
+  (`readShownFeatureQuery`); the answer has `content-type: text/plain; charset=utf-8`. `readFeatureCard` in
+  `RouteDependencies`, `ServerOptions` and `bin/antatlas-viz.ts`. The page: `request-feature-card.ts`,
+  `copy-feature-card.ts` (`copyFeatureCard`, `readPageClipboard`: the clipboard has its own small types, because the
+  tests run in Node, which has no `ClipboardItem`), and the button in `FeaturePanel.tsx` with «Show the code» in the
+  new row `.feature-panel__actions` (it wraps on a narrow screen). Tests: 3 cases in
+  `tests/make-shown-feature-card.test.ts`, 4 in `tests/http-server.test.ts` (also the Host guard), 3 in
+  `tests/request-feature-card.test.ts`, 8 in `tests/copy-feature-card.test.ts` (with and without `ClipboardItem`, a
+  failed request, a clipboard that refuses the write, no clipboard). The real run on the stored map at 1d4eae0, on
+  port 4848 after `npm run build`: the route gave 200, 4,644 bytes for «Build and keep a new map» (`n561`); the route
+  text plus one line end is the same, byte for byte, as `card --feature n561` (4,645 bytes, `cmp`); another commit and
+  other entry files → 409, `n99999` → 404, `HEAD` → 400. In Chrome (Playwright), a click showed «Copying…», then
+  «Copied» for 1.9 s; `navigator.clipboard.readText()` gave the text of the route (the same SHA-256) in «Feature
+  tree» and in «Classic». At 375 px, the button is in the panel in the two themes, and the page has no horizontal
+  scroll (`scrollWidth` 375). A 409 of the route showed «Cannot copy: The stored map changed after the page loaded
+  it. Reload the page.» with `role="status"` for 4.4 s.
 
 ### S62e — The meter: the tasks that start with a card
 
@@ -5033,3 +5043,11 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   `replaceControlCharacters` of `bin/antatlas-viz.ts`: a value of the map, a part of the bad JSON or a file name can
   send an escape sequence of the terminal to stderr. — Give each printed error message to `replaceControlCharacters`.
   The value of `--repo` in the usage error `not a directory: <path>` too.
+- (review of S62d) A new build at the same commit and entry files can give another feature to an id. — Check that the
+  id still names the selected feature (the review and the changes have the same rule).
+- (review of S62d) `App.tsx` keeps the same `FeaturePanel` when the selection changes: «Copied» of an earlier click
+  can show on another feature. — Tie the state of the copy to the feature of the click, and stop its timers on a new
+  selection or a close.
+- (build of S62d) At 375 px, the panel has at most 50% of the height and scrolls: the line «Cannot copy: …» comes
+  below the buttons, and it can be below the visible part of the panel. — Scroll the line into the view, or show the
+  problem on the button.

@@ -16,6 +16,12 @@ export {
 export { type CurrentLines, type FunctionLines, findCurrentLines } from './find-current-lines.ts';
 export { type FoundFeature, findFeaturesByName } from './find-features-by-name.ts';
 export { formatFeatureCard } from './format-feature-card.ts';
+export {
+  makeShownFeatureCard,
+  type ShownCardMap,
+  type ShownFeatureCardRequest,
+  type ShownFeatureCardResult,
+} from './make-shown-feature-card.ts';
 
 /** The stored map: the code that calls it reads `.antatlas/map.json`. */
 export type FeatureCardMap = CardMap & CurrentLinesMap;

@@ -1,5 +1,6 @@
-import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
+import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { formatTests, TEST_SIGN } from './add-feature-tests.ts';
+import { copyFeatureCard, readPageClipboard } from './copy-feature-card.ts';
 import { canShowChanges, describeChangeMark } from './describe-feature-changes.ts';
 import { describeModuleReason, type ModuleReason } from './explain-feature-modules.ts';
 import { type FeatureListItem, formatFeaturePath } from './list-features.ts';
@@ -26,6 +27,11 @@ interface Props {
   onClose: () => void;
   /** The «Show the code» button of «Feature tree»: the page shows «Classic» with this feature (S29b). */
   onShowCode?: (() => void) | undefined;
+  /**
+   * The «Copy for the agent» button (S62d): it gives the text of the card of the feature, from the server. Absent: a
+   * map in memory, which has no commit: the panel has no button.
+   */
+  onCopyCard?: (() => Promise<string>) | undefined;
   isReviewing: boolean;
   /** Why the mark of the feature stays after a click on «Mark as viewed». */
   reviewError?: string | undefined;
@@ -38,7 +44,8 @@ interface Props {
 // «Mark as viewed» button: the user reviewed it. A changed feature has the «Show the changes» button: it opens the panel
 // «Changes» with the changed code (S53, S54). A feature whose modules have uncommitted changes
 // lists the edited files, and tells the files that are in no feature (S39a): the map does not show these
-// changes before the commit. «Close» and
+// changes before the commit. «Copy for the agent» copies the card of the feature: the user pastes it into the prompt
+// of a coding agent, with the task (S62d). «Close» and
 // Escape close the panel (S29a).
 export function FeaturePanel({
   feature,
@@ -50,6 +57,7 @@ export function FeaturePanel({
   isChangesOpen = false,
   onClose,
   onShowCode,
+  onCopyCard,
   isReviewing,
   reviewError,
 }: Props) {
@@ -135,12 +143,59 @@ export function FeaturePanel({
       <p className="feature-panel__node">
         {feature.nodeName === feature.location ? feature.location : `${feature.nodeName} · ${feature.location}`}
       </p>
-      {onShowCode && (
-        <button type="button" className="page-button feature-panel__show-code" onClick={onShowCode}>
-          Show the code
-        </button>
+      {(onShowCode || onCopyCard) && (
+        <div className="feature-panel__actions">
+          {onShowCode && (
+            <button type="button" className="page-button" onClick={onShowCode}>
+              Show the code
+            </button>
+          )}
+          {onCopyCard && <PanelCopyButton onCopyCard={onCopyCard} />}
+        </div>
       )}
     </section>
+  );
+}
+
+/** The state of the copy of the card: «Copied» stays for 2 s, and the problem for 4 s. */
+type CardCopy = { kind: 'idle' } | { kind: 'copying' } | { kind: 'copied' } | { kind: 'failed'; message: string };
+
+const COPIED_TIME_MS = 2000;
+const COPY_PROBLEM_TIME_MS = 4000;
+
+/**
+ * The «Copy for the agent» button (S62d). The click starts the request and the write of the clipboard at the same
+ * time: the browser keeps the user gesture of the click. During the request: «Copying…», and the button is disabled.
+ */
+function PanelCopyButton({ onCopyCard }: { onCopyCard: () => Promise<string> }) {
+  const [copy, setCopy] = useState<CardCopy>({ kind: 'idle' });
+  useEffect(() => {
+    if (copy.kind !== 'copied' && copy.kind !== 'failed') return;
+    const timer = setTimeout(
+      () => setCopy({ kind: 'idle' }),
+      copy.kind === 'copied' ? COPIED_TIME_MS : COPY_PROBLEM_TIME_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [copy]);
+  const onClick = (): void => {
+    setCopy({ kind: 'copying' });
+    copyFeatureCard(onCopyCard(), readPageClipboard())
+      .then(() => setCopy({ kind: 'copied' }))
+      .catch((error: unknown) =>
+        setCopy({ kind: 'failed', message: error instanceof Error ? error.message : String(error) }),
+      );
+  };
+  return (
+    <>
+      <button type="button" className="page-button" onClick={onClick} disabled={copy.kind === 'copying'}>
+        {copy.kind === 'copying' ? 'Copying…' : copy.kind === 'copied' ? 'Copied' : 'Copy for the agent'}
+      </button>
+      {copy.kind === 'failed' && (
+        <p role="status" className="feature-panel__copy-problem">
+          Cannot copy: {copy.message}
+        </p>
+      )}
+    </>
   );
 }
 

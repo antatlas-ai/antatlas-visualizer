@@ -40,6 +40,7 @@ function createTestRoutes(dependencies: Partial<RouteDependencies> = {}) {
     reviewFeature: () => ({ isReviewed: true }),
     reviewAllFeatures: () => ({ isReviewed: true }),
     readFeatureChanges: () => ({ problem: 'no changes', isMapChanged: false }),
+    readFeatureCard: () => ({ problem: 'no card', isMapChanged: false }),
     codeChanges: { subscribe: () => () => {} },
     agentSearches: { subscribe: () => () => {} },
     ...dependencies,
@@ -373,6 +374,70 @@ describe('GET /api/features/changes (S50)', () => {
       expect((await app.request(query(parameters), LOCAL)).status).toBe(400);
     }
     expect(readFeatureChanges).not.toHaveBeenCalled();
+  });
+});
+
+describe('GET /api/features/card (S62d)', () => {
+  const COMMIT = 'c'.repeat(40);
+  const query = (parameters: Partial<Record<string, string | string[]>>) => {
+    const search = new URLSearchParams();
+    for (const [name, value] of Object.entries(parameters)) {
+      for (const item of [value ?? []].flat()) search.append(name, item);
+    }
+    return `/api/features/card?${search}`;
+  };
+  const CARD = 'AntAtlas card of the feature «Build»\nPath: CLI › Build\nTests 0:';
+
+  it('gives the feature and the shown map to the reader, and gives the card as plain text without a line end', async () => {
+    const readFeatureCard = vi.fn(() => ({ text: CARD }));
+    const response = await createTestRoutes({ readFeatureCard }).request(
+      query({ featureId: 'n4', commit: COMMIT, entries: ['index.ts', 'web/main.tsx'] }),
+      LOCAL,
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-type')).toMatch(/^text\/plain; charset=utf-8$/i);
+    expect(await response.text()).toBe(CARD);
+    expect(readFeatureCard).toHaveBeenCalledWith({
+      featureId: 'n4',
+      commit: COMMIT,
+      entries: ['index.ts', 'web/main.tsx'],
+    });
+  });
+
+  it('gives 409 for another map and 404 for an unknown feature, with the message as JSON', async () => {
+    const request = query({ featureId: 'n4', commit: COMMIT, entries: 'index.ts' });
+    const changedMap = createTestRoutes({ readFeatureCard: () => ({ problem: 'Reload.', isMapChanged: true }) });
+    const conflict = await changedMap.request(request, LOCAL);
+    expect(conflict.status).toBe(409);
+    expect(await conflict.json()).toEqual({ error: 'Reload.' });
+    const unknown = createTestRoutes({ readFeatureCard: () => ({ problem: 'No feature.', isMapChanged: false }) });
+    const notFound = await unknown.request(request, LOCAL);
+    expect(notFound.status).toBe(404);
+    expect(await notFound.json()).toEqual({ error: 'No feature.' });
+  });
+
+  it('gives 400 and does not read the map for a commit that is not a commit id, or without the feature or the entries', async () => {
+    const readFeatureCard = vi.fn();
+    const app = createTestRoutes({ readFeatureCard });
+    for (const parameters of [
+      { featureId: 'n4', commit: '--output=x', entries: 'index.ts' },
+      { featureId: 'n4', commit: 'HEAD~1', entries: 'index.ts' },
+      { commit: COMMIT, entries: 'index.ts' },
+      { featureId: 'n4', commit: COMMIT },
+    ]) {
+      expect((await app.request(query(parameters), LOCAL)).status).toBe(400);
+    }
+    expect(readFeatureCard).not.toHaveBeenCalled();
+  });
+
+  it('refuses a Host that is not local', async () => {
+    const readFeatureCard = vi.fn(() => ({ text: CARD }));
+    const response = await createTestRoutes({ readFeatureCard }).request(
+      query({ featureId: 'n4', commit: COMMIT, entries: 'index.ts' }),
+      { headers: { host: 'evil.example:4747' } },
+    );
+    expect(response.status).toBe(403);
+    expect(readFeatureCard).not.toHaveBeenCalled();
   });
 });
 
