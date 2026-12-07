@@ -70,9 +70,57 @@ describe('formatWorkReport', () => {
         'Searches for a reported name: 2',
         'Full test runs after a report with tests: 1',
         'Search hook reports: 3 (tasks with a report: 1)',
+        'Repo cards: 0',
         'Tasks with a card: 0',
       ].join('\n'),
     );
+  });
+
+  describe('the repo cards (S67c)', () => {
+    /** The lines of the block of the repo cards. */
+    const repoCardBlockOf = (sessions: Parameters<typeof formatWorkReport>[0]) => {
+      const lines = formatWorkReport(sessions).split('\n');
+      const start = lines.findIndex((line) => line.startsWith('Repo cards:'));
+      const end = lines.findIndex((line) => line.startsWith('Tasks with a card'));
+      return lines.slice(start, end);
+    };
+
+    it('tells the number, the median and the largest size, and the cost as a part of the sessions with a card', () => {
+      expect(
+        repoCardBlockOf([
+          {
+            id: 'session-a',
+            tasks: [makeTaskWork({ callCount: 100 })],
+            repoCards: [
+              { byteCount: 1474, laterApiCallCount: 3, cost: 571.175 },
+              { byteCount: 400, laterApiCallCount: 1, cost: 135 },
+            ],
+          },
+          { id: 'session-b', tasks: [makeTaskWork({ callCount: 100 })], repoCards: [] },
+          {
+            id: 'session-c',
+            tasks: [makeTaskWork({ callCount: 100 })],
+            repoCards: [{ byteCount: 1108, laterApiCallCount: 0, cost: 346.25 }],
+          },
+          // A session without an API call in the period does not count, also with a card.
+          {
+            id: 'session-d',
+            tasks: [makeTaskWork({ callCount: 0 })],
+            repoCards: [{ byteCount: 9000, laterApiCallCount: 0, cost: 1 }],
+          },
+        ]),
+      ).toEqual([
+        'Repo cards: 3 (sessions with a card: 2)',
+        'The size of a repo card: median 1,108 bytes · largest 1,474 bytes',
+        'The estimated cost of the repo cards: 1,052 (52.6% of the cost of these sessions)',
+      ]);
+    });
+
+    it('has one line without a card', () => {
+      expect(repoCardBlockOf([{ id: 'session-a', tasks: [makeTaskWork({ callCount: 1 })] }])).toEqual([
+        'Repo cards: 0',
+      ]);
+    });
   });
 
   it('gives the median and the nearest-rank p90 of the search-only calls before the first edit', () => {

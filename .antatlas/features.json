@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This page shows the stored code map of the project in the browser. It shows the map as a metro map of features or as a classic tree of code steps. The user can find features, open their panels and mark changed features as viewed. It uses Stored map updates and Live code changes, and it shows the lights of the Agent search feed.",
+      "description": "This feature is the web page that shows the stored code map. It shows the features as a metro map or as a tree of code steps. It reads the map from the local server, starts map updates and shows the marks of new, changed and edited features. It also shows the agent searches, a panel for each feature, its code changes and the agent context.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -2274,7 +2274,7 @@
     },
     {
       "name": "Show the agent context panel",
-      "description": "This panel shows what the product sends to the coding agent in this repository, and when it sends it. It asks the server for the agent context and shows the state of each hook, the settings file and the text of the cards. It shows the size of each text and its limit. It loads the context again after a code change or a map change. It uses Claude Code hook setup and Feature card for agents.",
+      "description": "This panel shows what the tool sends to the coding agent in this repository, in which form and when. It opens at the right of the map and reads the agent context from the local server. It shows the hook states, the card texts and their sizes. It reads the context again when the code or the stored map changes.",
       "file": "src/show-code-map/web-page/map-view/AgentContextView.tsx",
       "function": "AgentContextView"
     },
@@ -2286,73 +2286,73 @@
     },
     {
       "name": "Count the active hooks",
-      "description": "This action counts how many of the three Claude Code hooks are on in this repository. A hook is on when a settings file of Claude Code contains it. The panel shows the count in its status line, with the time of the last update.",
+      "description": "This action counts the agent hooks that are on. It finds the state of each hook in the agent context from the server. The panel shows the count in its summary.",
       "file": "src/show-code-map/web-page/map-view/describe-agent-context.ts",
       "function": "countHooksOn"
     },
     {
       "name": "Explain when each hook runs",
-      "description": "This action makes a plain sentence that tells when Claude Code runs each hook. It reads the matcher of the installed hook, or the default matcher of the hook setup command. Examples are \"after /clear\" for the session hook and \"After Edit or Write\" for the edit hook.",
+      "description": "This action writes a plain sentence that tells when a hook runs. It joins the names of the agent events into one line and starts the line with a capital letter.",
       "file": "src/show-code-map/web-page/map-view/describe-agent-context.ts",
       "function": "describeHookTime"
     },
     {
       "name": "Show the status of each hook",
-      "description": "This action tells if each hook is on, off or unknown. For a hook that is on, it names the settings file and tells if git shares the file. For a hook that is off, it shows the setup command. When a settings file cannot be read, it shows the problem.",
+      "description": "This action shows if each hook is on or off. It also names the agent settings file that keeps the hook. The user then knows where to turn the hook on.",
       "file": "src/show-code-map/web-page/map-view/AgentContextView.tsx",
       "function": "HookStatusText"
     },
     {
       "name": "Show the text size in bytes",
-      "description": "This action measures a text in UTF-8 bytes and compares it with its limit. It gives a line such as \"1,108 of 4,096 bytes\" with an estimate of the tokens. The repository card has a limit of 4,096 bytes and the feature card has a limit of 8,192 bytes.",
+      "description": "This action measures a card text in bytes and shows the size as a number with separators. The user sees how much text the agent gets.",
       "file": "src/show-code-map/web-page/map-view/describe-agent-context.ts",
       "function": "describeTextSize"
     },
     {
       "name": "Show the selected feature card",
-      "description": "This action shows the exact text of the card that \"Copy for the agent\" gives for the selected feature. It loads the card from the stored map. When no feature is selected or the map is not stored, it tells the user why no card is shown.",
+      "description": "This action shows the agent card of the selected feature. It asks the local server for the card of the shown map. Without a selected feature or without a stored commit, it tells why no card shows.",
       "file": "src/show-code-map/web-page/map-view/AgentContextView.tsx",
       "function": "FeatureCardText"
     },
     {
       "name": "Reload after a code change",
-      "description": "This action loads the agent context again when the code of the project changes. It uses the live code changes of Interactive map page. Thus the repository card shows the current uncommitted files. If the reload fails, the panel keeps the last texts and tells that they are not current.",
+      "description": "This action reads the agent context again when the local server tells about a change of the code. The panel then shows the current hook states and card texts.",
       "file": "src/show-code-map/web-page/map-view/AgentContextView.tsx",
       "function": "onCodeChange"
     },
     {
       "name": "Show a block for each agent send",
-      "description": "This feature shows one block for each text that the product sends to the coding agent. Each block shows a heading and four facts: when the text goes, its form, the hook status and the text size. A size that is not known shows a dash.",
+      "description": "This action shows one block for each text that the tool sends to the coding agent. Each block tells when the agent gets the text, how the hook gives it and the state of the hook.",
       "file": "src/show-code-map/web-page/map-view/AgentContextView.tsx",
       "function": "ContextBlock"
     },
     {
       "name": "Find the trigger rule of a hook",
-      "description": "This feature finds the trigger rule of the first installed hook of a kind in the Claude Code settings. When no hook of that kind is installed, it gives the default rule that the hook setup command writes. The panel uses this rule to tell when the hook runs.",
+      "description": "This action finds the rule that starts a hook, for example the agent tools that it follows. The panel shows this rule next to the hook.",
       "file": "src/show-code-map/web-page/map-view/AgentContextView.tsx",
       "function": "findHookMatcher"
     },
     {
       "name": "Explain how a hook gives its text",
-      "description": "This feature tells the user how a hook gives its text to the agent. It tells that Claude Code adds the text to the context of the agent. It also names the hook event, for example the start of a session or the step after a tool call.",
+      "description": "This action tells the form in which a hook gives its text to the coding agent. The panel shows this form in the block of the hook.",
       "file": "src/show-code-map/web-page/map-view/AgentContextView.tsx",
       "function": "HookForm"
     },
     {
       "name": "Show the exact card text",
-      "description": "This feature shows the full text of the repo card or the feature card in a box that scrolls. The user can move to the box with the keyboard. The text shows exactly as the agent gets it.",
+      "description": "This action shows the exact text of a card, as the coding agent gets it. The text keeps its lines and its spaces.",
       "file": "src/show-code-map/web-page/map-view/AgentContextView.tsx",
       "function": "CardText"
     },
     {
       "name": "Show the size limit of reports",
-      "description": "This feature shows the largest size of the reports after an edit or a search. It gives the limit in bytes and an approximate number of model tokens. It uses about four bytes for each token.",
+      "description": "This action shows the largest size in bytes of the reports that the tool sends to the agent. The user can compare this limit with the size of each text.",
       "file": "src/show-code-map/web-page/map-view/describe-agent-context.ts",
       "function": "describeTextLimit"
     },
     {
       "name": "Reload after a stored map change",
-      "description": "This feature listens for changes to the stored map while the panel is open. Each change makes the panel load the agent context and the feature card again. Then the panel shows the current texts.",
+      "description": "This action reads the agent context again when the stored map changes, for example after an update or a review. The panel then shows the cards of the new map.",
       "file": "src/show-code-map/web-page/map-view/AgentContextView.tsx",
       "function": "onMapChange"
     }

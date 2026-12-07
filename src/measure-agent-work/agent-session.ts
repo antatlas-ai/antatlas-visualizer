@@ -1,6 +1,7 @@
 // The contract of a reader of the session log of a coding agent (S61b). A reader gives the session as tasks: one
 // prompt of the user, and the API calls up to the next prompt. The meter counts the work of each task (S61c), and
-// the reports of the hooks `edit-hook` (S61d) and `search-hook` (S63b).
+// the reports of the hooks `edit-hook` (S61d) and `search-hook` (S63b), and the repo cards of the hook `session-hook`
+// (S67c).
 
 /** One session of an agent: its tasks, in the order of the log. */
 export interface AgentSession {
@@ -11,6 +12,19 @@ export interface AgentSession {
    */
   isSubagent?: true;
   tasks: AgentTask[];
+  /**
+   * The repo cards that the hook `session-hook` (S67a) gave to the session, in the order of the log (S67c). A session
+   * gets a new card after a compaction of the context. Absent: no card.
+   */
+  repoCards?: RepoCard[];
+}
+
+/** One repo card in the context of a session (S67c). */
+export interface RepoCard {
+  /** The time of the record of the card, in milliseconds. */
+  at: number;
+  /** The size of the text of the card in bytes, in UTF-8. */
+  byteCount: number;
 }
 
 /** One prompt of the user, and the API calls that the agent made for it, up to the next prompt. */

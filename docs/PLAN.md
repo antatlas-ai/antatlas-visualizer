@@ -279,7 +279,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S66 | The setup of the hooks in any repo | — | done |
 | S67a | The card of the repo at the start of a session: the card, the command `session-hook` and `setup` | — | done |
 | S67b | «Agent context» on the page: what AntAtlas sends to the agent, in which form, and when | Claude proposes | done |
-| S67c | The card of the repo at the start of a session: the meter | — | todo |
+| S67c | The card of the repo at the start of a session: the meter | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -4560,16 +4560,29 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S67c — The card of the repo at the start of a session: the meter
 
 - Plan:
-  - The meter: the record of a card is an `attachment` of a hook `SessionStart:` whose text starts with
-    `AntAtlas card of the repo`. The build reads the real record of a session of this repo (the session of the
-    «Done when» of S67a) and puts it into `tests/support/agent-log-lines.ts`. The new block of the report:
-    `Repo cards: N (sessions with a card: M)`, the median and the largest size in bytes, and the estimated cost: the
-    tokens of the card (bytes / 4) × (1.25 for the cache write + 0.1 for each later API call of the session), and its
-    part of the cost of these sessions in %.
-  - Tests: the meter with the record of a card. `CLAUDE.md`: the new block of `meter`.
+  - The meter: `read-claude-code-session.ts` reads the record of a repo card: an `attachment` of the type
+    `hook_additional_context` with a `hookName` that starts with `SessionStart:` and a text that starts with
+    `AntAtlas card of the repo`. The session keeps the size of the card in bytes.
+  - `tests/support/agent-log-lines.ts`: the real record of a session of this repo (the session of the «Done when» of
+    S67a), without the paths of the owner.
+  - `count-task-work.ts` and `format-work-report.ts`: the new block of the report: `Repo cards: N (sessions with a
+    card: M)`, the median and the largest size of the card in bytes, and the estimated cost: the tokens of the card
+    (bytes / 4) × (1.25 for the cache write + 0.1 for each later API call of the session), and its part of the cost
+    of these sessions in %. Only the API calls in the period count, as in the other blocks. Without a card: only
+    `Repo cards: 0`.
+  - Tests: the reader with the real record, and the report with a card and without one. `CLAUDE.md`: the new block
+    of `meter`.
 - Done when:
-  - `meter --since <the date of the stage>` shows the size of the card and its estimated cost.
+  - `meter --repo . --since 2026-12-07` shows the size of the repo card and its estimated cost.
   - `scripts/gate.sh` passes.
+- Result: `RepoCard` and `repoCards` of `AgentSession`, the read of the card in `read-claude-code-session.ts`,
+  `countRepoCardWork` and `RepoCardWork` in `count-task-work.ts`, the block of the repo cards in
+  `format-work-report.ts` (before the block of the feature cards), and `REPO_CARD_RECORD` in
+  `tests/support/agent-log-lines.ts` (the session 655d0eb5 of S67a, with the path `/work/repo`). The real record has
+  the `hookName` `SessionStart`, not `SessionStart:<source>`: the reader accepts the two names. A card counts when
+  its time is in the period; its later API calls stop at the next card of the session (a compaction gives a new card).
+  The real run: `meter --repo . --since 2026-12-07` → `Repo cards: 3 (sessions with a card: 3)`, `median 1,235 bytes ·
+  largest 1,540 bytes`, `The estimated cost of the repo cards: 2,475 (0.2% of the cost of these sessions)`.
 
 ## Decisions
 

@@ -293,6 +293,89 @@ export const EDIT_HOOK_REPORTS = {
   ].join('\n'),
 };
 
+/** The text of the real repo card of `REPO_CARD_RECORD` (S67c), with the path `/work/repo`: 1,474 bytes in UTF-8. */
+export const REPO_CARD_TEXT = [
+  'AntAtlas card of the repo',
+  'Map: aab2761 of main, 2026-12-07T13:36:15Z',
+  'Top features 28:',
+  ...[
+    'Stored map file',
+    'Code map engine',
+    'Agent card for the map page',
+    'Feature naming with AI',
+    'Feature change review',
+    'Code map web viewer',
+    'Stored map updates',
+    'Claude Code hook setup',
+    'Edit impact report',
+    'Feature card for agents',
+    'Agent work meter',
+    'Repository target detection',
+    'Automatic feature texts',
+    'Command project target',
+    'Map build command',
+    'Feature split check',
+    'Map completeness check',
+    'Live project target search',
+    'Feature change details',
+    'Live code changes',
+    'Live agent searches',
+    'Agent log search readers',
+    'Claude Code edit hook',
+    'Claude Code search hook',
+    'Changed lines of a feature',
+    'Project change filter',
+    'Agent search feed',
+    'Interactive map page',
+  ].map((name) => `  ${name}`),
+  'Uncommitted files on the map 11:',
+  ...[
+    'bin/antatlas-viz.ts',
+    'src/install-agent-hooks/add-agent-hooks.ts',
+    'src/install-agent-hooks/agent-hook-settings-schema.ts',
+    'src/install-agent-hooks/format-hook-changes.ts',
+    'src/install-agent-hooks/index.ts',
+    'src/install-agent-hooks/make-agent-hook.ts',
+    'src/install-agent-hooks/remove-agent-hooks.ts',
+    'src/show-code-map/web-page/map-view/MetroMapList.tsx',
+    'src/show-code-map/web-page/map-view/list-feature-tags.ts',
+    'src/update-code-map/index.ts',
+    'and 1 more',
+  ].map((file) => `  ${file}`),
+  'After each edit and each search for a function name, a hook tells the callers, their features and the tests of the function.',
+  "The card of one feature: node '/work/repo/bin/antatlas-viz.ts' card --repo '/work/repo' --feature '<name>'",
+].join('\n');
+
+/**
+ * The real record of the repo card of `session-hook` in the log of a session of this repo (S67c): the session of the
+ * «Done when» of S67a. The path of the repo is `/work/repo`, and the field `rendered` (the same text in a system
+ * reminder) is not in it. The record `hook_success` before it has the name `SessionStart:startup` and the output of
+ * the hook as JSON: the meter does not read it.
+ */
+export const REPO_CARD_RECORD = JSON.stringify({
+  parentUuid: '22546763-92e8-4117-9e19-108188cefa27',
+  isSidechain: false,
+  attachment: {
+    type: 'hook_additional_context',
+    content: [REPO_CARD_TEXT],
+    hookName: 'SessionStart',
+    toolUseID: 'SessionStart',
+    hookEvent: 'SessionStart',
+    hookKinds: ['ProjectHookText'],
+  },
+  type: 'attachment',
+  uuid: '1e5a6ac8-c4b9-4c12-8013-2024f338d5ed',
+  timestamp: '2026-12-07T13:46:38.615Z',
+  renderedRole: 'system',
+  userType: 'external',
+  entrypoint: 'sdk-cli',
+  cwd: '/work/repo',
+  sessionId: '655d0eb5-16f5-46f2-8a77-04491bc03988',
+  version: '2.1.332',
+  gitBranch: 'main',
+  dataFlowOn: true,
+});
+
 /**
  * A real report of `search-hook` on this repo (S63b), at the commit 47364da of the map: the additional context of the
  * hook after a `Grep` for `readImpactReport`.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type AgentTask, countTaskWork } from '../src/measure-agent-work/index.ts';
+import { type AgentTask, countRepoCardWork, countTaskWork } from '../src/measure-agent-work/index.ts';
 import { readClaudeCodeSession } from '../src/measure-agent-work/read-claude-code-session.ts';
 import {
   type ClaudeCodeUsage,
@@ -8,6 +8,8 @@ import {
   claudeCodePrompt,
   claudeCodeToolUse,
   EDIT_HOOK_REPORTS,
+  REPO_CARD_RECORD,
+  REPO_CARD_TEXT,
   SEARCH_HOOK_REPORT,
 } from './support/agent-log-lines.ts';
 
@@ -255,6 +257,54 @@ describe('countTaskWork', () => {
     expect(countTaskWork(task, { until: Date.parse(atSecond(2)) })).toMatchObject({
       searchHookReports: 1,
       hookReports: 0,
+    });
+  });
+
+  describe('countRepoCardWork (S67c)', () => {
+    const cardAt = (second: number, text = 'AntAtlas card of the repo\nMap: 1234567 of main') =>
+      claudeCodeHookContext({ toolUseId: 'SessionStart', text, at: atSecond(second), hookName: 'SessionStart' });
+    const answerAt = (second: number) =>
+      claudeCodeAnswer({ messageId: `message-${second}`, at: atSecond(second), usage: { input: 100 }, parts: [] });
+
+    it('counts the API calls after each card up to the next card, in the period, and the estimated cost', () => {
+      const session = readClaudeCodeSession([
+        cardAt(0, REPO_CARD_TEXT),
+        claudeCodePrompt({ text: 'Fix the report', at: atSecond(1) }),
+        answerAt(2),
+        answerAt(3),
+        answerAt(4),
+        // A compaction: a new card, and the next API calls read it.
+        cardAt(5, `AntAtlas card of the repo\n${'x'.repeat(374)}`),
+        claudeCodePrompt({ text: 'Go on', at: atSecond(6) }),
+        answerAt(7),
+      ]);
+      // 1,474 bytes → 368.5 tokens × (1.25 + 0.1 × 3); 400 bytes → 100 tokens × (1.25 + 0.1 × 1).
+      const all = countRepoCardWork(session, {});
+      expect(all.map(({ byteCount, laterApiCallCount }) => [byteCount, laterApiCallCount])).toEqual([
+        [1474, 3],
+        [400, 1],
+      ]);
+      expect(all[0]?.cost).toBeCloseTo(368.5 * 1.55);
+      expect(all[1]?.cost).toBeCloseTo(100 * 1.35);
+      // Only the API calls in the period count; a card before the period does not count.
+      const partOfPeriod = countRepoCardWork(session, { until: Date.parse(atSecond(3)) });
+      expect(partOfPeriod.map(({ byteCount, laterApiCallCount }) => [byteCount, laterApiCallCount])).toEqual([
+        [1474, 1],
+      ]);
+      expect(partOfPeriod[0]?.cost).toBeCloseTo(368.5 * 1.35);
+      expect(countRepoCardWork(session, { since: Date.parse(atSecond(1)) }).map((card) => card.byteCount)).toEqual([
+        400,
+      ]);
+    });
+
+    it('reads the real record of a repo card: 1,474 bytes and no later API call', () => {
+      const [card] = countRepoCardWork(readClaudeCodeSession([REPO_CARD_RECORD]), {});
+      expect(card).toEqual({ byteCount: 1474, laterApiCallCount: 0, cost: 368.5 * 1.25 });
+    });
+
+    it('gives an empty list for a session without a card', () => {
+      const session = readClaudeCodeSession([claudeCodePrompt({ text: 'Fix', at: atSecond(0) }), answerAt(1)]);
+      expect(countRepoCardWork(session, {})).toEqual([]);
     });
   });
 

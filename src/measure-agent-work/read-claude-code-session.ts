@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { AgentSession, AgentTask, ApiCall, TokenUsage, ToolCall } from './agent-session.ts';
+import type { AgentSession, AgentTask, ApiCall, RepoCard, TokenUsage, ToolCall } from './agent-session.ts';
 
 // The reader of the session log of Claude Code (`<log folder>/<project>/<session>.jsonl`). The format of the log is
 // not a contract of Claude Code: the rules come from the real logs of this repo, and the tests check them on its
@@ -37,10 +37,12 @@ const UserRecordSchema = z.object({
 
 /**
  * The additional context of a hook (S61d). The hook `edit-hook` (S60a) of an edit writes it after the result of the
- * tool call: `toolUseID` is the id of the tool call. Another attachment (for example `hook_success`) is not one.
+ * tool call: `toolUseID` is the id of the tool call. Another attachment (for example `hook_success`) is not one. The
+ * hook `session-hook` (S67a) writes the repo card at the start of a session (S67c).
  */
 const HookContextRecordSchema = z.object({
   type: z.literal('attachment'),
+  timestamp: TimeSchema,
   attachment: z.object({
     type: z.literal('hook_additional_context'),
     hookName: z.string(),
@@ -59,6 +61,15 @@ const IMPACT_REPORT_START = 'The impact of the edit of ';
 
 /** The start of a report of `search-hook`: the first line of the format of S63a (S63b). */
 const SEARCH_REPORT_START = 'The functions of the map with the searched name ';
+
+/**
+ * The name of the hook at the start of a session (S67c). The real record of the additional context has the name
+ * `SessionStart`; the record `hook_success` before it has `SessionStart:<source>`. The two names count.
+ */
+const SESSION_START_HOOK_NAME = 'SessionStart';
+
+/** The start of a repo card: `REPO_CARD_MARK` of `make-repo-card` (S67a). The meter keeps its own copy of the mark. */
+const REPO_CARD_START = 'AntAtlas card of the repo\n';
 
 const ToolUseSchema = z.object({
   type: z.literal('tool_use'),
@@ -92,6 +103,7 @@ export function readClaudeCodeSession(lines: Iterable<string>): AgentSession {
   const tasks: AgentTask[] = [];
   const apiCalls = new Map<string, ApiCall>();
   const apiCallsByToolCall = new Map<string, ApiCall>();
+  const repoCards: RepoCard[] = [];
   let currentTask: AgentTask | undefined;
   for (const line of lines) {
     let value: unknown;
@@ -106,6 +118,7 @@ export function readClaudeCodeSession(lines: Iterable<string>): AgentSession {
     if (!record.success) continue;
     if (record.data.type === 'attachment') {
       addHookReports(record.data.attachment, apiCallsByToolCall);
+      repoCards.push(...readRepoCards(record.data));
       continue;
     }
     id ||= record.data.sessionId;
@@ -136,7 +149,21 @@ export function readClaudeCodeSession(lines: Iterable<string>): AgentSession {
     }
     for (const toolCall of toolCalls) apiCallsByToolCall.set(toolCall.id, apiCall);
   }
-  return { id, tasks: tasks.filter((task) => task.apiCalls.length > 0) };
+  const session: AgentSession = { id, tasks: tasks.filter((task) => task.apiCalls.length > 0) };
+  return repoCards.length > 0 ? { ...session, repoCards } : session;
+}
+
+/**
+ * The repo cards in the additional context of the hook at the start of a session (S67c): each text that starts with
+ * the mark of a repo card. Another hook, and another text of the same hook, give no card.
+ */
+function readRepoCards(record: z.infer<typeof HookContextRecordSchema>): RepoCard[] {
+  const { hookName, content } = record.attachment;
+  if (hookName !== SESSION_START_HOOK_NAME && !hookName.startsWith(`${SESSION_START_HOOK_NAME}:`)) return [];
+  const at = Date.parse(record.timestamp);
+  return content
+    .filter((text) => text.startsWith(REPO_CARD_START))
+    .map((text) => ({ at, byteCount: Buffer.byteLength(text, 'utf8') }));
 }
 
 /**

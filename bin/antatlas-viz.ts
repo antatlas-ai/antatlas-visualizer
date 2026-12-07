@@ -32,6 +32,7 @@ import {
   writeSessionStartOutput,
 } from '../src/make-repo-card/index.ts';
 import {
+  countRepoCardWork,
   countTaskWork,
   formatWorkReport,
   readClaudeCodeSessions,
@@ -579,6 +580,7 @@ function runWorkMeter(): void {
         id: session.id,
         ...(session.isSubagent ? { isSubagent: true as const } : {}),
         tasks: session.tasks.map((task) => countTaskWork(task, reportPeriod)),
+        repoCards: countRepoCardWork(session, reportPeriod),
       })),
     );
   if (compareTime === undefined) {

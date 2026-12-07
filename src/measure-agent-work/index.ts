@@ -7,10 +7,12 @@ import { readClaudeCodeSession } from './read-claude-code-session.ts';
 // it only through this file (`tests/architecture.test.ts` checks it). The entry point gives the log folder: the
 // command `meter` (S61c) uses `findAgentLogFolders` of `watch-agent-searches`.
 
-export type { AgentSession, AgentTask, ApiCall, TokenUsage, ToolCall } from './agent-session.ts';
+export type { AgentSession, AgentTask, ApiCall, RepoCard, TokenUsage, ToolCall } from './agent-session.ts';
 export {
   type CallGroupWork,
+  countRepoCardWork,
   countTaskWork,
+  type RepoCardWork,
   type TaskWork,
   type TokenCosts,
   type WorkPeriod,

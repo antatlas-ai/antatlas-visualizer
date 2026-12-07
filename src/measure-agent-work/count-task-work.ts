@@ -1,5 +1,5 @@
 import { findSearchCommands } from '../agent-tool-calls/find-search-commands.ts';
-import type { AgentTask, ApiCall, TokenUsage, ToolCall } from './agent-session.ts';
+import type { AgentSession, AgentTask, ApiCall, TokenUsage, ToolCall } from './agent-session.ts';
 import { hasFeatureCard } from './has-feature-card.ts';
 import { readImpactReport } from './read-impact-report.ts';
 
@@ -57,6 +57,21 @@ export interface TaskWork {
   /** The prompt of the task holds the card of a feature (S62e). The next prompts of the session do not count. */
   hasCard: boolean;
 }
+
+/** One repo card of a session in a period (S67c): its size and its estimated cost. */
+export interface RepoCardWork {
+  byteCount: number;
+  /** The API calls of the session in the period after the card, up to the next card of the session. */
+  laterApiCallCount: number;
+  /**
+   * The estimated cost: the tokens of the card (bytes / 4) × (the price of one cache write for 5 minutes + the price
+   * of one cache read for each later API call).
+   */
+  cost: number;
+}
+
+/** The estimate of the tokens of a text: one token for each 4 bytes. */
+const BYTES_PER_TOKEN = 4;
 
 /**
  * The price of each kind of token, as a ratio to the price of one input token. The cost is thus an estimate, and its
@@ -150,6 +165,26 @@ export function countTaskWork(task: AgentTask, period: WorkPeriod): TaskWork {
     }
   }
   return work;
+}
+
+/**
+ * The repo cards of a session in the period (S67c), in the order of the log. A card counts when its time is in the
+ * period. The API calls after a card, in the period and before the next card, read it from the cache: after a
+ * compaction, the session gets a new card, and the old one is not in the context.
+ */
+export function countRepoCardWork(session: AgentSession, period: WorkPeriod): RepoCardWork[] {
+  const cards = session.repoCards ?? [];
+  const callTimes = session.tasks
+    .flatMap((task) => task.apiCalls.map((apiCall) => apiCall.at))
+    .filter((at) => isInPeriod(at, period));
+  return cards.flatMap((card, index) => {
+    if (!isInPeriod(card.at, period)) return [];
+    const nextCardAt = cards[index + 1]?.at ?? Number.POSITIVE_INFINITY;
+    const laterApiCallCount = callTimes.filter((at) => at > card.at && at < nextCardAt).length;
+    const tokens = card.byteCount / BYTES_PER_TOKEN;
+    const cost = tokens * (PRICE_RATIOS.cacheWrite5m + PRICE_RATIOS.cacheRead * laterApiCallCount);
+    return [{ byteCount: card.byteCount, laterApiCallCount, cost }];
+  });
 }
 
 function isInPeriod(at: number, period: WorkPeriod): boolean {

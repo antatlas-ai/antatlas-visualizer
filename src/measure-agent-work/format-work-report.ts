@@ -1,9 +1,10 @@
-import type { CallGroupWork, TaskWork } from './count-task-work.ts';
+import type { CallGroupWork, RepoCardWork, TaskWork } from './count-task-work.ts';
 
 // The text of the meter (S61c): the numbers of the work of the agent in a period, as the baseline table of the agent
 // context plan (§1). The costs are estimates: their unit is the price of one input token. The last lines tell the
-// reports of the hook `edit-hook` and the misses after them (S61d), and the reports of `search-hook` (S63b). The last
-// block compares the tasks with the card of a feature in their prompt and the other tasks (S62e).
+// reports of the hook `edit-hook` and the misses after them (S61d), the reports of `search-hook` (S63b), and the repo
+// cards of `session-hook` (S67c). The last block compares the tasks with the card of a feature in their prompt and the
+// other tasks (S62e).
 
 /** One session and the work of each of its tasks: the report counts the sessions, and the subagents in them. */
 export interface SessionWork {
@@ -11,6 +12,8 @@ export interface SessionWork {
   /** The log of a subagent (S61d). */
   isSubagent?: true;
   tasks: TaskWork[];
+  /** The repo cards of the session in the period (S67c). Absent: no card. */
+  repoCards?: RepoCardWork[];
 }
 
 /** The rank of p90: the nearest rank, the value at the place `ceil(0.9 × n)` of the sorted list. */
@@ -54,8 +57,27 @@ export function formatWorkReport(sessionWorks: readonly SessionWork[]): string {
     `Searches for a reported name: ${formatCount(sumTasks((task) => task.reportedNameSearches))}`,
     `Full test runs after a report with tests: ${formatCount(sumTasks((task) => task.fullTestRunsAfterReport))}`,
     `Search hook reports: ${formatCount(sumTasks((task) => task.searchHookReports))} (tasks with a report: ${formatCount(tasksWithSearchReport)})`,
+    ...formatRepoCards(sessions),
     ...formatCardComparison(tasks),
   ].join('\n');
+}
+
+/**
+ * The block of the repo cards (S67c): their number, the median and the largest size, and their estimated cost as a
+ * part of the cost of the sessions with a card. Without a card, the block has one line.
+ */
+function formatRepoCards(sessions: readonly SessionWork[]): string[] {
+  const sessionsWithCard = sessions.filter((session) => (session.repoCards?.length ?? 0) > 0);
+  const cards = sessionsWithCard.flatMap((session) => session.repoCards ?? []);
+  if (cards.length === 0) return ['Repo cards: 0'];
+  const sizes = sortNumbers(cards.map((card) => card.byteCount));
+  const cardCost = cards.reduce((sum, card) => sum + card.cost, 0);
+  const sessionCost = sumGroups(sessionsWithCard.flatMap((session) => session.tasks.map((task) => task.apiCalls))).cost;
+  return [
+    `Repo cards: ${formatCount(cards.length)} (sessions with a card: ${formatCount(sessionsWithCard.length)})`,
+    `The size of a repo card: median ${formatCount(findMedian(sizes))} bytes · largest ${formatCount(sizes.at(-1) ?? 0)} bytes`,
+    `The estimated cost of the repo cards: ${formatCount(Math.round(cardCost))} (${formatShare(cardCost, sessionCost)} of the cost of these sessions)`,
+  ];
 }
 
 /**

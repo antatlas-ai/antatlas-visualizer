@@ -46,7 +46,9 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   `$CLAUDE_CONFIG_DIR/projects`, default `~/.claude/projects`, also the logs of the subagents, S61d; it prints the
   sessions, the tasks, the API calls, the estimated cost, and the shares of the search-only calls, the edit calls and
   the test-run calls; then the reports of `edit-hook`, the searches for a reported name and the full test runs after a
-  report, S61d; the reports of `search-hook`, S63b; the last block compares the tasks with the card of a feature in their prompt and the other tasks, or
+  report, S61d; the reports of `search-hook`, S63b; the repo cards of `session-hook`: `Repo cards: N (sessions with a
+  card: M)`, the median and the largest size in bytes, and their estimated cost with its part of the cost of these
+  sessions, or only `Repo cards: 0`, S67c; the last block compares the tasks with the card of a feature in their prompt and the other tasks, or
   tells `Tasks with a card: 0`, S62e; only the API calls at or after `--since` and before `--until` count; `--compare` prints two reports,
   «Before <date>» and «From <date>», each in the limits of `--since` and `--until`; a date is a value of `Date.parse`:
   `2026-12-04` is 00:00 UTC):
@@ -356,7 +358,8 @@ feature imports only the `index.ts` of a feature.
   without a task is not in the list; `countTaskWork`, `formatWorkReport`, S61c). No other feature imports it: the
   command `meter` of `bin/antatlas-viz.ts` gives the log folder (`findAgentLogFolders` of `watch-agent-searches`).
   `agent-session.ts` (the contract of a
-  reader of a log: `AgentSession` (`id`, `isSubagent`: the log of a subagent, S61d, `tasks`), `AgentTask` (`prompt`,
+  reader of a log: `AgentSession` (`id`, `isSubagent`: the log of a subagent, S61d, `tasks`, `repoCards`: `RepoCard`
+  (`at`, `byteCount`), the repo cards of `session-hook`, S67c), `AgentTask` (`prompt`,
   `startedAt`, `apiCalls`: one prompt of the user and the API calls up to the next prompt), `ApiCall` (`messageId`,
   `model`, `at`, `folder`, `usage`, `toolCalls`, `hookReports`: the reports of `edit-hook` after its tool calls,
   S61d, `searchHookReports`: the reports of `search-hook`, S63b), `TokenUsage` (`input`, `cacheRead`, `cacheWrite5m`, `cacheWrite1h`, `output`), `ToolCall`),
@@ -369,7 +372,10 @@ feature imports only the `index.ts` of a feature.
   `usage.cache_creation`, each cache write is a write for 5 minutes; a report of `edit-hook`, S61d: an `attachment`
   record of the type `hook_additional_context` with a `hookName` that starts with `PostToolUse:` and a text that
   starts with `The impact of the edit of `; it belongs to the API call with the tool call `toolUseID`; a report of
-  `search-hook`, S63b: the same record with a text that starts with `The functions of the map with the searched name `),
+  `search-hook`, S63b: the same record with a text that starts with `The functions of the map with the searched name `;
+  a repo card, S67c: the same record with the `hookName` `SessionStart` or `SessionStart:<source>` and a text that
+  starts with the line `AntAtlas card of the repo` (its own copy of the mark), its time and its size in UTF-8; the
+  tests use the real record `REPO_CARD_RECORD`),
   `list-claude-code-session-files.ts` (`listClaudeCodeSessionFiles(logFolder, repoPath)` → `{ path, isSubagent }[]`:
   the `*.jsonl` files at the top of `<logFolder>/<the repo path, each character that is not a letter or a digit
   becomes "-">`, by name, and after each one the logs of its subagents, `<session id>/subagents/agent-*.jsonl`, S61d;
@@ -388,13 +394,18 @@ feature imports only the `index.ts` of a feature.
   of the misses after a report, only in the tool calls of the later API calls of the task in the period:
   `reportedNameSearches` (a `Grep`, or a search of `findSearchCommands` that is not a read, whose pattern has a
   reported name as a word) and `fullTestRunsAfterReport` (a part of a `Bash` command that is `npm test`,
-  `npx vitest run` or `vitest run` with only options and redirections, after a report with `hasTests`; not the gate)),
+  `npx vitest run` or `vitest run` with only options and redirections, after a report with `hasTests`; not the gate);
+  `countRepoCardWork(session, period)` → `RepoCardWork[]`, S67c: each repo card with its time in the period, its
+  later API calls in the period up to the next card of the session, and the cost: bytes / 4 × (1.25 + 0.1 × the later
+  API calls)),
   `format-work-report.ts` (`formatWorkReport(sessionWorks)`, S61c: the plain text of the meter, as the baseline of
   the agent context plan (§1); only the tasks with an API call in the period, and the sessions with such a task;
   «Sessions: N (subagents: M)», S61d; the median and p90 (the nearest rank `ceil(0.9 × n)`) of the search-only calls
   before the first edit, only for the tasks with an edit; then «Hook reports: N (tasks with a report: M)», «Searches
   for a reported name: N» and «Full test runs after a report with tests: N», S61d; «Search hook reports: N (tasks with a report: M)»,
-  S63b; the last block, S62e: «Tasks with a
+  S63b; the repo cards of the sessions in the report, S67c: «Repo cards: N (sessions with a card: M)», the median and
+  the largest size, and the estimated cost as a part of the cost of the sessions with a card, or only «Repo cards:
+  0»; the last block, S62e: «Tasks with a
   card / without a card: N / M», the median and p90 of the search-only calls before the first edit, the median of the
   API calls and of the estimated cost of a task, side by side, a group without a value shows `-`; without a task with a
   card, only «Tasks with a card: 0»). `has-feature-card.ts` (`hasFeatureCard(prompt)`, S62e: a line of the prompt is

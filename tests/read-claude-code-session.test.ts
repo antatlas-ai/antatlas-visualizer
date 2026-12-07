@@ -12,6 +12,8 @@ import {
   claudeCodeToolUse,
   claudeCodeUserText,
   EDIT_HOOK_REPORTS,
+  REPO_CARD_RECORD,
+  REPO_CARD_TEXT,
   SEARCH_HOOK_REPORT,
 } from './support/agent-log-lines.ts';
 
@@ -244,6 +246,45 @@ describe('readClaudeCodeSession', () => {
     const [apiCall] = readClaudeCodeSession(lines).tasks[0]?.apiCalls ?? [];
     expect(apiCall?.searchHookReports).toEqual([SEARCH_HOOK_REPORT]);
     expect(apiCall?.hookReports).toEqual([editReport]);
+  });
+
+  it('reads the real record of a repo card of `session-hook`, and only a repo card of the hook at the start (S67c)', () => {
+    const session = readClaudeCodeSession([
+      REPO_CARD_RECORD,
+      claudeCodePrompt({ text: 'Fix the report', at: '2026-12-07T13:46:40.069Z' }),
+      claudeCodeAnswer({ messageId: 'message-1', at: '2026-12-07T13:46:43.565Z' }),
+      // A card after a compaction: the record `hook_success` has the name with the source.
+      claudeCodeHookContext({
+        toolUseId: 'SessionStart',
+        text: 'AntAtlas card of the repo\nMap: 1234567 of main',
+        at: '2026-12-07T14:00:00.000Z',
+        hookName: 'SessionStart:compact',
+      }),
+      // Another text of the hook at the start, a card of another hook, and the mark without the next line.
+      claudeCodeHookContext({
+        toolUseId: 'SessionStart',
+        text: 'Read the notes.',
+        at: atSecond(1),
+        hookName: 'SessionStart',
+      }),
+      claudeCodeHookContext({
+        toolUseId: 'call-1',
+        text: REPO_CARD_TEXT,
+        at: atSecond(1),
+        hookName: 'PostToolUse:Edit',
+      }),
+      claudeCodeHookContext({
+        toolUseId: 'SessionStart',
+        text: 'AntAtlas card of the repo',
+        at: atSecond(1),
+        hookName: 'SessionStart',
+      }),
+    ]);
+    expect(session.repoCards).toEqual([
+      { at: Date.parse('2026-12-07T13:46:38.615Z'), byteCount: 1474 },
+      { at: Date.parse('2026-12-07T14:00:00.000Z'), byteCount: 46 },
+    ]);
+    expect(session.tasks.map((task) => task.prompt)).toEqual(['Fix the report']);
   });
 
   it('gives a session without a task for a log without a prompt', () => {
