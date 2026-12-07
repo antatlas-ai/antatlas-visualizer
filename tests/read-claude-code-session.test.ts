@@ -12,6 +12,7 @@ import {
   claudeCodeToolUse,
   claudeCodeUserText,
   EDIT_HOOK_REPORTS,
+  SEARCH_HOOK_REPORT,
 } from './support/agent-log-lines.ts';
 
 const CWD = '/work/repo';
@@ -208,6 +209,41 @@ describe('readClaudeCodeSession', () => {
     const [firstCall, secondCall] = readClaudeCodeSession(lines).tasks[0]?.apiCalls ?? [];
     expect(firstCall?.hookReports).toEqual([report, report]);
     expect(secondCall).not.toHaveProperty('hookReports');
+  });
+
+  it('gives each report of `search-hook` to the API call of its tool call, apart from the reports of `edit-hook` (S63b)', () => {
+    const editReport = EDIT_HOOK_REPORTS.twoFunctions;
+    const lines = [
+      claudeCodePrompt({ text: 'Find the reader', at: atSecond(0) }),
+      claudeCodeAnswer({
+        messageId: 'message-1',
+        at: atSecond(1),
+        parts: [
+          claudeCodeToolUse('call-1', 'Grep', { pattern: 'readImpactReport' }),
+          claudeCodeToolUse('call-2', 'Edit', { file_path: `${CWD}/src/a.ts` }),
+        ],
+      }),
+      claudeCodeResult({ id: 'call-1', output: 'ok', cwd: CWD, at: atSecond(2) }),
+      claudeCodeHookContext({
+        toolUseId: 'call-1',
+        text: SEARCH_HOOK_REPORT,
+        at: atSecond(2),
+        hookName: 'PostToolUse:Grep',
+      }),
+      claudeCodeResult({ id: 'call-2', output: 'ok', cwd: CWD, at: atSecond(3) }),
+      claudeCodeHookContext({ toolUseId: 'call-2', text: editReport, at: atSecond(3) }),
+      // A report of a search for an unknown tool call, and a report of a search of another hook.
+      claudeCodeHookContext({
+        toolUseId: 'call-9',
+        text: SEARCH_HOOK_REPORT,
+        at: atSecond(3),
+        hookName: 'PostToolUse:Bash',
+      }),
+      claudeCodeHookContext({ toolUseId: 'call-1', text: SEARCH_HOOK_REPORT, at: atSecond(3), hookName: 'Stop' }),
+    ];
+    const [apiCall] = readClaudeCodeSession(lines).tasks[0]?.apiCalls ?? [];
+    expect(apiCall?.searchHookReports).toEqual([SEARCH_HOOK_REPORT]);
+    expect(apiCall?.hookReports).toEqual([editReport]);
   });
 
   it('gives a session without a task for a log without a prompt', () => {

@@ -45,6 +45,8 @@ export interface TaskWork {
   searchOnlyCallsBeforeFirstEdit?: number;
   /** The number of the reports of the hook `edit-hook` (S60a) in the period. */
   hookReports: number;
+  /** The number of the reports of the hook `search-hook` (S63a) in the period (S63b). */
+  searchHookReports: number;
   /**
    * The tool calls after a report that search for a name of the report: a reported function or one of its callers.
    * A `Grep`, or a search of a `Bash` command (not a read), whose pattern has the name as a word.
@@ -110,6 +112,7 @@ export function countTaskWork(task: AgentTask, period: WorkPeriod): TaskWork {
     testRunCalls: { callCount: 0, cost: 0 },
     tokenCosts: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
     hookReports: 0,
+    searchHookReports: 0,
     reportedNameSearches: 0,
     fullTestRunsAfterReport: 0,
     hasCard: hasFeatureCard(task.prompt),
@@ -132,6 +135,7 @@ export function countTaskWork(task: AgentTask, period: WorkPeriod): TaskWork {
       work.searchOnlyCallsBeforeFirstEdit ??= searchOnlyCallCount;
     }
     if (apiCall.toolCalls.some(isTestRunCall)) addCall(work.testRunCalls, cost);
+    work.searchHookReports += apiCall.searchHookReports?.length ?? 0;
     // The misses use only the reports of the earlier API calls.
     for (const toolCall of apiCall.toolCalls) {
       if (isReportedNameSearch(toolCall, apiCall.folder, reportedNames)) work.reportedNameSearches += 1;

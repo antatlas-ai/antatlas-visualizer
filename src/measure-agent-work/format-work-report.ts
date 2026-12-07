@@ -2,8 +2,8 @@ import type { CallGroupWork, TaskWork } from './count-task-work.ts';
 
 // The text of the meter (S61c): the numbers of the work of the agent in a period, as the baseline table of the agent
 // context plan (§1). The costs are estimates: their unit is the price of one input token. The last lines tell the
-// reports of the hook `edit-hook` and the misses after them (S61d). The last block compares the tasks with the card of
-// a feature in their prompt and the other tasks (S62e).
+// reports of the hook `edit-hook` and the misses after them (S61d), and the reports of `search-hook` (S63b). The last
+// block compares the tasks with the card of a feature in their prompt and the other tasks (S62e).
 
 /** One session and the work of each of its tasks: the report counts the sessions, and the subagents in them. */
 export interface SessionWork {
@@ -35,6 +35,7 @@ export function formatWorkReport(sessionWorks: readonly SessionWork[]): string {
   const costShare = (cost: number) => formatShare(cost, total.cost);
   const searchesBeforeEdit = listSearchesBeforeEdit(tasks);
   const tasksWithReport = tasks.filter((task) => task.hookReports > 0).length;
+  const tasksWithSearchReport = tasks.filter((task) => task.searchHookReports > 0).length;
   return [
     `Sessions: ${formatCount(sessions.length)} (subagents: ${formatCount(subagentCount)}) · tasks: ${formatCount(tasks.length)} · API calls: ${formatCount(total.callCount)}`,
     `The estimated cost: ${formatCount(Math.round(total.cost))} (the unit is the price of one input token)`,
@@ -52,6 +53,7 @@ export function formatWorkReport(sessionWorks: readonly SessionWork[]): string {
     `Hook reports: ${formatCount(sumTasks((task) => task.hookReports))} (tasks with a report: ${formatCount(tasksWithReport)})`,
     `Searches for a reported name: ${formatCount(sumTasks((task) => task.reportedNameSearches))}`,
     `Full test runs after a report with tests: ${formatCount(sumTasks((task) => task.fullTestRunsAfterReport))}`,
+    `Search hook reports: ${formatCount(sumTasks((task) => task.searchHookReports))} (tasks with a report: ${formatCount(tasksWithSearchReport)})`,
     ...formatCardComparison(tasks),
   ].join('\n');
 }

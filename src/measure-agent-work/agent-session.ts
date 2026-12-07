@@ -1,6 +1,6 @@
 // The contract of a reader of the session log of a coding agent (S61b). A reader gives the session as tasks: one
 // prompt of the user, and the API calls up to the next prompt. The meter counts the work of each task (S61c), and
-// the reports of the hook `edit-hook` (S61d).
+// the reports of the hooks `edit-hook` (S61d) and `search-hook` (S63b).
 
 /** One session of an agent: its tasks, in the order of the log. */
 export interface AgentSession {
@@ -38,6 +38,11 @@ export interface ApiCall {
    * Absent: no report.
    */
   hookReports?: string[];
+  /**
+   * The reports of the hook `search-hook` (S63a) after the tool calls of the answer, in the order of the log (S63b).
+   * Absent: no report.
+   */
+  searchHookReports?: string[];
 }
 
 /** The token counts of one API call. The two cache writes have different prices (S61c). */

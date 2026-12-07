@@ -32,6 +32,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Bash|Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/bin/antatlas-viz.ts search-hook --repo \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

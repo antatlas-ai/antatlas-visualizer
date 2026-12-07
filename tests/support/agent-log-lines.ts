@@ -293,7 +293,21 @@ export const EDIT_HOOK_REPORTS = {
   ].join('\n'),
 };
 
-/** A slash command of the user, as Claude Code writes it: `/clear` gives `claudeCodeSlashCommand('clear', '', at)`. */
+/**
+ * A real report of `search-hook` on this repo (S63b), at the commit 47364da of the map: the additional context of the
+ * hook after a `Grep` for `readImpactReport`.
+ */
+export const SEARCH_HOOK_REPORT = [
+  'The functions of the map with the searched name readImpactReport (the map at 47364da):',
+  'readImpactReport — src/measure-agent-work/read-impact-report.ts:34 · «Read names from edit reports»',
+  '  called by 1:',
+  '    countTaskWork — src/measure-agent-work/count-task-work.ts:105 · «Agent work meter»',
+  '  other features 1: «Agent work meter»',
+  '  tests 1:',
+  '    tests/read-impact-report.test.ts (unit)',
+].join('\n');
+
+/** A slash command of the user, as Claude Code writes it:`/clear` gives `claudeCodeSlashCommand('clear', '', at)`. */
 export function claudeCodeSlashCommand(name: string, args: string, at: string, sessionId?: string): string {
   const text = `<command-message>${name}</command-message>\n<command-name>/${name}</command-name>\n<command-args>${args}</command-args>`;
   return claudeCodeUserText({ text, at, sessionId });

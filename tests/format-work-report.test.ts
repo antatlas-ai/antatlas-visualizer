@@ -9,6 +9,7 @@ function makeTaskWork(options: {
   testRunCount?: number;
   searchesBeforeEdit?: number;
   hookReports?: number;
+  searchHookReports?: number;
   reportedNameSearches?: number;
   fullTestRunsAfterReport?: number;
   hasCard?: boolean;
@@ -22,6 +23,7 @@ function makeTaskWork(options: {
     tokenCosts: { input: 0, cacheRead: options.callCount * 10, cacheWrite: 0, output: 0 },
     ...(options.searchesBeforeEdit === undefined ? {} : { searchOnlyCallsBeforeFirstEdit: options.searchesBeforeEdit }),
     hookReports: options.hookReports ?? 0,
+    searchHookReports: options.searchHookReports ?? 0,
     reportedNameSearches: options.reportedNameSearches ?? 0,
     fullTestRunsAfterReport: options.fullTestRunsAfterReport ?? 0,
     hasCard: options.hasCard ?? false,
@@ -43,8 +45,9 @@ describe('formatWorkReport', () => {
             hookReports: 4,
             reportedNameSearches: 2,
             fullTestRunsAfterReport: 1,
+            searchHookReports: 3,
           }),
-          makeTaskWork({ callCount: 0, hookReports: 9 }),
+          makeTaskWork({ callCount: 0, hookReports: 9, searchHookReports: 9 }),
         ],
       },
       {
@@ -66,6 +69,7 @@ describe('formatWorkReport', () => {
         'Hook reports: 5 (tasks with a report: 2)',
         'Searches for a reported name: 2',
         'Full test runs after a report with tests: 1',
+        'Search hook reports: 3 (tasks with a report: 1)',
         'Tasks with a card: 0',
       ].join('\n'),
     );

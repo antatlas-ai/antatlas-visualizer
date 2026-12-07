@@ -8,6 +8,7 @@ import {
   claudeCodePrompt,
   claudeCodeToolUse,
   EDIT_HOOK_REPORTS,
+  SEARCH_HOOK_REPORT,
 } from './support/agent-log-lines.ts';
 
 /** The time of the second `second` of the test session. */
@@ -242,6 +243,18 @@ describe('countTaskWork', () => {
         reportedNameSearches: 0,
         fullTestRunsAfterReport: 0,
       });
+    });
+  });
+
+  it('counts the reports of `search-hook` in the period apart from the reports of `edit-hook` (S63b)', () => {
+    const task = makeTask([
+      { toolCalls: [SEARCH], hookReports: [SEARCH_HOOK_REPORT] },
+      { toolCalls: [SEARCH, EDIT], hookReports: [SEARCH_HOOK_REPORT, EDIT_HOOK_REPORTS.topLevelCaller] },
+    ]);
+    expect(countTaskWork(task, {})).toMatchObject({ searchHookReports: 2, hookReports: 1 });
+    expect(countTaskWork(task, { until: Date.parse(atSecond(2)) })).toMatchObject({
+      searchHookReports: 1,
+      hookReports: 0,
     });
   });
 

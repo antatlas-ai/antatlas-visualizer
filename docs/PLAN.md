@@ -273,7 +273,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S62d | The page: the button «Copy for the agent» in the panel of a feature | — | done |
 | S62e | The meter: the tasks that start with a card | — | done |
 | S63a | The report after a search for the name of a function: the code and the command `search-hook` | — | done |
-| S63b | The search hook in this repo, the meter, and a real session with it | — | todo |
+| S63b | The search hook in this repo, the meter, and a real session with it | — | done |
 | S64 | The tests of the callers, when no test calls the function | — | todo |
 | S65 | The command of the test runner in the report | — | todo |
 | S66 | The setup of the hooks in any repo | — | todo |
@@ -4262,10 +4262,24 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
     `grep -rn findChangedFunctions src`, then `git log -3 --oneline`, then stop. Then `meter` on the folder of the
     run. Then remove the worktree, and delete only the transcript of this run.
   - `CLAUDE.md`: the hook of this repo and the new line of the meter.
+  - The stage commit also holds the uncommitted new descriptions of `.antatlas/features.json`: the namer of the dev
+    servers of the owner wrote them.
 - Done when:
   - The transcript of the real session has the report right after the result of `grep`, and no report after
     `git log`; `meter` shows `Search hook reports: 1`.
   - `scripts/gate.sh` passes.
+- Result: `.claude/settings.json` has a second `PostToolUse` entry (`Bash|Grep`, `search-hook`, `timeout: 10`).
+  The meter reads a report of `search-hook` into `searchHookReports` of an API call (apart from the reports of
+  `edit-hook`), and `formatWorkReport` has the line `Search hook reports: N (tasks with a report: M)`. A real run:
+  - a worktree at `47364da` with a link to `node_modules` and a copy of the map at `47364da`;
+  - `claude -p --model haiku --settings <this repo>/.claude/settings.json` (Claude Code 2.1.332, 3 turns, $0.0062):
+    the agent sent the two `Bash` calls in one answer;
+  - the transcript: after the result of `grep -rn findChangedFunctions src`, `hook_success` (`PostToolUse:Bash`), then
+    `hook_additional_context` with «The functions of the map with the searched name findChangedFunctions (the map at
+    47364da)», the caller `readChangedCodeSince` and `tests/find-changed-functions.test.ts`; no record of a hook after
+    the result of `git log -3 --oneline`;
+  - `meter --repo <worktree>`: `Search hook reports: 1 (tasks with a report: 1)` and `Hook reports: 0`;
+  - then the worktree and only the transcript of this run were removed.
 
 ### S64 — The tests of the callers, when no test calls the function
 

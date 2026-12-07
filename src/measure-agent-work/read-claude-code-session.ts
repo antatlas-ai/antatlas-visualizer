@@ -57,6 +57,9 @@ const POST_TOOL_USE_HOOK_START = 'PostToolUse:';
 /** The start of a report of `edit-hook`: the first line of the format of S59. */
 const IMPACT_REPORT_START = 'The impact of the edit of ';
 
+/** The start of a report of `search-hook`: the first line of the format of S63a (S63b). */
+const SEARCH_REPORT_START = 'The functions of the map with the searched name ';
+
 const ToolUseSchema = z.object({
   type: z.literal('tool_use'),
   id: z.string(),
@@ -137,8 +140,9 @@ export function readClaudeCodeSession(lines: Iterable<string>): AgentSession {
 }
 
 /**
- * Adds the reports of `edit-hook` in the additional context of a hook to the API call of its tool call. Only a hook
- * after a tool call, and only a text that starts as a report: another hook can add another context.
+ * Adds the reports of `edit-hook` and of `search-hook` (S63b) in the additional context of a hook to the API call of
+ * its tool call. Only a hook after a tool call, and only a text that starts as a report: another hook can add another
+ * context.
  */
 function addHookReports(
   context: z.infer<typeof HookContextRecordSchema>['attachment'],
@@ -146,9 +150,13 @@ function addHookReports(
 ): void {
   if (!context.hookName.startsWith(POST_TOOL_USE_HOOK_START)) return;
   const apiCall = apiCallsByToolCall.get(context.toolUseID);
-  const reports = context.content.filter((text) => text.startsWith(IMPACT_REPORT_START));
-  if (apiCall === undefined || reports.length === 0) return;
-  apiCall.hookReports = [...(apiCall.hookReports ?? []), ...reports];
+  if (apiCall === undefined) return;
+  const editReports = context.content.filter((text) => text.startsWith(IMPACT_REPORT_START));
+  const searchReports = context.content.filter((text) => text.startsWith(SEARCH_REPORT_START));
+  if (editReports.length > 0) apiCall.hookReports = [...(apiCall.hookReports ?? []), ...editReports];
+  if (searchReports.length > 0) {
+    apiCall.searchHookReports = [...(apiCall.searchHookReports ?? []), ...searchReports];
+  }
 }
 
 /** The text of a prompt of the user; `undefined` for a tool result and for a message of the harness. */
