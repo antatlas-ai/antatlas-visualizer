@@ -798,12 +798,24 @@ describe('antatlas-viz card (S62c)', () => {
         stderr: 'antatlas-viz: No feature «x AntAtlas card » on the stored map.\n',
       });
 
-      writeFileSync(join(repo, MAP_FILE_PATH), '{ "repo": ');
-      expect(runCommand('card', '--repo', repo, '--feature', 'n99999')).toMatchObject({
+      // A value of the map in the error of the schema, and a part of the bad JSON in the error of the parse: an escape
+      // sequence of the terminal and a control of the text direction become a space (qa of S62c).
+      const hasControlCharacters = (text: string) => /[\p{Cc}\p{Bidi_Control}]/u.test(text.replaceAll('\n', ''));
+      const map = JSON.parse(readFileSync(join(repo, MAP_FILE_PATH), 'utf8')) as { root: { ref?: string } };
+      map.root.ref = 'x\u001b]52;c;aGk=\u0007‮y';
+      writeFileSync(join(repo, MAP_FILE_PATH), JSON.stringify(map));
+      const schemaError = runCommand('card', '--repo', repo, '--feature', 'n99999');
+      expect(schemaError).toMatchObject({ exitCode: 2, stdout: '' });
+      expect(schemaError.stderr).toContain('unknown node id in "ref": x ]52;c;aGk=  y');
+      expect(hasControlCharacters(schemaError.stderr)).toBe(false);
+      writeFileSync(join(repo, MAP_FILE_PATH), '{ "repo": \u001b]52;c;aGk=\u0007 }');
+      const parseError = runCommand('card', '--repo', repo, '--feature', 'n99999');
+      expect(parseError).toMatchObject({
         exitCode: 2,
         stdout: '',
         stderr: expect.stringContaining('antatlas-viz: .antatlas/map.json is not valid JSON'),
       });
+      expect(hasControlCharacters(parseError.stderr)).toBe(false);
       writeFileSync(join(repo, MAP_FILE_PATH), '{ "repo": "x" }');
       expect(runCommand('card', '--repo', repo, '--feature', 'n99999')).toMatchObject({
         exitCode: 2,

@@ -90,7 +90,9 @@ feature imports only the `index.ts` of a feature.
   The command `card` (S62c) runs before the search of the entry file, as `impact`: the real path of the repo,
   `readMapFile`, `findFeaturesByName`, then `makeFeatureCard` with `readWorkingTreeDiff`. It writes the card with
   `process.stdout.write`, and a line end only when the card has fewer than 8,192 bytes. Each name, path, id and value of
-  `--feature` in a message goes through `toOneLineValue`. A map that `readMapFile` cannot read gives the exit code 2.
+  `--feature` in a message goes through `toOneLineValue`. A map that `readMapFile` cannot read gives the exit code 2;
+  each line of its error goes through `toOneLineValue` without a cut (`replaceControlCharacters`, qa of S62c): the
+  error can show a value of the map or a part of the bad JSON.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`, `findMissingFunctions`). `build-map.ts`: the call graph → the walk → the tests → the
   features → the list of the features → `CodeMapSchema.parse`; the caller gives the named features.

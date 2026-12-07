@@ -4072,6 +4072,12 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   failed schema). The real run on the stored map at a709c3e: `card --repo . --feature "Build and keep a new map"` gave
   the exit code 0, 4,645 bytes, the mark, `Lines: in the working tree`, 4 own functions, 2 callers from other features
   and 3 test files, in 0.48 s; `--feature n99999` gave the message and the exit code 1.
+- QA: Codex: 3 findings — 1 fixed, 2 in Later, 0 dropped. Fixed: the error of a map that `readMapFile` cannot read
+  showed a value of the map (the schema error) or a part of the bad JSON with its control characters: an escape
+  sequence of the terminal (for example OSC 52) went to stderr. `card` now gives each line of the error to
+  `replaceControlCharacters` (`toOneLineValue` without a cut); a test checks a `ref` and a bad JSON with ESC, BEL and
+  U+202E. In Later: `EPIPE` when the reader closes the pipe before the write, the other commands with the same error
+  print, and the value of `--repo` in the usage error.
 
 ### S62d — The page: the button «Copy for the agent» in the panel of a feature
 
@@ -4972,3 +4978,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (qa of S62b) `cutToByteLimit` of `format-feature-card.ts` is a copy of the one of `format-function-impact.ts` with
   another limit: a fix of the rule needs two edits. — Move it into `src/code-map-contract/to-one-line-value.ts` as
   `cutToByteLimit(lines, maxBytes)`, and use it in the two features.
+- (qa of S62c) `card` writes the card with `process.stdout.write`: a reader that closes the pipe before the write
+  (for example `| true`) gives an `EPIPE` stack trace and the exit code 1. `| head -1` has no error: the card is one
+  write of at most 8 KB. — Stop at `EPIPE` on stdout without the stack trace, and test it with a closed pipe.
+- (qa of S62c) `impact`, `check`, `build`, `name`, `meter` and the start of the server print the error message without
+  `replaceControlCharacters` of `bin/antatlas-viz.ts`: a value of the map, a part of the bad JSON or a file name can
+  send an escape sequence of the terminal to stderr. — Give each printed error message to `replaceControlCharacters`.
+  The value of `--repo` in the usage error `not a directory: <path>` too.

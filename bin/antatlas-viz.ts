@@ -292,6 +292,18 @@ if (command === 'impact') {
 const MAX_CARD_OUTPUT_BYTES = 8192;
 
 /**
+ * An error message with each line through `toOneLineValue`, without a cut. The error of a map that cannot be read
+ * can show a value of the map: an id of the schema error, or a part of the bad JSON. A control character, for example
+ * an escape sequence of the terminal, and a control of the text direction become a space (qa of S62c).
+ */
+function replaceControlCharacters(message: string): string {
+  return message
+    .split('\n')
+    .map((line) => toOneLineValue(line, Number.POSITIVE_INFINITY))
+    .join('\n');
+}
+
+/**
  * `antatlas-viz card` (S62c): the card of a feature for a coding agent, on stdout. `--feature` is the id or the exact
  * name of the feature. It needs only the stored map and git, not the entry file: the card shows the lines of the
  * functions in the working tree. Returns the exit code: 2 without a stored map, 1 when no feature or more than one
@@ -339,7 +351,7 @@ if (command === 'card') {
     exitCode = runFeatureCard();
   } catch (error) {
     // A map that cannot be read (bad JSON, a failed schema): as `impact`, the exit code 2.
-    console.error(`antatlas-viz: ${(error as Error).message}`);
+    console.error(`antatlas-viz: ${replaceControlCharacters((error as Error).message)}`);
     exitCode = 2;
   }
   await exitAfterOutput(exitCode);
