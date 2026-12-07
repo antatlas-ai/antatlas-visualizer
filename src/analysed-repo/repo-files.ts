@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  chmodSync,
   type Dirent,
   lstatSync,
   mkdirSync,
@@ -56,7 +57,7 @@ export function readModifiedTime(repoPath: string, file: string): number | undef
  * Writes `text` into `file` (from the repo root), and makes the folder of the file when the repo has
  * none. The folder must be really inside the repo. A file that exists must be a regular file that is
  * really inside the repo. The new file replaces the old one in one step: a stop in the middle of the
- * write does not damage it. With `shouldKeepModifiedTime`, the new file keeps the modified time of the
+ * write does not damage it. The new file keeps the permissions of the old file. With `shouldKeepModifiedTime`, the new file keeps the modified time of the
  * old file: a check that compares the times of two files does not see the write.
  */
 export function writeRepoFile(
@@ -77,8 +78,12 @@ export function writeRepoFile(
   const temporaryPath = `${path}.${randomUUID()}.tmp`;
   try {
     writeFileSync(temporaryPath, text, { flag: 'wx' });
-    const oldStats = shouldKeepModifiedTime ? statSync(path, { throwIfNoEntry: false }) : undefined;
-    if (oldStats) utimesSync(temporaryPath, oldStats.atimeMs / 1000, oldStats.mtimeMs / 1000);
+    const oldStats = statSync(path, { throwIfNoEntry: false });
+    // The new file keeps the permissions of the old file: a private file stays private (qa of S66).
+    if (oldStats) chmodSync(temporaryPath, oldStats.mode & 0o7777);
+    if (oldStats && shouldKeepModifiedTime) {
+      utimesSync(temporaryPath, oldStats.atimeMs / 1000, oldStats.mtimeMs / 1000);
+    }
     renameSync(temporaryPath, path);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') rmSync(temporaryPath, { force: true });

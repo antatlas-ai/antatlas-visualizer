@@ -2,7 +2,13 @@
 // of a search into `.claude/settings.local.json`, and `setup --remove` removes them. This file is the only entrance of
 // the feature. It reads and writes the files of the repo only through `repo-files.ts`.
 
-import { readRepoFile, removeEmptyRepoFolder, removeRepoFile, writeRepoFile } from '../analysed-repo/repo-files.ts';
+import {
+  isFileInRepo,
+  readRepoFile,
+  removeEmptyRepoFolder,
+  removeRepoFile,
+  writeRepoFile,
+} from '../analysed-repo/repo-files.ts';
 import { addAgentHooks } from './add-agent-hooks.ts';
 import type { HookChange } from './make-agent-hook.ts';
 import { removeAgentHooks } from './remove-agent-hooks.ts';
@@ -21,6 +27,18 @@ export const LOCAL_SETTINGS_FILE_PATH = `${SETTINGS_FOLDER}/settings.local.json`
 /** The settings of Claude Code that git keeps. */
 export const SHARED_SETTINGS_FILE_PATH = '.claude/settings.json';
 
+/**
+ * The text of the local settings. `undefined`: the repo has no such file. A file that exists but cannot be read (for
+ * example, no permission) stops the setup with an error: a write would erase its contents (qa of S66).
+ */
+function readLocalSettings(repoPath: string): string | undefined {
+  const settingsText = readRepoFile(repoPath, LOCAL_SETTINGS_FILE_PATH);
+  if (settingsText === undefined && isFileInRepo(repoPath, LOCAL_SETTINGS_FILE_PATH)) {
+    throw new Error(`cannot read ${LOCAL_SETTINGS_FILE_PATH}`);
+  }
+  return settingsText;
+}
+
 /** What `setup` did. */
 export interface HookSetup {
   changes: HookChange[];
@@ -34,7 +52,7 @@ export interface HookSetup {
  * object, or has a wrong shape of `hooks.PostToolUse`, and no write.
  */
 export function installAgentHooks(repoPath: string, toolPath: string): HookSetup {
-  const settingsText = readRepoFile(repoPath, LOCAL_SETTINGS_FILE_PATH);
+  const settingsText = readLocalSettings(repoPath);
   const { text, changes } = addAgentHooks({
     settingsText,
     settingsName: LOCAL_SETTINGS_FILE_PATH,
@@ -53,7 +71,7 @@ export function installAgentHooks(repoPath: string, toolPath: string): HookSetup
  * `hooks.PostToolUse`, and no write.
  */
 export function uninstallAgentHooks(repoPath: string): HookSetup {
-  const settingsText = readRepoFile(repoPath, LOCAL_SETTINGS_FILE_PATH);
+  const settingsText = readLocalSettings(repoPath);
   if (settingsText === undefined) return { changes: [], isChanged: false };
   const { text, changes } = removeAgentHooks(settingsText, LOCAL_SETTINGS_FILE_PATH);
   if (text === settingsText) return { changes, isChanged: false };

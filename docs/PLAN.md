@@ -4393,6 +4393,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   folder: `setup` added the two hooks and printed the warning of `.gitignore`; a second `setup` printed «No change»
   with the same hash of the file; `setup --remove` removed the file and the folder `.claude/`. A file with 4 spaces and
   `permissions`: `setup`, then `--remove`, gave back the file byte for byte (`cmp`).
+- QA: Codex: 7 findings — 3 fixed, 3 in Later, 1 dropped. Fixed: a local settings file that exists but cannot be read
+  stops `setup` with the exit code 1 (before, the write erased it); `writeRepoFile` keeps the permissions of the old
+  file (a file with 600 stays 600); the output changes each control character of the path and of the matcher into a
+  space. Dropped: `setup` accepts `--branch` and the other options without a use, as each other command does.
 
 ### S67 — The card of the repo at the start of a session
 
@@ -5287,3 +5291,11 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   each word, and add tests for a runner name in an argument and in quotes.
 - (qa of S65) A `scripts.test` with another runner (`mocha`) and `vitest` in the dependencies gives a Vitest command.
   — Use the names of the dependencies only when the script does not start a runner (no script, or `npm run …`).
+- (qa of S66) `findAgentHookKind` searches the full command: a tool path with a space and the word `edit-hook` gives
+  the wrong kind, and a command of another tool with `antatlas-viz.ts edit-hook` in an argument matches. — Read the
+  words of the command: the program `node`, a script path that ends with `antatlas-viz.ts`, then the kind.
+- (qa of S66) When `.claude/settings.json` gets a hook of antatlas after `setup`, the local hook of the same kind stays,
+  and the two hooks run. — Remove the local hook of a kind that the shared settings have, and tell it in the output.
+- (qa of S66) `setup`, then `setup --remove`, removes a `PostToolUse: []` or a `hooks: {}` that was in the file before,
+  and can remove the file. — Remove a container only when it has no other key and `setup` made it (compare with
+  the text before `setup`, or keep a mark).

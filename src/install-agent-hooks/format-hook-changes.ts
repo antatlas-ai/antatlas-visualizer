@@ -3,13 +3,18 @@ import type { HookChange } from './make-agent-hook.ts';
 /** A control character, a control of the text direction and a line or paragraph separator of a command become a space. */
 const UNSAFE_CHARACTERS = /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu;
 
+/** The value on one line, without a character that can change the output of the terminal (qa of S66). */
+function toSafeText(value: string): string {
+  return value.replace(UNSAFE_CHARACTERS, ' ');
+}
+
 /** One line for each change of the settings. */
 function formatHookChange(change: HookChange, sharedSettingsFile: string): string {
   if (change.action === 'in-shared-settings') {
-    return `  ${change.kind}: ${sharedSettingsFile} already has it, not added again`;
+    return `  ${change.kind}: ${toSafeText(sharedSettingsFile)} already has it, not added again`;
   }
-  const command = (change.command ?? '').replace(UNSAFE_CHARACTERS, ' ');
-  return `  ${change.action} ${change.kind} (PostToolUse, matcher ${change.matcher ?? '(none)'}): ${command}`;
+  const matcher = change.matcher === undefined ? '(none)' : toSafeText(change.matcher);
+  return `  ${change.action} ${change.kind} (PostToolUse, matcher ${matcher}): ${toSafeText(change.command ?? '')}`;
 }
 
 /**
@@ -22,7 +27,7 @@ export function formatHookChanges(
   { changes, isChanged }: { changes: readonly HookChange[]; isChanged: boolean },
 ): string {
   return [
-    `${settingsFile}:`,
+    `${toSafeText(settingsFile)}:`,
     ...changes.map((change) => formatHookChange(change, sharedSettingsFile)),
     ...(isChanged ? [] : ['No change']),
   ].join('\n');

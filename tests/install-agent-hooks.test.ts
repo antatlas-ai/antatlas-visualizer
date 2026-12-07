@@ -1,9 +1,20 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   addAgentHooks,
+  formatHookChanges,
   installAgentHooks,
   LOCAL_SETTINGS_FILE_PATH,
   makeAgentHookGroup,
@@ -216,5 +227,38 @@ describe('installAgentHooks and uninstallAgentHooks (S66)', () => {
     expect(() => installAgentHooks(repo, TOOL_PATH)).toThrow('is not a JSON object');
     expect(() => uninstallAgentHooks(repo)).toThrow('is not a JSON object');
     expect(readFileSync(join(repo, LOCAL_SETTINGS_FILE_PATH), 'utf8')).toBe('{ broken');
+  });
+
+  it('stops for a file that it cannot read, and keeps the permissions of a private file (qa of S66)', () => {
+    const repo = makeRepo();
+    const file = join(repo, LOCAL_SETTINGS_FILE_PATH);
+    mkdirSync(join(repo, '.claude'));
+    writeFileSync(file, '{ "env": { "KEY": "secret" } }\n');
+    chmodSync(file, 0o600);
+    installAgentHooks(repo, TOOL_PATH);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(readFileSync(file, 'utf8')).toContain('"KEY": "secret"');
+    chmodSync(file, 0o000);
+    try {
+      // A process of root can read each file: the check of the error is only for another user.
+      if (process.getuid?.() !== 0) {
+        expect(() => installAgentHooks(repo, TOOL_PATH)).toThrow('cannot read');
+        expect(() => uninstallAgentHooks(repo)).toThrow('cannot read');
+      }
+    } finally {
+      chmodSync(file, 0o600);
+    }
+    expect(readFileSync(file, 'utf8')).toContain('"KEY": "secret"');
+  });
+});
+
+describe('formatHookChanges (S66)', () => {
+  it('changes each control character of the values into a space (qa of S66)', () => {
+    const text = formatHookChanges('/repo\u001b[2J/.claude/settings.local.json', '.claude/settings.json', {
+      changes: [{ action: 'removed', kind: 'edit-hook', matcher: 'Edit\u001b]0;x\u0007', command: 'node x‮' }],
+      isChanged: true,
+    });
+    for (const character of ['\u001b', '\u0007', '‮']) expect(text).not.toContain(character);
+    expect(text).toContain('matcher Edit ]0;x ');
   });
 });
