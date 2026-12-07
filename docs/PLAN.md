@@ -4692,6 +4692,10 @@ same card, one line tells it. After a compaction or a `/clear`, the card goes ag
   tests/make-shown-feature-card.test.ts`, `Uncommitted files 5` and `Last commits 1`; `GET /api/features/card` of a
   server on port 4848 gave the same text. By the decision of the owner of 2026-12-07, `CLAUDE.md` does not change in
   this stage: S69 rewrites it.
+- QA: Codex: 8 findings — 1 fixed, 6 in Later, 1 dropped. Fixed: `.antatlas/features.json` had a second entry of
+  `splitFeatureModules` with the old path in the page; the namer had already added the entry with the new path, so
+  the old entry went away. No other finding is on the main path: each one needs a rare repo, a rare git setting or a
+  long list. Dropped: a test path that starts with `-` (in Later since the QA of S65).
 
 ### S68b — The selection: from the text of a task to the card of the task, and the command `context`
 
@@ -5692,3 +5696,20 @@ same card, one line tells it. After a compaction or a `/clear`, the card goes ag
   Require the time only for a repo card, and add a test with a report without `timestamp`.
 - (qa of S67c) `formatShare` shows `Infinity%` (or `NaN%`) when the sessions with a repo card have no API cost in the
   period. — Show `-` when the total is 0.
+- (qa of S68a) `readLastCommits` runs `git log` without `--no-show-signature`: with `log.showSignature` on, git runs
+  the program that checks the signatures, and its lines can go into the list of the last commits. — Add
+  `--no-show-signature`, and test it with `log.showSignature=true`.
+- (qa of S68a) `readLastCommits` gives an empty list when `rev-parse HEAD` fails for a reason other than a repo
+  without a commit: the card tells `Last commits 0` and not «git cannot read the history». — Give an empty list only
+  for a repo without a commit, else `undefined`.
+- (qa of S68a) `readUncommittedFiles` gives an empty list when git cannot resolve HEAD, also when the working tree has
+  changes: the card tells `Uncommitted files 0`. — Read `git status` without the check of HEAD, and give `undefined`
+  when git cannot read it.
+- (qa of S68a) A long line `Run:` (up to 20 test files) is never cut: the last cut of the card can then remove
+  `Uncommitted files` and `Last commits`. — Show a short line in place of a command that does not fit, and keep the
+  space for the later lists.
+- (qa of S68a) `findCalledFeatures` gives a called function the feature of its expanded node, not the feature of
+  `findCallFeature` for the called node: a `repeat` node whose feature is not the feature of its target gets the other
+  feature. — Use `findCallFeature`, and test a `repeat` call with two different features.
+- (qa of S68a) `Shared code` shows at most 10 files (`MAX_SHARED_CODE_FILES`) also when the card has space: for n59 it
+  shows 10 of 12 files. — Show each file when the card fits, and use the smaller limit only in the steps of the cut.
