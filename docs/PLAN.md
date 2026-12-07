@@ -3812,6 +3812,12 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   search-only calls are 45.3% of the cost and 45.2% of the calls; before the first edit, the median is 4 and p90 is 10
   (121 tasks with an edit). These are the numbers of the script of the talk. The code also does the Later items (6)
   and (7) of this review: a `Bash` call without a text command is not a search, and p90 is the nearest rank.
+- QA: Codex: 6 findings — 0 fixed, 6 in Later, 0 dropped. 5 were in Later before this review: two repo paths with
+  one log folder; a `Bash` command with a search and a test run; a log that Claude Code removes during the read;
+  `NaN%` for a period without an API call; the options of other commands (`check --since x`). New in Later:
+  `echo "npm test"` is a test-run call. Each one is a rare input or a small error of a share. The real run on this
+  repo still gives the numbers of the talk. The Later items (6) and (7) of the review of the card went away: the
+  build did them.
 
 ### S61d — The meter: the reports of the hook, and the searches after them
 
@@ -4710,7 +4716,6 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   too). — Give each command its list of options; an option of another command is a usage error.
 - (review of S61c) The report does not show the size of the context. — Add the mean and the maximum context of an API
   call (input + cache read + cache write), as in the baseline (208k).
-- (review of S61c) A `Bash` tool call whose `command` is not a string can count as a search. — A `Bash` call without a
-  string `command` is not a search or a read.
-- (review of S61c) The rule of p90 is not written, and «Done when» does not check p90. — Use the nearest rank
-  (`ceil(0.9 × n)`), tell it in the report code, and check p90 10 on the logs up to 2026-12-04.
+- (qa of S61c) The rule of a test run finds `npm test` at any place in the text of a `Bash` command: `echo "npm test"`
+  and `grep "npm test" CLAUDE.md` are test-run calls. — Find the program and its arguments in each command of the
+  shell text (the parts between `&&`, `||`, `;` and `|`), not in the full text; add a test for `echo "npm test"`.
