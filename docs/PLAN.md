@@ -270,7 +270,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S62a | The card of a feature: its contents (the new feature `make-feature-card`) | — | done |
 | S62b | The card of a feature: the short text | — | done |
 | S62c | The command `card`: the card of a feature in the terminal | — | done |
-| S62d | The page: the button «Copy for the agent» in the panel of a feature | — | todo |
+| S62d | The page: the button «Copy for the agent» in the panel of a feature | — | talk |
 | S62e | The meter: the tasks that start with a card | — | todo |
 | S63 | The report after a search for the name of a function | — | todo |
 | S64 | The tests of the callers, when no test calls the function | — | todo |
@@ -4081,16 +4081,60 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 
 ### S62d — The page: the button «Copy for the agent» in the panel of a feature
 
-- Plan:
-  - The entry point gives `makeFeatureCard` to the server: the server does not import the feature. A route
-    `GET /api/features/card?featureId=…` gives the text; an unknown feature → 404.
-  - `FeaturePanel.tsx`: the button «Copy for the agent». It copies the card to the clipboard and shows «Copied» for
-    2 s. `request-feature-card.ts` makes the request.
-  - The user pastes the card into the prompt of the agent, with the task.
+- Plan (the card of the talk; it waits for «go»):
+  - `src/make-feature-card/make-shown-feature-card.ts`: `makeShownFeatureCard({ map, commit, entries, featureId,
+    readDiffParts })` → `{ text }` or `{ problem, isMapChanged }`. The page shows the map of `commit` and `entries`,
+    and the ids of the nodes come from them: no map, another commit or other entry files (`isSameFileList`,
+    `listMapEntries`) → `isMapChanged: true`; an unknown feature → `isMapChanged: false`. Else `makeFeatureCard`. A
+    pure function: the caller gives the stored map. `index.ts` exports it.
+  - `bin/antatlas-viz.ts`: the server gets `readFeatureCard: (request) => makeShownFeatureCard({ map:
+    readMapFile(repoPath), ...request, readDiffParts: (commit, file) => readWorkingTreeDiff(repoPath, commit, file)
+    })` (`repoPath` of the server start). The server does not import `make-feature-card`.
+  - `src/show-code-map/http-server/create-routes.ts`: `GET /api/features/card?featureId=…&commit=…&entries=…`, with
+    the schema of the query of `GET /api/features/changes` (`CommitIdSchema`). The answer is the text of
+    `makeFeatureCard`, `text/plain; charset=utf-8`. A bad query → 400; another map → 409; an unknown feature → 404.
+    - `RouteDependencies` and `ServerOptions` of `show-code-map/index.ts` get `readFeatureCard`; `startServer` gives
+      `options.readFeatureCard` to `createRoutes`, and `tests/start-server.test.ts` and `tests/http-server.test.ts`
+      give a fake one.
+    - The route gives the card without a line end at the end; `card` of S62c adds one line end when the card has
+      fewer than 8,192 bytes. The pasted text has no extra empty line.
+  - `src/show-code-map/web-page/map-view/request-feature-card.ts`: `requestFeatureCard(shownMap & { featureId })` →
+    the text; it throws with the message of the server, as `requestFeatureChanges`.
+  - `FeaturePanel.tsx`: the button «Copy for the agent», in the panel of each theme («Feature tree» and «Classic»; not
+    in the condition of «Show the code», which only «Feature tree» has).
+    - `App.tsx` gives `onCopyCard` to the panel, as it gives the review: with the shown map (`state.commit`,
+      `state.entries`) and the id of the selected feature. A map without a commit (no stored map: the server built
+      it in memory) → no `onCopyCard`, and the panel has no button.
+    - A click copies the card: `navigator.clipboard.write([new ClipboardItem({ 'text/plain': <the promise of the
+      text as a Blob> })])` in the click handler: Safari keeps the user gesture during the request. Without
+      `ClipboardItem`, `writeText` after the request.
+    - During the request: «Copying…», the button is disabled. Then «Copied» for 2 s. A failure: «Cannot copy: <the
+      message>» in a line with `role="status"`, for 4 s.
+    - The user pastes the card into the prompt of the agent, with the task.
+  - Tests:
+    - `tests/make-shown-feature-card.test.ts`: another commit, other entry files, no map → `isMapChanged`; an
+      unknown feature → the problem; else the text of `makeFeatureCard`.
+    - `tests/http-server.test.ts`: the route → 200 with `text/plain` and the text; a commit that is not a commit id
+      → 400; `isMapChanged` → 409; an unknown feature → 404.
+    - `tests/request-feature-card.test.ts`: the query, the text, the message of the server on an error.
+  - `CLAUDE.md`: the route, the new files, and the button in «Structure».
 - Done when:
-  - On port 4747, the button copies the card of the selected feature. The pasted text is the output of `card` of S62c.
-  - At 375 px the button is in the panel, without a horizontal scroll.
+  - On a server of this repo (port 4848, after `npm run build`), the text of `GET /api/features/card` for «Build and
+    keep a new map» plus one line end is the same, byte for byte, as the output of `card --feature <its id>` (S62c).
+  - In Chrome, a click on «Copy for the agent» shows «Copied», and `navigator.clipboard.readText()` in the page gives
+    the same text.
+  - The button is in the panel in «Feature tree» and in «Classic». At 375 px it is in the panel, without a
+    horizontal scroll.
   - `scripts/gate.sh` passes.
+- Review: Codex: 8 findings — 5 in the card, 2 for Later on «go», 1 dropped.
+  The 5 in the card: `repoPath` of the server start (not `realRepoPath`); the line end of `card` and the text of the
+  route; `startServer` and the tests give `readFeatureCard`; `App.tsx` gives the shown map, and a map without a
+  commit has no button; the button in the two themes.
+  The 2 for Later: (1) a new build at the same commit and entry files can give another feature to an id — check that
+  the id still names the selected feature (the review and the changes have the same rule); (2) `App.tsx` keeps the
+  same `FeaturePanel` when the selection changes, so «Copied» of an earlier click can show on another feature — tie
+  the state of the copy to the feature of the click, and stop its timers on a new selection or a close.
+  Dropped: «use port 4747» — the owner's dev servers use 4747 and 4749; a check of an agent uses 4848.
 
 ### S62e — The meter: the tasks that start with a card
 
@@ -4709,6 +4753,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   main path of the stage, a wrong assumption about the code that breaks the card, a data loss, a security problem,
   or a red gate. Each other true finding goes to `## Later` with the recommended change. An agent runs
   `scripts/gate.sh` one time only, through the pre-commit hook, and never waits in a loop.
+- **One review for each stage (2026-12-07, the owner; solo 0.16.0)** — no review of the card before «go»: the card,
+  then «go». Codex reviews the commits of the stage one time, after the build, and the QA fixes only a critical
+  finding. A finding that `## Later` already holds gets no second line. The reason: two reviews of one design found
+  the same edge cases two times (S62b–S62d: 5 Codex runs, 31 findings, 1 fix in the QA).
 
 - **S61a** — a third shared folder `src/agent-tool-calls/` holds the parse of the commands of an agent
   (`find-search-commands.ts`), without `index.ts` — the watch of the searches, the meter (S61b–S61d) and the search
