@@ -4015,6 +4015,12 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   4,644 bytes, the mark, `Lines: in the working tree`, 4 own functions, 2 callers from other features and 3 test
   files; 13 reads of git, 0.5 s with the start of Node. In a temporary worktree, 2 new lines at the top of
   `update-map.ts` moved `updateMap` from 58-84 to 60-86.
+- QA: Codex: 7 findings — 0 fixed, 6 in Later, 1 dropped. 4 were in Later before this review, in the 3 lines
+  `(review of S62b)`: a function without `endLine` (a map from before S52), a long path, a head without its first item
+  after the last cut, and a mark without `changedFunctions` (the rule by file). New in Later: a file path of more than
+  100 characters (no path of this repo has more than 90), and the copy of `cutToByteLimit`. Dropped: the type of a
+  test in the lists by name only: the type is not a place, and the name of a test is its file. No finding is on the
+  main path of the stage: the code did not change.
 
 ### S62c — The command `card`: the card of a feature in the terminal
 
@@ -4921,3 +4927,9 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   of a section.
 - (review of S62b) A mark without `changedFunctions` (the rule by file) gives «0 changed functions». — Show the mark
   without a count, and test it.
+- (qa of S62b) `toOneLineValue` cuts a file path of more than 100 characters, in the card and in the report of an
+  edit: the agent cannot open the cut path. No path of this repo has more than 90 characters. — Give the file paths a
+  larger limit (for example 300 characters), and test a path of 150 characters.
+- (qa of S62b) `cutToByteLimit` of `format-feature-card.ts` is a copy of the one of `format-function-impact.ts` with
+  another limit: a fix of the rule needs two edits. — Move it into `src/code-map-contract/to-one-line-value.ts` as
+  `cutToByteLimit(lines, maxBytes)`, and use it in the two features.

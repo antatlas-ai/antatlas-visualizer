@@ -1748,7 +1748,7 @@
     },
     {
       "name": "Edit impact report",
-      "description": "The user gives a file and a range of lines in a command. This feature finds the functions of the stored map that hold those lines, their callers, the features of the callers and the tests, and shows a report. It uses the stored map file and the git difference from the commit of the map. It stops with a message when the map is not there or git cannot read the difference.",
+      "description": "The user gives a file and a range of lines. This feature shows the functions of the stored map that hold the lines, their callers, the features of the callers and the tests. It checks the range and the file path, and it uses git to compare the file with the commit of the map. It uses the Stored map file and the report of the Claude Code edit hook.",
       "file": "bin/antatlas-viz.ts",
       "function": "runEditImpact"
     },
@@ -1778,19 +1778,19 @@
     },
     {
       "name": "Check that the file is on the map",
-      "description": "This feature checks the main tree and the unreached code of the stored map for a code step in the edited file. When the map has no step in the file, the report tells that the file is not on the map at the map commit. In this case, the report does not read the changes from git.",
+      "description": "This feature checks that a node of the map tree or of the unreached files is in the edited file. If the file is not on the map, the report gives one line that tells this and the commit of the map. In that case, the report does not read the git diff.",
       "file": "src/report-function-impact/report-edit-impact.ts",
       "function": "isFileOnMap"
     },
     {
       "name": "Find the functions of the edited lines",
-      "description": "This feature finds the functions of the stored map that hold the edited lines now. It moves the line ranges of the functions with the file changes since the map commit. Each edited line goes to the innermost function that holds it. A removal goes to the function that holds the lines on the two sides of it. The lines in no function are new code or top-level code.",
+      "description": "This feature finds the functions of the stored map that hold the edited lines now. It moves the line ranges of the functions from the map commit to the current file with the diff parts. It gives the innermost function for each edited line and for each place of removed lines. Edited lines in no function become new code lines.",
       "file": "src/report-function-impact/find-edited-functions.ts",
       "function": "findEditedFunctions"
     },
     {
       "name": "Write the short impact report",
-      "description": "This feature writes the impact report as plain text for a coding agent. It writes one block for each edited function, in the order of the map. The same data always gives the same text. The full text has a maximum of 2,048 bytes.",
+      "description": "This feature writes the impact report as plain text for a coding agent. It makes one block for each edited function, in the order of the map. The same data always gives the same text. An empty list gives an empty text, and the full text stays at 2,048 bytes or less.",
       "file": "src/report-function-impact/format-function-impact.ts",
       "function": "formatFunctionImpact"
     },
@@ -1808,7 +1808,7 @@
     },
     {
       "name": "Make safe one-line texts",
-      "description": "This feature changes a text of the map to one safe line. Line breaks, control characters and text direction marks become spaces. A text that is longer than the limit keeps the characters before the limit and gets an ellipsis. The limit is 100 characters, and 600 for the description in the card of a feature. The impact report and the card use it for names of functions, files, features and tests.",
+      "description": "This feature puts each name and text of the map on one line before the report shows it. It changes line breaks, control characters, text direction controls and line separators to spaces. It cuts a value of more than 100 characters and adds an ellipsis at the end. The texts of the map then cannot add false lines or instructions to the report.",
       "file": "src/code-map-contract/to-one-line-value.ts",
       "function": "toOneLineValue"
     },
@@ -1832,25 +1832,25 @@
     },
     {
       "name": "Group the lines outside functions",
-      "description": "This feature groups the sorted edited lines in no function into continuous line ranges. The report writes one line for each range and tells that the lines are new code or top-level code. The report shows the first five ranges, then the number of the other ranges.",
+      "description": "This feature puts the edited lines that are in no function of the map into continuous ranges. The report gives one line for each range: these lines are new code or top-level code. It shows the first five ranges, and then the number of the other ranges.",
       "file": "src/report-function-impact/report-edit-impact.ts",
       "function": "findContinuousRanges"
     },
     {
       "name": "Cut the report to 2,048 bytes",
-      "description": "When the report is larger than 2,048 bytes in UTF-8, this feature keeps the most first full lines that fit. It adds a last line that tells the number of the removed lines and the limit of 2,048 bytes. The line breaks are a part of the limit.",
+      "description": "This feature keeps the report at 2,048 bytes or less in UTF-8, with the line breaks included. If the text is longer, it keeps the most first full lines that fit. Then it adds a last line that tells the number of the removed lines and the byte limit.",
       "file": "src/report-function-impact/format-function-impact.ts",
       "function": "cutToByteLimit"
     },
     {
       "name": "Write the block of one edited function",
-      "description": "This feature writes the lines of one edited function: its name, file, line and feature. Then it lists the callers with their features, or it tells that the map shows no caller. It lists the other calling features and the test files, or it tells that no test exists. Each list shows five items, then the number of the other items.",
+      "description": "This feature writes the lines of one edited function: its name, file, line and feature. It lists the callers with their features, or it tells that the map shows no caller. It also lists the other calling features and the test files, or it tells that there are no tests. Each list shows five items and then the number of the other items.",
       "file": "src/report-function-impact/format-function-impact.ts",
       "function": "formatImpactBlock"
     },
     {
       "name": "Claude Code edit hook",
-      "description": "After Claude Code edits or writes a file, this hook finds the edited lines from the patch of the edit. It checks that the file is in the repository and still has those lines. Then it makes the impact report from the stored map and git. It gives the report to the agent only when the edit changed a function of the map. In all other cases, it gives no output and never stops the agent.",
+      "description": "This feature gives a short impact report to Claude Code after the agent edits or writes a file. It reads the hook input, finds the edited lines, and compares the file with the commit of the stored map with git. It gives the report only when the edit changed a function of the map. In all other cases, it gives no output and never stops the agent.",
       "file": "bin/antatlas-viz.ts",
       "function": "runEditHook"
     },
