@@ -33,7 +33,8 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   `node bin/antatlas-viz.ts edit-hook --repo <path>`
   This repo runs it (S60b): `.claude/settings.json` → `PostToolUse` (the matcher `Edit|MultiEdit|Write`,
   `timeout: 10`) → `node "$CLAUDE_PROJECT_DIR"/bin/antatlas-viz.ts edit-hook --repo "$CLAUDE_PROJECT_DIR"`. The
-  hook `solo-guard.sh` of `PreToolUse` stays.
+  hooks `solo-guard.sh` and `wait-guard.sh` of `PreToolUse` stay. `wait-guard.sh` (solo 0.15.0) denies a `Bash`
+  command that waits: a loop with a `sleep`, or a `sleep` of more than 30 s.
 - Measure the work of Claude Code in a repo from its session logs (S61c; it reads only the logs of
   `$CLAUDE_CONFIG_DIR/projects`, default `~/.claude/projects`, also the logs of the subagents, S61d; it prints the
   sessions, the tasks, the API calls, the estimated cost, and the shares of the search-only calls, the edit calls and
@@ -43,7 +44,8 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   `2026-12-04` is 00:00 UTC):
   `node bin/antatlas-viz.ts meter --repo <path> [--since <date>] [--until <date>] [--compare <date>]`
 - Build (the page only, Vite → `dist/web/`): `npm run build`
-- Gate (all checks; git's pre-commit hook runs it before every commit): `scripts/gate.sh`
+- Gate (all checks; git's pre-commit hook runs it before every commit; each check has a time limit of 300 s, or
+  `SOLO_GATE_LIMIT=<seconds>`, and fails at the limit): `scripts/gate.sh`
 
 ## Structure
 
