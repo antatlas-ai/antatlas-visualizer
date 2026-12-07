@@ -51,6 +51,8 @@ export interface ServerOptions {
   followTaskCardRecords: (onChange: () => void) => { close: () => void };
   /** Gives the card of a typed task, as `context --task` gives it: «Preview» of the panel «Task cards» (S68d). */
   previewTaskCard: RouteDependencies['previewTaskCard'];
+  /** Gives the report of the meter for a period: the panel «Meter». */
+  measureAgentWork: RouteDependencies['measureAgentWork'];
 }
 
 export function startServer(options: ServerOptions): { url: string; close: () => void } {
@@ -75,6 +77,7 @@ export function startServer(options: ServerOptions): { url: string; close: () =>
     agentSearches,
     taskCards,
     previewTaskCard: options.previewTaskCard,
+    measureAgentWork: options.measureAgentWork,
     webFolder: existsSync(options.webFolder) ? options.webFolder : undefined,
   });
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: options.port });

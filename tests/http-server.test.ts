@@ -53,9 +53,44 @@ function createTestRoutes(dependencies: Partial<RouteDependencies> = {}) {
     agentSearches: { subscribe: () => () => {} },
     taskCards: { subscribe: () => () => {} },
     previewTaskCard: async () => ({ reason: 'no preview' }),
+    measureAgentWork: () => 'no report',
     ...dependencies,
   });
 }
+
+describe('POST /api/meter (the panel «Meter»)', () => {
+  const PAGE = { host: '127.0.0.1:4747', origin: 'http://127.0.0.1:4747', 'content-type': 'application/json' };
+
+  it('gives the dates of the page to the meter, and gives its report', async () => {
+    const measureAgentWork = vi.fn(() => 'Sessions: 2');
+    const response = await createTestRoutes({ measureAgentWork }).request('/api/meter', {
+      method: 'POST',
+      headers: PAGE,
+      body: JSON.stringify({ since: '2026-12-07T17:00:00Z' }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ report: 'Sessions: 2' });
+    expect(measureAgentWork).toHaveBeenCalledWith({ since: Date.parse('2026-12-07T17:00:00Z') });
+  });
+
+  it('refuses a wrong date, and a POST of another page', async () => {
+    const measureAgentWork = vi.fn(() => 'Sessions: 2');
+    const app = createTestRoutes({ measureAgentWork });
+    const wrongDate = await app.request('/api/meter', {
+      method: 'POST',
+      headers: PAGE,
+      body: JSON.stringify({ since: 'yesterday' }),
+    });
+    expect(wrongDate.status).toBe(400);
+    const otherPage = await app.request('/api/meter', {
+      method: 'POST',
+      headers: { ...PAGE, origin: 'http://evil.example' },
+      body: '{}',
+    });
+    expect(otherPage.status).toBe(403);
+    expect(measureAgentWork).not.toHaveBeenCalled();
+  });
+});
 
 describe('GET /api/map', () => {
   it('gives the map of the engine', async () => {

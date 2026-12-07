@@ -11,6 +11,7 @@ import type { FeatureChangeGroup } from '../../code-map-contract/feature-changes
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import { findNodeFeatures } from '../../code-map-contract/find-node-features.ts';
 import { splitFeatureModules } from '../../code-map-contract/split-feature-modules.ts';
+import { AgentContextView } from './map-view/AgentContextView.tsx';
 import { AgentSearchStatus } from './map-view/AgentSearchStatus.tsx';
 import { addFeatureTests, findTestNames } from './map-view/add-feature-tests.ts';
 import {
@@ -59,6 +60,7 @@ import { type FeatureListItem, listFeatures } from './map-view/list-features.ts'
 import { MapLegend } from './map-view/MapLegend.tsx';
 import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
 import { type FitRequest, MapView } from './map-view/MapView.tsx';
+import { MeterView } from './map-view/MeterView.tsx';
 import { MetroMapView } from './map-view/MetroMapView.tsx';
 import { measureTextWidth } from './map-view/measure-text-width.ts';
 import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
@@ -140,8 +142,15 @@ export function App() {
   // The changed feature whose panel «Changes» the user opened with «Show the changes» (S54). Each new selection of a
   // feature, a review of the feature and a map without its mark `changed` close it.
   const [openChangesId, setOpenChangesId] = useState<string | undefined>();
-  // The panel «Task cards» (S68d) opens in the place of the panel «Changes»: only one of the two panels is open.
-  const [isTaskCardsOpen, setIsTaskCardsOpen] = useState(false);
+  // The tool panel of the header that is open: «Task cards» (S68d), «Agent context» or «Meter». It opens in the place
+  // of the panel «Changes»: only one of these panels is open. «Meter» stays mounted when it is closed, so its runs stay.
+  const [openToolPanel, setOpenToolPanel] = useState<ToolPanel | undefined>();
+  // The header buttons of the tool panels: «Close» and Escape move the focus back to the button of the panel.
+  const toolPanelButtons = useRef<Partial<Record<ToolPanel, HTMLButtonElement | null>>>({});
+  const closeToolPanel = useCallback((panel: ToolPanel): void => {
+    setOpenToolPanel((previous) => (previous === panel ? undefined : previous));
+    toolPanelButtons.current[panel]?.focus();
+  }, []);
   // The selected feature for the work that ends later: the first layout of «Classic» shows it.
   const selectedRef = useRef<FeatureListItem | undefined>(undefined);
   selectedRef.current = selected;
@@ -563,19 +572,24 @@ export function App() {
     setCollapse((previous) => ({ collapsed: openUnreachedBranch(previous.collapsed, root.id, unreached), fit }));
   };
 
-  // Escape closes the panel of the selected feature. The search, the legend and the test coverage use their
-  // own Escape first: the search prevents the default of its key, and the two others are dialogs.
+  // Escape closes the top panel: first an open tool panel of the header, then the panel of the selected feature. The
+  // search, the legend and the test coverage use their own Escape first: the search prevents the default of its key,
+  // and the two others are dialogs.
   useEffect(() => {
-    if (!selected) return;
+    if (!selected && openToolPanel === undefined) return;
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (event.target instanceof Element && event.target.closest('dialog')) return;
+      if (openToolPanel !== undefined) {
+        closeToolPanel(openToolPanel);
+        return;
+      }
       setSelected(undefined);
       setReviewError(undefined);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [selected]);
+  }, [selected, openToolPanel, closeToolPanel]);
 
   // A review: the server removes the marks from the stored map, then the page removes them from its
   // features. The selected feature, the collapsed nodes and the view stay: the box or the station of
@@ -659,6 +673,11 @@ export function App() {
     // The root can be out of the view. Show all of the short tree that stays.
     else setCollapse({ collapsed: findBranchesBelowRoot(classicRoot ?? state.root), fit });
   };
+  // The features of a tool panel: a feature of the map of the page is a link that selects it.
+  const pageFeatures = features ?? (state.kind === 'ready' ? state.features : []);
+  const isFeatureOnPage = (featureId: string): boolean => pageFeatures.some((feature) => feature.id === featureId);
+  const onPageFeatureSelect = (featureId: string): void =>
+    onFeatureSelect(pageFeatures.find((feature) => feature.id === featureId));
 
   return (
     <div className="app">
@@ -704,17 +723,23 @@ export function App() {
                 markRequest={markRequest}
               />
               {testCoverage && state.tests.length > 0 && <TestCoverageDialog coverage={testCoverage} />}
-              <button
-                type="button"
-                className="page-button"
-                aria-pressed={isTaskCardsOpen}
-                onClick={() => {
-                  setIsTaskCardsOpen((isOpen) => !isOpen);
-                  setOpenChangesId(undefined);
-                }}
-              >
-                Task cards
-              </button>
+              {TOOL_PANELS.map(({ panel, label }) => (
+                <button
+                  key={panel}
+                  ref={(button) => {
+                    toolPanelButtons.current[panel] = button;
+                  }}
+                  type="button"
+                  className="page-button"
+                  aria-pressed={openToolPanel === panel}
+                  onClick={() => {
+                    setOpenToolPanel((previous) => (previous === panel ? undefined : panel));
+                    setOpenChangesId(undefined);
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </>
         )}
@@ -781,7 +806,7 @@ export function App() {
                 ? undefined
                 : () => {
                     setOpenChangesId((previous) => (previous === selected.id ? undefined : selected.id));
-                    setIsTaskCardsOpen(false);
+                    setOpenToolPanel(undefined);
                   }
             }
             isChangesOpen={openChangesId === selected.id}
@@ -806,19 +831,39 @@ export function App() {
               onClose={() => setOpenChangesId(undefined)}
             />
           )}
-        {state.kind === 'ready' && isTaskCardsOpen && (
+        {state.kind === 'ready' && openToolPanel === 'task-cards' && (
           <TaskCardsView
-            isFeatureOnMap={(featureId) => (features ?? state.features).some((feature) => feature.id === featureId)}
-            onFeatureSelect={(featureId) =>
-              onFeatureSelect((features ?? state.features).find((feature) => feature.id === featureId))
-            }
-            onClose={() => setIsTaskCardsOpen(false)}
+            isFeatureOnMap={isFeatureOnPage}
+            onFeatureSelect={onPageFeatureSelect}
+            onClose={() => closeToolPanel('task-cards')}
           />
+        )}
+        {state.kind === 'ready' && openToolPanel === 'agent-context' && (
+          <AgentContextView
+            isFeatureOnMap={isFeatureOnPage}
+            onFeatureSelect={onPageFeatureSelect}
+            onClose={() => closeToolPanel('agent-context')}
+          />
+        )}
+        {state.kind === 'ready' && (
+          <div hidden={openToolPanel !== 'meter'}>
+            <MeterView isOpen={openToolPanel === 'meter'} onClose={() => closeToolPanel('meter')} />
+          </div>
         )}
       </main>
     </div>
   );
 }
+
+/** A tool panel of the header. */
+type ToolPanel = 'task-cards' | 'agent-context' | 'meter';
+
+/** The buttons of the tool panels in the header, in their order. */
+const TOOL_PANELS: { panel: ToolPanel; label: string }[] = [
+  { panel: 'task-cards', label: 'Task cards' },
+  { panel: 'agent-context', label: 'Agent context' },
+  { panel: 'meter', label: 'Meter' },
+];
 
 /** The title of the header: the name of the repo, and a small line with the data of the map. */
 interface MapTitle {

@@ -14,6 +14,14 @@ describe('readClaudeCodeAgentStart (S68f)', () => {
     });
   });
 
+  it('gives nothing for a prompt that already has its card: the second call of auto mode keeps its input', () => {
+    const agentStart = readClaudeCodeAgentStart(AGENT_START_PAYLOAD);
+    if (agentStart === undefined) throw new Error('the real input gives no start of a subagent');
+    const output = writeAgentStartOutput(agentStart, 'AntAtlas card of the task\nMap: abc of main');
+    const updatedInput = JSON.parse(output).hookSpecificOutput.updatedInput;
+    expect(readClaudeCodeAgentStart({ ...AGENT_START_PAYLOAD, tool_input: updatedInput })).toBeUndefined();
+  });
+
   it('gives general-purpose when the input has no type of the agent', () => {
     const { subagent_type: _type, ...toolInput } = AGENT_START_PAYLOAD.tool_input;
     expect(readClaudeCodeAgentStart({ ...AGENT_START_PAYLOAD, tool_input: toolInput })?.agentType).toBe(

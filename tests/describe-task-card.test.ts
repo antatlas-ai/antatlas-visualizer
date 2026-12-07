@@ -1,11 +1,43 @@
 import { describe, expect, it } from 'vitest';
 import {
+  describeCardPosition,
+  describeCardReceiver,
   describeCardSize,
   describeRecordAgent,
   describeRecordTime,
   describeSelectionWay,
   findFirstPromptLine,
+  findSentCards,
 } from '../src/show-code-map/web-page/map-view/describe-task-card.ts';
+
+describe('describeCardPosition and describeCardReceiver (the panel «Agent context»)', () => {
+  it('tells the position with the count, and the receiver in words', () => {
+    expect(describeCardPosition(0, 13)).toBe('Card 1 of 13 · the newest');
+    expect(describeCardPosition(2, 13)).toBe('Card 3 of 13');
+    expect(describeCardReceiver({ agentType: 'solo-designer' })).toBe('the subagent solo-designer');
+    expect(describeCardReceiver({})).toBe('the agent of the session');
+  });
+});
+
+describe('findSentCards (the panel «Agent context»)', () => {
+  const card = (time: string) => ({
+    time,
+    sessionId: 's1',
+    prompt: 'change the board',
+    features: [{ id: 'n1', name: 'Board' }],
+    way: 'name' as const,
+    bytes: 10,
+    text: `card ${time}`,
+  });
+  const noCard = { time: 't3', sessionId: 's1', prompt: 'go', reason: 'the text has fewer than 3 words' };
+
+  it('keeps only the records with a card, the newest first, and a new record keeps the key of an older card', () => {
+    const before = findSentCards([noCard, card('t2'), card('t1')]);
+    expect(before.map((sent) => sent.record.text)).toEqual(['card t2', 'card t1']);
+    const after = findSentCards([card('t4'), noCard, card('t2'), card('t1')]);
+    expect(after[1]?.key).toBe(before[0]?.key);
+  });
+});
 
 // The texts of a record of the panel «Task cards» (S68d).
 

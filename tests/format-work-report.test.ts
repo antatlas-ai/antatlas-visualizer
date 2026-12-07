@@ -33,6 +33,12 @@ function makeTaskWork(options: {
 }
 
 describe('formatWorkReport', () => {
+  it('gives «—» and no NaN for a period without calls', () => {
+    const report = formatWorkReport([]);
+    expect(report).not.toContain('NaN');
+    expect(report).toContain('—');
+  });
+
   it('tells the counts and the shares of the cost and of the calls, only for the tasks with an API call', () => {
     const report = formatWorkReport([
       {

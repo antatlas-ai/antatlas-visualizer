@@ -27,11 +27,21 @@ const AgentStartInputSchema = z.object({
   tool_input: z.looseObject({ prompt: z.string(), subagent_type: z.string().optional() }),
 });
 
-/** The start of a subagent in the input of the hook `PreToolUse`. `undefined`: another event, tool or a wrong input. */
+/** The first line of a task card: a prompt with it already has its card. */
+const TASK_CARD_HEAD = 'AntAtlas card of the task\n';
+
+/**
+ * The start of a subagent in the input of the hook `PreToolUse`. `undefined`: another event, tool or a wrong input,
+ * or a prompt that already has a task card. Auto mode of Claude Code asks the agent to send the changed input again:
+ * the second call must get no second card, else its input changes again and auto mode refuses it.
+ */
 export function readClaudeCodeAgentStart(payload: unknown): ClaudeCodeAgentStart | undefined {
   const parsed = AgentStartInputSchema.safeParse(payload);
   if (!parsed.success) return undefined;
   const toolInput = parsed.data.tool_input;
+  if (toolInput.prompt.includes(`\n\n${TASK_CARD_HEAD}`) || toolInput.prompt.startsWith(TASK_CARD_HEAD)) {
+    return undefined;
+  }
   return {
     prompt: toolInput.prompt,
     agentType: toolInput.subagent_type ?? DEFAULT_AGENT_TYPE,

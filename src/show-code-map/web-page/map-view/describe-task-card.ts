@@ -1,4 +1,19 @@
-import type { TaskCardDecision } from '../../../code-map-contract/task-card-record-schema.ts';
+import type { TaskCardDecision, TaskCardRecord } from '../../../code-map-contract/task-card-record-schema.ts';
+
+/** A record with a card that went to the agent. */
+export type SentCardRecord = Extract<TaskCardRecord, { text: string }>;
+
+/**
+ * The records with a card, in the order of the records (the newest first), each with a key. A new record does not
+ * change the key of an older record.
+ */
+export function findSentCards(records: TaskCardRecord[]): { key: string; record: SentCardRecord }[] {
+  return records.flatMap((record) =>
+    'text' in record
+      ? [{ key: [record.time, record.sessionId, record.agentType ?? '', record.bytes].join('|'), record }]
+      : [],
+  );
+}
 
 // The texts of a record of the panel «Task cards» (S68d).
 
@@ -27,6 +42,16 @@ export function describeSelectionWay(decision: TaskCardDecision): string | undef
 /** The agent of a record (S68f): «subagent · solo-developer» for a prompt of a subagent, else nothing. */
 export function describeRecordAgent(record: { agentType?: string | undefined }): string | undefined {
   return record.agentType === undefined ? undefined : `subagent · ${record.agentType}`;
+}
+
+/** The receiver of a card: «the agent of the session», or «the subagent solo-developer». */
+export function describeCardReceiver(record: { agentType?: string | undefined }): string {
+  return record.agentType === undefined ? 'the agent of the session' : `the subagent ${record.agentType}`;
+}
+
+/** The position of the shown card: «Card 1 of 13 · the newest». `index` 0 is the newest card. */
+export function describeCardPosition(index: number, count: number): string {
+  return `Card ${index + 1} of ${count}${index === 0 ? ' · the newest' : ''}`;
 }
 
 /** The time of a record in the local time of the browser: «17:00:05», with the date for another day. */

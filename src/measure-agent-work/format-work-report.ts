@@ -209,8 +209,9 @@ function findNearestRank(sortedValues: readonly number[], share: number): number
   return sortedValues[Math.max(Math.ceil(share * sortedValues.length), 1) - 1] ?? 0;
 }
 
-/** A part of a total as a percent with one decimal: `45.3%`. */
+/** A part of a total as a percent with one decimal: `45.3%`. A total of 0 (a period without calls) gives `—`. */
 function formatShare(part: number, total: number): string {
+  if (total === 0) return '—';
   return `${((part / total) * 100).toFixed(1)}%`;
 }
 

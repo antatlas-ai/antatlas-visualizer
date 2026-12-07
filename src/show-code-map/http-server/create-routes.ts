@@ -57,6 +57,11 @@ export interface RouteDependencies {
    * point gives it: the server does not import the feature that makes the card.
    */
   previewTaskCard: (task: string) => Promise<TaskCardDecision>;
+  /**
+   * Gives the report of the meter for a period, as `meter` prints it: the panel «Meter». The times are in
+   * milliseconds. The entry point gives it: the server does not import the meter.
+   */
+  measureAgentWork: (period: AgentWorkPeriod) => string | Promise<string>;
   /** The built page (dist/web). Absent in dev, where Vite serves the page. */
   webFolder?: string;
 }
@@ -91,6 +96,22 @@ type FeatureCardResult = { text: string } | { problem: string; isMapChanged: boo
 const MAX_PREVIEW_TASK_LENGTH = 20_000;
 /** The body of `POST /api/task-card/preview` (S68d): the text of a task. */
 const TaskCardPreviewRequestSchema = z.object({ task: z.string().min(1).max(MAX_PREVIEW_TASK_LENGTH) });
+
+/** The period of the meter: each time in milliseconds, or absent for no limit. */
+export interface AgentWorkPeriod {
+  since?: number;
+  until?: number;
+  compare?: number;
+}
+/** A date of the body of `POST /api/meter`: a text that `Date.parse` reads. */
+const MeterDateSchema = z
+  .string()
+  .max(64)
+  .refine((text) => !Number.isNaN(Date.parse(text)), 'not a date')
+  .transform((text) => Date.parse(text))
+  .optional();
+/** The body of `POST /api/meter`: the dates of the period, each optional. */
+const MeterRequestSchema = z.object({ since: MeterDateSchema, until: MeterDateSchema, compare: MeterDateSchema });
 
 export function createRoutes(dependencies: RouteDependencies): Hono {
   const app = new Hono();
@@ -165,6 +186,22 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
         return context.json({ error: `Give "task": a text of 1 to ${MAX_PREVIEW_TASK_LENGTH} characters.` }, 400);
       }
       return dependencies.previewTaskCard(request.data.task);
+    }),
+  );
+  // The panel «Meter»: the report of the meter for a period. It reads all of the session logs, so only a POST of the
+  // page of this server starts it.
+  app.post('/api/meter', originGuard, (context) =>
+    respond(context, 'cannot measure the work of the agents', async () => {
+      const body: unknown = await context.req.json().catch(() => undefined);
+      const request = MeterRequestSchema.safeParse(body ?? {});
+      if (!request.success) return context.json({ error: 'Give "since", "until" and "compare" as dates.' }, 400);
+      const { since, until, compare } = request.data;
+      const period: AgentWorkPeriod = {
+        ...(since === undefined ? {} : { since }),
+        ...(until === undefined ? {} : { until }),
+        ...(compare === undefined ? {} : { compare }),
+      };
+      return { report: await dependencies.measureAgentWork(period) };
     }),
   );
   // The «Viewed» button of the page: the review writes `.antatlas/map.json` into the repo.

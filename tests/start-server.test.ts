@@ -41,6 +41,7 @@ describe('startServer', () => {
       readTaskCardRecordText: () => '',
       followTaskCardRecords: () => ({ close: () => {} }),
       previewTaskCard: () => Promise.reject(new Error('no preview')),
+      measureAgentWork: () => 'no report',
     });
     const response = await fetch(`${server.url}api/agent-searches/events`);
     const reader = response.body?.getReader();
@@ -103,6 +104,7 @@ describe('startServer', () => {
         return { close: closeFollow };
       },
       previewTaskCard: () => Promise.reject(new Error('no preview')),
+      measureAgentWork: () => 'no report',
     });
     const response = await fetch(`${server.url}api/task-cards/events`);
     const reader = response.body?.getReader();

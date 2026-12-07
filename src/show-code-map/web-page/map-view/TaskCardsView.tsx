@@ -95,8 +95,8 @@ function SentCards({ isFeatureOnMap, onFeatureSelect }: FeatureLinks) {
   if (load.records.length === 0) {
     return (
       <p className="feature-changes-view__none">
-        No card was sent. The hook `prompt-hook` writes a record for each prompt in a Claude Code session of this repo
-        (`antatlas-viz setup`).
+        No card was sent. The hook <code>prompt-hook</code> writes a record for each prompt in a Claude Code session of
+        this repo (<code>antatlas-viz setup</code>).
       </p>
     );
   }
@@ -208,25 +208,38 @@ function DecisionSummary({ decision, isFeatureOnMap, onFeatureSelect }: FeatureL
   }
   return (
     <p className="task-cards-view__meta">
-      {decision.features.map((feature, index) => (
-        <span key={feature.id}>
-          {index > 0 && ', '}
-          {isFeatureOnMap(feature.id) ? (
-            <button
-              type="button"
-              className="feature-changes-view__link"
-              onClick={() => onFeatureSelect(feature.id)}
-              title="Select it on the map"
-            >
-              {feature.name}
-            </button>
-          ) : (
-            <span title="This feature is not on the map of the page now">{feature.name}</span>
-          )}
-        </span>
-      ))}
+      <FeatureNameLinks
+        features={decision.features}
+        isFeatureOnMap={isFeatureOnMap}
+        onFeatureSelect={onFeatureSelect}
+      />
       {` · ${describeCardSize(decision.bytes)}`}
       {way && ` · ${way}`}
     </p>
   );
+}
+
+/** The names of the features of a card: a feature of the map of the page is a link that selects it on the map. */
+export function FeatureNameLinks({
+  features,
+  isFeatureOnMap,
+  onFeatureSelect,
+}: FeatureLinks & { features: { id: string; name: string }[] }) {
+  return features.map((feature, index) => (
+    <span key={feature.id}>
+      {index > 0 && ', '}
+      {isFeatureOnMap(feature.id) ? (
+        <button
+          type="button"
+          className="feature-changes-view__link"
+          onClick={() => onFeatureSelect(feature.id)}
+          title="Select it on the map"
+        >
+          {feature.name}
+        </button>
+      ) : (
+        <span title="This feature is not on the map of the page now">{feature.name}</span>
+      )}
+    </span>
+  ));
 }

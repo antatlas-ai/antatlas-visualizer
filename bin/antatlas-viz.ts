@@ -821,14 +821,27 @@ function parseDateOption(name: string, text: string | undefined): number | undef
  * `--until` (S61d).
  */
 function runWorkMeter(): void {
-  const period: WorkPeriod = {
-    since: parseDateOption('since', values.since),
-    until: parseDateOption('until', values.until),
-  };
-  const compareTime = parseDateOption('compare', values.compare);
+  console.log(
+    measureAgentWork(repoPath, {
+      since: parseDateOption('since', values.since),
+      until: parseDateOption('until', values.until),
+      compare: parseDateOption('compare', values.compare),
+    }),
+  );
+}
+
+/**
+ * The report of the meter: the command `meter` prints it, and the panel «Meter» of the board shows it. The times are
+ * in milliseconds; an absent time has no limit.
+ */
+function measureAgentWork(
+  repoFolder: string,
+  { since, until, compare: compareTime }: { since?: number; until?: number; compare?: number },
+): string {
+  const period: WorkPeriod = { since, until };
   const logFolder = findAgentLogFolders(process.env, homedir()).find((folder) => folder.agent === 'claude-code');
   if (logFolder === undefined) throw new Error('no log folder of Claude Code');
-  const realRepoPath = realpathSync(repoPath);
+  const realRepoPath = realpathSync(repoFolder);
   const sessions = readClaudeCodeSessions(logFolder.folder, realRepoPath);
   const promptHookDecisions = readPromptHookDecisions(realRepoPath);
   const formatPeriodReport = (reportPeriod: WorkPeriod) =>
@@ -841,18 +854,17 @@ function runWorkMeter(): void {
       })),
       selectPromptHookDecisions(promptHookDecisions, reportPeriod),
     );
-  if (compareTime === undefined) {
-    console.log(formatPeriodReport(period));
-    return;
-  }
+  if (compareTime === undefined) return formatPeriodReport(period);
   const compareDate = new Date(compareTime).toISOString();
   const before: WorkPeriod = { since: period.since, until: Math.min(period.until ?? compareTime, compareTime) };
   const from: WorkPeriod = { since: Math.max(period.since ?? compareTime, compareTime), until: period.until };
-  console.log(
-    [`Before ${compareDate}:`, formatPeriodReport(before), '', `From ${compareDate}:`, formatPeriodReport(from)].join(
-      '\n',
-    ),
-  );
+  return [
+    `Before ${compareDate}:`,
+    formatPeriodReport(before),
+    '',
+    `From ${compareDate}:`,
+    formatPeriodReport(from),
+  ].join('\n');
 }
 
 /**
@@ -1033,6 +1045,8 @@ const { url } = startServer({
   followTaskCardRecords: (onChange) =>
     taskCardRecordFile === undefined ? { close: () => {} } : followTaskCardRecords(taskCardRecordFile, onChange),
   previewTaskCard,
+  // The panel «Meter» of the board: the same report as the command `meter`.
+  measureAgentWork: (period) => measureAgentWork(repoPath, period),
 });
 const targetText = target
   ? `${target.language.id}, ${target.entryFiles.length === 1 ? 'entry' : 'entries'} ${target.entryFiles.join(', ')}`
