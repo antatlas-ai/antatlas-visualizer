@@ -276,7 +276,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S63b | The search hook in this repo, the meter, and a real session with it | — | done |
 | S64 | The tests of the callers, when no test calls the function | — | done |
 | S65 | The command of the test runner in the report | — | done |
-| S66 | The setup of the hooks in any repo | — | todo |
+| S66 | The setup of the hooks in any repo | — | done |
 | S67 | The card of the repo at the start of a session | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
@@ -4352,14 +4352,47 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S66 — The setup of the hooks in any repo
 
 - Plan:
-  - The command `setup --repo <path>` adds the hooks of S60a and S63 into `.claude/settings.local.json` of the repo
-    (git does not keep this file). It keeps the other settings and hooks, and it shows the change. The command of each
-    hook has the absolute path of `bin/antatlas-viz.ts`.
-  - `setup --remove` removes only these hooks.
+  - The new feature `src/install-agent-hooks/`. `index.ts` is the only entrance. The pure functions `addAgentHooks`
+    and `removeAgentHooks`: the text of the settings → the new text and the list of the changes. The feature reads and
+    writes the file of the repo only through `analysed-repo/repo-files.ts`. Add `removeRepoFile` there: that file has
+    no remove function now.
+  - The command `setup --repo <path> [--remove]` of `bin/antatlas-viz.ts` adds two `PostToolUse` hooks into
+    `.claude/settings.local.json` of the repo:
+    - the matcher `Edit|MultiEdit|Write`: `node '<absolute path>/bin/antatlas-viz.ts' edit-hook --repo
+      "$CLAUDE_PROJECT_DIR"`, `timeout: 10`;
+    - the matcher `Bash|Grep`: the same command with `search-hook`.
+    The path of the tool is in single quotes: a space in the path does not break the command. The repo is
+    `$CLAUDE_PROJECT_DIR`, as in this repo: the hook still works when the folder of the repo moves.
+  - A hook of antatlas is a command with `antatlas-viz.ts` and with `edit-hook` or `search-hook`. A second `setup`
+    replaces such a hook with the current one: a new path of the tool goes in. When the hooks are the same, `setup`
+    writes nothing and prints «No change».
+  - The file stays as it was. The other keys and hooks keep their order. The indentation comes from the file (2 spaces
+    by default), and the line end at the end of the file stays. A `zod` schema checks only the part that `setup`
+    changes.
+  - `--remove` removes only these hooks. It removes a group, the list `PostToolUse` or `hooks` only when the removal of
+    the hooks of antatlas made it empty. A file that becomes `{}` is removed, then the folder `.claude/` when it is
+    empty.
+  - When `.claude/settings.json` already has a hook of antatlas of the same kind (as in this repo), `setup` does not
+    add it again and tells it. Else the hook runs two times.
+  - The output: the path of the file and one line for each added or removed hook. A file that is not a JSON object →
+    the exit code 1, and no write. A wrong argument → the exit code 2.
+  - When git does not ignore `.claude/settings.local.json`, `setup` prints a warning: «add
+    `.claude/settings.local.json` to .gitignore». It does not change `.gitignore` or `.git/info/exclude`. In `cc_api`, git does not ignore
+    this file now.
+  - Tests: `tests/install-agent-hooks.test.ts` (no file, a file with other hooks, a second run, a removal byte for
+    byte for an indentation of 2 spaces, 4 spaces and a tab, a file that is not JSON), and a run of the CLI `setup`
+    in a temporary folder in `tests/antatlas-viz.test.ts`. A rule for the new folder in `tests/architecture.test.ts`:
+    it imports only `analysed-repo` and `zod`. `CLAUDE.md`: the command and the folder.
 - Done when:
   - On a copy of `~/dev/antatlas/cc_api`: `setup` adds the hooks; a second `setup` changes nothing; `setup --remove`
     gives back the file byte for byte, or no file when there was none.
   - `scripts/gate.sh` passes.
+- Result: `src/install-agent-hooks/` (`addAgentHooks`, `removeAgentHooks`, `installAgentHooks`, `uninstallAgentHooks`,
+  `formatHookChanges`), `removeRepoFile` and `removeEmptyRepoFolder` in `repo-files.ts`, `canGitKeepFile` in
+  `update-code-map`, and the command `setup` of `bin/antatlas-viz.ts`. The real run on a clone of `cc_api` in a scratch
+  folder: `setup` added the two hooks and printed the warning of `.gitignore`; a second `setup` printed «No change»
+  with the same hash of the file; `setup --remove` removed the file and the folder `.claude/`. A file with 4 spaces and
+  `permissions`: `setup`, then `--remove`, gave back the file byte for byte (`cmp`).
 
 ### S67 — The card of the repo at the start of a session
 
@@ -4940,6 +4973,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   (`read-impact-report.ts`), without an import of `report-function-impact`: the meter reads old logs, and a feature
   imports only the `index.ts` of another feature. A change of the format of `formatFunctionImpact` thus needs a change
   of the reader too. Revisit if: the report gets a second format, or a JSON part for the agents.
+- **S66** — `setup` writes the settings again with `JSON.stringify` and the indentation and the line ends of the file,
+  not with an edit of the text: a file that Claude Code or `JSON.stringify` wrote stays byte for byte after
+  `setup --remove`, but a file with another format (an inline list, comments) gets the format of `JSON.stringify`. The
+  hooks of antatlas are only in `hooks.PostToolUse`. Revisit if: a user keeps the settings in another format.
 
 ## Later
 

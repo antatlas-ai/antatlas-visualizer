@@ -1,0 +1,67 @@
+// ◆ Install the hooks of antatlas for Claude Code in a repo (S66): `setup` adds the hooks of the reports of an edit and
+// of a search into `.claude/settings.local.json`, and `setup --remove` removes them. This file is the only entrance of
+// the feature. It reads and writes the files of the repo only through `repo-files.ts`.
+
+import { readRepoFile, removeEmptyRepoFolder, removeRepoFile, writeRepoFile } from '../analysed-repo/repo-files.ts';
+import { addAgentHooks } from './add-agent-hooks.ts';
+import type { HookChange } from './make-agent-hook.ts';
+import { removeAgentHooks } from './remove-agent-hooks.ts';
+
+export { type AgentHooksRequest, addAgentHooks, type SettingsEdit } from './add-agent-hooks.ts';
+export { formatHookChanges } from './format-hook-changes.ts';
+export { type AgentHookKind, type HookChange, makeAgentHookGroup } from './make-agent-hook.ts';
+export { removeAgentHooks } from './remove-agent-hooks.ts';
+
+/** The folder of the settings of Claude Code in a repo. */
+const SETTINGS_FOLDER = '.claude';
+
+/** The local settings of Claude Code in a repo: git usually does not keep this file. */
+export const LOCAL_SETTINGS_FILE_PATH = `${SETTINGS_FOLDER}/settings.local.json`;
+
+/** The settings of Claude Code that git keeps. */
+export const SHARED_SETTINGS_FILE_PATH = '.claude/settings.json';
+
+/** What `setup` did. */
+export interface HookSetup {
+  changes: HookChange[];
+  /** True when the command wrote or removed the local settings file. */
+  isChanged: boolean;
+}
+
+/**
+ * Adds the hooks of antatlas into the local settings of the repo. `toolPath` is the absolute path of
+ * `bin/antatlas-viz.ts`. When the hooks are the same, it writes nothing. An error: a settings file is not a JSON
+ * object, or has a wrong shape of `hooks.PostToolUse`, and no write.
+ */
+export function installAgentHooks(repoPath: string, toolPath: string): HookSetup {
+  const settingsText = readRepoFile(repoPath, LOCAL_SETTINGS_FILE_PATH);
+  const { text, changes } = addAgentHooks({
+    settingsText,
+    settingsName: LOCAL_SETTINGS_FILE_PATH,
+    sharedSettingsText: readRepoFile(repoPath, SHARED_SETTINGS_FILE_PATH),
+    sharedSettingsName: SHARED_SETTINGS_FILE_PATH,
+    toolPath,
+  });
+  if (text === undefined || text === settingsText) return { changes, isChanged: false };
+  writeRepoFile(repoPath, LOCAL_SETTINGS_FILE_PATH, text);
+  return { changes, isChanged: true };
+}
+
+/**
+ * Removes the hooks of antatlas from the local settings of the repo. A file that becomes `{}` goes away, then the
+ * folder `.claude/` when it is empty. An error: the file is not a JSON object, or has a wrong shape of
+ * `hooks.PostToolUse`, and no write.
+ */
+export function uninstallAgentHooks(repoPath: string): HookSetup {
+  const settingsText = readRepoFile(repoPath, LOCAL_SETTINGS_FILE_PATH);
+  if (settingsText === undefined) return { changes: [], isChanged: false };
+  const { text, changes } = removeAgentHooks(settingsText, LOCAL_SETTINGS_FILE_PATH);
+  if (text === settingsText) return { changes, isChanged: false };
+  if (text !== undefined) {
+    writeRepoFile(repoPath, LOCAL_SETTINGS_FILE_PATH, text);
+    return { changes, isChanged: true };
+  }
+  removeRepoFile(repoPath, LOCAL_SETTINGS_FILE_PATH);
+  removeEmptyRepoFolder(repoPath, SETTINGS_FOLDER);
+  return { changes, isChanged: true };
+}

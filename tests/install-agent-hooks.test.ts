@@ -1,0 +1,220 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  addAgentHooks,
+  installAgentHooks,
+  LOCAL_SETTINGS_FILE_PATH,
+  makeAgentHookGroup,
+  removeAgentHooks,
+  uninstallAgentHooks,
+} from '../src/install-agent-hooks/index.ts';
+
+const TOOL_PATH = '/opt/antatlas tools/bin/antatlas-viz.ts';
+const NAME = LOCAL_SETTINGS_FILE_PATH;
+const SHARED_NAME = '.claude/settings.json';
+
+function add(settingsText: string | undefined, sharedSettingsText?: string, toolPath = TOOL_PATH) {
+  return addAgentHooks({
+    settingsText,
+    settingsName: NAME,
+    sharedSettingsText,
+    sharedSettingsName: SHARED_NAME,
+    toolPath,
+  });
+}
+
+/** The settings of a repo with a permission and a hook of another tool, as Claude Code writes them. */
+const OTHER_SETTINGS = {
+  permissions: { allow: ['Bash(npm test)'] },
+  hooks: {
+    PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: './guard.sh' }] }],
+    PostToolUse: [{ matcher: 'Write', hooks: [{ type: 'command', command: 'npx biome format --write' }] }],
+  },
+  model: 'opus',
+};
+
+describe('makeAgentHookGroup (S66)', () => {
+  it('gives the command with the tool path in single quotes and the repo of Claude Code', () => {
+    expect(makeAgentHookGroup('edit-hook', TOOL_PATH)).toEqual({
+      matcher: 'Edit|MultiEdit|Write',
+      hooks: [
+        {
+          type: 'command',
+          command: `node '/opt/antatlas tools/bin/antatlas-viz.ts' edit-hook --repo "$CLAUDE_PROJECT_DIR"`,
+          timeout: 10,
+        },
+      ],
+    });
+    expect(makeAgentHookGroup('search-hook', "/a/it's/antatlas-viz.ts").hooks[0]?.command).toBe(
+      `node '/a/it'\\''s/antatlas-viz.ts' search-hook --repo "$CLAUDE_PROJECT_DIR"`,
+    );
+  });
+});
+
+describe('addAgentHooks and removeAgentHooks (S66)', () => {
+  it('makes a new file with the two hooks, and the removal gives no file', () => {
+    const { text, changes } = add(undefined);
+    expect(JSON.parse(text ?? '')).toEqual({
+      hooks: {
+        PostToolUse: [makeAgentHookGroup('edit-hook', TOOL_PATH), makeAgentHookGroup('search-hook', TOOL_PATH)],
+      },
+    });
+    expect(text?.startsWith('{\n  "hooks": {\n')).toBe(true);
+    expect(text?.endsWith('}\n')).toBe(true);
+    expect(changes.map(({ action, kind }) => `${action} ${kind}`)).toEqual(['added edit-hook', 'added search-hook']);
+    const removal = removeAgentHooks(text ?? '', NAME);
+    expect(removal.text).toBeUndefined();
+    expect(removal.changes.map(({ action, kind }) => `${action} ${kind}`)).toEqual([
+      'removed edit-hook',
+      'removed search-hook',
+    ]);
+  });
+
+  it.each([
+    ['2 spaces', 2],
+    ['4 spaces', 4],
+    ['a tab', '\t'],
+  ] as const)('keeps the other settings and gives back the file byte for byte with %s', (_name, indentation) => {
+    const original = `${JSON.stringify(OTHER_SETTINGS, null, indentation)}\n`;
+    const { text } = add(original);
+    const settings = JSON.parse(text ?? '');
+    expect(Object.keys(settings)).toEqual(['permissions', 'hooks', 'model']);
+    expect(Object.keys(settings.hooks)).toEqual(['PreToolUse', 'PostToolUse']);
+    expect(settings.hooks.PostToolUse).toEqual([
+      OTHER_SETTINGS.hooks.PostToolUse[0],
+      makeAgentHookGroup('edit-hook', TOOL_PATH),
+      makeAgentHookGroup('search-hook', TOOL_PATH),
+    ]);
+    expect(text).toBe(`${JSON.stringify(settings, null, indentation)}\n`);
+    expect(removeAgentHooks(text ?? '', NAME).text).toBe(original);
+  });
+
+  it('keeps a file without a line end at its end, and a file with the line ends of Windows', () => {
+    const withoutLineEnd = JSON.stringify({ model: 'opus' }, null, 2);
+    const added = add(withoutLineEnd).text ?? '';
+    expect(added.endsWith('}')).toBe(true);
+    expect(removeAgentHooks(added, NAME).text).toBe(withoutLineEnd);
+    const windows = `${JSON.stringify({ model: 'opus' }, null, 2).replaceAll('\n', '\r\n')}\r\n`;
+    const addedWindows = add(windows).text ?? '';
+    expect(addedWindows.replaceAll('\r\n', '').includes('\n')).toBe(false);
+    expect(removeAgentHooks(addedWindows, NAME).text).toBe(windows);
+  });
+
+  it('changes nothing in a second run, and puts the new path of the tool at the place of the old hook', () => {
+    const first = add(undefined).text ?? '';
+    expect(add(first)).toEqual({ text: first, changes: [] });
+    const moved = add(first, undefined, '/new/bin/antatlas-viz.ts');
+    expect(moved.changes.map(({ action, kind }) => `${action} ${kind}`)).toEqual([
+      'replaced edit-hook',
+      'replaced search-hook',
+    ]);
+    expect(JSON.parse(moved.text ?? '').hooks.PostToolUse).toEqual([
+      makeAgentHookGroup('edit-hook', '/new/bin/antatlas-viz.ts'),
+      makeAgentHookGroup('search-hook', '/new/bin/antatlas-viz.ts'),
+    ]);
+  });
+
+  it('replaces a hook of antatlas in a group with another hook, and keeps the other hook', () => {
+    const original = JSON.stringify({
+      hooks: {
+        PostToolUse: [
+          {
+            matcher: 'Edit|Write',
+            hooks: [
+              { type: 'command', command: 'node /old/bin/antatlas-viz.ts edit-hook --repo .' },
+              { type: 'command', command: './format.sh' },
+            ],
+          },
+        ],
+      },
+    });
+    const { text } = add(original);
+    expect(JSON.parse(text ?? '').hooks.PostToolUse).toEqual([
+      makeAgentHookGroup('edit-hook', TOOL_PATH),
+      { matcher: 'Edit|Write', hooks: [{ type: 'command', command: './format.sh' }] },
+      makeAgentHookGroup('search-hook', TOOL_PATH),
+    ]);
+    expect(JSON.parse(removeAgentHooks(text ?? '', NAME).text ?? '')).toEqual({
+      hooks: { PostToolUse: [{ matcher: 'Edit|Write', hooks: [{ type: 'command', command: './format.sh' }] }] },
+    });
+  });
+
+  it('does not add a hook that the shared settings already have, as in this repo', () => {
+    const shared = readFileSync(new URL('../.claude/settings.json', import.meta.url), 'utf8');
+    const { text, changes } = add(undefined, shared);
+    expect(text).toBeUndefined();
+    expect(changes).toEqual([
+      { action: 'in-shared-settings', kind: 'edit-hook' },
+      { action: 'in-shared-settings', kind: 'search-hook' },
+    ]);
+    const onlyEdit = JSON.stringify({
+      hooks: { PostToolUse: [makeAgentHookGroup('edit-hook', '/x/antatlas-viz.ts')] },
+    });
+    expect(JSON.parse(add(undefined, onlyEdit).text ?? '').hooks.PostToolUse).toEqual([
+      makeAgentHookGroup('search-hook', TOOL_PATH),
+    ]);
+  });
+
+  it('gives no change for a file without a hook of antatlas', () => {
+    const original = JSON.stringify(OTHER_SETTINGS, null, 2);
+    expect(removeAgentHooks(original, NAME)).toEqual({ text: original, changes: [] });
+    expect(removeAgentHooks('{}', NAME)).toEqual({ text: '{}', changes: [] });
+  });
+
+  it.each([
+    ['not JSON', '{ "hooks": '],
+    ['a list', '[]'],
+    ['a string', '"x"'],
+    ['null', 'null'],
+    ['an empty file', ''],
+  ])('refuses a file that is %s', (_name, text) => {
+    expect(() => add(text)).toThrow(`${NAME} is not a JSON object`);
+    expect(() => removeAgentHooks(text, NAME)).toThrow(`${NAME} is not a JSON object`);
+  });
+
+  it('refuses a wrong shape of hooks.PostToolUse, also in the shared settings', () => {
+    expect(() => add('{ "hooks": { "PostToolUse": {} } }')).toThrow(`${NAME} has a wrong shape of hooks.PostToolUse`);
+    expect(() => add('{ "hooks": { "PostToolUse": [{ "hooks": ["x"] }] } }')).toThrow('wrong shape');
+    expect(() => add(undefined, '{ "hooks": [] }')).toThrow(`${SHARED_NAME} has a wrong shape of hooks.PostToolUse`);
+  });
+});
+
+describe('installAgentHooks and uninstallAgentHooks (S66)', () => {
+  const folders: string[] = [];
+  afterEach(() => {
+    for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+  });
+
+  function makeRepo(): string {
+    const repo = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-hooks-')));
+    folders.push(repo);
+    return repo;
+  }
+
+  it('writes the file, writes nothing in a second run, and removes the file and the empty folder', () => {
+    const repo = makeRepo();
+    expect(installAgentHooks(repo, TOOL_PATH).isChanged).toBe(true);
+    const text = readFileSync(join(repo, LOCAL_SETTINGS_FILE_PATH), 'utf8');
+    expect(installAgentHooks(repo, TOOL_PATH)).toEqual({ changes: [], isChanged: false });
+    expect(readFileSync(join(repo, LOCAL_SETTINGS_FILE_PATH), 'utf8')).toBe(text);
+    expect(uninstallAgentHooks(repo).isChanged).toBe(true);
+    expect(existsSync(join(repo, '.claude'))).toBe(false);
+    expect(uninstallAgentHooks(repo)).toEqual({ changes: [], isChanged: false });
+  });
+
+  it('keeps the folder .claude/ with other files, and writes nothing for a file that is not JSON', () => {
+    const repo = makeRepo();
+    mkdirSync(join(repo, '.claude'));
+    writeFileSync(join(repo, '.claude/settings.json'), '{}\n');
+    installAgentHooks(repo, TOOL_PATH);
+    uninstallAgentHooks(repo);
+    expect(existsSync(join(repo, LOCAL_SETTINGS_FILE_PATH))).toBe(false);
+    expect(readFileSync(join(repo, '.claude/settings.json'), 'utf8')).toBe('{}\n');
+    writeFileSync(join(repo, LOCAL_SETTINGS_FILE_PATH), '{ broken');
+    expect(() => installAgentHooks(repo, TOOL_PATH)).toThrow('is not a JSON object');
+    expect(() => uninstallAgentHooks(repo)).toThrow('is not a JSON object');
+    expect(readFileSync(join(repo, LOCAL_SETTINGS_FILE_PATH), 'utf8')).toBe('{ broken');
+  });
+});

@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   renameSync,
+  rmdirSync,
   rmSync,
   type Stats,
   statSync,
@@ -83,6 +84,29 @@ export function writeRepoFile(
     if ((error as NodeJS.ErrnoException).code !== 'EEXIST') rmSync(temporaryPath, { force: true });
     throw error;
   }
+}
+
+/**
+ * Removes `file` (from the repo root). The file must be a regular file that is really inside the repo (S66): a
+ * symbolic link or a folder at that path stops the removal with an error.
+ */
+export function removeRepoFile(repoPath: string, file: string): void {
+  if (!isFileInRepo(repoPath, file) || lstatSync(join(repoPath, file)).isSymbolicLink()) {
+    throw new Error(`${file} is not a regular file inside the repo`);
+  }
+  rmSync(join(repoPath, file));
+}
+
+/**
+ * Removes `folder` (from the repo root) when it is an empty folder that is really inside the repo, and not the repo
+ * itself (S66). Returns true when it removed the folder.
+ */
+export function removeEmptyRepoFolder(repoPath: string, folder: string): boolean {
+  const path = join(repoPath, folder);
+  if (!isFolderInRepo(repoPath, folder) || lstatSync(path).isSymbolicLink()) return false;
+  if (readdirSync(path).length > 0) return false;
+  rmdirSync(path);
+  return true;
 }
 
 /**

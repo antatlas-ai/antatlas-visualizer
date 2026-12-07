@@ -56,6 +56,13 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   exact name of the feature; exit code 1 when no feature or more than one feature has the name: stderr then lists the
   path and the id of each one; 2 without a stored map, with a map that cannot be read or without `--feature`):
   `node bin/antatlas-viz.ts card --repo <path> --feature <name or id>`
+- Add the hooks `edit-hook` and `search-hook` into `.claude/settings.local.json` of a repo (S66; two `PostToolUse`
+  groups, `Edit|MultiEdit|Write` and `Bash|Grep`, `timeout: 10`, the command `node '<absolute path>/bin/antatlas-viz.ts'
+  <hook> --repo "$CLAUDE_PROJECT_DIR"`; the other settings stay; a second run changes nothing, or puts in the current
+  path of the tool; a hook that `.claude/settings.json` already has is not added again; a warning when git does not
+  ignore the file; `--remove` removes only these hooks, and a file that becomes `{}` and an empty `.claude/` go away;
+  exit code 1 for a settings file that is not a JSON object, 2 for a wrong argument):
+  `node bin/antatlas-viz.ts setup --repo <path> [--remove]`
 - Build (the page only, Vite → `dist/web/`): `npm run build`
 - Gate (all checks; git's pre-commit hook runs it before every commit; each check has a time limit of 300 s, or
   `SOLO_GATE_LIMIT=<seconds>`, and fails at the limit): `scripts/gate.sh`
@@ -106,6 +113,10 @@ feature imports only the `index.ts` of a feature.
   `--feature` in a message goes through `toOneLineValue`. A map that `readMapFile` cannot read gives the exit code 2;
   each line of its error goes through `toOneLineValue` without a cut (`replaceControlCharacters`, qa of S62c): the
   error can show a value of the map or a part of the bad JSON.
+  The command `setup` (S66) runs before the search of the entry file: `installAgentHooks` (or `uninstallAgentHooks`
+  with `--remove`) of `install-agent-hooks` with the real path of the repo and the path of this file, then
+  `formatHookChanges`, and the warning when `canGitKeepFile` of `update-code-map` is true for
+  `.claude/settings.local.json`.
   The server gets `readFeatureCard` (S62d): `makeShownFeatureCard` of `make-feature-card` with `readMapFile` and
   `readWorkingTreeDiff` of `repoPath` of the server start. The server does not import `make-feature-card`.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
@@ -414,6 +425,21 @@ feature imports only the `index.ts` of a feature.
   `isMapChanged: false`; else the text of `makeFeatureCard`; a pure function: the caller reads the stored map). The
   command `card` (S62c) calls `findFeaturesByName` and `makeFeatureCard`; the server of the page calls
   `makeShownFeatureCard` through the entry point (S62d). It imports only `code-map-contract`, and no package.
+- `src/install-agent-hooks/` — ◆ installs the hooks of antatlas for Claude Code in a repo (S66). `index.ts` is the only
+  entrance (`installAgentHooks(repoPath, toolPath)`, `uninstallAgentHooks(repoPath)` → `{ changes, isChanged }`:
+  they read and write `.claude/settings.local.json` only through `repo-files.ts`; `removeRepoFile` and
+  `removeEmptyRepoFolder` are there since S66). `agent-hook-settings-schema.ts` (`parseSettingsText`: a JSON object, and
+  a `zod` schema checks only `hooks.PostToolUse`; the code changes the value of `JSON.parse`, so the keys keep their
+  order; `formatSettingsText`: `JSON.stringify` with the indentation (2 spaces by default, 4 spaces or a tab from the
+  file) and the line ends of the old text, and its line end at the end of the file), `make-agent-hook.ts`
+  (`makeAgentHookGroup`: the group of a kind, the path of the tool in single quotes; `findAgentHookKind`: a hook of
+  antatlas is a command with `antatlas-viz.ts` and the word `edit-hook` or `search-hook`), `add-agent-hooks.ts`
+  (`addAgentHooks`: a pure function, text → `{ text, changes }`; exactly the current hook: no change; else the hooks of
+  the kind go away and the current group goes at the place of the first one, or at the end; a kind that the shared
+  settings `.claude/settings.json` have: `in-shared-settings`, not added), `remove-agent-hooks.ts`
+  (`removeAgentHooks`: a group, `PostToolUse` and `hooks` go away only when the removal made them empty; `{}` → the
+  text `undefined`, the file goes away), `format-hook-changes.ts` (`formatHookChanges`: the path of the file, one line
+  for each change, «No change»). It imports only `analysed-repo` (`repo-files.ts`) and `zod`.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
   it starts the observers that the entry point gives, and its `close` stops the observers and the

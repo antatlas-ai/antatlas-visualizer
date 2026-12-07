@@ -297,6 +297,16 @@ function readChangedFiles(repoPath: string): string[] | undefined {
  * exits with an error. `GIT_OPTIONAL_LOCKS=0`: a read does not lock the index of the user. The output
  * can be 64 MB: the changes of a large file (S50).
  */
+/**
+ * True when the folder is in a git working tree and git does not ignore `file` (a path from the folder), S66: a commit
+ * can then put the file into git. False outside a git working tree and for an ignored file.
+ */
+export function canGitKeepFile(repoPath: string, file: string): boolean {
+  if (runGit(repoPath, ['rev-parse', '--is-inside-work-tree']).output?.trim() !== 'true') return false;
+  // `check-ignore` exits with 0 only when git ignores the file: `runGit` then gives the output.
+  return runGit(repoPath, ['check-ignore', '--quiet', '--', file]).output === undefined;
+}
+
 function runGit(repoPath: string, args: readonly string[]): { output?: string; problem?: string } {
   try {
     const output = execFileSync('git', args, {

@@ -11,6 +11,13 @@ import { readRepoFile } from '../src/analysed-repo/repo-files.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
 import { toOneLineValue } from '../src/code-map-contract/to-one-line-value.ts';
 import {
+  formatHookChanges,
+  installAgentHooks,
+  LOCAL_SETTINGS_FILE_PATH,
+  SHARED_SETTINGS_FILE_PATH,
+  uninstallAgentHooks,
+} from '../src/install-agent-hooks/index.ts';
+import {
   type FoundFeature,
   findFeaturesByName,
   makeFeatureCard,
@@ -39,6 +46,7 @@ import {
 } from '../src/review-feature-changes/index.ts';
 import { startServer } from '../src/show-code-map/index.ts';
 import {
+  canGitKeepFile,
   checkMapUpdate,
   checkStoredMapWithoutEntry,
   type FeatureNamer,
@@ -63,6 +71,7 @@ const USAGE = [
   '       antatlas-viz search-hook [--repo <path>]',
   '       antatlas-viz meter [--repo <path>] [--since <date>] [--until <date>] [--compare <date>]',
   '       antatlas-viz card [--repo <path>] --feature <name or id>',
+  '       antatlas-viz setup [--repo <path>] [--remove]',
   '',
   '  build  build the map and store it in .antatlas/map.json of the repo, at the last commit of the',
   '         target branch (--branch, default main); HEAD must be at that commit, and the files of',
@@ -100,6 +109,10 @@ const USAGE = [
   '         features, its shared code and its tests, at most 8192 bytes; --feature is the id or the',
   '         exact name of the feature; the exit code is 1 when no feature or more than one feature',
   '         has the name, 2 without a stored map',
+  '  setup  add the hooks `edit-hook` and `search-hook` of this tool into .claude/settings.local.json',
+  '         of the repo, as PostToolUse hooks of Claude Code; the other settings stay; a hook that',
+  '         .claude/settings.json already has is not added again; --remove removes only these hooks;',
+  '         the exit code is 1 when a settings file is not a JSON object',
 ].join('\n');
 
 function exitWithUsage(message: string): never {
@@ -134,6 +147,7 @@ function parseCommandLine() {
         until: { type: 'string' },
         compare: { type: 'string' },
         feature: { type: 'string' },
+        remove: { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
     });
@@ -150,9 +164,10 @@ if (values.help) {
 }
 
 const [command, ...extraArguments] = positionals;
-const COMMANDS = ['name', 'build', 'check', 'impact', 'edit-hook', 'search-hook', 'meter', 'card'];
+const COMMANDS = ['name', 'build', 'check', 'impact', 'edit-hook', 'search-hook', 'meter', 'card', 'setup'];
 if ((command !== undefined && !COMMANDS.includes(command)) || extraArguments.length > 0)
   exitWithUsage(`unknown command: ${positionals.join(' ')}`);
+if (values.remove && command !== 'setup') exitWithUsage('--remove is an option of setup only');
 
 /** The largest input of the hook on stdin: a larger input gives no output (S60a). */
 const MAX_HOOK_INPUT_BYTES = 10 * 1024 * 1024;
@@ -259,6 +274,33 @@ if (runHook !== undefined) {
 
 const repoPath = resolve(values.repo);
 if (!statSync(repoPath, { throwIfNoEntry: false })?.isDirectory()) exitWithUsage(`not a directory: ${repoPath}`);
+
+/**
+ * `antatlas-viz setup` (S66): adds the hooks of this tool into `.claude/settings.local.json` of the repo, or removes
+ * them with `--remove`. The command of each hook has the absolute path of this file. It needs no map and no entry file.
+ */
+function runHookSetup(): void {
+  const realRepoPath = realpathSync(repoPath);
+  const setup = values.remove
+    ? uninstallAgentHooks(realRepoPath)
+    : installAgentHooks(realRepoPath, fileURLToPath(import.meta.url));
+  console.log(formatHookChanges(join(realRepoPath, LOCAL_SETTINGS_FILE_PATH), SHARED_SETTINGS_FILE_PATH, setup));
+  if (!values.remove && canGitKeepFile(realRepoPath, LOCAL_SETTINGS_FILE_PATH)) {
+    console.log(`Warning: git does not ignore ${LOCAL_SETTINGS_FILE_PATH}: add it to .gitignore.`);
+  }
+}
+
+if (command === 'setup') {
+  let exitCode = 0;
+  try {
+    runHookSetup();
+  } catch (error) {
+    // A settings file that is not a JSON object or has a wrong shape, or a file that cannot be written: no write.
+    console.error(`antatlas-viz: ${(error as Error).message}`);
+    exitCode = 1;
+  }
+  await exitAfterOutput(exitCode);
+}
 
 /** The largest range of `impact --lines`. */
 const MAX_IMPACT_LINES = 10_000;

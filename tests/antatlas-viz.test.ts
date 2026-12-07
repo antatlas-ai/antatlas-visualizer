@@ -1,6 +1,7 @@
 import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -919,6 +920,54 @@ describe('antatlas-viz card (S62c)', () => {
         stdout: '',
         stderr: expect.stringContaining('antatlas-viz: .antatlas/map.json is not correct'),
       });
+    },
+    START_TIMEOUT,
+  );
+});
+
+describe('antatlas-viz setup (S66)', () => {
+  it(
+    'adds the two hooks with the path of the CLI, changes nothing in a second run, and removes them',
+    () => {
+      const repo = makeGitRepo();
+      const settingsFile = join(repo, '.claude/settings.local.json');
+      const added = runCommand('setup', '--repo', repo);
+      expect(added).toMatchObject({ exitCode: 0, stderr: '' });
+      expect(added.stdout).toContain(`${settingsFile}:\n  added edit-hook (PostToolUse, matcher Edit|MultiEdit|Write)`);
+      expect(added.stdout).toContain('  added search-hook (PostToolUse, matcher Bash|Grep)');
+      expect(added.stdout).toContain('Warning: git does not ignore .claude/settings.local.json: add it to .gitignore.');
+      const text = readFileSync(settingsFile, 'utf8');
+      expect(JSON.parse(text).hooks.PostToolUse[0].hooks[0]).toEqual({
+        type: 'command',
+        command: `node '${CLI}' edit-hook --repo "$CLAUDE_PROJECT_DIR"`,
+        timeout: 10,
+      });
+      const second = runCommand('setup', '--repo', repo);
+      expect(second).toMatchObject({ exitCode: 0, stdout: expect.stringContaining('\nNo change\n') });
+      expect(readFileSync(settingsFile, 'utf8')).toBe(text);
+      writeFileSync(join(repo, '.gitignore'), '.antatlas/\n.claude/settings.local.json\n');
+      expect(runCommand('setup', '--repo', repo).stdout).not.toContain('Warning');
+      const removed = runCommand('setup', '--repo', repo, '--remove');
+      expect(removed).toMatchObject({ exitCode: 0, stdout: expect.stringContaining('  removed search-hook') });
+      expect(existsSync(join(repo, '.claude'))).toBe(false);
+    },
+    START_TIMEOUT,
+  );
+
+  it(
+    'gives the exit code 1 for a file that is not JSON, and 2 for a wrong argument',
+    () => {
+      const repo = makeGitRepo();
+      mkdirSync(join(repo, '.claude'));
+      writeFileSync(join(repo, '.claude/settings.local.json'), '[1]\n');
+      expect(runCommand('setup', '--repo', repo)).toMatchObject({
+        exitCode: 1,
+        stderr: 'antatlas-viz: .claude/settings.local.json is not a JSON object\n',
+      });
+      expect(readFileSync(join(repo, '.claude/settings.local.json'), 'utf8')).toBe('[1]\n');
+      expect(runCommand('card', '--repo', repo, '--remove').exitCode).toBe(2);
+      expect(runCommand('setup', '--repo', join(repo, 'missing')).exitCode).toBe(2);
+      expect(runCommand('setup', '--repo', repo, 'extra').exitCode).toBe(2);
     },
     START_TIMEOUT,
   );

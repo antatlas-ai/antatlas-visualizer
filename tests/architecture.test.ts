@@ -100,6 +100,8 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
   },
   // ◆ Make the card of a feature (S62a): what a coding agent must know about one feature. It reads only the map.
   'make-feature-card': { imports: ['code-map-contract'], isPackageAllowed: () => false },
+  // ◆ Install the hooks of antatlas for Claude Code in a repo (S66). It writes the settings only through `repo-files`.
+  'install-agent-hooks': { imports: ['analysed-repo', 'repo-files'], isPackageAllowed: (name) => name === 'zod' },
   // The page of `show-code-map`. A module of Node (`node:fs` or `fs`) does not work in the browser.
   'web-page': { imports: ['code-map-contract'], isPackageAllowed: (name) => !isBuiltin(name) },
 };
@@ -256,6 +258,9 @@ describe('the module boundaries of src/', () => {
     ['src/make-feature-card/collect-feature-card.ts', '../report-function-impact/index.ts'],
     ['src/make-feature-card/collect-feature-card.ts', 'zod'],
     ['src/make-feature-card/collect-feature-card.ts', 'node:fs'],
+    ['src/install-agent-hooks/index.ts', 'node:fs'],
+    ['src/install-agent-hooks/index.ts', '../code-map-contract/to-one-line-value.ts'],
+    ['src/install-agent-hooks/index.ts', '../update-code-map/index.ts'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -301,6 +306,8 @@ describe('the module boundaries of src/', () => {
     ['src/measure-agent-work/list-claude-code-session-files.ts', 'node:fs'],
     ['src/make-feature-card/collect-feature-card.ts', '../code-map-contract/find-function-callers.ts'],
     ['src/make-feature-card/index.ts', './collect-feature-card.ts'],
+    ['src/install-agent-hooks/index.ts', '../analysed-repo/repo-files.ts'],
+    ['src/install-agent-hooks/agent-hook-settings-schema.ts', 'zod'],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });
