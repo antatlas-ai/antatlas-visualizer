@@ -27,7 +27,13 @@ import {
   claudeCodeToolUse,
   EDIT_HOOK_REPORTS,
 } from './support/agent-log-lines.ts';
-import { EDIT_PAYLOAD, UPDATE_WRITE_PAYLOAD } from './support/claude-code-hook-payloads.ts';
+import {
+  BASH_GIT_LOG_PAYLOAD,
+  BASH_GREP_SEARCH_PAYLOAD,
+  EDIT_PAYLOAD,
+  GREP_TOOL_SEARCH_PAYLOAD,
+  UPDATE_WRITE_PAYLOAD,
+} from './support/claude-code-hook-payloads.ts';
 
 // The tests start the server of the CLI on a temporary repo and read its routes.
 
@@ -533,6 +539,97 @@ describe('antatlas-viz edit-hook (S60a)', () => {
       // A map that cannot be read.
       writeFileSync(mapFile, '{ "root": ');
       expect(runHook(repo, editInput())).toEqual(noOutput);
+    },
+    START_TIMEOUT,
+  );
+});
+
+describe('antatlas-viz search-hook (S63a)', () => {
+  /** Runs the search hook of Claude Code with the input on stdin. */
+  function runSearchHook(repo: string, input: string): { exitCode: number | null; stdout: string; stderr: string } {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, 'search-hook', '--repo', repo], {
+      encoding: 'utf8',
+      env: ENVIRONMENT_WITHOUT_GIT,
+      input,
+    });
+    return { exitCode: status, stdout, stderr };
+  }
+
+  /** The recorded input of a `Bash` call with another folder and another command. */
+  function makeBashInput(folder: string, command: string): string {
+    return JSON.stringify({
+      ...BASH_GREP_SEARCH_PAYLOAD,
+      cwd: folder,
+      tool_input: { ...BASH_GREP_SEARCH_PAYLOAD.tool_input, command },
+    });
+  }
+
+  const noOutput = { exitCode: 0, stdout: '', stderr: '' };
+
+  it(
+    'prints the JSON with the report after a grep of a function of the map, and nothing after git log',
+    async () => {
+      const repo = makeGitRepo();
+      await updateMap(findTarget(repo), 'main');
+      const result = runSearchHook(repo, makeBashInput(repo, 'grep -rn report src'));
+      expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+      const output = JSON.parse(result.stdout) as {
+        hookSpecificOutput: { hookEventName: string; additionalContext: string };
+      };
+      expect(output.hookSpecificOutput.hookEventName).toBe('PostToolUse');
+      expect(output.hookSpecificOutput.additionalContext).toMatch(
+        /^The functions of the map with the searched name report \(the map at [0-9a-f]{7}\):\nreport — src\/log\.ts:7 /,
+      );
+      expect(output.hookSpecificOutput.additionalContext).toContain('\n    main — src/index.ts:6 ');
+
+      // The `Grep` tool in a folder of the repo.
+      const grepInput = JSON.stringify({
+        ...GREP_TOOL_SEARCH_PAYLOAD,
+        cwd: repo,
+        tool_input: { ...GREP_TOOL_SEARCH_PAYLOAD.tool_input, pattern: 'log', path: join(repo, 'src') },
+      });
+      expect(runSearchHook(repo, grepInput).stdout).toContain('\\nlog — src/log.ts:3 ');
+
+      expect(runSearchHook(repo, JSON.stringify({ ...BASH_GIT_LOG_PAYLOAD, cwd: repo }))).toEqual(noOutput);
+    },
+    START_TIMEOUT,
+  );
+
+  it(
+    'gives no output and the exit code 0 for each refusal and each error',
+    async () => {
+      const repo = makeGitRepo();
+      // No stored map.
+      expect(runSearchHook(repo, makeBashInput(repo, 'grep -rn report src'))).toEqual(noOutput);
+
+      await updateMap(findTarget(repo), 'main');
+      const outside = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-outside-')));
+      folders.push(outside);
+      const refusals: [string, string][] = [
+        ['an empty input', ''],
+        ['a broken JSON', '{"tool_name": "Bash"'],
+        [
+          'a failed call',
+          JSON.stringify({ ...JSON.parse(makeBashInput(repo, 'grep -rn report src')), tool_response: 'Exit code 1' }),
+        ],
+        ['a search outside the repo', makeBashInput(outside, 'grep -rn report .')],
+        ['a path outside the repo', makeBashInput(repo, `grep -rn report ${outside}`)],
+        ['a read', makeBashInput(repo, 'cat src/log.ts')],
+        ['a regular expression', makeBashInput(repo, 'grep -rn "report(" src')],
+        ['a name that is not on the map', makeBashInput(repo, 'grep -rn lines src')],
+        [
+          'an input of more than 10 MB',
+          JSON.stringify({ ...BASH_GIT_LOG_PAYLOAD, padding: 'x'.repeat(10 * 1024 * 1024) }),
+        ],
+      ];
+      for (const [name, input] of refusals) {
+        expect({ name, ...runSearchHook(repo, input) }).toEqual({ name, ...noOutput });
+      }
+      expect(runSearchHook(join(repo, 'no-folder'), makeBashInput(repo, 'grep -rn report src'))).toEqual(noOutput);
+      const mapFile = join(repo, MAP_FILE_PATH);
+      // A map that cannot be read.
+      writeFileSync(mapFile, '{ "root": ');
+      expect(runSearchHook(repo, makeBashInput(repo, 'grep -rn report src'))).toEqual(noOutput);
     },
     START_TIMEOUT,
   );

@@ -24,6 +24,8 @@ const FEATURE_FILE_SCHEMA = 'src/analysed-repo/feature-file-schema.ts';
 const NAMED_FEATURE_NODE = 'src/analysed-repo/find-named-feature-node.ts';
 /** The adapter on the hook of Claude Code: the only file of `report-function-impact` that imports `zod` (S60a). */
 const CLAUDE_CODE_EDIT_HOOK = 'src/report-function-impact/claude-code-edit-hook.ts';
+/** The adapter on the hook of Claude Code after a search (S63a): it imports `zod` and `agent-tool-calls`. */
+const CLAUDE_CODE_SEARCH_HOOK = 'src/report-function-impact/claude-code-search-hook.ts';
 
 // One folder for each feature of the product, and the shared folders (S16, S61a). The steps of a feature
 // are modules of their own: their rules keep the map independent of the language.
@@ -81,9 +83,15 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
     isPackageAllowed: (name) => isBuiltin(name) || name === 'zod',
   },
   // ◆ Report the impact of a function (S57a): its callers, their features and its tests. It reads only the map.
-  'report-function-impact': { imports: ['code-map-contract', CLAUDE_CODE_EDIT_HOOK], isPackageAllowed: () => false },
+  'report-function-impact': {
+    imports: ['code-map-contract', CLAUDE_CODE_EDIT_HOOK, CLAUDE_CODE_SEARCH_HOOK],
+    isPackageAllowed: () => false,
+  },
   // The adapter on the input of the hook of Claude Code (S60a): a `zod` schema checks it. No module of Node.
   'claude-code-edit-hook': { imports: ['report-function-impact'], isPackageAllowed: (name) => name === 'zod' },
+  // The adapter on the input of the hook after a search (S63a): `findSearchCommands` reads the command. No module of
+  // Node in the adapter itself.
+  'claude-code-search-hook': { imports: ['agent-tool-calls'], isPackageAllowed: (name) => name === 'zod' },
   // ◆ Measure the work of a coding agent in a repo (S61b): it reads the session logs of the agent. No other feature
   // imports it: the entry point gives it the log folder.
   'measure-agent-work': {
@@ -110,6 +118,7 @@ const INNER_MODULES: readonly (readonly [path: string, rule: string])[] = [
   ['src/build-code-map/collect-features.ts', 'find-features'],
   ['src/show-code-map/web-page/', 'web-page'],
   [CLAUDE_CODE_EDIT_HOOK, 'claude-code-edit-hook'],
+  [CLAUDE_CODE_SEARCH_HOOK, 'claude-code-search-hook'],
 ];
 
 interface Module {
@@ -231,6 +240,10 @@ describe('the module boundaries of src/', () => {
     ['src/report-function-impact/index.ts', 'zod'],
     [CLAUDE_CODE_EDIT_HOOK, 'node:fs'],
     [CLAUDE_CODE_EDIT_HOOK, '../update-code-map/index.ts'],
+    [CLAUDE_CODE_SEARCH_HOOK, 'node:path'],
+    [CLAUDE_CODE_SEARCH_HOOK, '../analysed-repo/map-file.ts'],
+    ['src/report-function-impact/report-search-impact.ts', '../agent-tool-calls/find-search-commands.ts'],
+    ['src/report-function-impact/find-searched-functions.ts', 'zod'],
     ['src/agent-tool-calls/find-search-commands.ts', '../watch-agent-searches/index.ts'],
     ['src/agent-tool-calls/find-search-commands.ts', '../analysed-repo/repo-files.ts'],
     ['src/agent-tool-calls/find-search-commands.ts', 'zod'],
@@ -276,6 +289,9 @@ describe('the module boundaries of src/', () => {
     [CLAUDE_CODE_EDIT_HOOK, 'zod'],
     [CLAUDE_CODE_EDIT_HOOK, './report-edit-impact.ts'],
     ['src/report-function-impact/index.ts', './claude-code-edit-hook.ts'],
+    [CLAUDE_CODE_SEARCH_HOOK, 'zod'],
+    [CLAUDE_CODE_SEARCH_HOOK, '../agent-tool-calls/find-search-commands.ts'],
+    ['src/report-function-impact/index.ts', './claude-code-search-hook.ts'],
     ['src/agent-tool-calls/find-search-commands.ts', '../code-map-contract/agent-search-event-schema.ts'],
     ['src/agent-tool-calls/find-search-commands.ts', 'node:path'],
     ['src/watch-agent-searches/read-codex-searches.ts', '../agent-tool-calls/find-search-commands.ts'],

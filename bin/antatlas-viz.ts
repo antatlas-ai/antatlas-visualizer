@@ -26,7 +26,9 @@ import {
   type EditedLineRange,
   isEditInFile,
   readClaudeCodeEdit,
+  readClaudeCodeSearch,
   reportEditImpact,
+  reportSearchImpact,
   writeClaudeCodeHookOutput,
 } from '../src/report-function-impact/index.ts';
 import {
@@ -57,6 +59,7 @@ const USAGE = [
   '       antatlas-viz check [--repo <path>] [--entry <file>] [--branch <name>]',
   '       antatlas-viz impact [--repo <path>] --file <file> --lines <first>[-<last>]',
   '       antatlas-viz edit-hook [--repo <path>]',
+  '       antatlas-viz search-hook [--repo <path>]',
   '       antatlas-viz meter [--repo <path>] [--since <date>] [--until <date>] [--compare <date>]',
   '       antatlas-viz card [--repo <path>] --feature <name or id>',
   '',
@@ -81,6 +84,10 @@ const USAGE = [
   '  edit-hook  the hook PostToolUse of Claude Code: read the input of the hook on stdin; after an',
   '         Edit or a Write that changed a function of the stored map, print the JSON of the hook with',
   '         the report of `impact` for the edited lines; else print nothing; the exit code is always 0',
+  '  search-hook  the hook PostToolUse of Claude Code: read the input of the hook on stdin; after a',
+  '         Bash search or a Grep in the repo for a plain name of a function of the stored map, print',
+  '         the JSON of the hook with the callers, their features and the tests of each function with',
+  '         the name; else print nothing; the exit code is always 0',
   '  meter  measure the work of Claude Code in the repo from its session logs, also the logs of the',
   '         subagents: the sessions, the tasks and the API calls, the estimated cost, the share of the',
   '         calls that only search or read the code, the reports of `edit-hook`, and the searches for',
@@ -142,7 +149,7 @@ if (values.help) {
 }
 
 const [command, ...extraArguments] = positionals;
-const COMMANDS = ['name', 'build', 'check', 'impact', 'edit-hook', 'meter', 'card'];
+const COMMANDS = ['name', 'build', 'check', 'impact', 'edit-hook', 'search-hook', 'meter', 'card'];
 if ((command !== undefined && !COMMANDS.includes(command)) || extraArguments.length > 0)
   exitWithUsage(`unknown command: ${positionals.join(' ')}`);
 
@@ -193,12 +200,37 @@ async function runEditHook(repoFolder: string): Promise<string | undefined> {
   return writeClaudeCodeHookOutput(report.text);
 }
 
-// The hook runs before the check of the repo and before `findTarget`: these stop with the exit code 2, and Claude
+/**
+ * `antatlas-viz search-hook` (S63a): the hook `PostToolUse` of Claude Code after a search. It reads the input of the
+ * hook on stdin. Returns the JSON of the hook with the report of the functions of the stored map whose name the agent
+ * searched for, or `undefined` (no output). Each `Bash` call of the agent runs the hook: it reads the map only when
+ * the input has a searched name. The search must run in the repo. It needs only the stored map, not git.
+ */
+async function runSearchHook(repoFolder: string): Promise<string | undefined> {
+  const input = await readStandardInput(MAX_HOOK_INPUT_BYTES);
+  if (input === undefined || !statSync(repoFolder, { throwIfNoEntry: false })?.isDirectory()) return undefined;
+  const realRepoPath = realpathSync(repoFolder);
+  const search = readClaudeCodeSearch(JSON.parse(input), (path) => isPathInRepo(realRepoPath, path));
+  const map = search === undefined ? undefined : readMapFile(realRepoPath);
+  if (search === undefined || map === undefined) return undefined;
+  const report = reportSearchImpact({ map, names: search.names });
+  if ('problem' in report || report.searchedFunctionCount === 0) return undefined;
+  return writeClaudeCodeHookOutput(report.text);
+}
+
+/** The commands of the hooks of Claude Code: they read the input of the hook on stdin. */
+const HOOK_COMMANDS: Readonly<Record<string, (repoFolder: string) => Promise<string | undefined>>> = {
+  'edit-hook': runEditHook,
+  'search-hook': runSearchHook,
+};
+
+// A hook runs before the check of the repo and before `findTarget`: these stop with the exit code 2, and Claude
 // Code shows stderr of the exit code 2 to the agent.
-if (command === 'edit-hook') {
+const runHook = command === undefined ? undefined : HOOK_COMMANDS[command];
+if (runHook !== undefined) {
   let output: string | undefined;
   try {
-    output = await runEditHook(resolve(values.repo));
+    output = await runHook(resolve(values.repo));
   } catch {
     // The hook never stops the agent: a broken input, a map that cannot be read or another error gives no output.
     output = undefined;
@@ -247,8 +279,21 @@ function findFileInRepo(realRepoPath: string, file: string): string | undefined 
   const realPath = findRealPath(resolve(realRepoPath, file));
   if (realPath === undefined || statSync(realPath, { throwIfNoEntry: false })?.isFile() === false) return undefined;
   const pathFromRepo = relative(realRepoPath, realPath);
-  const isOutside = pathFromRepo === '..' || pathFromRepo.startsWith(`..${sep}`) || isAbsolute(pathFromRepo);
-  return pathFromRepo === '' || isOutside ? undefined : pathFromRepo.split(sep).join('/');
+  return pathFromRepo === '' || isOutsideRepo(pathFromRepo) ? undefined : pathFromRepo.split(sep).join('/');
+}
+
+/** True when the path from the root of the repo goes out of the repo. */
+function isOutsideRepo(pathFromRepo: string): boolean {
+  return pathFromRepo === '..' || pathFromRepo.startsWith(`..${sep}`) || isAbsolute(pathFromRepo);
+}
+
+/**
+ * True when the real path of the absolute path (a file or a folder, also one that does not exist) is the repo or is
+ * inside it, also through a symbolic link (S63a).
+ */
+function isPathInRepo(realRepoPath: string, path: string): boolean {
+  const realPath = findRealPath(resolve(path));
+  return realPath !== undefined && !isOutsideRepo(relative(realRepoPath, realPath));
 }
 
 /**

@@ -196,3 +196,89 @@ export const CREATE_WRITE_PAYLOAD = {
   tool_use_id: 'toolu_00000000000000000000000004',
   duration_ms: 1,
 };
+
+// The real inputs of the hook `PostToolUse` after the searches of Claude Code 2.1.332 (S63a). `claude -p --model
+// haiku` made the calls in a temporary folder with `src/a.ts`, and the hook wrote its stdin into a file. The folder of
+// the project, the session and the ids are neutral values.
+
+/** A `Bash` call of `grep -rn findChangedFunctions src`. */
+export const BASH_GREP_SEARCH_PAYLOAD = {
+  session_id: '00000000-0000-4000-8000-000000000003',
+  transcript_path: '/home/user/.claude/projects/-work-project/00000000-0000-4000-8000-000000000003.jsonl',
+  cwd: '/work/project',
+  prompt_id: '00000000-0000-4000-8000-000000000004',
+  permission_mode: 'default',
+  effort: {
+    level: 'medium',
+  },
+  hook_event_name: 'PostToolUse',
+  tool_name: 'Bash',
+  tool_input: {
+    command: 'grep -rn findChangedFunctions src',
+    description: 'Search src for findChangedFunctions',
+  },
+  tool_response: {
+    stdout: 'src/a.ts:1:export function findChangedFunctions() {',
+    stderr: '',
+    interrupted: false,
+    isImage: false,
+    noOutputExpected: false,
+  },
+  tool_use_id: 'toolu_00000000000000000000000005',
+  duration_ms: 156,
+};
+
+/** A `Grep` call with the pattern `findChangedFunctions` and no path: the search is in `cwd`. */
+export const GREP_TOOL_SEARCH_PAYLOAD = {
+  session_id: '00000000-0000-4000-8000-000000000003',
+  transcript_path: '/home/user/.claude/projects/-work-project/00000000-0000-4000-8000-000000000003.jsonl',
+  cwd: '/work/project',
+  prompt_id: '00000000-0000-4000-8000-000000000004',
+  permission_mode: 'default',
+  effort: {
+    level: 'medium',
+  },
+  hook_event_name: 'PostToolUse',
+  tool_name: 'Grep',
+  tool_input: {
+    pattern: 'findChangedFunctions',
+    output_mode: 'content',
+  },
+  tool_response: {
+    mode: 'content',
+    numFiles: 0,
+    filenames: [],
+    content: 'src/a.ts:1:export function findChangedFunctions() {',
+    numLines: 1,
+    totalLines: 1,
+  },
+  tool_use_id: 'toolu_00000000000000000000000006',
+  duration_ms: 21,
+};
+
+/** A `Bash` call of `git log --oneline -3`: not a search. */
+export const BASH_GIT_LOG_PAYLOAD = {
+  session_id: '00000000-0000-4000-8000-000000000003',
+  transcript_path: '/home/user/.claude/projects/-work-project/00000000-0000-4000-8000-000000000003.jsonl',
+  cwd: '/work/project',
+  prompt_id: '00000000-0000-4000-8000-000000000004',
+  permission_mode: 'default',
+  effort: {
+    level: 'medium',
+  },
+  hook_event_name: 'PostToolUse',
+  tool_name: 'Bash',
+  tool_input: {
+    command: 'git log --oneline -3',
+    description: 'Show last three commits',
+  },
+  tool_response: {
+    stdout: '84d9cfd init',
+    stderr: '',
+    interrupted: false,
+    isImage: false,
+    noOutputExpected: false,
+  },
+  tool_use_id: 'toolu_00000000000000000000000007',
+  duration_ms: 29,
+};

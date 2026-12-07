@@ -35,6 +35,11 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   `timeout: 10`) → `node "$CLAUDE_PROJECT_DIR"/bin/antatlas-viz.ts edit-hook --repo "$CLAUDE_PROJECT_DIR"`. The
   hooks `solo-guard.sh` and `wait-guard.sh` of `PreToolUse` stay. `wait-guard.sh` (solo 0.15.0) denies a `Bash`
   command that waits: a loop with a `sleep`, or a `sleep` of more than 30 s.
+- The hook `PostToolUse` of Claude Code after a search (S63a; it reads the input of the hook on stdin; after a `Bash`
+  search or a `Grep` in the repo whose pattern is a plain identifier, it prints the JSON of the hook with the callers,
+  their features and the tests of each function of the stored map with the name, as `additionalContext`; else it
+  prints nothing; the exit code is always 0; this repo does not run it yet, S63b):
+  `node bin/antatlas-viz.ts search-hook --repo <path>`
 - Measure the work of Claude Code in a repo from its session logs (S61c; it reads only the logs of
   `$CLAUDE_CONFIG_DIR/projects`, default `~/.claude/projects`, also the logs of the subagents, S61d; it prints the
   sessions, the tasks, the API calls, the estimated cost, and the shares of the search-only calls, the edit calls and
@@ -82,6 +87,11 @@ feature imports only the `index.ts` of a feature.
   the hook gives no output (qa of S60a); it prints `writeClaudeCodeHookOutput` only when the edit changed a
   function of the map (`editedFunctionCount`). Each refusal and each error give no output and the exit code 0: the
   hook never stops the agent. It has no timer of its own: the timeout of the hook in the settings stops it.
+  The command `search-hook` (S63a) has the same frame (`HOOK_COMMANDS`): it reads stdin first, then
+  `readClaudeCodeSearch` with `isPathInRepo` (the real path of the folder and of each path of the search is the repo or
+  is inside it), and reads the map (`readMapFile`) only when the input has a searched name: each `Bash` call of the
+  agent runs the hook. Then `reportSearchImpact`; it prints `writeClaudeCodeHookOutput` only when
+  `searchedFunctionCount > 0`. It does not read git.
   The command `meter` (S61c) runs before the search of the entry file: it needs no map. It reads the logs of the
   `claude-code` folder of `findAgentLogFolders` for the real path of the repo (`readClaudeCodeSessions`), gives each
   task to `countTaskWork` with the period of `--since` and `--until`, and prints `formatWorkReport`. With `--compare`
@@ -286,8 +296,21 @@ feature imports only the `index.ts` of a feature.
   `isEditInFile(edit, fileText)` tells if the file still has them at their places (without a byte order mark and `\r`);
   a failed call (a text as `tool_response`), another tool or event, an input without a patch or a patch without an
   edited line gives `undefined`; `writeClaudeCodeHookOutput(text)` → the JSON of the output; the tests use the real
-  inputs of `tests/support/claude-code-hook-payloads.ts`). It imports only `code-map-contract`, and only the adapter
-  imports `zod`. The commands `impact` and `edit-hook` of `bin/antatlas-viz.ts` call it (S59, S60a).
+  inputs of `tests/support/claude-code-hook-payloads.ts`), `find-searched-functions.ts` (`findSearchedFunctions(map,
+  names)` → the keys of `toFunctionKey`, S63a: the functions whose name, or whose last part after `.`, is a searched
+  name; the same nodes as `findEditedFunctions`, in the order of the map), `report-search-impact.ts`
+  (`reportSearchImpact({ map, names })` → `{ text, searchedFunctionCount }` or `{ problem }`, S63a: the first line
+  `The functions of the map with the searched name <names> (the map at <7 characters>):` with the first 5 names, then
+  `findFunctionImpact` → `formatFunctionImpact`; the lines of the map, no read of git; a commit that is not a full
+  commit id is a problem), `claude-code-search-hook.ts` (S63a, the adapter on the hook after a search:
+  `readClaudeCodeSearch(payload, isInRepo)` → `{ names }` or `undefined`; a `zod` schema checks the input; `Bash`: the
+  searches of `findSearchCommands` of `agent-tool-calls`, not the reads; `Grep`: `tool_input.pattern` in
+  `tool_input.path` or `cwd`; a name is a pattern that is a plain identifier (`^[A-Za-z_$][\w$]*$`), and `isInRepo` of
+  the entry point accepts the folder and each path of the search; a path that the shell expands is refused; a failed
+  call, another tool or event gives `undefined`; the tests use the real inputs `BASH_GREP_SEARCH_PAYLOAD`,
+  `GREP_TOOL_SEARCH_PAYLOAD` and `BASH_GIT_LOG_PAYLOAD`). It imports only `code-map-contract`; only the two adapters
+  import `zod`, and only the adapter of the searches imports `agent-tool-calls`. The commands `impact`, `edit-hook` and
+  `search-hook` of `bin/antatlas-viz.ts` call it (S59, S60a, S63a).
 - `src/measure-agent-work/` — ◆ measures the work of a coding agent in a repo: the meter (S61b). `index.ts` is the only
   entrance (`readClaudeCodeSessions(logFolder, repoPath)` → `AgentSession[]`, in the order of the first task; a session
   without a task is not in the list; `countTaskWork`, `formatWorkReport`, S61c). No other feature imports it: the
@@ -620,7 +643,7 @@ feature imports only the `index.ts` of a feature.
   file, by `file`, `function` and `line`), `feature-file.ts` (reads and writes it through
   `repo-files.ts`). In this repo, git keeps the feature file, but not the stored map.
 - `src/agent-tool-calls/` — shared: the tool calls of the agents (S61a). `watch-agent-searches` and the meter
-  (S61c–S61d) use it now; the search hook (S63) will use it. No `index.ts`, as the other shared folders. Only
+  (S61c–S61d) and the adapter of the search hook of `report-function-impact` (S63a) use it. No `index.ts`, as the other shared folders. Only
   `code-map-contract` and the modules of Node. `find-search-commands.ts` (`SearchCommand`: one search or one read of a
   shell command or of a tool of the agent; `findSearchCommands`: the searches and the reads of a shell command;
   `isExpandedWord`, `summarizeSearch`, `summarizeRead`; the reads: `cat`, `head`, `tail` and `sed -n` with a file and

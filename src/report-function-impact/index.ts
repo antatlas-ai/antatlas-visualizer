@@ -9,6 +9,7 @@ export {
   readClaudeCodeEdit,
   writeClaudeCodeHookOutput,
 } from './claude-code-edit-hook.ts';
+export { type ClaudeCodeSearch, type RepoPathCheck, readClaudeCodeSearch } from './claude-code-search-hook.ts';
 export { type EditedFunctions, findEditedFunctions } from './find-edited-functions.ts';
 export {
   type FunctionCaller,
@@ -16,6 +17,7 @@ export {
   findFunctionImpact,
   type ImpactFeature,
 } from './find-function-impact.ts';
+export { findSearchedFunctions } from './find-searched-functions.ts';
 export { formatFunctionImpact } from './format-function-impact.ts';
 export {
   type EditedLineRange,
@@ -23,3 +25,4 @@ export {
   type EditImpactReport,
   reportEditImpact,
 } from './report-edit-impact.ts';
+export { reportSearchImpact, type SearchImpactReport } from './report-search-impact.ts';

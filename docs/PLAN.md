@@ -272,7 +272,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S62c | The command `card`: the card of a feature in the terminal | — | done |
 | S62d | The page: the button «Copy for the agent» in the panel of a feature | — | done |
 | S62e | The meter: the tasks that start with a card | — | done |
-| S63 | The report after a search for the name of a function | — | todo |
+| S63a | The report after a search for the name of a function: the code and the command `search-hook` | — | done |
+| S63b | The search hook in this repo, the meter, and a real session with it | — | todo |
 | S64 | The tests of the callers, when no test calls the function | — | todo |
 | S65 | The command of the test runner in the report | — | todo |
 | S66 | The setup of the hooks in any repo | — | todo |
@@ -4197,20 +4198,69 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - QA: Codex: 1 finding — 0 fixed, 1 in Later, 0 dropped. The median of the cost of a task uses the rounded costs:
   the cost is in input tokens, thus the difference is less than one token, and the report stays correct.
 
-### S63 — The report after a search for the name of a function
+### S63a — The report after a search for the name of a function: the code and the command `search-hook`
 
 - Plan:
-  - `report-function-impact/find-searched-functions.ts`: `findSearchedFunctions(map, commands)` → the functions of the
-    map whose name is the pattern of a search (a plain identifier). `findSearchCommands` of `agent-tool-calls` reads
-    the command.
-  - `report-function-impact/claude-code-search-hook.ts` (an adapter) and the command `search-hook --repo <path>` for
-    `PostToolUse` on `Bash` and `Grep`. Another search (`git diff`, `git log`, a text, a regular expression) → no
-    output.
-  - The hook in `.claude/settings.json` of this repo.
+  - `src/report-function-impact/find-searched-functions.ts` (`findSearchedFunctions(map, names)` → the keys of
+    `toFunctionKey`): the functions of the map whose name is a searched name, or whose last part after `.` is a
+    searched name (`Class.method`). The same nodes as `findEditedFunctions`: `function` and `method` without a mark
+    and with `endLine`, in the tree and in `unreached`.
+  - `src/report-function-impact/report-search-impact.ts` (`reportSearchImpact({ map, names })` →
+    `{ text, searchedFunctionCount }`): the first line `The functions of the map with the searched name <names> (the
+    map at <7 characters>):`, then `findFunctionImpact` → `formatFunctionImpact`: the same blocks and the same limit
+    of 2,048 bytes as the report of an edit. The lines are the lines of the map: no read of git.
+  - `src/report-function-impact/claude-code-search-hook.ts` (the adapter, `zod`): `readClaudeCodeSearch(payload)` →
+    `{ names }` or `undefined`. `Bash`: `findSearchCommands(tool_input.command, cwd)` of `agent-tool-calls`; `Grep`:
+    `tool_input.pattern`. A name is the pattern of a search (not a read) that is a plain identifier
+    (`^[A-Za-z_$][\w$]*$`), and the folder of the search is in the repo. A read, `git log`, `git diff`, a text, a
+    regular expression, a failed call (a text as `tool_response`) and another tool → `undefined`. The adapter
+    imports `agent-tool-calls` and `zod`: a new rule in `tests/architecture.test.ts`, as for
+    `claude-code-edit-hook.ts`.
+  - The real inputs, as in S60a: one run of `claude -p --model haiku` in a temporary folder, with a temporary
+    `PostToolUse` hook that writes its stdin into a file: one `Bash` `grep -rn`, one `Grep` and one `Bash`
+    `git log`. Without the home path, they become the search inputs of `tests/support/claude-code-hook-payloads.ts`.
+    The expected cost is about $0.01.
+  - The command `search-hook --repo <path>` of `bin/antatlas-viz.ts`: the frame of `edit-hook` (stdin in chunks, at
+    most 10 MB). It reads the input first, and reads the map (`readMapFile`) only when the input has a searched
+    name: each `Bash` call of the agent runs the hook. It prints `writeClaudeCodeHookOutput(text)` only when
+    `searchedFunctionCount > 0`. Each refusal and each error give no output and the exit code 0.
+  - Tests: `tests/find-searched-functions.test.ts`, `tests/report-search-impact.test.ts`,
+    `tests/claude-code-search-hook.test.ts`, and cases of `search-hook` in `tests/antatlas-viz.test.ts` (a `grep -rn`
+    of a function of a fixture → the JSON; `git log` → no output).
+  - `CLAUDE.md`: the command `search-hook` and the new files of `report-function-impact/`.
 - Done when:
-  - In a real session, `grep -rn findChangedFunctions src` of an agent gets the report after its result. `git log`
-    gets none.
-  - `meter` counts the reports of the search hook.
+  - The real input of `grep -rn findChangedFunctions src`, given to `node bin/antatlas-viz.ts search-hook
+    --repo .`, prints the JSON of the hook with the report; the real input of `git log` prints nothing.
+  - `scripts/gate.sh` passes.
+- Result: `src/report-function-impact/find-searched-functions.ts`, `report-search-impact.ts` (also `{ problem }` for a
+  commit of the map that is not a full commit id, as the report of an edit) and `claude-code-search-hook.ts`
+  (`readClaudeCodeSearch(payload, isInRepo)`: the entry point gives the check of the real path; the folder and each
+  path of the search must be in the repo; a path that the shell expands is refused). `search-hook` of
+  `bin/antatlas-viz.ts` shares the frame of `edit-hook` (`HOOK_COMMANDS`). The record: one run of `claude -p --model
+  haiku` (Claude Code 2.1.332, $0.007) gave the 3 inputs of `tests/support/claude-code-hook-payloads.ts`. Tests: 3 in
+  `tests/find-searched-functions.test.ts`, 5 in `tests/report-search-impact.test.ts`, 19 in
+  `tests/claude-code-search-hook.test.ts`, 2 in `tests/antatlas-viz.test.ts`, the new rule in
+  `tests/architecture.test.ts`. The real run on this repo: the recorded `Bash` input of `grep -rn findChangedFunctions
+  src` and the recorded `Grep` input, with `cwd` of this repo, print the JSON with `findChangedFunctions —
+  src/update-code-map/find-changed-functions.ts:35`, its caller `readChangedCodeSince` and its test; the input of
+  `git log` prints nothing; the exit code is 0 each time.
+
+### S63b — The search hook in this repo, the meter, and a real session with it
+
+- Plan:
+  - `.claude/settings.json`: a second `PostToolUse` entry, the matcher `Bash|Grep`, `search-hook`, `timeout: 10`.
+    The hooks `edit-hook`, `solo-guard.sh` and `wait-guard.sh` stay.
+  - The meter: `read-claude-code-session.ts` reads a report of `search-hook` (an `attachment` of the type
+    `hook_additional_context` with a text that starts with `The functions of the map with the searched name`).
+    `formatWorkReport` gets the line `Search hook reports: N (tasks with a report: M)`.
+  - The real session, as in S60b: a temporary worktree at HEAD with a link to `node_modules` and a copy of
+    `.antatlas/map.json`; `claude -p --model haiku --settings <this repo>/.claude/settings.json`; the task: run
+    `grep -rn findChangedFunctions src`, then `git log -3 --oneline`, then stop. Then `meter` on the folder of the
+    run. Then remove the worktree, and delete only the transcript of this run.
+  - `CLAUDE.md`: the hook of this repo and the new line of the meter.
+- Done when:
+  - The transcript of the real session has the report right after the result of `grep`, and no report after
+    `git log`; `meter` shows `Search hook reports: 1`.
   - `scripts/gate.sh` passes.
 
 ### S64 — The tests of the callers, when no test calls the function
