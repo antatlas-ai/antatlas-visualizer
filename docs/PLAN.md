@@ -4307,6 +4307,8 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   lists them with `· through <caller>` (`through top-level code — <file>` for the code of a file). The real run:
   `impact --repo . --file src/report-function-impact/format-function-impact.ts --lines 35` gives `formatImpactBlock`
   with `tests 1:` and `tests/format-function-impact.test.ts (unit) · through formatFunctionImpact`.
+- QA: Codex: 1 finding — 0 fixed, 1 in Later, 0 dropped. The map has no test link to the load of a module (S42a), so
+  a function that only the top-level code of a module calls gets `tests: none`; it is not on the main path of S64.
 
 ### S65 — The command of the test runner in the report
 
@@ -5207,3 +5209,8 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   update find the target again, and that the watcher uses the language of the start.
 - (qa of S63b) The descriptions of the meter in `.antatlas/features.json` do not tell the count of the reports of
   `search-hook`. — Add the line `Search hook reports: N (tasks with a report: M)` to the description.
+- (qa of S64) `findTests` does not record a load of a module as a test link (S42a). Thus a function that only the
+  top-level code of a module calls shows `tests: none`, also when a test imports that module. — In `find-tests.ts`,
+  record the node of the load of the module (a `file` node) for a test that imports it; `findCallerTests` then finds
+  the test through the top-level code. Add a test on a map that `buildMap` makes from a fixture, and check that
+  `countCoveredFunctions` and the tags of the page do not change.

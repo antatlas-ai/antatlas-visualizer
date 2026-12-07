@@ -1748,7 +1748,7 @@
     },
     {
       "name": "Edit impact report",
-      "description": "The user gives a file and a range of edited lines. This feature checks them, reads the Stored map file and compares the file with the commit of the map. It shows the edited functions, their callers, the features of the callers and the tests. The exit code is 2 without a stored map, and 1 when git cannot give the file changes.",
+      "description": "The user gives a file and a range of edited lines, at most 10,000 lines. This feature finds the functions of the stored map that hold the lines now, with their callers, the features of the callers and the tests. It uses git to compare the file with the commit of the map. It gives exit code 2 without a stored map and exit code 1 when git cannot read the changes.",
       "file": "bin/antatlas-viz.ts",
       "function": "runEditImpact"
     },
@@ -1790,7 +1790,7 @@
     },
     {
       "name": "Write the short impact report",
-      "description": "This feature writes the impact report as plain text for a coding agent. It makes one block for each edited function, in the order of the map. The same data always gives the same text. An empty list gives an empty text, and the full text stays at 2,048 bytes or less.",
+      "description": "This feature makes a short plain text report for a coding agent. The report has one block for each edited function, in the order of the map. The same data always gives the same text. An empty list of functions gives an empty text.",
       "file": "src/report-function-impact/format-function-impact.ts",
       "function": "formatFunctionImpact"
     },
@@ -1814,7 +1814,7 @@
     },
     {
       "name": "Index the code steps of the map",
-      "description": "This step reads the main tree of the stored map and the trees of the code that the entry point does not reach. It keeps each code step by its id, together with the parent step that calls it. The report uses this index to find the callers, the features and the tests of the edited functions.",
+      "description": "This feature makes one index of all of the code steps of the map, with the parent of each step. It reads the main tree and also the code that the entry point does not reach. A top step of the code that the entry point does not reach has no parent.",
       "file": "src/report-function-impact/find-function-impact.ts",
       "function": "indexMapNodes"
     },
@@ -1826,7 +1826,7 @@
     },
     {
       "name": "List the other calling features",
-      "description": "This step makes a list of the features of the callers of an edited function. It removes the feature of the function itself, and it keeps each feature one time. The report shows this list as the other features that the edit can affect.",
+      "description": "This feature finds the features of the callers of an edited function. It removes the feature of the function itself. It keeps each feature one time, in the order of the callers.",
       "file": "src/report-function-impact/find-function-impact.ts",
       "function": "listCallingFeatures"
     },
@@ -1838,19 +1838,19 @@
     },
     {
       "name": "Cut the report to 2,048 bytes",
-      "description": "This feature keeps the report at 2,048 bytes or less in UTF-8, with the line breaks included. If the text is longer, it keeps the most first full lines that fit. Then it adds a last line that tells the number of the removed lines and the byte limit.",
+      "description": "This feature keeps the report at 2,048 bytes or less in UTF-8, and it counts the line breaks too. A longer report keeps as many full first lines as it can. The last line then tells the number of the lines that it removed.",
       "file": "src/report-function-impact/format-function-impact.ts",
       "function": "cutToByteLimit"
     },
     {
       "name": "Write the block of one edited function",
-      "description": "This feature writes the lines of one edited function: its name, file, line and feature. It lists the callers with their features, or it tells that the map shows no caller. It also lists the other calling features and the test files, or it tells that there are no tests. Each list shows five items and then the number of the other items.",
+      "description": "This feature writes the lines of one edited function: its name, its file and line, and its feature. It lists the callers and the other features that call the function. It lists the tests of the function. When the function has no test, it lists the tests of its callers. Long lists show five items and then the number of the other items.",
       "file": "src/report-function-impact/format-function-impact.ts",
       "function": "formatImpactBlock"
     },
     {
       "name": "Claude Code edit hook",
-      "description": "This feature runs after each edit or write of a file by Claude Code. It gives the agent a report of the functions on the stored map that the edit changed. It checks that the file is in the repository and that the file on disk still has the lines of the edit. It uses Edit impact report and Stored map file. It gives no output when a check fails, and it never stops the agent.",
+      "description": "After Claude Code edits or writes a file, this feature gives the agent a report of the changed functions of the stored map. It reads the edited lines from the patch of the edit and checks that the file still has these lines. It uses Edit impact report and git to make the report. It gives no output when no function of the map changed or when a step fails.",
       "file": "bin/antatlas-viz.ts",
       "function": "runEditHook"
     },
@@ -2120,7 +2120,7 @@
     },
     {
       "name": "Claude Code search hook",
-      "description": "This feature runs after a Bash search or a Grep of Claude Code and reads the hook input. It finds the plain function names that the agent searched for in the repository. It finds the functions with these names in the stored map file. It gives the agent a report of the callers, their features and the tests, or it gives nothing. It uses the report blocks of Edit impact report.",
+      "description": "After a shell search or a text search of Claude Code in the repository, this feature finds the functions of the stored map with the searched name. It keeps only plain names and checks that each search path is in the repository. It gives the callers, their features and the tests to the agent. It uses Agent work meter and Edit impact report.",
       "file": "bin/antatlas-viz.ts",
       "function": "runSearchHook"
     }
