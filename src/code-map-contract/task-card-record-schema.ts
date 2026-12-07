@@ -33,6 +33,8 @@ export const TaskCardRecordSchema = z.intersection(
     sessionId: z.string(),
     /** The first 200 characters of the prompt. */
     prompt: z.string(),
+    /** The type of the subagent of the prompt (S68f), for example `solo-developer`. Absent: a prompt of the user. */
+    agentType: z.string().optional(),
   }),
   TaskCardDecisionSchema,
 );

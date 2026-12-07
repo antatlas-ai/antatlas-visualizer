@@ -41,6 +41,12 @@ describe('parseTaskCardRecords (S68d)', () => {
     expect(parseTaskCardRecords(text)).toEqual([noCard, card]);
   });
 
+  it('reads a record of a subagent with the type of its agent, next to an old record without it (S68f)', () => {
+    const subagentCard = { ...card, time: '2026-12-07T17:02:00.000Z', agentType: 'solo-developer' };
+    const text = `${JSON.stringify(card)}\n${JSON.stringify(subagentCard)}\n`;
+    expect(parseTaskCardRecords(text)).toEqual([subagentCard, card]);
+  });
+
   it('gives no record for an empty file', () => {
     expect(parseTaskCardRecords('')).toEqual([]);
   });

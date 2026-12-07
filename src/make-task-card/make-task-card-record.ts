@@ -28,17 +28,22 @@ export function makeTaskCardDecision({
   return { ...head, ...decision, bytes: new TextEncoder().encode(decision.text).length };
 }
 
-/** The record of one decision. `features` are the selected features with their names. */
+/**
+ * The record of one decision. `features` are the selected features with their names. `agentType` is the type of the
+ * subagent of the prompt (S68f); absent for a prompt of the user.
+ */
 export function makeTaskCardRecord({
   time,
   sessionId,
   prompt,
+  agentType,
   modelMilliseconds,
   decision,
 }: {
   time: Date;
   sessionId: string;
   prompt: string;
+  agentType?: string;
   modelMilliseconds: number | undefined;
   decision: TaskCardDecisionInput;
 }): TaskCardRecord {
@@ -46,6 +51,7 @@ export function makeTaskCardRecord({
     time: time.toISOString(),
     sessionId,
     prompt: [...prompt].slice(0, MAX_RECORD_PROMPT_LENGTH).join(''),
+    ...(agentType !== undefined && { agentType }),
     ...makeTaskCardDecision({ modelMilliseconds, decision }),
   };
 }

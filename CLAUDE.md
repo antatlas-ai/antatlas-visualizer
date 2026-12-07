@@ -28,11 +28,12 @@ The CLI: `node bin/antatlas-viz.ts <command> --repo <path>`.
 | `setup [--remove]` | Adds (or removes) the hooks of AntAtlas in `.claude/settings.local.json` of the repo. |
 | `edit-hook` · `search-hook` · `session-hook` | The hooks of Claude Code: `PostToolUse` after an edit, `PostToolUse` after a search, `SessionStart`. |
 | `prompt-hook` | The hook `UserPromptSubmit`: the card of the task before each prompt, one time in a context; each decision goes into `<git dir>/antatlas/task-cards.jsonl`. |
+| `agent-hook` | The hook `PreToolUse` on `Agent`: the card of the task after the prompt of each subagent; each decision goes into the same file, with the type of the agent. |
 
 Exit codes: 0 is a success, 1 is a problem that the command found, 2 is a usage error or no stored map. A hook always
 exits with 0 and gives no output on an error.
 
-This repo runs the four hooks from `.claude/settings.json`, and also `solo-guard.sh` and `wait-guard.sh`
+This repo runs the five hooks from `.claude/settings.json`, and also `solo-guard.sh` and `wait-guard.sh`
 (`PreToolUse`). `wait-guard.sh` denies a `Bash` command that waits: a loop with a `sleep`, or a `sleep` of more than
 30 s.
 

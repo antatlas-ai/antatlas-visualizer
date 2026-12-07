@@ -46,6 +46,13 @@ describe('makeTaskCardRecord (S68c)', () => {
     });
   });
 
+  it('records the type of the agent for a prompt of a subagent, and none for a prompt of the user (S68f)', () => {
+    const decision = { reason: 'r' };
+    const subagent = { time, sessionId: 's1', prompt: 'p', modelMilliseconds: undefined, decision };
+    expect(makeTaskCardRecord({ ...subagent, agentType: 'solo-developer' }).agentType).toBe('solo-developer');
+    expect('agentType' in makeTaskCardRecord(subagent)).toBe(false);
+  });
+
   it('keeps only the first 200 characters of the prompt', () => {
     const prompt = PROMPT_SUBMIT_PAYLOAD.prompt.repeat(5);
     const record = makeTaskCardRecord({

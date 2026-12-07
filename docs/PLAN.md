@@ -32,7 +32,7 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Divide the engine into the necessary stages, in their order.
 >   2. Start the development.
 
-Progress (2026-12-07): 101 of 102 stages are done, 1 is open.
+Progress (2026-12-07): 102 of 102 stages are done, 0 are open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -136,7 +136,7 @@ Progress (2026-12-07): 101 of 102 stages are done, 1 is open.
 | S68g | The adjacent features in the card of the task: the parent feature, the callers and the called features | — | done |
 | S68d | The board: the panel «Task cards» with «Sent» and «Preview» | — | done |
 | S68e | The meter: the tasks with the card of the task | — | done |
-| S68f | The card of the task for a subagent | — | todo |
+| S68f | The card of the task for a subagent | — | done |
 | S69 | Cut the start context: `CLAUDE.md` with only the commands and the rules, and the plugin `sdd` off in this repo | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
@@ -758,6 +758,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   point follows the file with `fs.watchFile` (500 ms): the hook writes it from another process, and the file can be
   absent at the start. `context`, `prompt-hook` and «Preview» use one function of the entry point, so the three give
   the same card. Revisit if: the file grows so fast that 1 MiB has fewer than 50 records.
+- **S68f** — the card of a subagent goes through the hook `PreToolUse` on `Agent`: `updatedInput` is the input of the
+  tool with the card after the prompt. The probe (Claude Code 2.1.332) showed that `updatedInput` works without
+  `permissionDecision`, so the hook gives none and the permission check of the tool stays. `SubagentStart` has no
+  prompt in its input. A record of a subagent has `agentType`; the meter skips these records, because they are not
+  decisions before a prompt of the user. Revisit if: Claude Code renames the tool `Agent` or ignores `updatedInput`.
 
 ## Later
 
@@ -1165,3 +1170,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - (qa of S68e) The meter prints each reason of `task-cards.jsonl` as it is: «the model failed: <error>» gives one line
   for each error text, and the raw text can hold control characters. — Count each model failure under «the model
   failed», and keep the raw error text out of the report.
+- (S68f) The meter counts a task card only from the attachment of `UserPromptSubmit` in the session log, and it skips
+  the records of `agent-hook`. A card in the prompt of a subagent needs its own count: the subagent log has the card
+  in its first user line. — Count the subagent cards and their tokens separately in the meter.

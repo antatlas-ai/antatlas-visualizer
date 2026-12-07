@@ -2,17 +2,29 @@ import type { AgentHookSettings, Hook, HookGroup } from './agent-hook-settings-s
 
 /**
  * The hooks of antatlas for Claude Code: the report of an edit (S60a), the report of a search (S63a), the card of the
- * repo at the start of a session (S67a) and the card of the task before each prompt (S68c).
+ * repo at the start of a session (S67a), the card of the task before each prompt (S68c) and the card of the task of
+ * each subagent (S68f).
  */
-export type AgentHookKind = 'edit-hook' | 'search-hook' | 'session-hook' | 'prompt-hook';
+export type AgentHookKind = 'edit-hook' | 'search-hook' | 'session-hook' | 'prompt-hook' | 'agent-hook';
 
 /** The kinds in the order of the settings. */
-export const AGENT_HOOK_KINDS: readonly AgentHookKind[] = ['edit-hook', 'search-hook', 'session-hook', 'prompt-hook'];
+export const AGENT_HOOK_KINDS: readonly AgentHookKind[] = [
+  'edit-hook',
+  'search-hook',
+  'session-hook',
+  'prompt-hook',
+  'agent-hook',
+];
 
 /** The events of Claude Code with a hook of antatlas. */
-export type AgentHookEvent = 'PostToolUse' | 'SessionStart' | 'UserPromptSubmit';
+export type AgentHookEvent = 'PostToolUse' | 'SessionStart' | 'UserPromptSubmit' | 'PreToolUse';
 
-export const AGENT_HOOK_EVENTS: readonly AgentHookEvent[] = ['PostToolUse', 'SessionStart', 'UserPromptSubmit'];
+export const AGENT_HOOK_EVENTS: readonly AgentHookEvent[] = [
+  'PostToolUse',
+  'SessionStart',
+  'UserPromptSubmit',
+  'PreToolUse',
+];
 
 /** The event of each hook. */
 export const HOOK_EVENTS: Readonly<Record<AgentHookKind, AgentHookEvent>> = {
@@ -20,6 +32,7 @@ export const HOOK_EVENTS: Readonly<Record<AgentHookKind, AgentHookEvent>> = {
   'search-hook': 'PostToolUse',
   'session-hook': 'SessionStart',
   'prompt-hook': 'UserPromptSubmit',
+  'agent-hook': 'PreToolUse',
 };
 
 /**
@@ -32,17 +45,19 @@ const HOOK_MATCHERS: Readonly<Record<AgentHookKind, string | undefined>> = {
   // `resume` gets no card: the session already has it.
   'session-hook': 'startup|clear|compact',
   'prompt-hook': undefined,
+  'agent-hook': 'Agent',
 };
 
 /**
- * The time limit of each hook, in seconds: Claude Code stops the hook at the limit. The hook before a prompt can wait
- * 15 s for the model.
+ * The time limit of each hook, in seconds: Claude Code stops the hook at the limit. The hooks before a prompt and
+ * before a subagent can wait 15 s for the model.
  */
 const HOOK_TIMEOUT_SECONDS: Readonly<Record<AgentHookKind, number>> = {
   'edit-hook': 10,
   'search-hook': 10,
   'session-hook': 10,
   'prompt-hook': 30,
+  'agent-hook': 30,
 };
 
 /**
@@ -67,7 +82,7 @@ export function makeAgentHookGroup(kind: AgentHookKind, toolPath: string): HookG
 
 /**
  * The kind of a hook of antatlas: a command with `antatlas-viz.ts` and with the word `edit-hook`, `search-hook`,
- * `session-hook` or `prompt-hook`. `undefined`: another hook.
+ * `session-hook`, `prompt-hook` or `agent-hook`. `undefined`: another hook.
  */
 export function findAgentHookKind(hook: Hook): AgentHookKind | undefined {
   const command = hook.command;

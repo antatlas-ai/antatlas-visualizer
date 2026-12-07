@@ -23,6 +23,16 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "matcher": "Agent",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR\"/bin/antatlas-viz.ts agent-hook --repo \"$CLAUDE_PROJECT_DIR\"",
+            "timeout": 30
+          }
+        ]
       }
     ],
     "PostToolUse": [

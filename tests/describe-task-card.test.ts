@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
   describeCardSize,
+  describeRecordAgent,
   describeRecordTime,
   describeSelectionWay,
   findFirstPromptLine,
 } from '../src/show-code-map/web-page/map-view/describe-task-card.ts';
 
 // The texts of a record of the panel «Task cards» (S68d).
+
+describe('describeRecordAgent (S68f)', () => {
+  it('gives the type of the agent of a subagent card, and nothing for a card of a prompt of the user', () => {
+    expect(describeRecordAgent({ agentType: 'solo-developer' })).toBe('subagent · solo-developer');
+    expect(describeRecordAgent({})).toBeUndefined();
+  });
+});
 
 describe('findFirstPromptLine', () => {
   it('gives the first line of the prompt', () => {

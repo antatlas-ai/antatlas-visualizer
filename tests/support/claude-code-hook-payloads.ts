@@ -308,3 +308,26 @@ export const PROMPT_SUBMIT_PAYLOAD = {
   hook_event_name: 'UserPromptSubmit',
   prompt: 'Измени отображение карточки функции на странице карты: покажи файлы функции. Ответь только словом OK.',
 };
+
+/**
+ * The real input of the hook `PreToolUse` on the tool `Agent` of Claude Code 2.1.332 in `claude -p --model haiku`,
+ * when the main agent starts a subagent (S68f). The hook wrote its stdin into a file. The folder of the project, the
+ * session and the ids are neutral values.
+ */
+export const AGENT_START_PAYLOAD = {
+  session_id: '00000000-0000-4000-8000-000000000008',
+  transcript_path: '/home/user/.claude/projects/-work-project/00000000-0000-4000-8000-000000000008.jsonl',
+  cwd: '/work/project',
+  prompt_id: '00000000-0000-4000-8000-000000000009',
+  permission_mode: 'default',
+  effort: { level: 'medium' },
+  hook_event_name: 'PreToolUse',
+  tool_name: 'Agent',
+  tool_input: {
+    description: 'Echo task prompt (run 1)',
+    prompt: 'Repeat back the full text of your task prompt exactly, then stop. Use no tools.',
+    subagent_type: 'general-purpose',
+    run_in_background: false,
+  },
+  tool_use_id: 'toolu_00000000000000000000000a',
+};

@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useId, useState } from 'react';
 import type { TaskCardDecision, TaskCardRecord } from '../../../code-map-contract/task-card-record-schema.ts';
 import {
   describeCardSize,
+  describeRecordAgent,
   describeRecordTime,
   describeSelectionWay,
   findFirstPromptLine,
@@ -105,6 +106,7 @@ function SentCards({ isFeatureOnMap, onFeatureSelect }: FeatureLinks) {
       {load.records.map((record) => {
         const key = `${record.time}-${record.sessionId}`;
         const isOpen = openKey === key;
+        const agent = describeRecordAgent(record);
         return (
           <li key={key} className="task-cards-view__record">
             <button
@@ -114,6 +116,7 @@ function SentCards({ isFeatureOnMap, onFeatureSelect }: FeatureLinks) {
               onClick={() => setOpenKey(isOpen ? undefined : key)}
             >
               <span className="task-cards-view__time">{describeRecordTime(record.time, now)}</span>
+              {agent !== undefined && <span className="task-cards-view__agent">{agent}</span>}
               <span className="task-cards-view__prompt">{findFirstPromptLine(record.prompt)}</span>
             </button>
             <DecisionSummary decision={record} isFeatureOnMap={isFeatureOnMap} onFeatureSelect={onFeatureSelect} />

@@ -47,11 +47,13 @@ import {
   makeTaskCard,
   makeTaskCardDecision,
   makeTaskCardRecord,
+  readClaudeCodeAgentStart,
   readClaudeCodePromptSubmit,
   readEarlierPromptContexts,
   selectTaskFeatures,
   type TaskCardDecisionInput,
   type TaskCardRecord,
+  writeAgentStartOutput,
   writePromptSubmitOutput,
 } from '../src/make-task-card/index.ts';
 import {
@@ -110,6 +112,7 @@ const USAGE = [
   '       antatlas-viz search-hook [--repo <path>]',
   '       antatlas-viz session-hook [--repo <path>]',
   '       antatlas-viz prompt-hook [--repo <path>]',
+  '       antatlas-viz agent-hook [--repo <path>]',
   '       antatlas-viz meter [--repo <path>] [--since <date>] [--until <date>] [--compare <date>]',
   '       antatlas-viz card [--repo <path>] --feature <name or id>',
   '       antatlas-viz context [--repo <path>] --task <text>',
@@ -149,7 +152,12 @@ const USAGE = [
   '         of a feature that the context of the agent has after its last compaction becomes one line;',
   '         write each decision into <git dir>/antatlas/task-cards.jsonl; a prompt without a card or an',
   '         error prints nothing; the exit code is always 0',
-  '  meter measure the work of Claude Code in the repo from its session logs, also the logs of the',
+  '  agent-hook  the hook PreToolUse of Claude Code on the tool Agent: read the input of the hook on',
+  '         stdin; print the JSON of the hook with the prompt of the subagent and the card of its task',
+  '         after it, as `prompt-hook` selects it; write each decision with the type of the agent into',
+  '         <git dir>/antatlas/task-cards.jsonl; a prompt without a card or an error prints nothing;',
+  '         the exit code is always 0',
+  '  metermeasure the work of Claude Code in the repo from its session logs, also the logs of the',
   '         subagents: the sessions, the tasks and the API calls, the estimated cost, the share of the',
   '         calls that only search or read the code, the reports of `edit-hook`, and the searches for',
   '         a reported name and the full test runs after them; only the API calls at or after --since',
@@ -165,7 +173,8 @@ const USAGE = [
   '         claude-haiku-5-5 selects (`claude -p`, at most 15 s), and the card of each feature, at most',
   '         8192 bytes; else print `No card: <reason>`; the exit code is 0, 2 without a stored map',
   '  setup  add the hooks `edit-hook` and `search-hook` (PostToolUse), `session-hook`',
-  '         (SessionStart) and `prompt-hook` (UserPromptSubmit, at most 30 s) of this tool into',
+  '         (SessionStart), `prompt-hook` (UserPromptSubmit, at most 30 s) and `agent-hook`',
+  '         (PreToolUse on Agent, at most 30 s) of this tool into',
   '         .claude/settings.local.json of the repo, as hooks of',
   '         Claude Code; the other settings stay; a hook that',
   '         .claude/settings.json already has is not added again; --remove removes only these hooks;',
@@ -231,6 +240,7 @@ const COMMANDS = [
   'search-hook',
   'session-hook',
   'prompt-hook',
+  'agent-hook',
   'meter',
   'card',
   'context',
@@ -409,6 +419,35 @@ async function runPromptHook(repoFolder: string): Promise<string | undefined> {
 }
 
 /**
+ * `antatlas-viz agent-hook` (S68f): the hook `PreToolUse` of Claude Code on the tool `Agent`. It reads the input of
+ * the hook on stdin. It selects the features of the prompt of the subagent as `prompt-hook` does, and returns the JSON
+ * of the hook with the prompt and the card after it, or `undefined` (no output: the subagent starts as before). A
+ * subagent starts from zero, so each card of a feature is full. Each decision with a stored map goes into
+ * `<git dir>/antatlas/task-cards.jsonl`, with the type of the agent.
+ */
+async function runAgentHook(repoFolder: string): Promise<string | undefined> {
+  const input = await readStandardInput(MAX_HOOK_INPUT_BYTES);
+  const agentStart = input === undefined ? undefined : readClaudeCodeAgentStart(JSON.parse(input));
+  if (agentStart === undefined || !statSync(repoFolder, { throwIfNoEntry: false })?.isDirectory()) return undefined;
+  const realRepoPath = realpathSync(repoFolder);
+  const map = readMapFile(realRepoPath);
+  if (map === undefined) return undefined;
+  const { modelMilliseconds, decision } = await decideTaskCard({ realRepoPath, map, task: agentStart.prompt });
+  writeTaskCardRecord(
+    realRepoPath,
+    makeTaskCardRecord({
+      time: new Date(),
+      sessionId: agentStart.sessionId,
+      prompt: agentStart.prompt,
+      agentType: agentStart.agentType,
+      modelMilliseconds,
+      decision,
+    }),
+  );
+  return 'reason' in decision ? undefined : writeAgentStartOutput(agentStart, decision.text);
+}
+
+/**
  * The selection and the card of a task (S68b, S68c, S68d): the features that the text names, else that the model
  * selects in at most 15 s. `context`, `prompt-hook` and «Preview» of the board use it, so each place gives the same
  * card. `readEarlierContexts` gives the texts that the context of the agent has: a card of a feature in them becomes
@@ -515,6 +554,7 @@ const HOOK_COMMANDS: Readonly<Record<string, (repoFolder: string) => Promise<str
   'search-hook': runSearchHook,
   'session-hook': runSessionHook,
   'prompt-hook': runPromptHook,
+  'agent-hook': runAgentHook,
 };
 
 // A hook runs before the check of the repo and before `findTarget`: these stop with the exit code 2, and Claude
@@ -837,7 +877,8 @@ function readPromptHookDecisions(realRepoPath: string): PromptHookDecision[] {
         return [];
       }
       const record = TaskCardRecordSchema.safeParse(value);
-      if (!record.success) return [];
+      // A record of `agent-hook` (S68f) is not a decision before a prompt of the user.
+      if (!record.success || record.data.agentType !== undefined) return [];
       const at = Date.parse(record.data.time);
       if (Number.isNaN(at)) return [];
       const { modelMilliseconds } = record.data;

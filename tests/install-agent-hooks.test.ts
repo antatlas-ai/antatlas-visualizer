@@ -87,16 +87,30 @@ describe('makeAgentHookGroup (S66)', () => {
       ],
     });
   });
+
+  it('gives the hook of the card of the task of a subagent, before the tool Agent with 30 s (S68f)', () => {
+    expect(makeAgentHookGroup('agent-hook', TOOL_PATH)).toEqual({
+      matcher: 'Agent',
+      hooks: [
+        {
+          type: 'command',
+          command: `node '/opt/antatlas tools/bin/antatlas-viz.ts' agent-hook --repo "$CLAUDE_PROJECT_DIR"`,
+          timeout: 30,
+        },
+      ],
+    });
+  });
 });
 
 describe('addAgentHooks and removeAgentHooks (S66)', () => {
-  it('makes a new file with the four hooks, and the removal gives no file', () => {
+  it('makes a new file with the five hooks, and the removal gives no file', () => {
     const { text, changes } = add(undefined);
     expect(JSON.parse(text ?? '')).toEqual({
       hooks: {
         PostToolUse: [makeAgentHookGroup('edit-hook', TOOL_PATH), makeAgentHookGroup('search-hook', TOOL_PATH)],
         SessionStart: [makeAgentHookGroup('session-hook', TOOL_PATH)],
         UserPromptSubmit: [makeAgentHookGroup('prompt-hook', TOOL_PATH)],
+        PreToolUse: [makeAgentHookGroup('agent-hook', TOOL_PATH)],
       },
     });
     expect(text?.startsWith('{\n  "hooks": {\n')).toBe(true);
@@ -106,6 +120,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
       'added search-hook PostToolUse',
       'added session-hook SessionStart',
       'added prompt-hook UserPromptSubmit',
+      'added agent-hook PreToolUse',
     ]);
     const removal = removeAgentHooks(text ?? '', NAME);
     expect(removal.text).toBeUndefined();
@@ -114,7 +129,19 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
       'removed search-hook',
       'removed session-hook',
       'removed prompt-hook',
+      'removed agent-hook',
     ]);
+  });
+
+  it('keeps the other hooks of PreToolUse, and removes only the hook of antatlas (S68f)', () => {
+    const otherPreToolUse = [{ matcher: 'Bash', hooks: [{ type: 'command', command: './wait-guard.sh' }] }];
+    const original = `${JSON.stringify({ hooks: { PreToolUse: otherPreToolUse } }, null, 2)}\n`;
+    const { text } = add(original);
+    expect(JSON.parse(text ?? '').hooks.PreToolUse).toEqual([
+      ...otherPreToolUse,
+      makeAgentHookGroup('agent-hook', TOOL_PATH),
+    ]);
+    expect(removeAgentHooks(text ?? '', NAME).text).toBe(original);
   });
 
   it('keeps the other hooks of UserPromptSubmit, and removes only the hook of antatlas (S68c)', () => {
@@ -154,6 +181,10 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
       makeAgentHookGroup('edit-hook', TOOL_PATH),
       makeAgentHookGroup('search-hook', TOOL_PATH),
     ]);
+    expect(settings.hooks.PreToolUse).toEqual([
+      OTHER_SETTINGS.hooks.PreToolUse[0],
+      makeAgentHookGroup('agent-hook', TOOL_PATH),
+    ]);
     expect(text).toBe(`${JSON.stringify(settings, null, indentation)}\n`);
     expect(removeAgentHooks(text ?? '', NAME).text).toBe(original);
   });
@@ -178,6 +209,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
       'replaced search-hook',
       'replaced session-hook',
       'replaced prompt-hook',
+      'replaced agent-hook',
     ]);
     expect(JSON.parse(moved.text ?? '').hooks.PostToolUse).toEqual([
       makeAgentHookGroup('edit-hook', '/new/bin/antatlas-viz.ts'),
@@ -220,6 +252,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
       { action: 'in-shared-settings', kind: 'search-hook' },
       { action: 'in-shared-settings', kind: 'session-hook' },
       { action: 'in-shared-settings', kind: 'prompt-hook' },
+      { action: 'in-shared-settings', kind: 'agent-hook' },
     ]);
     const onlyEdit = JSON.stringify({
       hooks: { PostToolUse: [makeAgentHookGroup('edit-hook', '/x/antatlas-viz.ts')] },
@@ -228,6 +261,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
       PostToolUse: [makeAgentHookGroup('search-hook', TOOL_PATH)],
       SessionStart: [makeAgentHookGroup('session-hook', TOOL_PATH)],
       UserPromptSubmit: [makeAgentHookGroup('prompt-hook', TOOL_PATH)],
+      PreToolUse: [makeAgentHookGroup('agent-hook', TOOL_PATH)],
     });
   });
 
@@ -255,6 +289,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
       `${NAME} has a wrong shape of hooks.SessionStart`,
     );
     expect(() => removeAgentHooks('{ "hooks": { "SessionStart": [1] } }', NAME)).toThrow('hooks.SessionStart');
+    expect(() => add('{ "hooks": { "PreToolUse": {} } }')).toThrow(`${NAME} has a wrong shape of hooks.PreToolUse`);
     expect(() => add(undefined, '{ "hooks": [] }')).toThrow(`${SHARED_NAME} has a wrong shape of hooks`);
   });
 });

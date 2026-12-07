@@ -24,6 +24,11 @@ export function describeSelectionWay(decision: TaskCardDecision): string | undef
   return modelTime ? `the model ran${modelTime}` : undefined;
 }
 
+/** The agent of a record (S68f): «subagent · solo-developer» for a prompt of a subagent, else nothing. */
+export function describeRecordAgent(record: { agentType?: string | undefined }): string | undefined {
+  return record.agentType === undefined ? undefined : `subagent · ${record.agentType}`;
+}
+
 /** The time of a record in the local time of the browser: «17:00:05», with the date for another day. */
 export function describeRecordTime(time: string, now: Date): string {
   const date = new Date(time);
