@@ -65,7 +65,9 @@ export function FeatureChangesView({ feature, shownMap, marksKey, findAffected, 
     const request = new AbortController();
     setLoad({ kind: 'loading' });
     requestFeatureChanges({ featureId: feature.id, commit, entries: entries.split('\n') }, request.signal)
-      .then((changes) => setLoad({ kind: 'loaded', changes }))
+      .then((changes) => {
+        if (!request.signal.aborted) setLoad({ kind: 'loaded', changes });
+      })
       .catch((error: unknown) => {
         if (request.signal.aborted) return;
         setLoad({ kind: 'failed', message: error instanceof Error ? error.message : String(error) });

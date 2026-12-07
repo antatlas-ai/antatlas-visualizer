@@ -824,6 +824,8 @@ export function App() {
           openChangesId === selected.id &&
           canShowChanges(shownSelected ?? selected) && (
             <FeatureChangesView
+              // A new feature starts a new panel: it never shows the diff of the last feature (qa of S70).
+              key={selected.id}
               feature={shownSelected ?? selected}
               shownMap={{ commit: state.commit, entries: state.entries }}
               marksKey={marksKey}

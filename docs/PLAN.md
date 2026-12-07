@@ -143,7 +143,7 @@ Progress (2026-12-07): 103 of 104 stages are done, 1 is open.
 | S68b | The selection: from the text of a task to the card of the task, and the command `context` | — | done |
 | S68c | The hook before each prompt of the user: `prompt-hook` | — | done |
 | S68g | The adjacent features in the card of the task: the parent feature, the callers and the called features | — | done |
-| S68d | The board: the panel «Task cards» with «Sent» and «Preview» | — | done |
+| S68d | The board: the panel «Task cards» with «Sent» and «Preview» (the owner removed the panel in ux 79fc1dc; «Agent context» shows the sent cards) | — | done |
 | S68e | The meter: the tasks with the card of the task | — | done |
 | S68f | The card of the task for a subagent | — | done |
 | S69 | Cut the start context: `CLAUDE.md` with only the commands and the rules, and the plugin `sdd` off in this repo | — | done |
@@ -778,6 +778,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   shows the calls between the functions; «view» does not tell what it shows. The stored value `classic` in the
   browser storage does not change: it is the data of the users. The code comments use the new name. Revisit if: S71
   changes what the theme shows.
+  QA: Codex: 5 findings — 1 fixed, 2 in Later, 2 dropped.
 
 ## Later
 
@@ -1204,3 +1205,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - (ux, 2026-12-07) The owner removed the panel «Task cards» from the page: «Agent context» shows the sent cards. The
   route `POST /api/task-card/preview` and `previewTaskCard` of the entry point have no user now. — Remove them and
   their tests.
+- (qa of S70) A new feature shows in «Changes» only the lines of its mapped functions: the top-level lines of a new
+  file (imports, constants, types) are not shown. — Show the full diff of each added file of a new feature.
+- (qa of S70) After the removal of «Task cards», «Agent context» shows only the last prompt with no card and its
+  reason; the earlier reasons are not visible. — Let the user browse the prompts with no card in «Agent context».
