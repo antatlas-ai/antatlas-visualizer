@@ -2,7 +2,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { type AgentContext, AgentContextSchema } from '../src/code-map-contract/agent-context-schema.ts';
 import { type AgentSearchEvent, AgentSearchEventSchema } from '../src/code-map-contract/agent-search-event-schema.ts';
 import { type CodeMap, CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
 import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
@@ -42,9 +41,6 @@ function createTestRoutes(dependencies: Partial<RouteDependencies> = {}) {
     reviewAllFeatures: () => ({ isReviewed: true }),
     readFeatureChanges: () => ({ problem: 'no changes', isMapChanged: false }),
     readFeatureCard: () => ({ problem: 'no card', isMapChanged: false }),
-    readAgentContext: () => {
-      throw new Error('no agent context');
-    },
     codeChanges: { subscribe: () => () => {} },
     agentSearches: { subscribe: () => () => {} },
     ...dependencies,
@@ -442,45 +438,6 @@ describe('GET /api/features/card (S62d)', () => {
     );
     expect(response.status).toBe(403);
     expect(readFeatureCard).not.toHaveBeenCalled();
-  });
-});
-
-describe('GET /api/agent-context (S67b)', () => {
-  const AGENT_CONTEXT: AgentContext = {
-    repoCard: { text: 'AntAtlas card of the repo\nMap: a1b2c3d of main, 2026-12-07' },
-    hooks: [{ kind: 'session-hook', event: 'SessionStart', settingsFile: '.claude/settings.json', matcher: 'startup' }],
-    settingsProblems: [{ settingsFile: '.claude/settings.local.json', problem: 'the file cannot be read' }],
-    setupCommand: "node '/tool.ts' setup --repo '/repo'",
-    buildCommand: "node '/tool.ts' build --repo '/repo'",
-  };
-
-  it('gives the context that the schema of the page accepts', async () => {
-    const response = await createTestRoutes({ readAgentContext: () => AGENT_CONTEXT }).request(
-      '/api/agent-context',
-      LOCAL,
-    );
-    expect(response.status).toBe(200);
-    expect(AgentContextSchema.parse(await response.json())).toEqual(AGENT_CONTEXT);
-  });
-
-  it('gives the message of an error with the status 500', async () => {
-    const app = createTestRoutes({
-      readAgentContext: () => {
-        throw new Error('the map file is not JSON');
-      },
-    });
-    const response = await app.request('/api/agent-context', LOCAL);
-    expect(response.status).toBe(500);
-    expect(await response.json()).toEqual({ error: 'the map file is not JSON' });
-  });
-
-  it('refuses a Host that is not local', async () => {
-    const readAgentContext = vi.fn(() => AGENT_CONTEXT);
-    const response = await createTestRoutes({ readAgentContext }).request('/api/agent-context', {
-      headers: { host: 'evil.example:4747' },
-    });
-    expect(response.status).toBe(403);
-    expect(readAgentContext).not.toHaveBeenCalled();
   });
 });
 

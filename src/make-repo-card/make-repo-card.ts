@@ -96,9 +96,9 @@ function listMapFiles(map: RepoCardMap): Set<string> {
 
 /**
  * The path as one word of the shell, in single quotes. A control character becomes a space (`toOneLineValue`): the
- * card stays one command on one line. The panel «Agent context» of the page uses it for its commands too (S67b).
+ * card stays one command on one line.
  */
-export function quoteShellWord(path: string): string {
+function quoteShellWord(path: string): string {
   return `'${toOneLineValue(path, Number.POSITIVE_INFINITY).replaceAll("'", `'\\''`)}'`;
 }
 

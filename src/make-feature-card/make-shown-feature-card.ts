@@ -27,9 +27,9 @@ export interface ShownFeatureCardRequest {
 export type ShownFeatureCardResult = { text: string } | { problem: string; isMapChanged: boolean };
 
 /**
- * The card of the feature that the page shows in its panel: the button «Copy for the agent» (S62d) and the panel
- * «Agent context» (S67b). The ids of the nodes come from the map that the page shows: no stored map, another commit
- * or other entry files → `isMapChanged`. A pure function: the caller reads the stored map.
+ * The card of the feature that the page shows in its panel: the button «Copy for the agent» (S62d). The ids of the
+ * nodes come from the map that the page shows: no stored map, another commit or other entry files → `isMapChanged`.
+ * A pure function: the caller reads the stored map.
  */
 export function makeShownFeatureCard({
   map,

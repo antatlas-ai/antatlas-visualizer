@@ -119,7 +119,7 @@ Progress (2026-12-07): 97 of 101 stages are done, 4 are open.
 | S67c | The card of the repo at the start of a session: the meter | — | done |
 | S68a | The card of a feature: the files, the calls of other features, the shared code by file, the test command, the uncommitted files and the last commits | — | done |
 | S68b | The selection: from the text of a task to the card of the task, and the command `context` | — | done |
-| S68c | The hook before each prompt of the user: `prompt-hook` | — | todo |
+| S68c | The hook before each prompt of the user: `prompt-hook` | — | talk |
 | S68d | The board: the panel «Task cards» with «Sent» and «Preview» | — | todo |
 | S68e | The meter: the tasks with the card of the task | — | todo |
 | S68f | The card of the task for a subagent | — | todo |
@@ -728,6 +728,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   of S68b–S68f is in `git show 07449f7:docs/PLAN.md`. `## Later` stays as it is. The card of the talk keeps its form
   for now. Revisit if: a build agent often needs the details of a done stage, or a new agent cannot continue a
   stopped build without the card.
+- **No panel «Agent context»** — the owner decided (2026-12-07): remove the panel «Agent context» of S67b from the
+  page. The owner did not see its goal, and its text was not clear. The route `GET /api/agent-context` and the code
+  that only the panel used are also removed. The hooks and the repo card at the start of a session stay. A later
+  stage does not use this panel. Revisit if: the owner asks for a view of what AntAtlas sends to the agent.
 
 ## Later
 
@@ -1053,23 +1057,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - (qa of S67a) The last line of the card puts a control character of the real path of the tool or of the repo as a
   space: the command can open another path. — Quote such a path with `$'…'` and escapes, and keep the command on one
   line.
-- (qa of S67b) `findHooksInSettingsFiles` counts a hook of antatlas under another event than its own (a
-  `session-hook` under `PostToolUse`) as on, but the hook refuses that event. — Count a hook only when its event is
-  the event of its kind (`HOOK_EVENTS`).
-- (qa of S67b) When the shared and the local settings both have a hook of one kind, the panel «Agent context» tells
-  «When» only from the first matcher. — Show each matcher with its settings file.
-- (qa of S67b) A `session-hook` with the matcher `*`, empty or with `resume` makes the panel say that the agent gets
-  the card on resume, but `readClaudeCodeSessionStart` refuses `resume`. — Describe only the sources that the matcher
-  and the hook both accept (`startup`, `clear`, `compact`).
-- (qa of S67b) The command `build` of the panel has no `--branch`: a server that started with `--branch` suggests the
-  wrong branch. — Give the branch of the server start to `readAgentContext` and add `--branch` when it is not `main`.
-- (qa of S67b) A failed live request of the feature card removes the last card of the same feature, against the plan
-  («a failed live update keeps the old texts»). — Keep the loaded text of the same `cardKey` and show «Not current:
-  the last update failed.».
-- (qa of S67b) The panel does not load the context again when the event stream connects again, so it can miss the
-  changes during the break. — Call `setVersion` in `onConnect` after the first connection.
-- (qa of S67b) A settings file that is a symbolic link to a file outside the repo looks absent, so the panel tells
-  «Off». — Give a problem «the file is outside the repo» for a path that exists but that `isFileInRepo` refuses.
 - (qa of S67c) The cost of a repo card charges a cache write also when no API call comes after the card, and the first
   later API call gets a write and a read. The formula is the one of the plan of S67c. — Charge the write to the first
   API call after the card, a read to each later one, and no cost without an API call.

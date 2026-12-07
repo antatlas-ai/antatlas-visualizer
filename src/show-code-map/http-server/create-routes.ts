@@ -2,7 +2,6 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { type Context, Hono } from 'hono';
 import { type SSEStreamingApi, streamSSE } from 'hono/streaming';
 import { z } from 'zod';
-import type { AgentContext } from '../../code-map-contract/agent-context-schema.ts';
 import { AGENT_SEARCH_EVENT } from '../../code-map-contract/agent-search-event-schema.ts';
 import type { CodeMap } from '../../code-map-contract/code-map-schema.ts';
 import { CommitIdSchema, type FeatureChanges } from '../../code-map-contract/feature-changes-schema.ts';
@@ -45,11 +44,6 @@ export interface RouteDependencies {
    * `entries` tell the map that the page shows. `isMapChanged`: the page shows another map.
    */
   readFeatureCard: (request: FeatureCardRequest) => FeatureCardResult | Promise<FeatureCardResult>;
-  /**
-   * Gives what AntAtlas sends to a coding agent in this repo (S67b): the card of the repo, the installed hooks and the
-   * commands. The panel «Agent context» of the page shows it.
-   */
-  readAgentContext: () => AgentContext | Promise<AgentContext>;
   /** The changes of the code that the observer tells: `GET /api/map/events` gives them to each open page. */
   codeChanges: CodeChangeFeed;
   /** The searches of the agents in the repo: `GET /api/agent-searches/events` gives them to each open page (S31). */
@@ -180,11 +174,6 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
       if ('text' in result) return context.body(result.text, 200, { 'content-type': 'text/plain; charset=utf-8' });
       return context.json({ error: result.problem }, result.isMapChanged ? 409 : 404);
     }),
-  );
-  // The panel «Agent context» of the page (S67b): the card of the repo that a new session of the agent gets now, and
-  // the hooks of antatlas in the settings of Claude Code. It reads the repo and changes nothing.
-  app.get('/api/agent-context', (context) =>
-    respond(context, 'cannot read the agent context', dependencies.readAgentContext),
   );
   if (dependencies.webFolder) {
     // The browser asks for the page again at each load: after an update of the tool, a reload gets the new page,

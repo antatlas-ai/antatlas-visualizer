@@ -11,7 +11,6 @@ import type { FeatureChangeGroup } from '../../code-map-contract/feature-changes
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import { findNodeFeatures } from '../../code-map-contract/find-node-features.ts';
 import { splitFeatureModules } from '../../code-map-contract/split-feature-modules.ts';
-import { AgentContextView, type FeatureCardSource } from './map-view/AgentContextView.tsx';
 import { AgentSearchStatus } from './map-view/AgentSearchStatus.tsx';
 import { addFeatureTests, findTestNames } from './map-view/add-feature-tests.ts';
 import {
@@ -140,22 +139,6 @@ export function App() {
   // The changed feature whose panel «Changes» the user opened with «Show the changes» (S54). Each new selection of a
   // feature, a review of the feature and a map without its mark `changed` close it.
   const [openChangesId, setOpenChangesId] = useState<string | undefined>();
-  // The panel «Agent context» (S67b): at the right of the map, in the place of the panel «Changes». Only one of the two
-  // is open. Its header button gets the focus again when it closes.
-  const [isAgentContextOpen, setIsAgentContextOpen] = useState(false);
-  const agentContextButton = useRef<HTMLButtonElement>(null);
-  const onAgentContextClose = useCallback(() => {
-    setIsAgentContextOpen(false);
-    agentContextButton.current?.focus();
-  }, []);
-  const onAgentContextToggle = (): void => {
-    if (isAgentContextOpen) {
-      onAgentContextClose();
-      return;
-    }
-    setOpenChangesId(undefined);
-    setIsAgentContextOpen(true);
-  };
   // The selected feature for the work that ends later: the first layout of «Classic» shows it.
   const selectedRef = useRef<FeatureListItem | undefined>(undefined);
   selectedRef.current = selected;
@@ -577,25 +560,19 @@ export function App() {
     setCollapse((previous) => ({ collapsed: openUnreachedBranch(previous.collapsed, root.id, unreached), fit }));
   };
 
-  // Escape closes the panel «Agent context» first (S67b), then the panel of the selected feature at the next Escape.
-  // The search, the legend and the test coverage use their own Escape first: the search prevents the default of its
-  // key, and the two others are dialogs.
+  // Escape closes the panel of the selected feature. The search, the legend and the test coverage use their
+  // own Escape first: the search prevents the default of its key, and the two others are dialogs.
   useEffect(() => {
-    if (!selected && !isAgentContextOpen) return;
+    if (!selected) return;
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
       if (event.target instanceof Element && event.target.closest('dialog')) return;
-      if (isAgentContextOpen) {
-        event.preventDefault();
-        onAgentContextClose();
-        return;
-      }
       setSelected(undefined);
       setReviewError(undefined);
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [selected, isAgentContextOpen, onAgentContextClose]);
+  }, [selected]);
 
   // A review: the server removes the marks from the stored map, then the page removes them from its
   // features. The selected feature, the collapsed nodes and the view stay: the box or the station of
@@ -647,12 +624,6 @@ export function App() {
       ? { commit: state.commit, entries: state.entries, featureId: selected.id }
       : undefined;
   const onCopyCard = cardRequest && (() => requestFeatureCard(cardRequest));
-  // The panel «Agent context» shows the same card (S67b).
-  const featureCardSource: FeatureCardSource = cardRequest
-    ? { kind: 'feature', request: cardRequest }
-    : state.kind === 'ready' && state.commit === undefined
-      ? { kind: 'no-commit' }
-      : { kind: 'no-selection' };
 
   // The «Mark all as viewed» button of the header (S33): one click removes each mark «new» and «changed».
   // The page sends the features that it shows with a mark: a mark that it does not show yet stays
@@ -730,16 +701,6 @@ export function App() {
                 markRequest={markRequest}
               />
               {testCoverage && state.tests.length > 0 && <TestCoverageDialog coverage={testCoverage} />}
-              <button
-                type="button"
-                ref={agentContextButton}
-                className="page-button"
-                title="What AntAtlas sends to the coding agent in this repo, in which form, and when."
-                aria-expanded={isAgentContextOpen}
-                onClick={onAgentContextToggle}
-              >
-                Agent context
-              </button>
             </div>
           </>
         )}
@@ -804,10 +765,7 @@ export function App() {
             onChangesToggle={
               state.commit === undefined
                 ? undefined
-                : () => {
-                    setIsAgentContextOpen(false);
-                    setOpenChangesId((previous) => (previous === selected.id ? undefined : selected.id));
-                  }
+                : () => setOpenChangesId((previous) => (previous === selected.id ? undefined : selected.id))
             }
             isChangesOpen={openChangesId === selected.id}
             onClose={() => onFeatureSelect(undefined)}
@@ -831,9 +789,6 @@ export function App() {
               onClose={() => setOpenChangesId(undefined)}
             />
           )}
-        {state.kind === 'ready' && isAgentContextOpen && (
-          <AgentContextView featureCardSource={featureCardSource} onClose={onAgentContextClose} />
-        )}
       </main>
     </div>
   );

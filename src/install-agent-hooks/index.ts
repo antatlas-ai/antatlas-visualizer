@@ -11,16 +11,10 @@ import {
   writeRepoFile,
 } from '../analysed-repo/repo-files.ts';
 import { addAgentHooks } from './add-agent-hooks.ts';
-import { findHooksInSettingsFiles, type InstalledAgentHooks } from './find-hooks-in-settings-files.ts';
 import type { HookChange } from './make-agent-hook.ts';
 import { removeAgentHooks } from './remove-agent-hooks.ts';
 
 export { type AgentHooksRequest, addAgentHooks, type SettingsEdit } from './add-agent-hooks.ts';
-export type {
-  InstalledAgentHook,
-  InstalledAgentHooks,
-  SettingsFileProblem,
-} from './find-hooks-in-settings-files.ts';
 export { formatHookChanges } from './format-hook-changes.ts';
 export { type AgentHookKind, type HookChange, makeAgentHookGroup } from './make-agent-hook.ts';
 export { removeAgentHooks } from './remove-agent-hooks.ts';
@@ -44,14 +38,6 @@ function readLocalSettings(repoPath: string): string | undefined {
     throw new Error(`cannot read ${LOCAL_SETTINGS_FILE_PATH}`);
   }
   return settingsText;
-}
-
-/**
- * The hooks of antatlas in the shared and in the local settings of the repo (S67b): the panel «Agent context» of the
- * page shows them. A settings file that exists but cannot be read or parsed gives a problem, not an error.
- */
-export function findInstalledAgentHooks(repoPath: string): InstalledAgentHooks {
-  return findHooksInSettingsFiles(repoPath, [SHARED_SETTINGS_FILE_PATH, LOCAL_SETTINGS_FILE_PATH]);
 }
 
 /** What `setup` did. */

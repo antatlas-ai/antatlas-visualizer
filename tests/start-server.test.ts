@@ -33,9 +33,6 @@ describe('startServer', () => {
       reviewAllFeatures: () => ({ isReviewed: false, problem: 'no review' }),
       readFeatureChanges: () => ({ problem: 'no changes', isMapChanged: false }),
       readFeatureCard: () => ({ problem: 'no card', isMapChanged: false }),
-      readAgentContext: () => {
-        throw new Error('no agent context');
-      },
       watchCodeChanges: () => ({ close: () => {} }),
       watchAgentSearches: (onSearch) => {
         onAgentSearch = onSearch;

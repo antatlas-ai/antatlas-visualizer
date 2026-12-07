@@ -8,10 +8,4 @@ export {
   type SessionStartSource,
   writeSessionStartOutput,
 } from './claude-code-session-hook.ts';
-export {
-  makeRepoCard,
-  quoteShellWord,
-  REPO_CARD_MARK,
-  type RepoCardMap,
-  type RepoCardRequest,
-} from './make-repo-card.ts';
+export { makeRepoCard, REPO_CARD_MARK, type RepoCardMap, type RepoCardRequest } from './make-repo-card.ts';

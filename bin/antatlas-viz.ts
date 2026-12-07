@@ -9,10 +9,8 @@ import { MAP_FILE_PATH, readMapFile } from '../src/analysed-repo/map-file.ts';
 import { type PackageFile, readPackageFile } from '../src/analysed-repo/package-file.ts';
 import { readRepoFile } from '../src/analysed-repo/repo-files.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
-import type { AgentContext, RepoCardState } from '../src/code-map-contract/agent-context-schema.ts';
 import { toOneLineValue } from '../src/code-map-contract/to-one-line-value.ts';
 import {
-  findInstalledAgentHooks,
   formatHookChanges,
   installAgentHooks,
   LOCAL_SETTINGS_FILE_PATH,
@@ -27,12 +25,7 @@ import {
   makeFeatureCard,
   makeShownFeatureCard,
 } from '../src/make-feature-card/index.ts';
-import {
-  makeRepoCard,
-  quoteShellWord,
-  readClaudeCodeSessionStart,
-  writeSessionStartOutput,
-} from '../src/make-repo-card/index.ts';
+import { makeRepoCard, readClaudeCodeSessionStart, writeSessionStartOutput } from '../src/make-repo-card/index.ts';
 import { makeTaskCard, selectTaskFeatures } from '../src/make-task-card/index.ts';
 import {
   countRepoCardWork,
@@ -225,8 +218,8 @@ function readPackageFileForReport(realRepoPath: string): PackageFile | undefined
 }
 
 /**
- * The readers of the card of a feature (S68a): git and the package file of the repo. The command `card`, the button
- * «Copy for the agent» and the panel «Agent context» use the same readers, so each place shows one form of the card.
+ * The readers of the card of a feature (S68a): git and the package file of the repo. The command `card` and the button
+ * «Copy for the agent» use the same readers, so each place shows one form of the card.
  */
 function makeFeatureCardReaders(repoFolder: string): FeatureCardReaders {
   return {
@@ -314,45 +307,24 @@ async function runSessionHook(repoFolder: string): Promise<string | undefined> {
   if (input === undefined || readClaudeCodeSessionStart(JSON.parse(input)) === undefined) return undefined;
   if (!statSync(repoFolder, { throwIfNoEntry: false })?.isDirectory()) return undefined;
   const repoCard = readRepoCard(realpathSync(repoFolder));
-  return 'text' in repoCard ? writeSessionStartOutput(repoCard.text) : undefined;
+  return repoCard === undefined ? undefined : writeSessionStartOutput(repoCard);
 }
 
 /**
- * The card of the repo that a new session of the agent gets now (S67a), or why it gets none. `session-hook` and the
- * panel «Agent context» of the page (S67b) use it: the page shows the same text that the agent gets. `realRepoPath`
- * is a real path. A stored map that cannot be read throws.
+ * The card of the repo that a new session of the agent gets (S67a). `undefined`: the repo has no stored map, or git
+ * cannot list the uncommitted files. `realRepoPath` is a real path. A stored map that cannot be read throws.
  */
-function readRepoCard(realRepoPath: string): RepoCardState {
+function readRepoCard(realRepoPath: string): string | undefined {
   const map = readMapFile(realRepoPath);
-  if (map === undefined) return { problem: 'no-map' };
-  const uncommittedFiles = readUncommittedFiles(realRepoPath);
-  if (uncommittedFiles === undefined) return { problem: 'git-error' };
-  const text = makeRepoCard({
+  const uncommittedFiles = map === undefined ? undefined : readUncommittedFiles(realRepoPath);
+  if (map === undefined || uncommittedFiles === undefined) return undefined;
+  return makeRepoCard({
     map,
     commitDate: readCommitDate(realRepoPath, map.commit),
     uncommittedFiles,
     repoPath: realRepoPath,
     toolPath: fileURLToPath(import.meta.url),
   });
-  return { text };
-}
-
-/**
- * What AntAtlas sends to a coding agent in the repo (S67b): the card of the repo, the hooks of antatlas in the settings
- * of Claude Code, and the commands `setup` and `build` of the repo.
- */
-function readAgentContext(repoFolder: string): AgentContext {
-  const realRepoPath = realpathSync(repoFolder);
-  const { hooks, problems } = findInstalledAgentHooks(realRepoPath);
-  const toolWord = quoteShellWord(fileURLToPath(import.meta.url));
-  const repoWord = quoteShellWord(realRepoPath);
-  return {
-    repoCard: readRepoCard(realRepoPath),
-    hooks,
-    settingsProblems: problems,
-    setupCommand: `node ${toolWord} setup --repo ${repoWord}`,
-    buildCommand: `node ${toolWord} build --repo ${repoWord}`,
-  };
 }
 
 /** The commands of the hooks of Claude Code: they read the input of the hook on stdin. */
@@ -784,9 +756,6 @@ const { url } = startServer({
   // working tree. The server does not import the feature that makes the card.
   readFeatureCard: (request) =>
     makeShownFeatureCard({ map: readMapFile(repoPath), ...request, readers: makeFeatureCardReaders(repoPath) }),
-  // What AntAtlas sends to a coding agent in this repo (S67b): the same card of the repo as `session-hook`. The
-  // server imports neither the feature of the card nor the feature of the hooks.
-  readAgentContext: () => readAgentContext(repoPath),
   // Without the entry file at the start, the language is not known: each file can be a change.
   watchCodeChanges: (onCodeChange) =>
     watchCodeChanges(repoPath, {
