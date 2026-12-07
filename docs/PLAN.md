@@ -265,7 +265,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S60b | The hook in this repo, and the first real session with it | — | done |
 | S61a | Shared: the parse of the commands of an agent moves into `agent-tool-calls` | — | done |
 | S61b | The meter: the session logs of a repo as tasks | — | done |
-| S61c | The meter: the numbers of each task, and the command `meter` | — | todo |
+| S61c | The meter: the numbers of each task, and the command `meter` | — | done |
 | S61d | The meter: the reports of the hook, and the searches after them | — | todo |
 | S62a | The card of a feature: its contents (the new feature `make-feature-card`) | — | todo |
 | S62b | The card of a feature: the short text | — | todo |
@@ -3761,17 +3761,57 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S61c — The meter: the numbers of each task, and the command `meter`
 
 - Plan:
-  - `count-task-work.ts`: `countTaskWork(task)` → the API calls; the search-only calls (each tool call of the answer
-    is a search or a read, by `agent-tool-calls`); the search-only calls before the first edit; the test runs; the
-    estimated cost. The estimate: the token counts × the price ratios (cache read 0.1, cache write 2.0 for 1 h and 1.25
-    for 5 min, output 5.0).
-  - `format-work-report.ts`: the totals and the shares, as in the baseline of the vault plan.
-  - The command `meter --repo <path> [--since <date>] [--until <date>]`. `CLAUDE.md`.
+  - `src/measure-agent-work/count-task-work.ts`: `countTaskWork(task, period)` → `TaskWork`. It counts only the API
+    calls of the task with `at` in the period: at or after `since`, before `until`. `TaskWork` has the number of the
+    API calls, of the search-only calls, of the edit calls and of the test-run calls, and the estimated cost of each
+    group. It also has the search-only calls before the first edit (absent: the task has no edit in the period).
+    - A search-only call: an API call with at least one tool call, and each tool call is a search or a read: `Read`,
+      `Grep`, `Glob`; a `Bash` command where `findSearchCommands` of `agent-tool-calls` finds a search or a read (with
+      the `folder` of the API call); or a `Bash` command that starts with `git diff`, `git log`, `git show`,
+      `git status` or `git blame`, also after `cd <folder> &&`: a read of the history. The baseline counted `git` as a
+      read: without it, a script of the talk gives 43.2% of the cost, not 45%.
+    - An edit call: an API call with a tool call `Edit`, `MultiEdit`, `Write` or `NotebookEdit`.
+    - A test-run call: a `Bash` command with `npm test`, `npx vitest`, `vitest run` or `scripts/gate.sh`.
+    - The estimated cost: input × 1, cache read × 0.1, cache write for 5 min × 1.25, cache write for 1 h × 2.0,
+      output × 5.0. The unit is the price of one input token, not dollars. Each model counts: 2 Haiku calls of 5,452
+      change no share.
+  - `src/measure-agent-work/format-work-report.ts`: `formatWorkReport(sessionWorks)` → plain text. Each item is one
+    session with the `TaskWork` of each of its tasks: a list of tasks has no session. A session or a task counts only
+    when it has an API call in the period. The text follows the baseline table of the vault plan (§1):
+    - the sessions, the tasks and the API calls;
+    - cache read, cache write and output as % of the cost;
+    - the search-only calls as % of the cost and % of the calls;
+    - the edit calls and the test-run calls as % of the cost;
+    - the search-only calls before the first edit of a task: the median and p90, only for the tasks with an edit.
+  - `index.ts` gives `countTaskWork` and `formatWorkReport`.
+  - `bin/antatlas-viz.ts`: the command `meter --repo <path> [--since <date>] [--until <date>]`, in `COMMANDS` and in
+    the usage text. It runs before the search of the entry file: it needs no map. The log folder is the `claude-code`
+    folder of `findAgentLogFolders(process.env, homedir())`. A date is a value of `Date.parse`: `2026-12-04` is
+    00:00 UTC. A wrong date, an unknown option or an option without its value is a usage error: exit code 2. The
+    command prints the report and exits with the code 0.
+  - Tests: `tests/count-task-work.test.ts` and `tests/format-work-report.test.ts` with the builders of S61b in
+    `tests/support/agent-log-lines.ts`; one test of `meter` in `tests/antatlas-viz.test.ts` with a temporary
+    `CLAUDE_CONFIG_DIR`.
+  - `CLAUDE.md`: the command `meter` and the new files.
 - Done when:
-  - On the logs of this repo up to 2026-12-03, `meter` gives the baseline of the vault plan (§1): the search-only
-    calls are 45% of the cost (±1 pp) and 46% of the calls; the median of the search-only calls before the first edit
-    is 4.
+  - `node bin/antatlas-viz.ts meter --repo . --until 2026-12-04` on the logs of this repo gives the baseline of the
+    vault plan (§1): the search-only calls are 45% of the cost (±1 pp) and 46% of the calls (±1 pp); the median of the
+    search-only calls before the first edit is 4. A script of the talk gives 45.3%, 45.2%, the median 4 and p90 10.
   - `scripts/gate.sh` passes.
+- Review: Codex: 8 findings — 1 in the card (the report gets the tasks by session), 7 in Later on «go», 0 dropped.
+  The 7 for Later: (1) a `Bash` command with a search and a test run (`rg x && npm test`) → a test-run call, not a
+  search-only call; (2) count `npm run lint`, `npm run build`, `tsc` and `biome` too, as the baseline line «Tests, lint,
+  build: 19%»; (3) a period without an API call → one line «No API call in the period.», no `NaN`; (4) the shared
+  parser of the CLI accepts each option for each command (`check --file x` too) → the options of each command;
+  (5) the mean and the maximum context of an API call in the report; (6) a `Bash` call whose `command` is not a string
+  is not a search; (7) the rule of p90 (the nearest rank), and p90 10 in «Done when».
+- Result: `count-task-work.ts` (`countTaskWork`) and `format-work-report.ts` (`formatWorkReport`) in
+  `src/measure-agent-work/`; the command `meter` in `bin/antatlas-viz.ts`; 7 tests in `tests/count-task-work.test.ts`
+  and `tests/format-work-report.test.ts`, 2 tests of `meter` in `tests/antatlas-viz.test.ts`; `CLAUDE.md`. A real run
+  of `node bin/antatlas-viz.ts meter --repo . --until 2026-12-04`: 71 sessions, 384 tasks, 5,452 API calls; the
+  search-only calls are 45.3% of the cost and 45.2% of the calls; before the first edit, the median is 4 and p90 is 10
+  (121 tasks with an edit). These are the numbers of the script of the talk. The code also does the Later items (6)
+  and (7) of this review: a `Bash` call without a text command is not a search, and p90 is the nearest rank.
 
 ### S61d — The meter: the reports of the hook, and the searches after them
 
@@ -4469,6 +4509,11 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   `isCompactSummary`, or a known start of its text. Revisit if: Claude Code writes a new kind of message of the
   harness as a user record: then the number of the tasks grows with no sign.
 
+- **S61c** — the meter counts a read of the history of git (`git diff`, `git log`, `git show`, `git status`,
+  `git blame`) as a read of the code, and its unit of cost is the price of one input token, with the same price ratios
+  for each model. The baseline of the agent context plan counts the same, and S61d compares the new tasks with it.
+  Revisit if: a model has other price ratios, or the report must show dollars.
+
 ## Later
 
 - (review of S60b) S66: when an agent enters a worktree, `CLAUDE_PROJECT_DIR` stays at the main checkout, and the
@@ -4653,3 +4698,19 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (qa of S61b) `UsageSchema` of `read-claude-code-session.ts` accepts negative and fractional token counts: the cost
   estimate of S61c is then wrong. — Use `z.number().int().nonnegative()` for each token count (a line with a bad
   count gives nothing, as a line that the reader cannot parse); add tests for the two counts.
+
+- (review of S61c) A `Bash` command with a search and a test run (`rg x && npm test`) is now a test-run call, and
+  also a part of a search-only call. — A tool call with a test run is never a search: the API call is a test-run call
+  only.
+- (review of S61c) The baseline line «Tests, lint, build: 19%» counts more commands than the test runs of S61c. —
+  Count `npm run lint`, `npm run build`, `tsc` and `biome` too, in a group «tests, lint, build».
+- (review of S61c) A period without an API call can give `NaN` in the shares of the report. — Print one line «No API
+  call in the period.».
+- (review of S61c) The shared parser of the options of the CLI accepts each option for each command (`check --file x`
+  too). — Give each command its list of options; an option of another command is a usage error.
+- (review of S61c) The report does not show the size of the context. — Add the mean and the maximum context of an API
+  call (input + cache read + cache write), as in the baseline (208k).
+- (review of S61c) A `Bash` tool call whose `command` is not a string can count as a search. — A `Bash` call without a
+  string `command` is not a search or a read.
+- (review of S61c) The rule of p90 is not written, and «Done when» does not check p90. — Use the nearest rank
+  (`ceil(0.9 × n)`), tell it in the report code, and check p90 10 on the logs up to 2026-12-04.

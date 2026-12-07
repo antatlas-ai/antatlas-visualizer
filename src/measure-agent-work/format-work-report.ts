@@ -1,0 +1,85 @@
+import type { CallGroupWork, TaskWork } from './count-task-work.ts';
+
+// The text of the meter (S61c): the numbers of the work of the agent in a period, as the baseline table of the agent
+// context plan (§1). The costs are estimates: their unit is the price of one input token.
+
+/** One session and the work of each of its tasks: the report counts the sessions. */
+export interface SessionWork {
+  id: string;
+  tasks: TaskWork[];
+}
+
+/** The rank of p90: the nearest rank, the value at the place `ceil(0.9 × n)` of the sorted list. */
+const P90_SHARE = 0.9;
+
+/**
+ * The report of the work of the agent, plain text. A task counts only when it has an API call in the period, and a
+ * session only when it has such a task. The shares of the cost are the parts of the estimated cost of all of the API
+ * calls.
+ */
+export function formatWorkReport(sessionWorks: readonly SessionWork[]): string {
+  const sessions = sessionWorks
+    .map((session) => session.tasks.filter((task) => task.apiCalls.callCount > 0))
+    .filter((tasks) => tasks.length > 0);
+  const tasks = sessions.flat();
+  const total = sumGroups(tasks.map((task) => task.apiCalls));
+  const searchOnly = sumGroups(tasks.map((task) => task.searchOnlyCalls));
+  const edits = sumGroups(tasks.map((task) => task.editCalls));
+  const testRuns = sumGroups(tasks.map((task) => task.testRunCalls));
+  const tokenCost = (pick: (task: TaskWork) => number) => tasks.reduce((sum, task) => sum + pick(task), 0);
+  const costShare = (cost: number) => formatShare(cost, total.cost);
+  const searchesBeforeEdit = tasks
+    .flatMap((task) => (task.searchOnlyCallsBeforeFirstEdit === undefined ? [] : [task.searchOnlyCallsBeforeFirstEdit]))
+    .sort((first, second) => first - second);
+  return [
+    `Sessions: ${formatCount(sessions.length)} · tasks: ${formatCount(tasks.length)} · API calls: ${formatCount(total.callCount)}`,
+    `The estimated cost: ${formatCount(Math.round(total.cost))} (the unit is the price of one input token)`,
+    [
+      'The cost by token:',
+      `cache read ${costShare(tokenCost((task) => task.tokenCosts.cacheRead))}`,
+      `· cache write ${costShare(tokenCost((task) => task.tokenCosts.cacheWrite))}`,
+      `· output ${costShare(tokenCost((task) => task.tokenCosts.output))}`,
+      `· input ${costShare(tokenCost((task) => task.tokenCosts.input))}`,
+    ].join(' '),
+    `Search-only calls: ${costShare(searchOnly.cost)} of the cost · ${formatShare(searchOnly.callCount, total.callCount)} of the calls (calls: ${formatCount(searchOnly.callCount)})`,
+    `Edit calls: ${costShare(edits.cost)} of the cost (calls: ${formatCount(edits.callCount)})`,
+    `Test-run calls: ${costShare(testRuns.cost)} of the cost (calls: ${formatCount(testRuns.callCount)})`,
+    formatSearchesBeforeEdit(searchesBeforeEdit),
+  ].join('\n');
+}
+
+function sumGroups(groups: readonly CallGroupWork[]): CallGroupWork {
+  return groups.reduce((sum, group) => ({ callCount: sum.callCount + group.callCount, cost: sum.cost + group.cost }), {
+    callCount: 0,
+    cost: 0,
+  });
+}
+
+/** The search-only calls before the first edit: the median and p90 of the tasks with an edit. */
+function formatSearchesBeforeEdit(sortedCounts: readonly number[]): string {
+  const title = 'Search-only calls before the first edit of a task:';
+  if (sortedCounts.length === 0) return `${title} no task with an edit`;
+  return `${title} median ${formatCount(findMedian(sortedCounts))} · p90 ${formatCount(findNearestRank(sortedCounts, P90_SHARE))} (tasks with an edit: ${formatCount(sortedCounts.length)})`;
+}
+
+/** The median of a sorted list that is not empty: the mean of the two middle values for an even number of values. */
+function findMedian(sortedValues: readonly number[]): number {
+  const middle = Math.floor(sortedValues.length / 2);
+  const upper = sortedValues[middle] ?? 0;
+  return sortedValues.length % 2 === 1 ? upper : ((sortedValues[middle - 1] ?? 0) + upper) / 2;
+}
+
+/** The value at the nearest rank `ceil(share × n)` of a sorted list that is not empty. */
+function findNearestRank(sortedValues: readonly number[], share: number): number {
+  return sortedValues[Math.max(Math.ceil(share * sortedValues.length), 1) - 1] ?? 0;
+}
+
+/** A part of a total as a percent with one decimal: `45.3%`. */
+function formatShare(part: number, total: number): string {
+  return `${((part / total) * 100).toFixed(1)}%`;
+}
+
+/** A count with the thousands separators: `5,452`; a fraction keeps one decimal: `4.5`. */
+function formatCount(value: number): string {
+  return value.toLocaleString('en-US', { maximumFractionDigits: 1 });
+}

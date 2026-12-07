@@ -8,6 +8,12 @@ import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH, readMapFile } from '../src/analysed-repo/map-file.ts';
 import { readRepoFile } from '../src/analysed-repo/repo-files.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
+import {
+  countTaskWork,
+  formatWorkReport,
+  readClaudeCodeSessions,
+  type WorkPeriod,
+} from '../src/measure-agent-work/index.ts';
 import { countWaitingSplits, runNamer, runSubFeatureCheck } from '../src/name-and-describe-features/index.ts';
 import {
   type EditedLineRange,
@@ -44,6 +50,7 @@ const USAGE = [
   '       antatlas-viz check [--repo <path>] [--entry <file>] [--branch <name>]',
   '       antatlas-viz impact [--repo <path>] --file <file> --lines <first>[-<last>]',
   '       antatlas-viz edit-hook [--repo <path>]',
+  '       antatlas-viz meter [--repo <path>] [--since <date>] [--until <date>]',
   '',
   '  build  build the map and store it in .antatlas/map.json of the repo, at the last commit of the',
   '         target branch (--branch, default main); HEAD must be at that commit, and the files of',
@@ -66,6 +73,10 @@ const USAGE = [
   '  edit-hook  the hook PostToolUse of Claude Code: read the input of the hook on stdin; after an',
   '         Edit or a Write that changed a function of the stored map, print the JSON of the hook with',
   '         the report of `impact` for the edited lines; else print nothing; the exit code is always 0',
+  '  meter  measure the work of Claude Code in the repo from its session logs: the sessions, the',
+  '         tasks and the API calls, the estimated cost, and the share of the calls that only search',
+  '         or read the code; only the API calls at or after --since and before --until count; a date',
+  '         is a value of Date.parse: 2026-12-04 is 00:00 UTC',
 ].join('\n');
 
 function exitWithUsage(message: string): never {
@@ -96,6 +107,8 @@ function parseCommandLine() {
         port: { type: 'string', default: '4747' },
         file: { type: 'string' },
         lines: { type: 'string' },
+        since: { type: 'string' },
+        until: { type: 'string' },
         help: { type: 'boolean', short: 'h', default: false },
       },
     });
@@ -112,7 +125,7 @@ if (values.help) {
 }
 
 const [command, ...extraArguments] = positionals;
-const COMMANDS = ['name', 'build', 'check', 'impact', 'edit-hook'];
+const COMMANDS = ['name', 'build', 'check', 'impact', 'edit-hook', 'meter'];
 if ((command !== undefined && !COMMANDS.includes(command)) || extraArguments.length > 0)
   exitWithUsage(`unknown command: ${positionals.join(' ')}`);
 
@@ -259,6 +272,45 @@ if (command === 'impact') {
     // A map that cannot be read, or a path that cannot be read: as `check`, the exit code 2.
     console.error(`antatlas-viz: ${(error as Error).message}`);
     exitCode = 2;
+  }
+  await exitAfterOutput(exitCode);
+}
+
+/** A date of `--since` or `--until`: a value of `Date.parse`, in milliseconds. A wrong date is a usage error. */
+function parseDateOption(name: string, text: string | undefined): number | undefined {
+  if (text === undefined) return undefined;
+  const time = Date.parse(text);
+  if (Number.isNaN(time)) exitWithUsage(`not a date: --${name} ${text}`);
+  return time;
+}
+
+/**
+ * `antatlas-viz meter` (S61c): the work of Claude Code in the repo, from its session logs. It needs no map and no
+ * entry file. Claude Code names the log folder of a project by the real path of its folder.
+ */
+function runWorkMeter(): void {
+  const period: WorkPeriod = {
+    since: parseDateOption('since', values.since),
+    until: parseDateOption('until', values.until),
+  };
+  const logFolder = findAgentLogFolders(process.env, homedir()).find((folder) => folder.agent === 'claude-code');
+  if (logFolder === undefined) throw new Error('no log folder of Claude Code');
+  const sessions = readClaudeCodeSessions(logFolder.folder, realpathSync(repoPath));
+  const sessionWorks = sessions.map((session) => ({
+    id: session.id,
+    tasks: session.tasks.map((task) => countTaskWork(task, period)),
+  }));
+  console.log(formatWorkReport(sessionWorks));
+}
+
+if (command === 'meter') {
+  let exitCode = 0;
+  try {
+    runWorkMeter();
+  } catch (error) {
+    // A log folder or a log file that cannot be read.
+    console.error(`antatlas-viz: ${(error as Error).message}`);
+    exitCode = 1;
   }
   await exitAfterOutput(exitCode);
 }

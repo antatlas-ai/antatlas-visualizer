@@ -34,6 +34,11 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   This repo runs it (S60b): `.claude/settings.json` → `PostToolUse` (the matcher `Edit|MultiEdit|Write`,
   `timeout: 10`) → `node "$CLAUDE_PROJECT_DIR"/bin/antatlas-viz.ts edit-hook --repo "$CLAUDE_PROJECT_DIR"`. The
   hook `solo-guard.sh` of `PreToolUse` stays.
+- Measure the work of Claude Code in a repo from its session logs (S61c; it reads only the logs of
+  `$CLAUDE_CONFIG_DIR/projects`, default `~/.claude/projects`; it prints the sessions, the tasks, the API calls, the
+  estimated cost, and the shares of the search-only calls, the edit calls and the test-run calls; only the API calls
+  at or after `--since` and before `--until` count; a date is a value of `Date.parse`: `2026-12-04` is 00:00 UTC):
+  `node bin/antatlas-viz.ts meter --repo <path> [--since <date>] [--until <date>]`
 - Build (the page only, Vite → `dist/web/`): `npm run build`
 - Gate (all checks; git's pre-commit hook runs it before every commit): `scripts/gate.sh`
 
@@ -66,6 +71,10 @@ feature imports only the `index.ts` of a feature.
   the hook gives no output (qa of S60a); it prints `writeClaudeCodeHookOutput` only when the edit changed a
   function of the map (`editedFunctionCount`). Each refusal and each error give no output and the exit code 0: the
   hook never stops the agent. It has no timer of its own: the timeout of the hook in the settings stops it.
+  The command `meter` (S61c) runs before the search of the entry file: it needs no map. It reads the logs of the
+  `claude-code` folder of `findAgentLogFolders` for the real path of the repo (`readClaudeCodeSessions`), gives each
+  task to `countTaskWork` with the period of `--since` and `--until`, and prints `formatWorkReport`. A wrong date is a
+  usage error; a log that it cannot read gives the exit code 1.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`, `findMissingFunctions`). `build-map.ts`: the call graph → the walk → the tests → the
   features → the list of the features → `CodeMapSchema.parse`; the caller gives the named features.
@@ -258,8 +267,9 @@ feature imports only the `index.ts` of a feature.
   imports `zod`. The commands `impact` and `edit-hook` of `bin/antatlas-viz.ts` call it (S59, S60a).
 - `src/measure-agent-work/` — ◆ measures the work of a coding agent in a repo: the meter (S61b). `index.ts` is the only
   entrance (`readClaudeCodeSessions(logFolder, repoPath)` → `AgentSession[]`, in the order of the first task; a session
-  without a task is not in the list). No other feature imports it, and no command uses it yet: the command `meter` of
-  S61c gives the log folder (`findAgentLogFolders` of `watch-agent-searches`). `agent-session.ts` (the contract of a
+  without a task is not in the list; `countTaskWork`, `formatWorkReport`, S61c). No other feature imports it: the
+  command `meter` of `bin/antatlas-viz.ts` gives the log folder (`findAgentLogFolders` of `watch-agent-searches`).
+  `agent-session.ts` (the contract of a
   reader of a log: `AgentSession` (`id`, `tasks`), `AgentTask` (`prompt`, `startedAt`, `apiCalls`: one prompt of the
   user and the API calls up to the next prompt), `ApiCall` (`messageId`, `model`, `at`, `folder`, `usage`,
   `toolCalls`), `TokenUsage` (`input`, `cacheRead`, `cacheWrite5m`, `cacheWrite1h`, `output`), `ToolCall`),
@@ -272,7 +282,18 @@ feature imports only the `index.ts` of a feature.
   `usage.cache_creation`, each cache write is a write for 5 minutes), `list-claude-code-session-files.ts`
   (`listClaudeCodeSessionFiles(logFolder, repoPath)`: the `*.jsonl` files at the top of
   `<logFolder>/<the repo path, each character that is not a letter or a digit becomes "-">`, by name; not the logs of
-  the subagents; no project folder gives an empty list). The format of the log is not a contract of Claude Code: the
+  the subagents; no project folder gives an empty list), `count-task-work.ts` (`countTaskWork(task, period)` →
+  `TaskWork`, S61c: only the API calls with `at` at or after `since` and before `until`; the number and the estimated
+  cost of the API calls, of the search-only calls (at least one tool call, and each one is `Read`, `Grep`, `Glob`, a
+  `Bash` command where `findSearchCommands` finds a search or a read, or a `Bash` command that starts with
+  `git diff|log|show|status|blame`, also after `cd <folder> &&`), of the edit calls (`Edit`, `MultiEdit`, `Write`,
+  `NotebookEdit`) and of the test-run calls (`npm test`, `npx vitest`, `vitest run`, `scripts/gate.sh`); the cost of
+  each kind of token; the search-only calls before the first edit; the cost: input × 1, cache read × 0.1, cache write
+  for 5 min × 1.25, for 1 h × 2.0, output × 5.0, in the price of one input token), `format-work-report.ts`
+  (`formatWorkReport(sessionWorks)`, S61c: the plain text of the meter, as the baseline of the agent context plan
+  (§1); only the tasks with an API call in the period, and the sessions with such a task; the median and p90 (the
+  nearest rank `ceil(0.9 × n)`) of the search-only calls before the first edit, only for the tasks with an edit).
+  The format of the log is not a contract of Claude Code: the
   tests use the builders of `tests/support/agent-log-lines.ts`. It imports only `agent-tool-calls`, `zod` and the
   modules of Node.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds

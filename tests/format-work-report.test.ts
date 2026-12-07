@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { formatWorkReport, type TaskWork } from '../src/measure-agent-work/index.ts';
+
+/** The work of a task with `callCount` API calls of the cost 10 each: all of the cost is cache read. */
+function makeTaskWork(options: {
+  callCount: number;
+  searchOnlyCount?: number;
+  editCount?: number;
+  testRunCount?: number;
+  searchesBeforeEdit?: number;
+}): TaskWork {
+  const group = (callCount: number) => ({ callCount, cost: callCount * 10 });
+  return {
+    apiCalls: group(options.callCount),
+    searchOnlyCalls: group(options.searchOnlyCount ?? 0),
+    editCalls: group(options.editCount ?? 0),
+    testRunCalls: group(options.testRunCount ?? 0),
+    tokenCosts: { input: 0, cacheRead: options.callCount * 10, cacheWrite: 0, output: 0 },
+    ...(options.searchesBeforeEdit === undefined ? {} : { searchOnlyCallsBeforeFirstEdit: options.searchesBeforeEdit }),
+  };
+}
+
+describe('formatWorkReport', () => {
+  it('tells the counts and the shares of the cost and of the calls, only for the tasks with an API call', () => {
+    const report = formatWorkReport([
+      {
+        id: 'session-a',
+        tasks: [
+          makeTaskWork({
+            callCount: 600,
+            searchOnlyCount: 300,
+            editCount: 60,
+            testRunCount: 30,
+            searchesBeforeEdit: 3,
+          }),
+          makeTaskWork({ callCount: 0 }),
+        ],
+      },
+      { id: 'session-b', tasks: [makeTaskWork({ callCount: 400, searchOnlyCount: 153, searchesBeforeEdit: 5 })] },
+      { id: 'session-c', tasks: [makeTaskWork({ callCount: 0 })] },
+    ]);
+    expect(report).toBe(
+      [
+        'Sessions: 2 · tasks: 2 · API calls: 1,000',
+        'The estimated cost: 10,000 (the unit is the price of one input token)',
+        'The cost by token: cache read 100.0% · cache write 0.0% · output 0.0% · input 0.0%',
+        'Search-only calls: 45.3% of the cost · 45.3% of the calls (calls: 453)',
+        'Edit calls: 6.0% of the cost (calls: 60)',
+        'Test-run calls: 3.0% of the cost (calls: 30)',
+        'Search-only calls before the first edit of a task: median 4 · p90 5 (tasks with an edit: 2)',
+      ].join('\n'),
+    );
+  });
+
+  it('gives the median and the nearest-rank p90 of the search-only calls before the first edit', () => {
+    const reportOf = (counts: (number | undefined)[]) =>
+      formatWorkReport([
+        { id: 'session-a', tasks: counts.map((count) => makeTaskWork({ callCount: 1, searchesBeforeEdit: count })) },
+      ])
+        .split('\n')
+        .at(-1);
+    // 1 to 10, in another order, and a task without an edit: p90 is the 9th value of 10.
+    expect(reportOf([10, 3, 1, 9, 2, 8, 4, undefined, 7, 5, 6])).toBe(
+      'Search-only calls before the first edit of a task: median 5.5 · p90 9 (tasks with an edit: 10)',
+    );
+    // 11 values: p90 is the 10th value.
+    expect(reportOf([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10])).toBe(
+      'Search-only calls before the first edit of a task: median 5 · p90 9 (tasks with an edit: 11)',
+    );
+    expect(reportOf([undefined, undefined])).toBe(
+      'Search-only calls before the first edit of a task: no task with an edit',
+    );
+  });
+});

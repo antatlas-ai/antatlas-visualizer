@@ -5,9 +5,17 @@ import { readClaudeCodeSession } from './read-claude-code-session.ts';
 
 // The public entrance of the feature that measures the work of a coding agent in a repo (S61b). Other code imports
 // it only through this file (`tests/architecture.test.ts` checks it). The entry point gives the log folder: the
-// command `meter` of S61c uses `findAgentLogFolders` of `watch-agent-searches`.
+// command `meter` (S61c) uses `findAgentLogFolders` of `watch-agent-searches`.
 
 export type { AgentSession, AgentTask, ApiCall, TokenUsage, ToolCall } from './agent-session.ts';
+export {
+  type CallGroupWork,
+  countTaskWork,
+  type TaskWork,
+  type TokenCosts,
+  type WorkPeriod,
+} from './count-task-work.ts';
+export { formatWorkReport, type SessionWork } from './format-work-report.ts';
 
 /**
  * The sessions of Claude Code in a repo, in the order of their first task. A session without a task is not in the

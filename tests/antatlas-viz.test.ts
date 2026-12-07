@@ -1,6 +1,7 @@
 import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
 import {
   cpSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   realpathSync,
@@ -19,6 +20,7 @@ import { MAP_FILE_PATH } from '../src/analysed-repo/map-file.ts';
 import { findTarget } from '../src/build-code-map/index.ts';
 import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
 import { runFunctionCheck, updateMap } from '../src/update-code-map/index.ts';
+import { claudeCodeAnswer, claudeCodePrompt, claudeCodeToolUse } from './support/agent-log-lines.ts';
 import { EDIT_PAYLOAD, UPDATE_WRITE_PAYLOAD } from './support/claude-code-hook-payloads.ts';
 
 // The tests start the server of the CLI on a temporary repo and read its routes.
@@ -528,4 +530,81 @@ describe('antatlas-viz edit-hook (S60a)', () => {
     },
     START_TIMEOUT,
   );
+});
+
+describe('antatlas-viz meter (S61c)', () => {
+  /** A temporary folder with a real path: Claude Code names the log folder of a project by its real path. */
+  function makeTemporaryFolder(prefix: string): string {
+    const folder = realpathSync(mkdtempSync(join(tmpdir(), prefix)));
+    folders.push(folder);
+    return folder;
+  }
+
+  function runMeter(
+    configFolder: string,
+    ...args: string[]
+  ): { exitCode: number | null; stdout: string; stderr: string } {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, 'meter', ...args], {
+      encoding: 'utf8',
+      env: { ...ENVIRONMENT_WITHOUT_GIT, CLAUDE_CONFIG_DIR: configFolder },
+    });
+    return { exitCode: status, stdout, stderr };
+  }
+
+  it('prints the work of Claude Code in the repo from its session logs, only in the period', () => {
+    const repo = makeTemporaryFolder('antatlas-meter-repo-');
+    const configFolder = makeTemporaryFolder('antatlas-meter-config-');
+    const projectFolder = join(configFolder, 'projects', repo.replace(/[^a-zA-Z0-9]/g, '-'));
+    mkdirSync(projectFolder, { recursive: true });
+    const search = claudeCodeToolUse('call-1', 'Grep', { pattern: 'tooltip' });
+    const edit = claudeCodeToolUse('call-2', 'Edit', {
+      file_path: join(repo, 'a.ts'),
+      old_string: 'a',
+      new_string: 'b',
+    });
+    const lines = [
+      claudeCodePrompt({ text: 'Fix the tooltip', at: '2026-12-03T10:00:00.000Z' }),
+      claudeCodeAnswer({
+        messageId: 'message-1',
+        at: '2026-12-03T10:00:01.000Z',
+        usage: { input: 300 },
+        parts: [search],
+      }),
+      claudeCodeAnswer({
+        messageId: 'message-2',
+        at: '2026-12-03T10:00:02.000Z',
+        usage: { input: 700 },
+        parts: [edit],
+      }),
+      // After the end of the period: it does not count.
+      claudeCodeAnswer({
+        messageId: 'message-3',
+        at: '2026-12-04T00:00:00.000Z',
+        usage: { input: 9000 },
+        parts: [search],
+      }),
+    ];
+    writeFileSync(join(projectFolder, 'session-1.jsonl'), `${lines.join('\n')}\n`);
+
+    const report = runMeter(configFolder, '--repo', repo, '--until', '2026-12-04');
+    expect(report).toMatchObject({ exitCode: 0, stderr: '' });
+    expect(report.stdout).toContain('Sessions: 1 · tasks: 1 · API calls: 2\n');
+    expect(report.stdout).toContain('Search-only calls: 30.0% of the cost · 50.0% of the calls (calls: 1)\n');
+    expect(report.stdout).toContain('median 1 · p90 1 (tasks with an edit: 1)');
+
+    // A repo through a symbolic link has the log folder of its real path; without `--until`, each API call counts.
+    const repoLink = join(makeTemporaryFolder('antatlas-meter-link-'), 'repo');
+    symlinkSync(repo, repoLink);
+    expect(runMeter(configFolder, '--repo', repoLink).stdout).toContain('API calls: 3\n');
+  });
+
+  it('refuses a wrong date and an option without its value', () => {
+    const configFolder = makeTemporaryFolder('antatlas-meter-config-');
+    expect(runMeter(configFolder, '--since', 'yesterday')).toMatchObject({
+      exitCode: 2,
+      stdout: '',
+      stderr: expect.stringContaining('antatlas-viz: not a date: --since yesterday'),
+    });
+    expect(runMeter(configFolder, '--until')).toMatchObject({ exitCode: 2, stdout: '' });
+  });
 });
