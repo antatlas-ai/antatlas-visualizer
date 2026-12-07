@@ -244,4 +244,17 @@ describe('countTaskWork', () => {
       });
     });
   });
+
+  it('gives hasCard only to the task whose prompt holds the card of a feature (S62e)', () => {
+    const card = ['AntAtlas card of the feature «Agent work meter»', 'Path: Agent work meter', 'Description: x'];
+    const { tasks } = readClaudeCodeSession([
+      claudeCodePrompt({ text: ['Fix the report.', '', ...card].join('\n'), at: atSecond(0) }),
+      claudeCodeAnswer({ messageId: 'message-1', at: atSecond(1), usage: { input: 100 }, parts: [] }),
+      claudeCodePrompt({ text: 'Now add a test.', at: atSecond(2) }),
+      claudeCodeAnswer({ messageId: 'message-2', at: atSecond(3), usage: { input: 100 }, parts: [] }),
+      claudeCodePrompt({ text: 'Tell me about «AntAtlas card of the feature «…»».', at: atSecond(4) }),
+      claudeCodeAnswer({ messageId: 'message-3', at: atSecond(5), usage: { input: 100 }, parts: [] }),
+    ]);
+    expect(tasks.map((task) => countTaskWork(task, {}).hasCard)).toEqual([true, false, false]);
+  });
 });

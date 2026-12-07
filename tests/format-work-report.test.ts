@@ -11,6 +11,7 @@ function makeTaskWork(options: {
   hookReports?: number;
   reportedNameSearches?: number;
   fullTestRunsAfterReport?: number;
+  hasCard?: boolean;
 }): TaskWork {
   const group = (callCount: number) => ({ callCount, cost: callCount * 10 });
   return {
@@ -23,6 +24,7 @@ function makeTaskWork(options: {
     hookReports: options.hookReports ?? 0,
     reportedNameSearches: options.reportedNameSearches ?? 0,
     fullTestRunsAfterReport: options.fullTestRunsAfterReport ?? 0,
+    hasCard: options.hasCard ?? false,
   };
 }
 
@@ -64,6 +66,7 @@ describe('formatWorkReport', () => {
         'Hook reports: 5 (tasks with a report: 2)',
         'Searches for a reported name: 2',
         'Full test runs after a report with tests: 1',
+        'Tasks with a card: 0',
       ].join('\n'),
     );
   });
@@ -86,5 +89,46 @@ describe('formatWorkReport', () => {
     expect(reportOf([undefined, undefined])).toBe(
       'Search-only calls before the first edit of a task: no task with an edit',
     );
+  });
+
+  describe('the tasks with a card (S62e)', () => {
+    /** The lines of the last block: from the line that starts with `Tasks with a card`. */
+    const cardBlockOf = (tasks: TaskWork[]) => {
+      const lines = formatWorkReport([{ id: 'session-a', tasks }]).split('\n');
+      return lines.slice(lines.findIndex((line) => line.startsWith('Tasks with a card')));
+    };
+
+    it('shows the two groups side by side: the count, the searches before the edit, the API calls and the cost', () => {
+      expect(
+        cardBlockOf([
+          makeTaskWork({ callCount: 4, searchesBeforeEdit: 1, hasCard: true }),
+          makeTaskWork({ callCount: 6, searchesBeforeEdit: 2, hasCard: true }),
+          makeTaskWork({ callCount: 0, hasCard: true }),
+          makeTaskWork({ callCount: 10, searchesBeforeEdit: 5 }),
+          makeTaskWork({ callCount: 20, searchesBeforeEdit: 9 }),
+          makeTaskWork({ callCount: 30 }),
+        ]),
+      ).toEqual([
+        'Tasks with a card / without a card: 2 / 3',
+        'Search-only calls before the first edit: median 1.5 / 7 · p90 2 / 9 (tasks with an edit: 2 / 2)',
+        'API calls of a task: median 5 / 20',
+        'The estimated cost of a task: median 50 / 200',
+      ]);
+    });
+
+    it('shows - for a group without a task or without an edit', () => {
+      expect(cardBlockOf([makeTaskWork({ callCount: 3, hasCard: true })])).toEqual([
+        'Tasks with a card / without a card: 1 / 0',
+        'Search-only calls before the first edit: median - / - · p90 - / - (tasks with an edit: 0 / 0)',
+        'API calls of a task: median 3 / -',
+        'The estimated cost of a task: median 30 / -',
+      ]);
+    });
+
+    it('has one line without a task with a card in the period', () => {
+      expect(
+        cardBlockOf([makeTaskWork({ callCount: 0, hasCard: true }), makeTaskWork({ callCount: 2, editCount: 1 })]),
+      ).toEqual(['Tasks with a card: 0']);
+    });
   });
 });

@@ -39,7 +39,8 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   `$CLAUDE_CONFIG_DIR/projects`, default `~/.claude/projects`, also the logs of the subagents, S61d; it prints the
   sessions, the tasks, the API calls, the estimated cost, and the shares of the search-only calls, the edit calls and
   the test-run calls; then the reports of `edit-hook`, the searches for a reported name and the full test runs after a
-  report, S61d; only the API calls at or after `--since` and before `--until` count; `--compare` prints two reports,
+  report, S61d; the last block compares the tasks with the card of a feature in their prompt and the other tasks, or
+  tells `Tasks with a card: 0`, S62e; only the API calls at or after `--since` and before `--until` count; `--compare` prints two reports,
   «Before <date>» and «From <date>», each in the limits of `--since` and `--until`; a date is a value of `Date.parse`:
   `2026-12-04` is 00:00 UTC):
   `node bin/antatlas-viz.ts meter --repo <path> [--since <date>] [--until <date>] [--compare <date>]`
@@ -328,7 +329,13 @@ feature imports only the `index.ts` of a feature.
   the agent context plan (§1); only the tasks with an API call in the period, and the sessions with such a task;
   «Sessions: N (subagents: M)», S61d; the median and p90 (the nearest rank `ceil(0.9 × n)`) of the search-only calls
   before the first edit, only for the tasks with an edit; then «Hook reports: N (tasks with a report: M)», «Searches
-  for a reported name: N» and «Full test runs after a report with tests: N», S61d).
+  for a reported name: N» and «Full test runs after a report with tests: N», S61d; the last block, S62e: «Tasks with a
+  card / without a card: N / M», the median and p90 of the search-only calls before the first edit, the median of the
+  API calls and of the estimated cost of a task, side by side, a group without a value shows `-`; without a task with a
+  card, only «Tasks with a card: 0»). `has-feature-card.ts` (`hasFeatureCard(prompt)`, S62e: a line of the prompt is
+  the first line of a card, `AntAtlas card of the feature «…»`, and the next line starts with `Path: `; the meter keeps
+  its own copy of the mark, and a test gives it the output of `formatFeatureCard`; `countTaskWork` gives `hasCard` only
+  to the task whose prompt holds the card).
   The format of the log is not a contract of Claude Code: the
   tests use the builders of `tests/support/agent-log-lines.ts`. It imports only `agent-tool-calls`, `zod` and the
   modules of Node.

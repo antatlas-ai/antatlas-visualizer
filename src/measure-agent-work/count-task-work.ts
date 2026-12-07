@@ -1,5 +1,6 @@
 import { findSearchCommands } from '../agent-tool-calls/find-search-commands.ts';
 import type { AgentTask, ApiCall, TokenUsage, ToolCall } from './agent-session.ts';
+import { hasFeatureCard } from './has-feature-card.ts';
 import { readImpactReport } from './read-impact-report.ts';
 
 // The numbers of the work of one task (S61c): the API calls, the calls that only search or read the code, the edit
@@ -51,6 +52,8 @@ export interface TaskWork {
   reportedNameSearches: number;
   /** The full test runs after a report that named the test files: `npm test` or `vitest run` without a path. */
   fullTestRunsAfterReport: number;
+  /** The prompt of the task holds the card of a feature (S62e). The next prompts of the session do not count. */
+  hasCard: boolean;
 }
 
 /**
@@ -109,6 +112,7 @@ export function countTaskWork(task: AgentTask, period: WorkPeriod): TaskWork {
     hookReports: 0,
     reportedNameSearches: 0,
     fullTestRunsAfterReport: 0,
+    hasCard: hasFeatureCard(task.prompt),
   };
   let searchOnlyCallCount = 0;
   const reportedNames = new Set<string>();

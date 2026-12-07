@@ -2,7 +2,8 @@ import type { CallGroupWork, TaskWork } from './count-task-work.ts';
 
 // The text of the meter (S61c): the numbers of the work of the agent in a period, as the baseline table of the agent
 // context plan (§1). The costs are estimates: their unit is the price of one input token. The last lines tell the
-// reports of the hook `edit-hook` and the misses after them (S61d).
+// reports of the hook `edit-hook` and the misses after them (S61d). The last block compares the tasks with the card of
+// a feature in their prompt and the other tasks (S62e).
 
 /** One session and the work of each of its tasks: the report counts the sessions, and the subagents in them. */
 export interface SessionWork {
@@ -32,9 +33,7 @@ export function formatWorkReport(sessionWorks: readonly SessionWork[]): string {
   const testRuns = sumGroups(tasks.map((task) => task.testRunCalls));
   const sumTasks = (pick: (task: TaskWork) => number) => tasks.reduce((sum, task) => sum + pick(task), 0);
   const costShare = (cost: number) => formatShare(cost, total.cost);
-  const searchesBeforeEdit = tasks
-    .flatMap((task) => (task.searchOnlyCallsBeforeFirstEdit === undefined ? [] : [task.searchOnlyCallsBeforeFirstEdit]))
-    .sort((first, second) => first - second);
+  const searchesBeforeEdit = listSearchesBeforeEdit(tasks);
   const tasksWithReport = tasks.filter((task) => task.hookReports > 0).length;
   return [
     `Sessions: ${formatCount(sessions.length)} (subagents: ${formatCount(subagentCount)}) · tasks: ${formatCount(tasks.length)} · API calls: ${formatCount(total.callCount)}`,
@@ -53,7 +52,52 @@ export function formatWorkReport(sessionWorks: readonly SessionWork[]): string {
     `Hook reports: ${formatCount(sumTasks((task) => task.hookReports))} (tasks with a report: ${formatCount(tasksWithReport)})`,
     `Searches for a reported name: ${formatCount(sumTasks((task) => task.reportedNameSearches))}`,
     `Full test runs after a report with tests: ${formatCount(sumTasks((task) => task.fullTestRunsAfterReport))}`,
+    ...formatCardComparison(tasks),
   ].join('\n');
+}
+
+/**
+ * The last block (S62e): the tasks with the card of a feature in their prompt and the other tasks, side by side as
+ * `<with a card> / <without a card>`. Without a task with a card, the block has one line. A group without a value
+ * shows `-`.
+ */
+function formatCardComparison(tasks: readonly TaskWork[]): string[] {
+  const withCard = tasks.filter((task) => task.hasCard);
+  const withoutCard = tasks.filter((task) => !task.hasCard);
+  if (withCard.length === 0) return ['Tasks with a card: 0'];
+  const groups = [withCard, withoutCard];
+  const sideBySide = (pick: (group: readonly TaskWork[]) => string) => groups.map(pick).join(' / ');
+  const searchesBeforeEdit = groups.map(listSearchesBeforeEdit);
+  const pickSearches = (pick: (sortedCounts: readonly number[]) => string) => searchesBeforeEdit.map(pick).join(' / ');
+  return [
+    `Tasks with a card / without a card: ${sideBySide((group) => formatCount(group.length))}`,
+    [
+      'Search-only calls before the first edit:',
+      `median ${pickSearches((counts) => formatMedian(counts))}`,
+      `· p90 ${pickSearches((counts) => (counts.length === 0 ? '-' : formatCount(findNearestRank(counts, P90_SHARE))))}`,
+      `(tasks with an edit: ${pickSearches((counts) => formatCount(counts.length))})`,
+    ].join(' '),
+    `API calls of a task: median ${sideBySide((group) => formatMedian(sortNumbers(group.map((task) => task.apiCalls.callCount))))}`,
+    `The estimated cost of a task: median ${sideBySide((group) => formatMedian(sortNumbers(group.map((task) => Math.round(task.apiCalls.cost)))))}`,
+  ];
+}
+
+/** The search-only calls before the first edit of each task with an edit, sorted. */
+function listSearchesBeforeEdit(tasks: readonly TaskWork[]): number[] {
+  return sortNumbers(
+    tasks.flatMap((task) =>
+      task.searchOnlyCallsBeforeFirstEdit === undefined ? [] : [task.searchOnlyCallsBeforeFirstEdit],
+    ),
+  );
+}
+
+function sortNumbers(values: readonly number[]): number[] {
+  return [...values].sort((first, second) => first - second);
+}
+
+/** The median of a sorted list, or `-` for an empty list. */
+function formatMedian(sortedValues: readonly number[]): string {
+  return sortedValues.length === 0 ? '-' : formatCount(findMedian(sortedValues));
 }
 
 function sumGroups(groups: readonly CallGroupWork[]): CallGroupWork {

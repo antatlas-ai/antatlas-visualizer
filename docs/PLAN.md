@@ -271,7 +271,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S62b | The card of a feature: the short text | — | done |
 | S62c | The command `card`: the card of a feature in the terminal | — | done |
 | S62d | The page: the button «Copy for the agent» in the panel of a feature | — | done |
-| S62e | The meter: the tasks that start with a card | — | todo |
+| S62e | The meter: the tasks that start with a card | — | done |
 | S63 | The report after a search for the name of a function | — | todo |
 | S64 | The tests of the callers, when no test calls the function | — | todo |
 | S65 | The command of the test runner in the report | — | todo |
@@ -4155,13 +4155,45 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S62e — The meter: the tasks that start with a card
 
 - Plan:
-  - The meter finds the mark of S62b in the prompt of a task, and puts the tasks into two groups: with a card and
-    without a card.
-  - For each group: the search-only calls before the first edit, the API calls and the estimated cost of a task.
+  - `src/measure-agent-work/has-feature-card.ts` (`hasFeatureCard(prompt)`): true when a line of the prompt is the
+    first line of a card (`AntAtlas card of the feature «…»`, S62b) and the next line starts with `Path: `. A text
+    that only names the mark (a talk about the format of the card) does not count. The card can be anywhere in the
+    prompt: the owner can write a task above or below it.
+  - The meter keeps its own copy of the mark: it imports only `agent-tool-calls`, `zod` and the modules of Node, and
+    the import rules do not change. A test gives the output of `formatFeatureCard` to `hasFeatureCard`: a change of
+    the first line of the card then makes the test fail.
+  - `count-task-work.ts`: `TaskWork` gets `hasCard` from `task.prompt`. Only the task whose prompt holds the card
+    counts as a task with a card; the next prompts of the same session do not.
+  - `format-work-report.ts`: a new block at the end of the report, the two groups side by side:
+    `Tasks with a card / without a card: N / M`, then the median and p90 of the search-only calls before the first
+    edit (only the tasks with an edit), the median of the API calls of a task, and the median of the estimated cost of
+    a task. Without a task with a card, the block has one line: `Tasks with a card: 0`. With `--compare`, each of the
+    two reports has the block.
+  - Tests: `tests/has-feature-card.test.ts` (a card from `formatFeatureCard`; a card inside the text of a task; only
+    the mark without the line `Path:`; a text that names the mark in quotes), and new cases in
+    `tests/count-task-work.test.ts` and `tests/format-work-report.test.ts` with the builders of
+    `tests/support/agent-log-lines.ts`.
+  - The real run: `node bin/antatlas-viz.ts meter --repo . --since 2026-12-07` shows the block. The logs of this repo
+    have no prompt with a card now: the build shows `Tasks with a card: 0` on the real logs, and the two groups on a
+    log folder of the tests.
+  - `CLAUDE.md`: the line of the command `meter` and the folder `measure-agent-work/` tell the new block.
 - Done when:
-  - After at least 5 tasks with a card on this repo, `meter` shows the two groups side by side.
+  - `meter` on a log folder with tasks with a card and without a card shows the two groups side by side; on the real
+    logs of this repo it shows `Tasks with a card: 0`.
   - `scripts/gate.sh` passes.
-  - The owner decides with these numbers if the engine must find the feature from the text of the task (`## Later`).
+  - After this stage: the owner does at least 5 tasks with a card on this repo, then `meter` gives the numbers, and the
+    owner decides with them if the engine must find the feature from the text of the task (`## Later`).
+- Result: `src/measure-agent-work/has-feature-card.ts` (`hasFeatureCard`: a full line of the mark, and the next line
+  starts with `Path: `; `\r\n` too), `TaskWork.hasCard` in `count-task-work.ts`, and the last block of
+  `format-work-report.ts` (`formatCardComparison`: `<with a card> / <without a card>`; a group without a value shows
+  `-`; the old list of the searches before the edit and the new block use one function, `listSearchesBeforeEdit`).
+  Tests: 4 cases in `tests/has-feature-card.test.ts` (the first one on the output of `formatFeatureCard`), 1 in
+  `tests/count-task-work.test.ts` (3 prompts of one session: only the first has the card), 3 in
+  `tests/format-work-report.test.ts`. The real run: `meter --repo . --since 2026-12-07` ends with `Tasks with a card:
+  0`. On a log folder of a temporary repo (`CLAUDE_CONFIG_DIR`, 4 tasks, 2 with a card): `Tasks with a card / without
+  a card: 2 / 2`, `Search-only calls before the first edit: median 1.5 / 7.5 · p90 2 / 9 (tasks with an edit: 2 / 2)`,
+  `API calls of a task: median 2.5 / 8.5`, `The estimated cost of a task: median 250 / 850`; with `--compare`, each
+  of the two reports has the block.
 
 ### S63 — The report after a search for the name of a function
 
