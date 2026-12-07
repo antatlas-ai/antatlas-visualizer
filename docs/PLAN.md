@@ -1173,3 +1173,16 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - (S68f) The meter counts a task card only from the attachment of `UserPromptSubmit` in the session log, and it skips
   the records of `agent-hook`. A card in the prompt of a subagent needs its own count: the subagent log has the card
   in its first user line. — Count the subagent cards and their tokens separately in the meter.
+- (qa of S68f) The meter reads and parses all of the session logs on the thread of the server: the map requests and
+  the live updates stop until the report is ready. — Run the meter in a worker thread or in a child process.
+- (qa of S68f) When `writeTaskCardRecord` fails (a full disk, no permission), `agent-hook` and `prompt-hook` stop with
+  no output: the agent gets no card, although the card is ready. — Catch the error of the record write separately,
+  and return the card.
+- (qa of S68f) `POST /api/meter` changes an invalid JSON body and `null` to `{}`: the meter then reads all of the logs.
+  — Return HTTP 400 for an invalid JSON body or a body that is not an object. Accept `{}` for a period with no limits.
+- (qa of S68f) `POST /api/meter` accepts a `since` after `until`, and a `compare` outside the period: the report is
+  then not correct. Only the form of the page checks them. — Do the same period checks on the server, and return
+  HTTP 400.
+- (qa of S68f) The card of the task selects features by «a name in the prompt» also for usual words: the prompt of a
+  QA agent with «hook» and «edit» got «Claude Code hook setup» and «Edit impact report», not «Agent work meter» and
+  «Task card for agents». — Match a feature name only as a full name or a long phrase, else let the model select.
