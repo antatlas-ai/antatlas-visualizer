@@ -73,7 +73,6 @@ import {
 } from './map-view/request-feature-review.ts';
 import { readLiveChangesChoice, storeLiveChangesChoice } from './map-view/store-live-changes-choice.ts';
 import { findBrowserStorage, type MapTheme, readThemeChoice, storeThemeChoice } from './map-view/store-theme-choice.ts';
-import { TaskCardsView } from './map-view/TaskCardsView.tsx';
 import { TestCoverageDialog } from './map-view/TestCoverageDialog.tsx';
 import { ThemeSwitch } from './map-view/ThemeSwitch.tsx';
 import { useAgentSearches } from './map-view/use-agent-searches.ts';
@@ -142,7 +141,7 @@ export function App() {
   // The changed feature whose panel «Changes» the user opened with «Show the changes» (S54). Each new selection of a
   // feature, a review of the feature and a map without its mark `changed` close it.
   const [openChangesId, setOpenChangesId] = useState<string | undefined>();
-  // The tool panel of the header that is open: «Task cards» (S68d), «Agent context» or «Meter». It opens in the place
+  // The tool panel of the header that is open: «Agent context» or «Meter». It opens in the place
   // of the panel «Changes»: only one of these panels is open. «Meter» stays mounted when it is closed, so its runs stay.
   const [openToolPanel, setOpenToolPanel] = useState<ToolPanel | undefined>();
   // The header buttons of the tool panels: «Close» and Escape move the focus back to the button of the panel.
@@ -833,13 +832,6 @@ export function App() {
               onClose={() => setOpenChangesId(undefined)}
             />
           )}
-        {state.kind === 'ready' && openToolPanel === 'task-cards' && (
-          <TaskCardsView
-            isFeatureOnMap={isFeatureOnPage}
-            onFeatureSelect={onPageFeatureSelect}
-            onClose={() => closeToolPanel('task-cards')}
-          />
-        )}
         {state.kind === 'ready' && openToolPanel === 'agent-context' && (
           <AgentContextView
             isFeatureOnMap={isFeatureOnPage}
@@ -858,11 +850,10 @@ export function App() {
 }
 
 /** A tool panel of the header. */
-type ToolPanel = 'task-cards' | 'agent-context' | 'meter';
+type ToolPanel = 'agent-context' | 'meter';
 
 /** The buttons of the tool panels in the header, in their order. */
 const TOOL_PANELS: { panel: ToolPanel; label: string }[] = [
-  { panel: 'task-cards', label: 'Task cards' },
   { panel: 'agent-context', label: 'Agent context' },
   { panel: 'meter', label: 'Meter' },
 ];

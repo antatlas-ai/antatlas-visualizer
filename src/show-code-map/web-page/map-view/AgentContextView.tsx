@@ -9,8 +9,8 @@ import {
   findFirstPromptLine,
   findSentCards,
 } from './describe-task-card.ts';
+import { FeatureNameLinks } from './FeatureNameLinks.tsx';
 import { listenToTaskCards } from './listen-to-task-cards.ts';
-import { FeatureNameLinks } from './TaskCardsView.tsx';
 
 interface Props {
   /** True for a feature that the map of the page has: a click on it selects it. */

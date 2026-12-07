@@ -1186,3 +1186,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - (qa of S68f) The card of the task selects features by «a name in the prompt» also for usual words: the prompt of a
   QA agent with «hook» and «edit» got «Claude Code hook setup» and «Edit impact report», not «Agent work meter» and
   «Task card for agents». — Match a feature name only as a full name or a long phrase, else let the model select.
+- (ux, 2026-12-07) The owner removed the panel «Task cards» from the page: «Agent context» shows the sent cards. The
+  route `POST /api/task-card/preview` and `previewTaskCard` of the entry point have no user now. — Remove them and
+  their tests.
