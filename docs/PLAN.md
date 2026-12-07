@@ -1155,3 +1155,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   feature. — Move them into `src/make-task-card/`, and let the CLI give them to the server.
 - (S68e) The meter shows only the time of the selection by the model, not its cost: the record in `task-cards.jsonl`
   has no tokens of the model. — Write the tokens of `claude-haiku-5-5` into the record, and add the cost to the meter.
+- (qa of S68e) The estimated cost of a task card charges a cache read also for the first API call of the task, and
+  charges the cache write when `--since` excludes the first call. — Charge the write only when the first call is in
+  the period, and a read only for each later call in the period.
+- (qa of S68e) The reader skips a prompt with text and an image: the card of that prompt and its API calls go to the
+  previous task. — Read a prompt with an image part as a prompt, and match each card to its prompt record.
+- (qa of S68e) When `task-cards.jsonl` disappears or cannot be read after the existence check, `meter` stops without
+  the session report. — Read the file in one step, and treat a missing file as an empty log.
+- (qa of S68e) The meter prints each reason of `task-cards.jsonl` as it is: «the model failed: <error>» gives one line
+  for each error text, and the raw text can hold control characters. — Count each model failure under «the model
+  failed», and keep the raw error text out of the report.
