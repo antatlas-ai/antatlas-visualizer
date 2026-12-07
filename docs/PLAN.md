@@ -1,8 +1,7 @@
 # antatlas-visualizer — plan
 
-The owner's plan. The owner gives the details of each stage when it starts. The file keeps only the history and the
-open work (`## Decisions` → «The form of the plan»). The full sections of the done stages are in
-`git show 1b0804c:docs/PLAN.md`.
+The owner's plan. The owner gives the details of each stage when it starts. The file keeps only the quote blocks of
+the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions` → «The form of the plan»).
 
 > **S68a–S68f**
 >
@@ -128,145 +127,6 @@ Progress (2026-12-07): 96 of 101 stages are done, 5 are open.
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
-
-## Stages
-
-### The card of the task before each task: S68a–S68f
-
-The owner asked for it on 2026-12-07 (the quote block `S68a–S68f`). Below is the plan of Claude of 2026-12-07. The
-talk of each stage can change it. It is L1 of the vault plan (`~/Obsidian/AntAtlas Product/AntAtlas Agent Context
-Plan.md`, §5–§7).
-
-The facts of 2026-12-07:
-
-- `meter --repo . --since 2026-12-05`: 49 sessions (32 of them subagents), 99 tasks. The search-only calls are 52.9% of
-  the cost. Before the first edit of a task: median 6.5 search-only calls, p90 14. `Tasks with a card: 0`: no person
-  used the card of S62.
-- A test of the selection: `claude -p` with `claude-haiku-5-5`, without the settings and the tools, gets the index of
-  the 390 features (the id, the path, the first sentence: 63 KB) and a task in Russian. Two tasks: each answer came in
-  3–4 s for about $0.004, with the correct features (`n1166`, `n59`, `n279`; `n1441`, `n1443`, `n1707`).
-- Claude Code 2.1.332: the input of `UserPromptSubmit` has `prompt` and `source` (`user`, `sdk`, `system`, …), and its
-  output can have `additionalContext`. The session log keeps that text as an `attachment` of the type
-  `hook_additional_context` with the `hookName` `UserPromptSubmit`. `SubagentStart` can give `additionalContext`, but
-  its input has only `agent_id` and `agent_type`, not the prompt. `PreToolUse` can give `updatedInput`.
-
-The card of the task:
-
-- The head: `AntAtlas card of the task` (the mark for the meter), the commit of the map, the lines (in the working
-  tree), and the features of the task with the way the engine found them (a name in the prompt, or the model).
-- For each feature (1–3): the card of the feature of S62, with the new parts of S68a:
-  - the path, the description, the sub-features, the own functions with their current lines (as now);
-  - `Files`: the own files (only this feature uses them) and the used files (`splitFeatureModules`);
-  - `Called by other features` (as now) and `Calls other features` (new): the own function, the called function and
-    its feature;
-  - `Shared code`: by file, with the number of functions. Now the card of «Agent card for the map page» has 49 lines
-    of shared code;
-  - `Tests` and `Run:` (the command of S65);
-  - `Uncommitted files` of the feature, and `Not reviewed` (as now);
-  - `Last commits`: the last 3 commits of the files of the own functions: the short id, the date and the subject. The
-    subject of a `stage(Sxx)` commit tells the section of `docs/PLAN.md` to read.
-- At most 8,192 bytes for the full card of the task. The engine cuts the second and the third feature first.
-- The imports: the map has the calls, not the imports. The calls give the links between the files of the code. A
-  constant or a type that a file takes from another file is not on the map (`## Later`, S47).
-
-The selection:
-
-1. No card: `source` is not `user`, a slash command without text, or a prompt of fewer than 3 words («go», «да»).
-2. A local match: a function name, a file path or the exact name of a feature in the prompt gives its feature. The
-   model does not run.
-3. Else the model: `claude-haiku-5-5` through `claude -p`, with the feature index and the prompt. It gives at most 3
-   ids, or none for a text that is not a code task. The time limit is 15 s.
-4. A failure or no feature: no card. The record tells why.
-
-The delivery: the hook `UserPromptSubmit`. The card of a feature goes one time in a context. When the context has the
-same card, one line tells it. After a compaction or a `/clear`, the card goes again.
-
-### S68b — The selection: from the text of a task to the card of the task, and the command `context`
-
-- Plan (the card of the talk; it waits for «go»):
-  - Move `language-model.ts` and `claude-code-language-model.ts` from `src/name-and-describe-features/` into a new
-    shared folder `src/language-model/`, with its rule in `tests/architecture.test.ts`. Do not change the logic. The
-    namer imports them from there. `ClaudeCodeLanguageModel` gets an optional `timeoutMs`: at the limit, it stops the
-    `claude` process and gives an error.
-  - A new feature `src/make-task-card/` ◆, with its rule in `tests/architecture.test.ts`. It imports only
-    `code-map-contract`, the `index.ts` of `make-feature-card` and `language-model`.
-  - `find-named-features.ts`: `findNamedFeatures(map, prompt)` → the features that the prompt names, without the
-    model: the exact name of a function of the map (its feature), the path of a file of the map (the features with own
-    functions in the file), the exact name or id of a feature. At most 3, in the order of the prompt.
-  - `select-task-features.ts`: `selectTaskFeatures({ map, prompt, model })` → `{ featureIds, way: 'name' | 'model' }`
-    or `{ reason }`. No card for a prompt of fewer than 3 words, or for a slash command without text. Then the local
-    match. Then the model: the index of the features (the id, the path, the first sentence) and the prompt, at most 3
-    ids, or none for a text that is not a code task. An unknown id goes away. An error of the model gives a reason.
-  - `make-task-card.ts`: `makeTaskCard({ map, selection, readers })` → the text: the head `AntAtlas card of the
-    task`, `Map: <7 characters> of <branch> · lines in the working tree`, `Features N (a name in the prompt)` or
-    `(the model)`, then the card of each feature from `makeFeatureCard`. At most 8,192 bytes for the full text.
-    `formatFeatureCard` gets the limit as an argument (8,192 by default). The task card cuts the third card first, then
-    the second, then the first.
-  - The command `context --repo <path> --task "<text>"` in `bin/antatlas-viz.ts`: the stored map (`readMapFile`), the
-    readers of the card (as `card`), the model `claude-haiku-5-5` with `timeoutMs: 15000`. It prints the card, or
-    `No card: <reason>`, with the exit code 0. A usage error or no stored map gives the exit code 2. `CLAUDE.md`: one
-    line in the table of the commands, one line for each new folder in the table of the folders, and nothing more.
-  - Tests with a fake model: `tests/find-named-features.test.ts`, `tests/select-task-features.test.ts` (the rules of
-    no card, a name, the model, an unknown id, an error), `tests/make-task-card.test.ts` (the head, 1–3 features, the
-    limit and the order of the cut), and the moved tests of the language model.
-  - A real run with 5 prompts of the owner from the session logs of this repo. The `Result` line tells the features,
-    the way and the time of each one.
-- Done when:
-  - `node bin/antatlas-viz.ts context --repo . --task "почини кнопку копирования карточки для агента в панели фичи"`
-    prints a card with «Copy the feature card for an agent», at most 8,192 bytes, in less than 15 s.
-  - `context --task "go"` prints `No card: …` and the model does not run. `context --task "почини makeRepoCard в
-    карточке репо"` selects the feature by the name, without the model.
-  - `scripts/gate.sh` passes.
-
-### S68c — The hook before each prompt of the user: `prompt-hook`
-
-- Plan (the proposal of Claude, 2026-12-07):
-  - The command `prompt-hook --repo <path>`, in the frame of `HOOK_COMMANDS`: stdin, the input of `UserPromptSubmit`
-    (a `zod` schema), the selection, the card as `additionalContext`. Each error gives no output and the exit code 0.
-  - One time in a context: the hook reads `transcript_path` after the last compaction. A card of a feature with the
-    same text goes as one line.
-  - The record of each decision in `<the git folder>/antatlas/task-cards.jsonl`: the time, the session, the first 200
-    characters of the prompt, the features, the way (a name or the model), the time of the model, the size and the
-    text, or the reason for no card. It is not in the working tree.
-  - `setup` installs the hook (`UserPromptSubmit`, `timeout: 30`). This repo runs it from `.claude/settings.json`.
-    The line of the hooks in the repo card tells it.
-- Done when: in a real session of this repo, a task in Russian gives the card; the session log has the record with
-  `AntAtlas card of the task`; «go» gives no card.
-
-### S68d — The board: the panel «Task cards» with «Sent» and «Preview»
-
-- Plan (the proposal of Claude, 2026-12-07):
-  - The header button «Task cards» opens the panel in the frame of «Changes» and «Agent context». Only one of them is
-    open.
-  - «Sent»: the records of `task-cards.jsonl`, the newest first, live. The server follows the file and sends an event
-    to the page. Each record: the time, the first line of the prompt, the features, the size in bytes and ≈ tokens,
-    the full text, or «No card» with its reason.
-  - «Preview»: a field for the text of a task and the button «Show the card». `POST /api/task-card/preview` gives the
-    card that the hook gives now for this text, with the same selection.
-  - A click on a feature of a card selects it on the map, in the two themes.
-  - «Agent context»: the block of the card of a feature tells «with each prompt», with the status of the hook.
-- Done when: after a prompt in a session, its card shows in «Sent» without a reload; «Preview» shows the card of a
-  typed task.
-
-### S68e — The meter: the tasks with the card of the task
-
-- Plan (the proposal of Claude, 2026-12-07):
-  - The reader of the session log reads the record of a card of the task: `hook_additional_context`,
-    `UserPromptSubmit`, the mark `AntAtlas card of the task`.
-  - The block «Tasks with a card / without a card» counts it, with the card of S62. The cost of the card, and the cost
-    and the time of the model from `task-cards.jsonl`.
-  - Compare with the numbers since 2026-12-05: median 6.5 search-only calls before the first edit, 52.9% of the cost.
-- Done when: `meter --since <the date of S68c>` shows the tasks with the card of the task and without it.
-
-### S68f — The card of the task for a subagent
-
-- Plan (the proposal of Claude, 2026-12-07):
-  - 32 of the 49 sessions since 2026-12-05 are subagents. A subagent starts from zero.
-  - First, a real run tells which way gives the card to a subagent: `PreToolUse` on `Agent` with `updatedInput` (the
-    prompt and the card), or `SubagentStart` with `additionalContext` (its input has no prompt).
-  - Then the hook gives the card of the prompt of the subagent. The record and «Sent» show it with the type of the
-    agent.
-- Done when: a real subagent of this repo gets the card of its prompt, and «Sent» shows it.
 
 ## Decisions
 
@@ -859,13 +719,15 @@ same card, one line tells it. After a compaction or a `/clear`, the card goes ag
   stage card does not ask for «`CLAUDE.md` up to date». A new CLI command gets one line. The plugin `sdd` is off in
   this repo. Revisit if: an agent of this repo fails a task because `CLAUDE.md` has no rule for it. Then add the
   rule, not a description.
-- **The form of the plan** — the owner decided (2026-12-07): `docs/PLAN.md` keeps only the history and the open
-  work: the progress line, the table of the stages with the status of each stage, the quote blocks and the sections
-  of the open stages, `## Decisions` and `## Later`. At most 10 stages are open (`todo`, `talk`, `building`). When a
-  stage is done, remove its section in the talk of the next stage, and update the progress line. Remove a quote block
-  when all of its stages are done. git keeps the old text: `git show 1b0804c:docs/PLAN.md` has the full sections up
-  to S69. `## Later` stays as it is. The card of the talk keeps its form for now. Revisit if: a build agent often
-  needs the details of a done stage.
+- **The form of the plan** — the owner decided (2026-12-07): `docs/PLAN.md` keeps only the quote blocks of the
+  owner, the progress line, the table of the stages with the status of each stage, `## Decisions` and `## Later`. It
+  has no section for a stage: the card of a stage is only in the chat, and the build agent gets the accepted card in
+  its prompt. The result of a stage goes into the body of its commit. At most 10 stages are open (`todo`, `talk`,
+  `building`). When a stage is done, update the progress line. Remove a quote block when all of its stages are done.
+  git keeps the old text: the sections of the stages up to S69 are in `git show 1b0804c:docs/PLAN.md`, and the plan
+  of S68b–S68f is in `git show 07449f7:docs/PLAN.md`. `## Later` stays as it is. The card of the talk keeps its form
+  for now. Revisit if: a build agent often needs the details of a done stage, or a new agent cannot continue a
+  stopped build without the card.
 
 ## Later
 
