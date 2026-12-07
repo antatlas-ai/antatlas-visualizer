@@ -33,6 +33,7 @@ import {
   BASH_GREP_SEARCH_PAYLOAD,
   EDIT_PAYLOAD,
   GREP_TOOL_SEARCH_PAYLOAD,
+  SESSION_START_PAYLOAD,
   UPDATE_WRITE_PAYLOAD,
 } from './support/claude-code-hook-payloads.ts';
 
@@ -636,6 +637,53 @@ describe('antatlas-viz search-hook (S63a)', () => {
   );
 });
 
+describe('antatlas-viz session-hook (S67a)', () => {
+  /** Runs the hook `SessionStart` of Claude Code with the input on stdin. */
+  function runSessionHook(repo: string, input: string): { exitCode: number | null; stdout: string; stderr: string } {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, 'session-hook', '--repo', repo], {
+      encoding: 'utf8',
+      env: ENVIRONMENT_WITHOUT_GIT,
+      input,
+    });
+    return { exitCode: status, stdout, stderr };
+  }
+
+  const noOutput = { exitCode: 0, stdout: '', stderr: '' };
+
+  it(
+    'prints the JSON with the card of the repo at the start of a session, and nothing at resume or without a map',
+    async () => {
+      const repo = makeGitRepo();
+      const startInput = JSON.stringify({ ...SESSION_START_PAYLOAD, cwd: repo });
+      expect(runSessionHook(repo, startInput)).toEqual(noOutput);
+
+      await updateMap(findTarget(repo), 'main');
+      writeFileSync(join(repo, 'src/log.ts'), `${readFileSync(join(repo, 'src/log.ts'), 'utf8')}// changed\n`);
+      writeFileSync(join(repo, 'notes.md'), 'not code\n');
+      const result = runSessionHook(repo, startInput);
+      expect(result).toMatchObject({ exitCode: 0, stderr: '' });
+      const output = JSON.parse(result.stdout) as {
+        hookSpecificOutput: { hookEventName: string; additionalContext: string };
+      };
+      expect(output.hookSpecificOutput.hookEventName).toBe('SessionStart');
+      const card = output.hookSpecificOutput.additionalContext;
+      const commit = git(repo, 'rev-parse', 'HEAD');
+      expect(card).toMatch(new RegExp(`^AntAtlas card of the repo\\nMap: ${commit.slice(0, 7)} of main, \\d{4}-`));
+      expect(card).toContain('\nUncommitted files on the map 1:\n  src/log.ts\nAfter each edit');
+      expect(card).toContain(`node '${CLI}' card --repo '${repo}' --feature '<name>'`);
+      expect(Buffer.byteLength(card, 'utf8')).toBeLessThanOrEqual(4096);
+
+      expect(runSessionHook(repo, JSON.stringify({ ...SESSION_START_PAYLOAD, source: 'resume' }))).toEqual(noOutput);
+      expect(runSessionHook(repo, JSON.stringify(EDIT_PAYLOAD))).toEqual(noOutput);
+      expect(runSessionHook(repo, '{ "hook_event_name": ')).toEqual(noOutput);
+      expect(runSessionHook(join(repo, 'no-folder'), startInput)).toEqual(noOutput);
+      writeFileSync(join(repo, MAP_FILE_PATH), '{ "root": ');
+      expect(runSessionHook(repo, startInput)).toEqual(noOutput);
+    },
+    START_TIMEOUT,
+  );
+});
+
 describe('antatlas-viz meter (S61c)', () => {
   /** A temporary folder with a real path: Claude Code names the log folder of a project by its real path. */
   function makeTemporaryFolder(prefix: string): string {
@@ -927,7 +975,7 @@ describe('antatlas-viz card (S62c)', () => {
 
 describe('antatlas-viz setup (S66)', () => {
   it(
-    'adds the two hooks with the path of the CLI, changes nothing in a second run, and removes them',
+    'adds the three hooks with the path of the CLI, changes nothing in a second run, and removes them',
     () => {
       const repo = makeGitRepo();
       const settingsFile = join(repo, '.claude/settings.local.json');
@@ -935,6 +983,9 @@ describe('antatlas-viz setup (S66)', () => {
       expect(added).toMatchObject({ exitCode: 0, stderr: '' });
       expect(added.stdout).toContain(`${settingsFile}:\n  added edit-hook (PostToolUse, matcher Edit|MultiEdit|Write)`);
       expect(added.stdout).toContain('  added search-hook (PostToolUse, matcher Bash|Grep)');
+      expect(added.stdout).toContain(
+        `  added session-hook (SessionStart, matcher startup|clear|compact): node '${CLI}' session-hook --repo`,
+      );
       expect(added.stdout).toContain('Warning: git does not ignore .claude/settings.local.json: add it to .gitignore.');
       const text = readFileSync(settingsFile, 'utf8');
       expect(JSON.parse(text).hooks.PostToolUse[0].hooks[0]).toEqual({
@@ -949,6 +1000,7 @@ describe('antatlas-viz setup (S66)', () => {
       expect(runCommand('setup', '--repo', repo).stdout).not.toContain('Warning');
       const removed = runCommand('setup', '--repo', repo, '--remove');
       expect(removed).toMatchObject({ exitCode: 0, stdout: expect.stringContaining('  removed search-hook') });
+      expect(removed.stdout).toContain('  removed session-hook (SessionStart, matcher startup|clear|compact)');
       expect(existsSync(join(repo, '.claude'))).toBe(false);
     },
     START_TIMEOUT,

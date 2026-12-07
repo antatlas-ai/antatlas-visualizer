@@ -26,6 +26,8 @@ const NAMED_FEATURE_NODE = 'src/analysed-repo/find-named-feature-node.ts';
 const CLAUDE_CODE_EDIT_HOOK = 'src/report-function-impact/claude-code-edit-hook.ts';
 /** The adapter on the hook of Claude Code after a search (S63a): it imports `zod` and `agent-tool-calls`. */
 const CLAUDE_CODE_SEARCH_HOOK = 'src/report-function-impact/claude-code-search-hook.ts';
+/** The adapter on the hook `SessionStart` of Claude Code (S67a): the only file of `make-repo-card` that imports `zod`. */
+const CLAUDE_CODE_SESSION_HOOK = 'src/make-repo-card/claude-code-session-hook.ts';
 
 // One folder for each feature of the product, and the shared folders (S16, S61a). The steps of a feature
 // are modules of their own: their rules keep the map independent of the language.
@@ -102,6 +104,11 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
   'make-feature-card': { imports: ['code-map-contract'], isPackageAllowed: () => false },
   // ◆ Install the hooks of antatlas for Claude Code in a repo (S66). It writes the settings only through `repo-files`.
   'install-agent-hooks': { imports: ['analysed-repo', 'repo-files'], isPackageAllowed: (name) => name === 'zod' },
+  // ◆ Make the card of the repo (S67a): what a coding agent must know at the start of a session. It reads only the
+  // map; the entry point gives the values of git.
+  'make-repo-card': { imports: ['code-map-contract', CLAUDE_CODE_SESSION_HOOK], isPackageAllowed: () => false },
+  // The adapter on the input of the hook `SessionStart` (S67a): a `zod` schema checks it. No module of Node.
+  'claude-code-session-hook': { imports: [], isPackageAllowed: (name) => name === 'zod' },
   // The page of `show-code-map`. A module of Node (`node:fs` or `fs`) does not work in the browser.
   'web-page': { imports: ['code-map-contract'], isPackageAllowed: (name) => !isBuiltin(name) },
 };
@@ -121,6 +128,7 @@ const INNER_MODULES: readonly (readonly [path: string, rule: string])[] = [
   ['src/show-code-map/web-page/', 'web-page'],
   [CLAUDE_CODE_EDIT_HOOK, 'claude-code-edit-hook'],
   [CLAUDE_CODE_SEARCH_HOOK, 'claude-code-search-hook'],
+  [CLAUDE_CODE_SESSION_HOOK, 'claude-code-session-hook'],
 ];
 
 interface Module {
@@ -261,6 +269,11 @@ describe('the module boundaries of src/', () => {
     ['src/install-agent-hooks/index.ts', 'node:fs'],
     ['src/install-agent-hooks/index.ts', '../code-map-contract/to-one-line-value.ts'],
     ['src/install-agent-hooks/index.ts', '../update-code-map/index.ts'],
+    ['src/make-repo-card/make-repo-card.ts', 'zod'],
+    ['src/make-repo-card/make-repo-card.ts', '../update-code-map/index.ts'],
+    ['src/make-repo-card/index.ts', '../analysed-repo/map-file.ts'],
+    [CLAUDE_CODE_SESSION_HOOK, 'node:fs'],
+    [CLAUDE_CODE_SESSION_HOOK, '../code-map-contract/code-map-schema.ts'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -308,6 +321,9 @@ describe('the module boundaries of src/', () => {
     ['src/make-feature-card/index.ts', './collect-feature-card.ts'],
     ['src/install-agent-hooks/index.ts', '../analysed-repo/repo-files.ts'],
     ['src/install-agent-hooks/agent-hook-settings-schema.ts', 'zod'],
+    ['src/make-repo-card/make-repo-card.ts', '../code-map-contract/find-first-sentence.ts'],
+    ['src/make-repo-card/index.ts', './claude-code-session-hook.ts'],
+    [CLAUDE_CODE_SESSION_HOOK, 'zod'],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });

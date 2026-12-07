@@ -277,7 +277,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S64 | The tests of the callers, when no test calls the function | — | done |
 | S65 | The command of the test runner in the report | — | done |
 | S66 | The setup of the hooks in any repo | — | done |
-| S67 | The card of the repo at the start of a session | — | todo |
+| S67a | The card of the repo at the start of a session: the card, the command `session-hook` and `setup` | — | done |
+| S67b | The card of the repo at the start of a session: the meter | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -4398,18 +4399,68 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   file (a file with 600 stays 600); the output changes each control character of the path and of the matcher into a
   space. Dropped: `setup` accepts `--branch` and the other options without a use, as each other command does.
 
-### S67 — The card of the repo at the start of a session
+### S67a — The card of the repo at the start of a session: the card, the command `session-hook` and `setup`
+
+- The owner said «go» for the split of S67: S67a is the card, the command `session-hook`, `setup` and the settings of
+  this repo; S67b is the meter.
+- Plan:
+  - The new feature `src/make-repo-card/`. `index.ts` is the only entrance. The pure function
+    `makeRepoCard({ map, commitDate, uncommittedFiles, repoPath, toolPath })` → the text of the card. It imports only
+    `code-map-contract`, and `zod` in its adapter.
+  - The text of the card: plain text, at most 4,096 bytes in UTF-8. Each text of the map goes through `toOneLineValue`.
+    The lines:
+    - `AntAtlas card of the repo`: the first line, the mark that the meter finds;
+    - `Map: <7 characters of the commit> of <branch>, <the date of the commit>`;
+    - `Top features N:`: one line for each feature without `parent`, in the order of the map:
+      `<name> — <the first sentence of the description>`, `(no description)`, and `(older than the code)` for `isStale`;
+    - `Uncommitted files on the map N:`: each uncommitted file that is the file of a node of the tree or of
+      `unreached`, at most 10, then «and N more»;
+    - `After each edit and each search for a function name, a hook tells the callers, their features and the tests of
+      the function.`;
+    - `The card of one feature: node '<toolPath>' card --repo '<repoPath>' --feature '<name>'`.
+    The limit in steps: the full text; then the top features by name only; then a cut of the last lines with «and N
+    more lines (the limit of 4096 bytes)».
+  - `findFirstSentence` moves from `web-page/map-view/list-feature-tags.ts` into
+    `code-map-contract/find-first-sentence.ts`: the page and the card use it.
+  - The adapter `claude-code-session-hook.ts`: `readClaudeCodeSessionStart(payload)` → `{ source }` or `undefined`. A
+    `zod` schema checks the input. Only `hook_event_name: "SessionStart"` with the `source` `startup`, `clear` or
+    `compact` gives a card; `resume` gives none, because the session already has it. `writeSessionStartOutput(text)` →
+    the JSON `hookSpecificOutput` with `hookEventName: "SessionStart"` and `additionalContext`.
+  - The command `session-hook --repo <path>` of `bin/antatlas-viz.ts`, in the frame `HOOK_COMMANDS`: stdin, then the
+    stored map (`readMapFile`), then the date of the commit and the uncommitted files from git (the readers of
+    `update-code-map/read-git-state.ts`; `readCommitDate` is new). No stored map, an error or a wrong input → no
+    output and the exit code 0: the hook never stops the agent.
+  - `setup` of S66 adds a third hook: `SessionStart`, the matcher `startup|clear|compact`, `session-hook`,
+    `timeout: 10`. `--remove` removes it. A hook of antatlas can also have `session-hook`. In this repo,
+    `.claude/settings.json` gets the same `SessionStart` entry with `"$CLAUDE_PROJECT_DIR"`, as the two other hooks.
+  - Tests: `tests/make-repo-card.test.ts` (the lines, the limit with 200 top features, the control characters, no
+    uncommitted file), `tests/claude-code-session-hook.test.ts` (a real input of `SessionStart`, `resume`, another
+    event), the CLI `session-hook` in a temporary repo in `tests/antatlas-viz.test.ts`, and `setup` with the third
+    hook. The rule of `make-repo-card` in `tests/architecture.test.ts`. `CLAUDE.md`: the command and the folder.
+- Done when:
+  - A new session of this repo (`claude -p "Say OK"` in the repo root) gets the card: its log has the record, at most
+    4,096 bytes.
+  - `scripts/gate.sh` passes.
+- Result: `src/make-repo-card/` (`makeRepoCard`, the adapter `claude-code-session-hook.ts`), `findFirstSentence` in
+  `code-map-contract/find-first-sentence.ts`, `readCommitDate` and `readUncommittedFiles` in `update-code-map`, the
+  command `session-hook`, the third hook of `setup` (`SessionStart`) and the `SessionStart` entry of
+  `.claude/settings.json`. The real input of `SessionStart` comes from one `claude -p --model haiku` run in a scratch
+  folder (Claude Code 2.1.332). The real run: `claude -p "Say OK"` in the repo root answered «OK», and its log has the
+  record `hook_additional_context` of `SessionStart` with the card, 1,540 bytes: 28 top features by name only (the
+  full text is longer than 4,096 bytes) and 11 uncommitted files on the map.
+
+### S67b — The card of the repo at the start of a session: the meter
 
 - Plan:
-  - The command `session-hook --repo <path>` for `SessionStart` (`startup`, `clear`, `compact`): the top features, one
-    line each (the name and the first sentence of the description); the commit of the map and its date; the
-    uncommitted files that are on the map; the line «after each edit, the map tells the callers and the tests of the
-    function».
-  - At most 4 KB.
-  - `setup` of S66 adds this hook too.
+  - The meter: the record of a card is an `attachment` of a hook `SessionStart:` whose text starts with
+    `AntAtlas card of the repo`. The build reads the real record of a session of this repo (the session of the
+    «Done when» of S67a) and puts it into `tests/support/agent-log-lines.ts`. The new block of the report:
+    `Repo cards: N (sessions with a card: M)`, the median and the largest size in bytes, and the estimated cost: the
+    tokens of the card (bytes / 4) × (1.25 for the cache write + 0.1 for each later API call of the session), and its
+    part of the cost of these sessions in %.
+  - Tests: the meter with the record of a card. `CLAUDE.md`: the new block of `meter`.
 - Done when:
-  - A new session of this repo gets the card, at most 4 KB.
-  - `meter` shows the size of the card and its cost in the session.
+  - `meter --since <the date of the stage>` shows the size of the card and its estimated cost.
   - `scripts/gate.sh` passes.
 
 ## Decisions

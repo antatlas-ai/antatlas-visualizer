@@ -62,25 +62,55 @@ describe('makeAgentHookGroup (S66)', () => {
       `node '/a/it'\\''s/antatlas-viz.ts' search-hook --repo "$CLAUDE_PROJECT_DIR"`,
     );
   });
+
+  it('gives the hook of the card of the repo for the start of a session, not for resume (S67a)', () => {
+    expect(makeAgentHookGroup('session-hook', TOOL_PATH)).toEqual({
+      matcher: 'startup|clear|compact',
+      hooks: [
+        {
+          type: 'command',
+          command: `node '/opt/antatlas tools/bin/antatlas-viz.ts' session-hook --repo "$CLAUDE_PROJECT_DIR"`,
+          timeout: 10,
+        },
+      ],
+    });
+  });
 });
 
 describe('addAgentHooks and removeAgentHooks (S66)', () => {
-  it('makes a new file with the two hooks, and the removal gives no file', () => {
+  it('makes a new file with the three hooks, and the removal gives no file', () => {
     const { text, changes } = add(undefined);
     expect(JSON.parse(text ?? '')).toEqual({
       hooks: {
         PostToolUse: [makeAgentHookGroup('edit-hook', TOOL_PATH), makeAgentHookGroup('search-hook', TOOL_PATH)],
+        SessionStart: [makeAgentHookGroup('session-hook', TOOL_PATH)],
       },
     });
     expect(text?.startsWith('{\n  "hooks": {\n')).toBe(true);
     expect(text?.endsWith('}\n')).toBe(true);
-    expect(changes.map(({ action, kind }) => `${action} ${kind}`)).toEqual(['added edit-hook', 'added search-hook']);
+    expect(changes.map(({ action, kind, event }) => `${action} ${kind} ${event}`)).toEqual([
+      'added edit-hook PostToolUse',
+      'added search-hook PostToolUse',
+      'added session-hook SessionStart',
+    ]);
     const removal = removeAgentHooks(text ?? '', NAME);
     expect(removal.text).toBeUndefined();
     expect(removal.changes.map(({ action, kind }) => `${action} ${kind}`)).toEqual([
       'removed edit-hook',
       'removed search-hook',
+      'removed session-hook',
     ]);
+  });
+
+  it('keeps the other hooks of SessionStart, and removes only the hook of antatlas (S67a)', () => {
+    const otherSessionStart = [{ hooks: [{ type: 'command', command: './welcome.sh' }] }];
+    const original = `${JSON.stringify({ hooks: { SessionStart: otherSessionStart } }, null, 2)}\n`;
+    const { text } = add(original);
+    expect(JSON.parse(text ?? '').hooks.SessionStart).toEqual([
+      ...otherSessionStart,
+      makeAgentHookGroup('session-hook', TOOL_PATH),
+    ]);
+    expect(removeAgentHooks(text ?? '', NAME).text).toBe(original);
   });
 
   it.each([
@@ -92,7 +122,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
     const { text } = add(original);
     const settings = JSON.parse(text ?? '');
     expect(Object.keys(settings)).toEqual(['permissions', 'hooks', 'model']);
-    expect(Object.keys(settings.hooks)).toEqual(['PreToolUse', 'PostToolUse']);
+    expect(Object.keys(settings.hooks)).toEqual(['PreToolUse', 'PostToolUse', 'SessionStart']);
     expect(settings.hooks.PostToolUse).toEqual([
       OTHER_SETTINGS.hooks.PostToolUse[0],
       makeAgentHookGroup('edit-hook', TOOL_PATH),
@@ -120,6 +150,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
     expect(moved.changes.map(({ action, kind }) => `${action} ${kind}`)).toEqual([
       'replaced edit-hook',
       'replaced search-hook',
+      'replaced session-hook',
     ]);
     expect(JSON.parse(moved.text ?? '').hooks.PostToolUse).toEqual([
       makeAgentHookGroup('edit-hook', '/new/bin/antatlas-viz.ts'),
@@ -147,6 +178,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
       { matcher: 'Edit|Write', hooks: [{ type: 'command', command: './format.sh' }] },
       makeAgentHookGroup('search-hook', TOOL_PATH),
     ]);
+    expect(JSON.parse(text ?? '').hooks.SessionStart).toEqual([makeAgentHookGroup('session-hook', TOOL_PATH)]);
     expect(JSON.parse(removeAgentHooks(text ?? '', NAME).text ?? '')).toEqual({
       hooks: { PostToolUse: [{ matcher: 'Edit|Write', hooks: [{ type: 'command', command: './format.sh' }] }] },
     });
@@ -159,13 +191,15 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
     expect(changes).toEqual([
       { action: 'in-shared-settings', kind: 'edit-hook' },
       { action: 'in-shared-settings', kind: 'search-hook' },
+      { action: 'in-shared-settings', kind: 'session-hook' },
     ]);
     const onlyEdit = JSON.stringify({
       hooks: { PostToolUse: [makeAgentHookGroup('edit-hook', '/x/antatlas-viz.ts')] },
     });
-    expect(JSON.parse(add(undefined, onlyEdit).text ?? '').hooks.PostToolUse).toEqual([
-      makeAgentHookGroup('search-hook', TOOL_PATH),
-    ]);
+    expect(JSON.parse(add(undefined, onlyEdit).text ?? '').hooks).toEqual({
+      PostToolUse: [makeAgentHookGroup('search-hook', TOOL_PATH)],
+      SessionStart: [makeAgentHookGroup('session-hook', TOOL_PATH)],
+    });
   });
 
   it('gives no change for a file without a hook of antatlas', () => {
@@ -185,10 +219,14 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
     expect(() => removeAgentHooks(text, NAME)).toThrow(`${NAME} is not a JSON object`);
   });
 
-  it('refuses a wrong shape of hooks.PostToolUse, also in the shared settings', () => {
+  it('refuses a wrong shape of the hooks, also in the shared settings', () => {
     expect(() => add('{ "hooks": { "PostToolUse": {} } }')).toThrow(`${NAME} has a wrong shape of hooks.PostToolUse`);
     expect(() => add('{ "hooks": { "PostToolUse": [{ "hooks": ["x"] }] } }')).toThrow('wrong shape');
-    expect(() => add(undefined, '{ "hooks": [] }')).toThrow(`${SHARED_NAME} has a wrong shape of hooks.PostToolUse`);
+    expect(() => add('{ "hooks": { "SessionStart": "x" } }')).toThrow(
+      `${NAME} has a wrong shape of hooks.SessionStart`,
+    );
+    expect(() => removeAgentHooks('{ "hooks": { "SessionStart": [1] } }', NAME)).toThrow('hooks.SessionStart');
+    expect(() => add(undefined, '{ "hooks": [] }')).toThrow(`${SHARED_NAME} has a wrong shape of hooks`);
   });
 });
 

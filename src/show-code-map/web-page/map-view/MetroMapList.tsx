@@ -1,10 +1,11 @@
 import { type CSSProperties, useMemo } from 'react';
+import { findFirstSentence } from '../../../code-map-contract/find-first-sentence.ts';
 import type { UnreachedItem } from './add-unreached-branch.ts';
 import { FeatureTags } from './FeatureTags.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
 import { formatLineClass } from './layout-metro-map.ts';
-import { findFirstSentence, formatActionCount, listFeatureTags } from './list-feature-tags.ts';
+import { formatActionCount, listFeatureTags } from './list-feature-tags.ts';
 import type { FeatureListItem } from './list-features.ts';
 import { findColumnWidth, findRowLevel, listMetroRows, type MetroLineRows, type MetroRow } from './list-metro-rows.ts';
 import type { FitRequest } from './MapView.tsx';

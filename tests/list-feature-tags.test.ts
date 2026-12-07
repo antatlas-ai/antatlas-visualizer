@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { findFirstSentence } from '../src/code-map-contract/find-first-sentence.ts';
 import {
-  findFirstSentence,
   formatActionCount,
   listFeatureTags,
   measureTagWidth,

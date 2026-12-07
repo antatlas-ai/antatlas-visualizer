@@ -1,15 +1,32 @@
 import type { AgentHookSettings, Hook, HookGroup } from './agent-hook-settings-schema.ts';
 
-/** The hooks of antatlas for Claude Code: the report of an edit (S60a) and the report of a search (S63a). */
-export type AgentHookKind = 'edit-hook' | 'search-hook';
+/**
+ * The hooks of antatlas for Claude Code: the report of an edit (S60a), the report of a search (S63a) and the card of
+ * the repo at the start of a session (S67a).
+ */
+export type AgentHookKind = 'edit-hook' | 'search-hook' | 'session-hook';
 
 /** The kinds in the order of the settings. */
-export const AGENT_HOOK_KINDS: readonly AgentHookKind[] = ['edit-hook', 'search-hook'];
+export const AGENT_HOOK_KINDS: readonly AgentHookKind[] = ['edit-hook', 'search-hook', 'session-hook'];
 
-/** The tools after which Claude Code runs each hook. */
+/** The events of Claude Code with a hook of antatlas. */
+export type AgentHookEvent = 'PostToolUse' | 'SessionStart';
+
+export const AGENT_HOOK_EVENTS: readonly AgentHookEvent[] = ['PostToolUse', 'SessionStart'];
+
+/** The event of each hook. */
+export const HOOK_EVENTS: Readonly<Record<AgentHookKind, AgentHookEvent>> = {
+  'edit-hook': 'PostToolUse',
+  'search-hook': 'PostToolUse',
+  'session-hook': 'SessionStart',
+};
+
+/** The tools after which Claude Code runs each hook, or the sources of the start of a session. */
 const HOOK_MATCHERS: Readonly<Record<AgentHookKind, string>> = {
   'edit-hook': 'Edit|MultiEdit|Write',
   'search-hook': 'Bash|Grep',
+  // `resume` gets no card: the session already has it.
+  'session-hook': 'startup|clear|compact',
 };
 
 /** The time limit of a hook, in seconds: Claude Code stops the hook at the limit. */
@@ -35,8 +52,8 @@ export function makeAgentHookGroup(kind: AgentHookKind, toolPath: string): HookG
 }
 
 /**
- * The kind of a hook of antatlas: a command with `antatlas-viz.ts` and with the word `edit-hook` or `search-hook`.
- * `undefined`: another hook.
+ * The kind of a hook of antatlas: a command with `antatlas-viz.ts` and with the word `edit-hook`, `search-hook` or
+ * `session-hook`. `undefined`: another hook.
  */
 export function findAgentHookKind(hook: Hook): AgentHookKind | undefined {
   const command = hook.command;
@@ -44,13 +61,15 @@ export function findAgentHookKind(hook: Hook): AgentHookKind | undefined {
   return AGENT_HOOK_KINDS.find((kind) => new RegExp(`(?:^|\\s)${kind}(?:\\s|$)`).test(command));
 }
 
-/** The kinds of the hooks of antatlas in `hooks.PostToolUse` of the settings. */
+/** The kinds of the hooks of antatlas in `hooks.PostToolUse` and `hooks.SessionStart` of the settings. */
 export function listAgentHookKinds(settings: AgentHookSettings): Set<AgentHookKind> {
   const kinds = new Set<AgentHookKind>();
-  for (const group of settings.hooks?.PostToolUse ?? []) {
-    for (const hook of group.hooks) {
-      const kind = findAgentHookKind(hook);
-      if (kind !== undefined) kinds.add(kind);
+  for (const event of AGENT_HOOK_EVENTS) {
+    for (const group of settings.hooks?.[event] ?? []) {
+      for (const hook of group.hooks) {
+        const kind = findAgentHookKind(hook);
+        if (kind !== undefined) kinds.add(kind);
+      }
     }
   }
   return kinds;
@@ -60,6 +79,8 @@ export function listAgentHookKinds(settings: AgentHookSettings): Set<AgentHookKi
 export interface HookChange {
   action: 'added' | 'replaced' | 'removed' | 'in-shared-settings';
   kind: AgentHookKind;
+  /** The event of the group. Absent for `in-shared-settings`. */
+  event?: AgentHookEvent;
   /** The matcher of the group. Absent: the group has no matcher. */
   matcher?: string;
   /** The command of the hook: the new one, or the removed one. Absent for `in-shared-settings`. */

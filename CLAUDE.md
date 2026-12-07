@@ -56,8 +56,17 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   exact name of the feature; exit code 1 when no feature or more than one feature has the name: stderr then lists the
   path and the id of each one; 2 without a stored map, with a map that cannot be read or without `--feature`):
   `node bin/antatlas-viz.ts card --repo <path> --feature <name or id>`
-- Add the hooks `edit-hook` and `search-hook` into `.claude/settings.local.json` of a repo (S66; two `PostToolUse`
-  groups, `Edit|MultiEdit|Write` and `Bash|Grep`, `timeout: 10`, the command `node '<absolute path>/bin/antatlas-viz.ts'
+- The hook `SessionStart` of Claude Code: the card of the repo at the start of a session (S67a; it reads the input of
+  the hook on stdin; at the source `startup`, `clear` or `compact` and with a stored map, it prints the JSON of the hook
+  with the card as `additionalContext`, at most 4,096 bytes: the commit, the branch and the date of the map, the top
+  features with the first sentence of their descriptions, the uncommitted files on the map, the line of the hooks and
+  the command `card`; `resume` and each error give no output; the exit code is always 0):
+  `node bin/antatlas-viz.ts session-hook --repo <path>`
+  This repo runs it: `.claude/settings.json` → `SessionStart` (the matcher `startup|clear|compact`, `timeout: 10`) →
+  `node "$CLAUDE_PROJECT_DIR"/bin/antatlas-viz.ts session-hook --repo "$CLAUDE_PROJECT_DIR"`.
+- Add the hooks `edit-hook`, `search-hook` and `session-hook` into `.claude/settings.local.json` of a repo (S66, S67a;
+  two `PostToolUse` groups, `Edit|MultiEdit|Write` and `Bash|Grep`, and one `SessionStart` group,
+  `startup|clear|compact`, `timeout: 10`, the command `node '<absolute path>/bin/antatlas-viz.ts'
   <hook> --repo "$CLAUDE_PROJECT_DIR"`; the other settings stay; a second run changes nothing, or puts in the current
   path of the tool; a hook that `.claude/settings.json` already has is not added again; a warning when git does not
   ignore the file; `--remove` removes only these hooks, and a file that becomes `{}` and an empty `.claude/` go away;
@@ -117,6 +126,9 @@ feature imports only the `index.ts` of a feature.
   with `--remove`) of `install-agent-hooks` with the real path of the repo and the path of this file, then
   `formatHookChanges`, and the warning when `canGitKeepFile` of `update-code-map` is true for
   `.claude/settings.local.json`.
+  The command `session-hook` (S67a) is the third command of `HOOK_COMMANDS`: stdin, `readClaudeCodeSessionStart` of
+  `make-repo-card`, the real path of the repo, `readMapFile`, `readUncommittedFiles` and `readCommitDate` of
+  `update-code-map`, then `makeRepoCard` with the path of this file and `writeSessionStartOutput`.
   The server gets `readFeatureCard` (S62d): `makeShownFeatureCard` of `make-feature-card` with `readMapFile` and
   `readWorkingTreeDiff` of `repoPath` of the server start. The server does not import `make-feature-card`.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
@@ -428,18 +440,34 @@ feature imports only the `index.ts` of a feature.
 - `src/install-agent-hooks/` — ◆ installs the hooks of antatlas for Claude Code in a repo (S66). `index.ts` is the only
   entrance (`installAgentHooks(repoPath, toolPath)`, `uninstallAgentHooks(repoPath)` → `{ changes, isChanged }`:
   they read and write `.claude/settings.local.json` only through `repo-files.ts`; `removeRepoFile` and
-  `removeEmptyRepoFolder` are there since S66). `agent-hook-settings-schema.ts` (`parseSettingsText`: a JSON object, and
-  a `zod` schema checks only `hooks.PostToolUse`; the code changes the value of `JSON.parse`, so the keys keep their
+  `removeEmptyRepoFolder` are there since S66). The kinds (S67a): `edit-hook` and `search-hook` in `PostToolUse`,
+  `session-hook` in `SessionStart` (`HOOK_EVENTS`). `agent-hook-settings-schema.ts` (`parseSettingsText`: a JSON
+  object, and a `zod` schema checks only `hooks.PostToolUse` and `hooks.SessionStart`; the code changes the value of `JSON.parse`, so the keys keep their
   order; `formatSettingsText`: `JSON.stringify` with the indentation (2 spaces by default, 4 spaces or a tab from the
   file) and the line ends of the old text, and its line end at the end of the file), `make-agent-hook.ts`
   (`makeAgentHookGroup`: the group of a kind, the path of the tool in single quotes; `findAgentHookKind`: a hook of
-  antatlas is a command with `antatlas-viz.ts` and the word `edit-hook` or `search-hook`), `add-agent-hooks.ts`
+  antatlas is a command with `antatlas-viz.ts` and the word `edit-hook`, `search-hook` or `session-hook`),
+  `add-agent-hooks.ts`
   (`addAgentHooks`: a pure function, text → `{ text, changes }`; exactly the current hook: no change; else the hooks of
   the kind go away and the current group goes at the place of the first one, or at the end; a kind that the shared
   settings `.claude/settings.json` have: `in-shared-settings`, not added), `remove-agent-hooks.ts`
-  (`removeAgentHooks`: a group, `PostToolUse` and `hooks` go away only when the removal made them empty; `{}` → the
-  text `undefined`, the file goes away), `format-hook-changes.ts` (`formatHookChanges`: the path of the file, one line
-  for each change, «No change»). It imports only `analysed-repo` (`repo-files.ts`) and `zod`.
+  (`removeAgentHooks`: a group, the list of an event and `hooks` go away only when the removal made them empty; `{}` →
+  the text `undefined`, the file goes away), `format-hook-changes.ts` (`formatHookChanges`: the path of the file, one
+  line for each change with its event, «No change»). It imports only `analysed-repo` (`repo-files.ts`) and `zod`.
+- `src/make-repo-card/` — ◆ makes the card of the repo: what a coding agent must know about the repo at the start of a
+  session (S67a). `index.ts` is the only entrance. `make-repo-card.ts` (`makeRepoCard({ map, commitDate,
+  uncommittedFiles, repoPath, toolPath })` → the text, a pure function: plain text, at most 4,096 bytes in UTF-8; the
+  first line `AntAtlas card of the repo` (`REPO_CARD_MARK`) is the mark for the meter (S67b); then `Map: <7
+  characters> of <branch>, <date>`, `Top features N:` (each feature without `parent`, in the order of the map, with the
+  first sentence of its description (`findFirstSentence` of `code-map-contract`, at most 200 characters),
+  `(no description)` and `(older than the code)`), `Uncommitted files on the map N:` (each uncommitted file that is the
+  file of a node of the tree or of `unreached`, the first 10, then «and N more»), the line of the hooks, and the
+  command of `card` with the paths in single quotes; each text of the map goes through `toOneLineValue`; the limit in
+  steps: the full text, the top features by name only, a cut of the last lines with «and N more lines (the limit of
+  4096 bytes)»). `claude-code-session-hook.ts` (the adapter on the hook `SessionStart`: `readClaudeCodeSessionStart`
+  → `{ source }` only for `startup`, `clear` and `compact`, a `zod` schema checks the input, the tests use the real
+  input `SESSION_START_PAYLOAD`; `writeSessionStartOutput`). It imports only `code-map-contract`; only the adapter
+  imports `zod`. The command `session-hook` of `bin/antatlas-viz.ts` calls it.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
   it starts the observers that the entry point gives, and its `close` stops the observers and the
@@ -468,8 +496,8 @@ feature imports only the `index.ts` of a feature.
     `ThemeSwitch.tsx` (the radio group «Theme» of the header), `store-live-changes-choice.ts` and
     `LiveChangesSwitch.tsx` (the switch «Live changes» of the header, S30: on by default, the choice
     in `localStorage`; off hides each «✎ edited» and the amber pulse), `list-feature-tags.ts`
-    (`listFeatureTags`: the marks of a feature as words, also for the size of a station; `findFirstSentence`,
-    `formatActionCount`, `measureTagWidth`), `layout-metro-map.ts` (S37a:
+    (`listFeatureTags`: the marks of a feature as words, also for the size of a station; `formatActionCount`,
+    `measureTagWidth`; `findFirstSentence` is in `code-map-contract` since S67a), `layout-metro-map.ts` (S37a:
     `layoutMetroMap`: the hub (`APP_CARD_ID`), a line for each top feature with actions, its stations and
     interchanges, one line for the top features without actions, and the pipes, without ELK; no pipe
     crosses a pipe or a label; `findPipeRoute`: the pipes from the hub to a station;
@@ -644,6 +672,8 @@ feature imports only the `index.ts` of a feature.
   rules of the report of an edit and of the card; `toOneLineValue(value, maxLength = 100)`: a value of the map on one
   line, a control character, a control of the text direction, U+2028 and U+2029 become a space, a longer value gets
   «…»; `listFirstItems(items, formatItem, maxItems = 5)`: the first items, then «and N more»).
+  `find-first-sentence.ts` (`findFirstSentence`, S67a, from `list-feature-tags.ts` of the page: the first sentence of a
+  description; the page and the card of the repo use it).
   `find-node-features.ts` (`findNodeFeatures`, S56a: the feature of each node: the feature whose own nodes, without
   the features below it, hold the node; the panel «Changes» of the page uses it; `findCallFeature`, S57a: the one rule
   for the feature of a call: a `repeat` or a `recursion` node has its own feature, an expanded node has the feature of

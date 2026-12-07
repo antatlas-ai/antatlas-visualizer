@@ -1,15 +1,20 @@
 import { z } from 'zod';
 
-// The part of the settings of Claude Code that `setup` changes (S66): `hooks.PostToolUse`. The other keys and the other
-// events stay as they are, and the schema does not check them. The schema only checks the value: the code changes
-// the value of `JSON.parse`, so the keys keep their order.
+// The part of the settings of Claude Code that `setup` changes (S66, S67a): `hooks.PostToolUse` and
+// `hooks.SessionStart`. The other keys and the other events stay as they are, and the schema does not check them. The
+// schema only checks the value: the code changes the value of `JSON.parse`, so the keys keep their order.
 
 const HookSchema = z.looseObject({ command: z.string().optional() });
 
 const HookGroupSchema = z.looseObject({ matcher: z.string().optional(), hooks: z.array(HookSchema) });
 
 const AgentHookSettingsSchema = z.looseObject({
-  hooks: z.looseObject({ PostToolUse: z.array(HookGroupSchema).optional() }).optional(),
+  hooks: z
+    .looseObject({
+      PostToolUse: z.array(HookGroupSchema).optional(),
+      SessionStart: z.array(HookGroupSchema).optional(),
+    })
+    .optional(),
 });
 
 /** One hook of a group. */
@@ -23,7 +28,7 @@ export type AgentHookSettings = z.infer<typeof AgentHookSettingsSchema>;
 
 /**
  * The settings in `text`. `name` is the name of the file in the error. An error: the text is not a JSON object, or
- * `hooks.PostToolUse` has a wrong shape.
+ * `hooks`, `hooks.PostToolUse` or `hooks.SessionStart` has a wrong shape.
  */
 export function parseSettingsText(text: string, name: string): AgentHookSettings {
   let value: unknown;
@@ -36,7 +41,11 @@ export function parseSettingsText(text: string, name: string): AgentHookSettings
     throw new Error(`${name} is not a JSON object`);
   }
   const result = AgentHookSettingsSchema.safeParse(value);
-  if (!result.success) throw new Error(`${name} has a wrong shape of hooks.PostToolUse`);
+  if (!result.success) {
+    const [, event] = result.error.issues[0]?.path ?? [];
+    const part = event === 'PostToolUse' || event === 'SessionStart' ? `hooks.${event}` : 'hooks';
+    throw new Error(`${name} has a wrong shape of ${part}`);
+  }
   return value as AgentHookSettings;
 }
 

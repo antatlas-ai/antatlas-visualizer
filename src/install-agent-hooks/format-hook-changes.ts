@@ -1,4 +1,4 @@
-import type { HookChange } from './make-agent-hook.ts';
+import { HOOK_EVENTS, type HookChange } from './make-agent-hook.ts';
 
 /** A control character, a control of the text direction and a line or paragraph separator of a command become a space. */
 const UNSAFE_CHARACTERS = /[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu;
@@ -14,7 +14,8 @@ function formatHookChange(change: HookChange, sharedSettingsFile: string): strin
     return `  ${change.kind}: ${toSafeText(sharedSettingsFile)} already has it, not added again`;
   }
   const matcher = change.matcher === undefined ? '(none)' : toSafeText(change.matcher);
-  return `  ${change.action} ${change.kind} (PostToolUse, matcher ${matcher}): ${toSafeText(change.command ?? '')}`;
+  const event = change.event ?? HOOK_EVENTS[change.kind];
+  return `  ${change.action} ${change.kind} (${event}, matcher ${matcher}): ${toSafeText(change.command ?? '')}`;
 }
 
 /**

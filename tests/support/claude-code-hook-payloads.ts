@@ -282,3 +282,15 @@ export const BASH_GIT_LOG_PAYLOAD = {
   tool_use_id: 'toolu_00000000000000000000000007',
   duration_ms: 29,
 };
+
+/**
+ * The real input of the hook `SessionStart` of Claude Code 2.1.332 at the start of `claude -p --model haiku "Say OK"`
+ * (S67a). The hook wrote its stdin into a file. The folder of the project and the session are neutral values.
+ */
+export const SESSION_START_PAYLOAD = {
+  session_id: '00000000-0000-4000-8000-000000000005',
+  transcript_path: '/home/user/.claude/projects/-work-project/00000000-0000-4000-8000-000000000005.jsonl',
+  cwd: '/work/project',
+  hook_event_name: 'SessionStart',
+  source: 'startup',
+};

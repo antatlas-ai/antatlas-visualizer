@@ -8,6 +8,7 @@ import {
   AGENT_HOOK_KINDS,
   type AgentHookKind,
   findAgentHookKind,
+  HOOK_EVENTS,
   type HookChange,
   listAgentHookKinds,
   makeAgentHookGroup,
@@ -36,7 +37,7 @@ export interface AgentHooksRequest {
  * Adds the hooks of antatlas into the local settings (S66), and gives the new text and the changes. A hook of antatlas
  * of the same kind with another command (an old path of the tool) gets the current command. The other keys and hooks
  * keep their order. The shared settings with a hook of the same kind: the hook is not added again, else it runs two
- * times. An error: a text is not a JSON object, or its `hooks.PostToolUse` has a wrong shape.
+ * times. An error: a text is not a JSON object, or its `hooks.PostToolUse` or `hooks.SessionStart` has a wrong shape.
  */
 export function addAgentHooks(request: AgentHooksRequest): SettingsEdit {
   const { settingsText, sharedSettingsText, toolPath } = request;
@@ -66,11 +67,12 @@ function isSameJson(first: unknown, second: unknown): boolean {
 /**
  * Puts the current group of the hook of this kind into `settings`. `undefined`: the settings already have exactly
  * this hook. Else the hooks of this kind go away, and the current group goes at the place of the first one, or at the
- * end of `PostToolUse`.
+ * end of the list of its event (`PostToolUse` or `SessionStart`).
  */
 function putAgentHook(settings: AgentHookSettings, kind: AgentHookKind, toolPath: string): HookChange | undefined {
   const currentGroup = makeAgentHookGroup(kind, toolPath);
-  const groups = settings.hooks?.PostToolUse ?? [];
+  const event = HOOK_EVENTS[kind];
+  const groups = settings.hooks?.[event] ?? [];
   const groupsWithKind = groups.filter((group) => group.hooks.some((hook) => findAgentHookKind(hook) === kind));
   const hookCount = groupsWithKind.flatMap((group) =>
     group.hooks.filter((hook) => findAgentHookKind(hook) === kind),
@@ -93,10 +95,11 @@ function putAgentHook(settings: AgentHookSettings, kind: AgentHookKind, toolPath
   }
   if (firstGroup === undefined) newGroups.push(currentGroup);
   settings.hooks ??= {};
-  settings.hooks.PostToolUse = newGroups;
+  settings.hooks[event] = newGroups;
   return {
     action: firstGroup === undefined ? 'added' : 'replaced',
     kind,
+    event,
     ...(currentGroup.matcher !== undefined && { matcher: currentGroup.matcher }),
     ...(currentGroup.hooks[0]?.command !== undefined && { command: currentGroup.hooks[0].command }),
   };

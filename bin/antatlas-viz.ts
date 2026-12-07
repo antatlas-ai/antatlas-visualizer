@@ -23,6 +23,7 @@ import {
   makeFeatureCard,
   makeShownFeatureCard,
 } from '../src/make-feature-card/index.ts';
+import { makeRepoCard, readClaudeCodeSessionStart, writeSessionStartOutput } from '../src/make-repo-card/index.ts';
 import {
   countTaskWork,
   formatWorkReport,
@@ -51,8 +52,10 @@ import {
   checkStoredMapWithoutEntry,
   type FeatureNamer,
   hasStoredMap,
+  readCommitDate,
   readFileChangesBetween,
   readLastFileChanges,
+  readUncommittedFiles,
   readWorkingTreeDiff,
   runFunctionCheck,
   runMapUpdate,
@@ -69,6 +72,7 @@ const USAGE = [
   '       antatlas-viz impact [--repo <path>] --file <file> --lines <first>[-<last>]',
   '       antatlas-viz edit-hook [--repo <path>]',
   '       antatlas-viz search-hook [--repo <path>]',
+  '       antatlas-viz session-hook [--repo <path>]',
   '       antatlas-viz meter [--repo <path>] [--since <date>] [--until <date>] [--compare <date>]',
   '       antatlas-viz card [--repo <path>] --feature <name or id>',
   '       antatlas-viz setup [--repo <path>] [--remove]',
@@ -98,7 +102,11 @@ const USAGE = [
   '         Bash search or a Grep in the repo for a plain name of a function of the stored map, print',
   '         the JSON of the hook with the callers, their features and the tests of each function with',
   '         the name; else print nothing; the exit code is always 0',
-  '  meter  measure the work of Claude Code in the repo from its session logs, also the logs of the',
+  '  session-hook  the hook SessionStart of Claude Code: read the input of the hook on stdin; at the',
+  '         source startup, clear or compact, print the JSON of the hook with the card of the repo: the',
+  '         stored map, its top features, the uncommitted files on the map and the command of the card',
+  '         of one feature, at most 4096 bytes; else print nothing; the exit code is always 0',
+  '  meter measure the work of Claude Code in the repo from its session logs, also the logs of the',
   '         subagents: the sessions, the tasks and the API calls, the estimated cost, the share of the',
   '         calls that only search or read the code, the reports of `edit-hook`, and the searches for',
   '         a reported name and the full test runs after them; only the API calls at or after --since',
@@ -109,8 +117,9 @@ const USAGE = [
   '         features, its shared code and its tests, at most 8192 bytes; --feature is the id or the',
   '         exact name of the feature; the exit code is 1 when no feature or more than one feature',
   '         has the name, 2 without a stored map',
-  '  setup  add the hooks `edit-hook` and `search-hook` of this tool into .claude/settings.local.json',
-  '         of the repo, as PostToolUse hooks of Claude Code; the other settings stay; a hook that',
+  '  setup  add the hooks `edit-hook` and `search-hook` (PostToolUse) and `session-hook`',
+  '         (SessionStart) of this tool into .claude/settings.local.json of the repo, as hooks of',
+  '         Claude Code; the other settings stay; a hook that',
   '         .claude/settings.json already has is not added again; --remove removes only these hooks;',
   '         the exit code is 1 when a settings file is not a JSON object',
 ].join('\n');
@@ -164,7 +173,18 @@ if (values.help) {
 }
 
 const [command, ...extraArguments] = positionals;
-const COMMANDS = ['name', 'build', 'check', 'impact', 'edit-hook', 'search-hook', 'meter', 'card', 'setup'];
+const COMMANDS = [
+  'name',
+  'build',
+  'check',
+  'impact',
+  'edit-hook',
+  'search-hook',
+  'session-hook',
+  'meter',
+  'card',
+  'setup',
+];
 if ((command !== undefined && !COMMANDS.includes(command)) || extraArguments.length > 0)
   exitWithUsage(`unknown command: ${positionals.join(' ')}`);
 if (values.remove && command !== 'setup') exitWithUsage('--remove is an option of setup only');
@@ -251,10 +271,35 @@ async function runSearchHook(repoFolder: string): Promise<string | undefined> {
   return writeClaudeCodeHookOutput(report.text);
 }
 
+/**
+ * `antatlas-viz session-hook` (S67a): the hook `SessionStart` of Claude Code. It reads the input of the hook on stdin.
+ * Returns the JSON of the hook with the card of the repo, or `undefined` (no output): another source than `startup`,
+ * `clear` or `compact`, no stored map, or git cannot list the uncommitted files. It needs only the stored map and git.
+ */
+async function runSessionHook(repoFolder: string): Promise<string | undefined> {
+  const input = await readStandardInput(MAX_HOOK_INPUT_BYTES);
+  if (input === undefined || readClaudeCodeSessionStart(JSON.parse(input)) === undefined) return undefined;
+  if (!statSync(repoFolder, { throwIfNoEntry: false })?.isDirectory()) return undefined;
+  const realRepoPath = realpathSync(repoFolder);
+  const map = readMapFile(realRepoPath);
+  if (map === undefined) return undefined;
+  const uncommittedFiles = readUncommittedFiles(realRepoPath);
+  if (uncommittedFiles === undefined) return undefined;
+  const card = makeRepoCard({
+    map,
+    commitDate: readCommitDate(realRepoPath, map.commit),
+    uncommittedFiles,
+    repoPath: realRepoPath,
+    toolPath: fileURLToPath(import.meta.url),
+  });
+  return writeSessionStartOutput(card);
+}
+
 /** The commands of the hooks of Claude Code: they read the input of the hook on stdin. */
 const HOOK_COMMANDS: Readonly<Record<string, (repoFolder: string) => Promise<string | undefined>>> = {
   'edit-hook': runEditHook,
   'search-hook': runSearchHook,
+  'session-hook': runSessionHook,
 };
 
 // A hook runs before the check of the repo and before `findTarget`: these stop with the exit code 2, and Claude

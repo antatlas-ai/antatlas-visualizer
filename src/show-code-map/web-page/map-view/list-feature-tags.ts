@@ -36,12 +36,6 @@ export function measureTagWidth(tag: FeatureTag, characterWidth: number): number
   return `${tag.sign} ${tag.word}`.length * characterWidth + TAG_EDGE_WIDTH;
 }
 
-/** The first sentence of a description: a station and the list show it, and the panel shows all of the text. */
-export function findFirstSentence(text: string): string {
-  const match = /^.*?[.!?](?=\s|$)/s.exec(text.trim());
-  return match ? match[0] : text.trim();
-}
-
 /** The words of the actions of a feature: «4 actions». */
 export function formatActionCount(count: number): string {
   return `${count} ${count === 1 ? 'action' : 'actions'}`;

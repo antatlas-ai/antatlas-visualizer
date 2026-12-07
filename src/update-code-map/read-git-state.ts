@@ -259,6 +259,23 @@ export function readLastFileChanges(
   return changes;
 }
 
+/**
+ * The date of the commit in the ISO form of git (`%cI`), for the card of the repo (S67a). `undefined`: `commit` is not
+ * a full commit id, or git does not know it. Only a commit id goes to git, never an option.
+ */
+export function readCommitDate(repoPath: string, commit: string): string | undefined {
+  if (!COMMIT_ID.test(commit) || readCommit(repoPath, commit) !== commit) return undefined;
+  return runGit(repoPath, ['show', '-s', '--format=%cI', commit]).output?.trim() || undefined;
+}
+
+/**
+ * The files with uncommitted changes, also the new files that git does not ignore, paths from the repo folder (S67a).
+ * Without a commit, the list is empty. `undefined`: git cannot give the list.
+ */
+export function readUncommittedFiles(repoPath: string): string[] | undefined {
+  return readCommit(repoPath, 'HEAD') === undefined ? [] : readChangedFiles(repoPath);
+}
+
 function readCommit(repoPath: string, revision: string): string | undefined {
   return runGit(repoPath, ['rev-parse', '--verify', '--quiet', `${revision}^{commit}`]).output?.trim() || undefined;
 }
