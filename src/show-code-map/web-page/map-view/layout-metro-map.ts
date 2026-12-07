@@ -14,7 +14,7 @@ export const APP_CARD_ID = 'feature-tree-app';
 export type MeasureText = (text: string, font: string) => number;
 
 /** The number of the colors of the lines. A line after the last color starts again at the first one. */
-export const LINE_COLORS = 6;
+export const LINE_COLORS = 36;
 
 /** The space between the centers of two parallel pipes: a pipe is 8 px thick, and the gap is 3 px. */
 const PIPE_PITCH = 11;

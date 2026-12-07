@@ -297,7 +297,11 @@ describe('the text and the color of a station', () => {
   });
 
   it('starts the colors again after the last one', () => {
-    expect([1, 6, 7].map((line) => formatLineClass(line))).toEqual(['metro-line--1', 'metro-line--6', 'metro-line--1']);
+    expect([1, 36, 37].map((line) => formatLineClass(line))).toEqual([
+      'metro-line--1',
+      'metro-line--36',
+      'metro-line--1',
+    ]);
     expect(formatLineClass('app')).toBe('metro-line--app');
   });
 });
