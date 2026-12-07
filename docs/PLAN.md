@@ -278,7 +278,8 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S65 | The command of the test runner in the report | — | done |
 | S66 | The setup of the hooks in any repo | — | done |
 | S67a | The card of the repo at the start of a session: the card, the command `session-hook` and `setup` | — | done |
-| S67b | The card of the repo at the start of a session: the meter | — | todo |
+| S67b | «Agent context» on the page: what AntAtlas sends to the agent, in which form, and when | Claude proposes | done |
+| S67c | The card of the repo at the start of a session: the meter | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -4453,7 +4454,106 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   full command, the local hook that stays next to a shared hook, and the removal of an empty list from before (the
   line now names `SessionStart` too).
 
-### S67b — The card of the repo at the start of a session: the meter
+### S67b — «Agent context» on the page: what AntAtlas sends to the agent, in which form, and when
+
+- Details:
+
+  > **S67b**
+  >
+  > - **Goal** — The owner sees, on the AntAtlas page, the context that AntAtlas sends to the agent: its text, its
+  >   form and when it goes.
+  > - **Context** — S67a builds the repo card that a `SessionStart` hook gives to the agent. The S67a build runs now.
+  > - **Tasks**
+  >   1. Take this task into the work now. Do not put it into `## Later`.
+  >   2. Show the card that goes to the agent on the page, next to the map of the AntAtlas visualizer.
+  >   3. Show the context that goes to the agent, the form in which the agent gets it, and the time when it goes.
+  >   4. Propose the other points that the owner did not say.
+  > - **Unclear** — «фича-карт» can mean the repo card of S67 or the feature card of S62. The proposal below shows
+  >   the two cards.
+
+- The owner accepted the proposal of Claude (`## Decisions` → S67b).
+- Plan:
+  - `bin/antatlas-viz.ts`: `readRepoCard(repoPath)` → the text of the card, or `undefined`: the steps of
+    `session-hook` (the real path, `readMapFile`, `readUncommittedFiles`, `readCommitDate`, `makeRepoCard` with the
+    path of this file). `session-hook` and the server use it: the page shows the same text that the agent gets.
+  - `src/install-agent-hooks/find-installed-agent-hooks.ts`: `findInstalledAgentHooks(repoPath)` → for each kind
+    (`session-hook`, `edit-hook`, `search-hook`): the settings file (`.claude/settings.json` or
+    `.claude/settings.local.json`) and the matcher of its group, or nothing. It reads through `repo-files.ts`, with
+    `parseSettingsText` and `findAgentHookKind`. A settings file that it cannot read gives a problem for that file.
+  - `src/code-map-contract/agent-context-schema.ts`: the `zod` schema of the answer of `GET /api/agent-context`:
+    `repoCard` (`{ text }`, or `{ problem }`: `no-map`, `git-error`), `hooks` (the kind, the event, the settings file
+    and the matcher of each installed hook), `setupCommand` (the command `setup` of this repo).
+  - The server: the route `GET /api/agent-context` in `http-server/create-routes.ts`, behind the Host guard. The entry
+    point gives `readAgentContext`, as `readFeatureCard`: the server imports neither `make-repo-card` nor
+    `install-agent-hooks`.
+  - The page: the header button «Agent context» opens `map-view/AgentContextView.tsx` at the right of the map, in
+    the two themes (the designer, 2026-12-07). The button is at the end of the second header row, after «Test
+    coverage», with `aria-expanded`. The panel is an `<aside>` in the frame of «Changes» (`.feature-changes-view`),
+    with the heading «What AntAtlas sends to the agent» and «Close». At 640 px or less it is full width at the top, as
+    «Changes». Only one panel is at the right: it closes the panel «Changes», and «Show the changes» closes it. The
+    feature panel at the left stays. On open, the focus goes to the heading. «Close» and Escape close it, and the
+    focus returns to the header button. Escape closes it first (`preventDefault`); the feature panel stays until the
+    next Escape. `request-agent-context.ts` does the request.
+  - The top of the panel: «Hooks on in this repo: N of 3», and «Updated at <time>» (`aria-live="polite"`).
+  - Four blocks, in this order, each with an `h3` and a `<dl>` with «When», «Form», «Hook» and «Size», then its text:
+    1. «At the start of a session»: the full text of the repo card. Form: «Claude Code adds the text to the context
+       of the agent (`additionalContext` of the hook `SessionStart`).» A note: «A new session gets this text now. A
+       running session keeps the card of its start.»
+    2. «On "Copy for the agent"»: the card of the selected feature from `requestFeatureCard`, else «Select a feature on
+       the map to see its card.». When: «When you click "Copy for the agent" in the panel of a feature.» Form: «You
+       paste it into the prompt of the agent (Claude Code or Codex).» Hook: «No hook.» Size: «N of 8,192 bytes». A map
+       without a commit: «This map is not stored, so "Copy for the agent" is off.»
+    3. «After an edit of a function» and 4. «After a search for a function name»: no text, only the rule: «The text
+       depends on the edit. It starts with "The impact of the edit of <file> <lines>", and it has at most 2,048 bytes
+       · ≈ 512 tokens.» (the search: «The functions of the map with the searched name»). Form: `additionalContext` of
+       `PostToolUse`.
+    - Hook: «On · .claude/settings.json (shared through git)», «On · .claude/settings.local.json (only on this
+      computer)», or «Off in this repo: the agent does not get it.» with the command `setup` in a `<code>`
+      (`user-select: all`). A settings file that the server cannot read: «Cannot read <file>: <problem>. AntAtlas does
+      not know if the hook is on.»
+    - Size: for example «1,108 of 4,096 bytes · ≈ 277 tokens» (tokens = bytes / 4).
+    - The text of a card is a `<pre>` with a maximum height of 320 px and its own scroll, `tabindex="0"`,
+      `role="region"` and `aria-label` «Text of the repo card» or «Text of the feature card».
+  - The states: «Loading the agent context…» (`role="status"`); «The agent context did not load: <message>.» with
+    «Try again»; a failed live update keeps the old texts and shows «Not current: the last update failed.»; no stored
+    map: «The agent gets no repo card now: the repo has no stored map.» with the command `build`, and blocks 3 and 4
+    add «They need a stored map too.»; a git error: «The agent gets no repo card now: git cannot read the repo.»
+  - The colors: only `--fg`, `--muted` and `--node-bg`, as «Changes». «On» and «Off» are words, not only a color.
+  - `map-view/describe-agent-context.ts`: the words for each part of a matcher (`startup`, `clear`, `compact`,
+    `Edit`, `MultiEdit`, `Write`, `Bash`, `Grep`), for example «At the start of a session, after /clear and after a
+    compaction. Not on resume.» and «After Edit, MultiEdit or Write, when the edit changes a function of the map.»; an
+    unknown matcher: «After a tool call that matches "<matcher>".». The text of the size.
+  - Live: while the panel is open, it requests the context again on each `code-change` and `map-change` event of
+    `GET /api/map/events`.
+  - The last line of the panel: «Only Claude Code runs these hooks. Codex gets only a copied feature card.»
+  - Not in this stage (the simplest reading; the owner can change it): no «Copy» button on the repo card, no hook
+    status on the header button, and the panel is closed after a reload.
+  - Tests: `tests/find-installed-agent-hooks.test.ts` (shared, local, the two, none, a file that is not JSON),
+    `tests/describe-agent-context.test.ts` (the matchers, the size), the route in the tests of the routes (the schema,
+    the Host guard), and one temporary repo in `tests/antatlas-viz.test.ts`: the text of `GET /api/agent-context` is
+    the same as the `additionalContext` of `session-hook`. `CLAUDE.md`: the route, the files and the panel.
+  - The size: about 3 hours, one stage.
+- Done when:
+  - On the page of this repo (a server on 4848), «Agent context» shows the repo card, its size with the limit of 4,096 bytes and
+    «At the start of a session, after /clear and after a compaction. Not on resume.». The text is the same as the
+    `additionalContext` of `session-hook`. An edit of a file of the map changes the uncommitted files in the open
+    panel, without a reload. The panel opens next to the open feature panel.
+  - At 375 px, the panel is full width without a horizontal scroll. Escape closes it, and the focus returns to
+    «Agent context».
+  - In a copy of `cc_api` without the hooks, each block of a hook shows «Off», «Hooks on in this repo: 0 of 3» and
+    the command `setup`.
+  - `scripts/gate.sh` passes.
+- Result: the route `GET /api/agent-context` (`readAgentContext` and `readRepoCard` of the entry point,
+  `findInstalledAgentHooks` of `install-agent-hooks`, `AgentContextSchema`), and the panel «Agent context» of the page
+  with its four blocks. The real run (servers of a copy of the code on 4848 and 4850, because another server uses
+  4849): the card on the page is byte for byte the `additionalContext` of `session-hook` (1,395 bytes, «Hooks on in
+  this repo: 3 of 3»); an edit of `src/analysed-repo/map-file.ts` in a clone put «Uncommitted files on the map 1» into
+  the open panel without a reload; the panel opens next to the feature panel; at 375 px it is 375 px wide, without a
+  horizontal scroll; Escape closes it, the focus returns to «Agent context», and the feature panel stays; a copy of
+  `cc_api` shows «Hooks on in this repo: 0 of 3», «Off» three times and the command `setup`. The file of the search is
+  `find-hooks-in-settings-files.ts` (`findHooksInSettingsFiles`); `index.ts` gives `findInstalledAgentHooks`.
+
+### S67c — The card of the repo at the start of a session: the meter
 
 - Plan:
   - The meter: the record of a card is an `attachment` of a hook `SessionStart:` whose text starts with
@@ -5036,6 +5136,16 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   not with an edit of the text: a file that Claude Code or `JSON.stringify` wrote stays byte for byte after
   `setup --remove`, but a file with another format (an inline list, comments) gets the format of `JSON.stringify`. The
   hooks of antatlas are only in `hooks.PostToolUse`. Revisit if: a user keeps the settings in another format.
+- **S67b** — the owner takes «Agent context» into the work now, before the meter (it becomes S67c), and accepted the
+  proposal of Claude: a panel at the right of the map, opened from a header button, in the two themes; one block for
+  each send of AntAtlas to the agent (the repo card at the start of a session, the feature card on «Copy for the
+  agent», the reports after an edit and after a search); for each one the exact text, the form (`additionalContext`
+  of the hook), the size in bytes and ≈ tokens, «When» from the matcher of the installed hook, and the status of the
+  hook with the command `setup`; the repo card updates live on the events of the code; one line tells that only
+  Claude Code runs the hooks; the route `GET /api/agent-context`, which the entry point gives to the server. The
+  reports after an edit and after a search have no preview: their text depends on the edit or the search. Revisit
+  if: the owner wants the history of the real sends from the session logs (what each session got, and when): a
+  stage after S67b, or `## Later`.
 
 ## Later
 

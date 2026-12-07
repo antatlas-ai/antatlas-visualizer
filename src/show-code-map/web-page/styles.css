@@ -1222,6 +1222,69 @@ body {
   margin: 0 0 10px;
 }
 
+/* The panel «Agent context» (S67b): the frame of the panel «Changes», with the facts of each send and its text. */
+.agent-context-view__status {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.agent-context-view__block {
+  padding-top: 10px;
+  border-top: 1px solid var(--node-border);
+}
+
+.agent-context-view__facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0 0 8px;
+}
+
+.agent-context-view__facts dt {
+  color: var(--muted);
+}
+
+.agent-context-view__facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.agent-context-view__line {
+  display: block;
+}
+
+.agent-context-view__command {
+  display: block;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.agent-context-view__text {
+  max-height: 320px;
+  margin: 0 0 6px;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--node-border);
+  border-radius: 4px;
+  color: var(--fg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+
+.agent-context-view__text pre {
+  margin: 0;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-context-view__text:focus-visible,
+.feature-changes-view__title:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
 .feature-changes-view__code-head {
   display: flex;
   flex-wrap: wrap;

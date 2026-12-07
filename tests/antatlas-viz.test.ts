@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH } from '../src/analysed-repo/map-file.ts';
 import { findTarget } from '../src/build-code-map/index.ts';
+import { type AgentContext, AgentContextSchema } from '../src/code-map-contract/agent-context-schema.ts';
 import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
 import { runFunctionCheck, updateMap } from '../src/update-code-map/index.ts';
 import {
@@ -679,6 +680,54 @@ describe('antatlas-viz session-hook (S67a)', () => {
       expect(runSessionHook(join(repo, 'no-folder'), startInput)).toEqual(noOutput);
       writeFileSync(join(repo, MAP_FILE_PATH), '{ "root": ');
       expect(runSessionHook(repo, startInput)).toEqual(noOutput);
+    },
+    START_TIMEOUT,
+  );
+
+  it(
+    'gives the same card on the page: GET /api/agent-context has the additionalContext of session-hook (S67b)',
+    async () => {
+      const repo = makeGitRepo();
+      const url = await startCli(repo);
+      // The CLI tells the url before the server listens: the first request can come too early, under the load of the gate.
+      const fetchContext = async (attempt = 1): Promise<Response> => {
+        try {
+          return await fetch(new URL('/api/agent-context', url));
+        } catch (error) {
+          if (attempt >= 20) throw error;
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return fetchContext(attempt + 1);
+        }
+      };
+      const readContext = async (): Promise<AgentContext> => {
+        const response = await fetchContext();
+        expect(response.status).toBe(200);
+        return AgentContextSchema.parse(await response.json());
+      };
+      const withoutMap = await readContext();
+      expect(withoutMap).toEqual({
+        repoCard: { problem: 'no-map' },
+        hooks: [],
+        settingsProblems: [],
+        setupCommand: `node '${CLI}' setup --repo '${repo}'`,
+        buildCommand: `node '${CLI}' build --repo '${repo}'`,
+      });
+
+      await updateMap(findTarget(repo), 'main');
+      writeFileSync(join(repo, 'src/log.ts'), `${readFileSync(join(repo, 'src/log.ts'), 'utf8')}// changed\n`);
+      expect(runCommand('setup', '--repo', repo).exitCode).toBe(0);
+      const context = await readContext();
+      const hookOutput = runSessionHook(repo, JSON.stringify({ ...SESSION_START_PAYLOAD, cwd: repo }));
+      const { additionalContext } = (
+        JSON.parse(hookOutput.stdout) as { hookSpecificOutput: { additionalContext: string } }
+      ).hookSpecificOutput;
+      expect(context.repoCard).toEqual({ text: additionalContext });
+      expect(additionalContext).toContain('\nUncommitted files on the map 1:\n  src/log.ts\n');
+      expect(context.hooks.map(({ kind, settingsFile, matcher }) => [kind, settingsFile, matcher])).toEqual([
+        ['edit-hook', '.claude/settings.local.json', 'Edit|MultiEdit|Write'],
+        ['search-hook', '.claude/settings.local.json', 'Bash|Grep'],
+        ['session-hook', '.claude/settings.local.json', 'startup|clear|compact'],
+      ]);
     },
     START_TIMEOUT,
   );

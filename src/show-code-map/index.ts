@@ -30,6 +30,8 @@ export interface ServerOptions {
   readFeatureChanges: RouteDependencies['readFeatureChanges'];
   /** Gives the card of a feature for a coding agent: the «Copy for the agent» button (S62d). */
   readFeatureCard: RouteDependencies['readFeatureCard'];
+  /** Gives what AntAtlas sends to a coding agent in the repo: the panel «Agent context» (S67b). */
+  readAgentContext: RouteDependencies['readAgentContext'];
   /**
    * Starts the observer of the code. The entry point gives it from the feature that watches the
    * code. `isMapChanged`: the stored map changed too.
@@ -58,6 +60,7 @@ export function startServer(options: ServerOptions): { url: string; close: () =>
     reviewAllFeatures: options.reviewAllFeatures,
     readFeatureChanges: options.readFeatureChanges,
     readFeatureCard: options.readFeatureCard,
+    readAgentContext: options.readAgentContext,
     codeChanges,
     agentSearches,
     webFolder: existsSync(options.webFolder) ? options.webFolder : undefined,

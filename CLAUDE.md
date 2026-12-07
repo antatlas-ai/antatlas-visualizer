@@ -131,6 +131,11 @@ feature imports only the `index.ts` of a feature.
   `update-code-map`, then `makeRepoCard` with the path of this file and `writeSessionStartOutput`.
   The server gets `readFeatureCard` (S62d): `makeShownFeatureCard` of `make-feature-card` with `readMapFile` and
   `readWorkingTreeDiff` of `repoPath` of the server start. The server does not import `make-feature-card`.
+  `readRepoCard(realRepoPath)` (S67b) → `{ text }` or `{ problem: 'no-map' | 'git-error' }`: the steps of the card of
+  `session-hook`; `session-hook` and the server use it, so the page shows the same text that the agent gets. The server
+  gets `readAgentContext` (S67b): `readRepoCard` of the real path of the repo, `findInstalledAgentHooks` of
+  `install-agent-hooks`, and the commands `setup` and `build` (`quoteShellWord` of `make-repo-card`). The server imports
+  neither `make-repo-card` nor `install-agent-hooks`.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`, `findMissingFunctions`). `build-map.ts`: the call graph → the walk → the tests → the
   features → the list of the features → `CodeMapSchema.parse`; the caller gives the named features.
@@ -453,7 +458,10 @@ feature imports only the `index.ts` of a feature.
   settings `.claude/settings.json` have: `in-shared-settings`, not added), `remove-agent-hooks.ts`
   (`removeAgentHooks`: a group, the list of an event and `hooks` go away only when the removal made them empty; `{}` →
   the text `undefined`, the file goes away), `format-hook-changes.ts` (`formatHookChanges`: the path of the file, one
-  line for each change with its event, «No change»). It imports only `analysed-repo` (`repo-files.ts`) and `zod`.
+  line for each change with its event, «No change»). `find-hooks-in-settings-files.ts` (`findHooksInSettingsFiles`;
+  `index.ts` gives `findInstalledAgentHooks(repoPath)` for `.claude/settings.json`, then `.claude/settings.local.json`,
+  S67b: each hook of antatlas with its kind, event, settings file and matcher; a file that exists but cannot be read
+  or parsed gives a problem, not an error). It imports only `analysed-repo` (`repo-files.ts`) and `zod`.
 - `src/make-repo-card/` — ◆ makes the card of the repo: what a coding agent must know about the repo at the start of a
   session (S67a). `index.ts` is the only entrance. `make-repo-card.ts` (`makeRepoCard({ map, commitDate,
   uncommittedFiles, repoPath, toolPath })` → the text, a pure function: plain text, at most 4,096 bytes in UTF-8; the
@@ -478,6 +486,7 @@ feature imports only the `index.ts` of a feature.
     is not a commit id, 409 for another map, 404 for an unknown feature),
     `GET /api/features/card` (S62d: the same query and the same errors as `GET /api/features/changes`, as JSON; the
     card in `text/plain; charset=utf-8`, without a line end at the end: `readFeatureCard` of the entry point),
+    `GET /api/agent-context` (S67b: `AgentContextSchema`, `readAgentContext` of the entry point; an error gives 500),
     `GET /api/map/events` (server-sent events:
     the changes of the code), `GET /api/agent-searches/events` (server-sent events
     `agent-search`: the searches of the agents, S31a), the static page), `share-code-changes.ts`
@@ -574,6 +583,15 @@ feature imports only the `index.ts` of a feature.
     the browser keeps the user gesture; without `ClipboardItem`, `writeText` after the request; a failed request gives
     the message of the server; `readPageClipboard`: the clipboard of the page, with its own small types, because the
     tests run in Node), `request-feature-card.ts` (`requestFeatureCard`: `GET /api/features/card`, S62d),
+    `AgentContextView.tsx` (S67b: the panel «Agent context», «What AntAtlas sends to the agent»: the header button
+    «Agent context» after «Test coverage» opens it in the frame of the panel «Changes» (`.feature-changes-view`); only
+    one of the two is open; the focus goes to its heading; «Close» and Escape close it first, and the focus returns to
+    the button; four blocks with «When», «Form», «Hook» and «Size»: the card of the repo, the card of the selected
+    feature (`requestFeatureCard`), the report after an edit and after a search (only the rule); it loads again on each
+    event of `GET /api/map/events`, and a failed update keeps the old texts), `describe-agent-context.ts`
+    (`describeHookTime`: the words of a matcher; `SETUP_MATCHERS`: the matchers of `setup` for a hook that is off, a
+    test compares them; `findHookStatus`, `countHooksOn`, `describeTextSize`: bytes and ≈ tokens = bytes / 4),
+    `request-agent-context.ts` (`requestAgentContext`: `GET /api/agent-context`, S67b),
     `FeatureChangesView.tsx` (S53: the panel «Changes» at the right of the map; only a feature with its own mark
     `changed` has it, and «Show the changes» of `FeaturePanel` opens it, S54:
     «Changed modules» (each changed file with its changed functions), then the changed code of each changed function
@@ -674,6 +692,8 @@ feature imports only the `index.ts` of a feature.
   «…»; `listFirstItems(items, formatItem, maxItems = 5)`: the first items, then «and N more»).
   `find-first-sentence.ts` (`findFirstSentence`, S67a, from `list-feature-tags.ts` of the page: the first sentence of a
   description; the page and the card of the repo use it).
+  `agent-context-schema.ts` (S67b: the answer of `GET /api/agent-context`: `repoCard` (`{ text }` or `{ problem }`),
+  `hooks` (kind, event, settings file, matcher), `settingsProblems`, `setupCommand`, `buildCommand`).
   `find-node-features.ts` (`findNodeFeatures`, S56a: the feature of each node: the feature whose own nodes, without
   the features below it, hold the node; the panel «Changes» of the page uses it; `findCallFeature`, S57a: the one rule
   for the feature of a call: a `repeat` or a `recursion` node has its own feature, an expanded node has the feature of
