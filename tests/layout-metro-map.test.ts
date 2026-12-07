@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { createUnreachedItem } from '../src/show-code-map/web-page/map-view/add-unreached-branch.ts';
+import {
+  createUnreachedItem,
+  type UnreachedItem,
+} from '../src/show-code-map/web-page/map-view/add-unreached-branch.ts';
 import { listFeatureGroups } from '../src/show-code-map/web-page/map-view/group-features.ts';
 import {
   APP_CARD_ID,
@@ -9,6 +12,8 @@ import {
   formatPipePath,
   formatStationLabel,
   layoutMetroMap,
+  listFeatureStations,
+  type MeasureText,
   type MetroMapLayout,
   type MetroPoint,
   SYMBOL_X,
@@ -67,6 +72,15 @@ function largeFeatures(): FeatureListItem[] {
   return features;
 }
 
+/** The layout of «Feature tree»: the stations of the features. */
+const layoutFeatures = (
+  features: readonly FeatureListItem[],
+  repoName: string,
+  expandedIds: ReadonlySet<string>,
+  measure: MeasureText,
+  unreachedItem?: UnreachedItem,
+): MetroMapLayout => layoutMetroMap(listFeatureStations(features), repoName, expandedIds, measure, unreachedItem);
+
 const findNode = ({ nodes }: MetroMapLayout, id: string) => {
   const node = nodes.find((item) => item.id === id);
   if (!node) throw new Error(`No station ${id}`);
@@ -80,7 +94,7 @@ const findSymbol = (layout: MetroMapLayout, id: string): MetroPoint => {
 
 describe('the layout of the metro map', () => {
   it('makes a line of each top feature with actions, and one line of the top features without actions', () => {
-    const layout = layoutMetroMap(appFeatures(), 'shop', new Set(['Account', 'Chat']), measureText);
+    const layout = layoutFeatures(appFeatures(), 'shop', new Set(['Account', 'Chat']), measureText);
     expect(layout.nodes.map(({ data }) => `${data.kind}: ${data.name}, ${data.line}`)).toEqual([
       'hub: shop, undefined',
       'head: Account, 1',
@@ -106,15 +120,15 @@ describe('the layout of the metro map', () => {
   });
 
   it('draws the pipes of the hub parallel: the first line is the lowest pipe', () => {
-    const { edges } = layoutMetroMap(appFeatures(), 'shop', new Set(), measureText);
+    const { edges } = layoutFeatures(appFeatures(), 'shop', new Set(), measureText);
     const starts = edges.filter((edge) => edge.source === APP_CARD_ID).map((edge) => edge.data?.points[0]?.[1]);
     expect(starts).toEqual([27.5, 16.5, 5.5]);
   });
 
   it('shows no stations below a closed line or a closed interchange', () => {
-    const closed = layoutMetroMap(appFeatures(), 'shop', new Set(), measureText);
+    const closed = layoutFeatures(appFeatures(), 'shop', new Set(), measureText);
     expect(closed.nodes.map((node) => node.id)).toEqual([APP_CARD_ID, 'Account', 'Chat', 'Reports', 'Health']);
-    const open = layoutMetroMap(appFeatures(), 'shop', new Set(['Account', 'Log in']), measureText);
+    const open = layoutFeatures(appFeatures(), 'shop', new Set(['Account', 'Log in']), measureText);
     // The keyboard goes from an interchange to its branch, then to the next station of the line.
     expect(open.nodes.map((node) => node.id).slice(1, 6)).toEqual(['Account', 'Log in', 'Google', 'Apple', 'Log out']);
     const branchPipes = open.edges.filter((edge) => edge.data?.isBranch).map((edge) => edge.target);
@@ -125,8 +139,8 @@ describe('the layout of the metro map', () => {
   });
 
   it('has the card of the functions that no code reaches below the hub, without a pipe', () => {
-    const withoutCard = layoutMetroMap(appFeatures(), 'shop', new Set(), measureText);
-    const layout = layoutMetroMap(appFeatures(), 'shop', new Set(), measureText, createUnreachedItem(12, []));
+    const withoutCard = layoutFeatures(appFeatures(), 'shop', new Set(), measureText);
+    const layout = layoutFeatures(appFeatures(), 'shop', new Set(), measureText, createUnreachedItem(12, []));
     const hub = findNode(layout, APP_CARD_ID);
     const card = findNode(layout, 'unreached');
     expect(card.data).toMatchObject({ kind: 'unreached', summary: '12 functions that the app does not call' });
@@ -139,13 +153,13 @@ describe('the layout of the metro map', () => {
     );
     // A changed file in no feature (S39a): the card has the tag, and the space for it.
     const item = createUnreachedItem(12, ['tests/new.test.ts']);
-    const editedCard = findNode(layoutMetroMap(appFeatures(), 'shop', new Set(), measureText, item), 'unreached');
+    const editedCard = findNode(layoutFeatures(appFeatures(), 'shop', new Set(), measureText, item), 'unreached');
     expect(editedCard.data.tags.map((tag) => tag.word)).toEqual(['Edited']);
     expect(Number(editedCard.style?.height)).toBeGreaterThan(Number(card.style?.height));
   });
 
   it('shows only the hub when the map has no features', () => {
-    const { nodes, edges } = layoutMetroMap([], 'empty', new Set(), measureText);
+    const { nodes, edges } = layoutFeatures([], 'empty', new Set(), measureText);
     expect(nodes.map(({ data }) => formatStationLabel(data))).toEqual(['empty, 0 features']);
     expect(edges).toEqual([]);
   });
@@ -159,7 +173,7 @@ describe('the layout of the metro map', () => {
     'draws no pipe over a pipe or a label, and no label over a label, in a large map of %s letters',
     (_, measureWidth, unreachedCount) => {
       const features = largeFeatures();
-      const layout = layoutMetroMap(
+      const layout = layoutFeatures(
         features,
         'large',
         listFeatureGroups(features),
@@ -239,7 +253,7 @@ describe('the layout of the metro map', () => {
       item.id === 'Log out' ? { ...item, name: 'LOG OUT OF WORKSPACE' } : item,
     );
     const height = (measure: (text: string) => number) =>
-      Number(findNode(layoutMetroMap(named, 'shop', new Set(['Account']), measure), 'Log out').style?.height);
+      Number(findNode(layoutFeatures(named, 'shop', new Set(['Account']), measure), 'Log out').style?.height);
     expect(height(measureText)).toBe(28);
     expect(height(measureWideText)).toBe(40);
     expect(height((text) => text.length * 60)).toBe(56);
@@ -250,14 +264,14 @@ describe('the layout of the metro map', () => {
       item.id === 'Log out' ? { ...item, change: 'changed' as const, isStale: true } : item,
     );
     const height = (items: FeatureListItem[]) =>
-      Number(findNode(layoutMetroMap(items, 'shop', new Set(['Account']), measureText), 'Log out').style?.height);
+      Number(findNode(layoutFeatures(items, 'shop', new Set(['Account']), measureText), 'Log out').style?.height);
     expect(height(marked)).toBeGreaterThan(height(appFeatures()));
   });
 });
 
 describe('the route to a station', () => {
   it('follows the pipes from the hub, also through the stations before it and through an interchange', () => {
-    const { edges } = layoutMetroMap(appFeatures(), 'shop', new Set(['Account', 'Log in']), measureText);
+    const { edges } = layoutFeatures(appFeatures(), 'shop', new Set(['Account', 'Log in']), measureText);
     expect(findPipeRoute(edges, 'Apple')).toEqual(
       new Set(['Google-Apple', 'Log in-Google', 'Account-Log in', `${APP_CARD_ID}-Account`]),
     );
@@ -287,7 +301,7 @@ describe('the first view of the metro map', () => {
 describe('the text and the color of a station', () => {
   it('tells the line, the marks and the state of the actions', () => {
     const features = appFeatures().map((item) => (item.id === 'Log in' ? { ...item, change: 'new' as const } : item));
-    const layout = layoutMetroMap(features, 'shop', new Set(['Account']), measureText);
+    const layout = layoutFeatures(features, 'shop', new Set(['Account']), measureText);
     const label = (id: string) => formatStationLabel(findNode(layout, id).data);
     expect(label('Account')).toBe('Account, line 1, 2 actions, open');
     expect(label('Log in')).toBe('Log in, New, line 1, 2 actions, closed');
@@ -303,5 +317,26 @@ describe('the text and the color of a station', () => {
       'metro-line--1',
     ]);
     expect(formatLineClass('app')).toBe('metro-line--app');
+  });
+});
+
+// The positions of «Feature tree» from before S71a, when the layout took only the list of the features.
+// The layout of the generic tree of the stations must give the same positions for the same features.
+describe('the layout of «Feature tree» stays the same', () => {
+  const describeLayout = ({ nodes, edges }: MetroMapLayout): string[] => [
+    ...nodes.map(
+      ({ id, type, position, style, data }) =>
+        `${type} ${id} ${position.x},${position.y} ${style?.width}x${style?.height} line=${data.line} open=${data.isExpanded}`,
+    ),
+    ...edges.map(({ id, data }) => `pipe ${id} ${data?.isBranch ? 'branch' : 'line'} ${data?.points.join(' ')}`),
+  ];
+
+  it.each([
+    ['closed', appFeatures(), new Set<string>(), undefined],
+    ['open', appFeatures(), new Set(['Account', 'Log in', 'Chat']), createUnreachedItem(3, ['b.js'])],
+    ['large', largeFeatures(), listFeatureGroups(largeFeatures()), createUnreachedItem(12, [])],
+  ])('gives the same positions for the %s map', (_, features, expandedIds, unreachedItem) => {
+    const layout = layoutFeatures(features, 'shop', expandedIds, measureText, unreachedItem);
+    expect(describeLayout(layout)).toMatchSnapshot();
   });
 });

@@ -47,7 +47,12 @@ import { findMapDifference } from './map-view/find-map-difference.ts';
 import { findSearchedFeatures, findSearchedNodes } from './map-view/find-searched-features.ts';
 import { findAncestorIds, findGroupsAbove, listFeatureGroups } from './map-view/group-features.ts';
 import { LiveChangesSwitch } from './map-view/LiveChangesSwitch.tsx';
-import { APP_CARD_ID, findFirstOpenStations, layoutMetroMap } from './map-view/layout-metro-map.ts';
+import {
+  APP_CARD_ID,
+  findFirstOpenStations,
+  layoutMetroMap,
+  listFeatureStations,
+} from './map-view/layout-metro-map.ts';
 import {
   computeFitZoom,
   flattenTree,
@@ -466,7 +471,13 @@ export function App() {
   // The layout of «Feature tree» comes from the features of the map: it needs no layout of the code (S37a).
   const metroLayout = useMemo(() => {
     if (theme !== 'feature-tree' || !features || repoName === undefined) return undefined;
-    return layoutMetroMap(features, repoName, metroView.expandedIds, measureTextWidth, unreachedItem);
+    return layoutMetroMap(
+      listFeatureStations(features),
+      repoName,
+      metroView.expandedIds,
+      measureTextWidth,
+      unreachedItem,
+    );
   }, [theme, features, repoName, metroView.expandedIds, unreachedItem]);
 
   // «Feature tree» changes the colors of the page through `data-theme` on `<html>`.

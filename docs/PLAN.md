@@ -32,7 +32,7 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Divide the engine into the necessary stages, in their order.
 >   2. Start the development.
 
-> **S70–S71**
+> **S70–S71b**
 >
 > - **Goal** — The theme «Classic» gets a more relevant name, and it shows the relations in the code as a metro map.
 > - **Context** — The theme «Feature tree» shows the features as a metro map. The theme «Classic» shows the code
@@ -41,7 +41,7 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Give the button «Classic» a more relevant name, for example «Code view». Claude can propose the name.
 >   2. Show the relations in the code as the stations of a metro map, in the same style as «Feature tree».
 
-Progress (2026-12-07): 103 of 104 stages are done, 1 is open.
+Progress (2026-12-07): 104 of 105 stages are done, 1 is open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -148,7 +148,8 @@ Progress (2026-12-07): 103 of 104 stages are done, 1 is open.
 | S68f | The card of the task for a subagent | — | done |
 | S69 | Cut the start context: `CLAUDE.md` with only the commands and the rules, and the plugin `sdd` off in this repo | — | done |
 | S70 | A more relevant name for the theme «Classic» | Claude proposes | done |
-| S71 | The code theme shows the relations in the code as a metro map, in the style of «Feature tree» | — | todo |
+| S71a | The code theme as a metro map: the layout of the tree of the code calls | — | done |
+| S71b | The code theme as a metro map: the page «Code calls» shows the metro map of the code | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -779,6 +780,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   browser storage does not change: it is the data of the users. The code comments use the new name. Revisit if: S71
   changes what the theme shows.
   QA: Codex: 5 findings — 1 fixed, 2 in Later, 2 dropped.
+- **S71a** — `layoutMetroMap` takes a generic tree of stations (`MetroStationNode`: an id, the name and the marks,
+  the children, an optional `ref`), not the list of the features. «Feature tree» gives it `listFeatureStations`, and
+  «Code calls» gives it `listCodeStations` from the tree of the page. A `repeat` or a `recursion` is a usual station
+  of the kind `station` with `ref` in its data: the page of S71b chooses how it shows it. A snapshot of the
+  positions from before the change (`tests/__snapshots__/layout-metro-map.test.ts.snap`) keeps the layout of
+  «Feature tree» the same. Revisit if: the code needs a station kind that a feature does not have.
 
 ## Later
 

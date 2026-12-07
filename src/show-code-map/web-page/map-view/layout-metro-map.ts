@@ -4,8 +4,9 @@ import { findGroupsAbove, groupChildren } from './group-features.ts';
 import { type FeatureTag, formatActionCount, listFeatureTags, measureTagWidth } from './list-feature-tags.ts';
 import type { FeatureListItem, MarkedItem } from './list-features.ts';
 
-// The layout of the theme «Feature tree» (S37a, S55): the features as a metro map. x = 0 is the center of
-// the hub, and y = 0 is the top of the bundle of the pipes that leave it.
+// The layout of the theme «Feature tree» (S37a, S55): the features as a metro map. The same layout takes
+// the tree of the code calls (S71a). x = 0 is the center of the hub, and y = 0 is the top of the bundle of
+// the pipes that leave it.
 
 /** The id of the hub of the metro map: the app. No feature has this id: a feature has the id of a node. */
 export const APP_CARD_ID = 'feature-tree-app';
@@ -115,6 +116,23 @@ export interface MetroStationData extends Record<string, unknown> {
   feature?: MarkedItem;
   /** The number of the functions of the card `unreached`, as a text. */
   summary?: string;
+  /** An end station of a function that the map shows at another station: the id of that station (S71a). */
+  ref?: string;
+}
+
+/** The name and the marks of a station: a feature, or a function of the code. */
+export type StationItem = MarkedItem & { name: string };
+
+/**
+ * A station of the metro map before the layout (S71a): a feature, or a function of «Code calls». Its
+ * children are the stations below it: the actions of a feature, or the calls of a function.
+ */
+export interface MetroStationNode {
+  id: string;
+  item: StationItem;
+  children: readonly MetroStationNode[];
+  /** A `repeat` or a `recursion` of the code: the id of the station of the same function. */
+  ref?: string | undefined;
 }
 
 /** The data of a pipe: the points of its path, with the corners. */
@@ -137,7 +155,7 @@ export interface MetroMapLayout {
 
 /** A station at its place in a line or a branch. */
 interface PlacedStation {
-  feature: FeatureListItem;
+  station: MetroStationNode;
   data: MetroStationData;
   y: number;
   /** The height of the label: the lines of the name, the tags and the actions. */
@@ -161,9 +179,8 @@ interface TakenSpace {
   bottom: number;
 }
 
-/** The tree of the features for the placement: the actions, the open groups and the measure of a name. */
+/** The open stations and the measure of a name, for the placement. */
 interface PlacementTree {
-  childrenOf: (feature: FeatureListItem) => FeatureListItem[];
   expandedIds: ReadonlySet<string>;
   measureText: MeasureText;
 }
@@ -173,41 +190,48 @@ interface PlacedLine {
   takenSpaces: TakenSpace[];
 }
 
+/** The tree of the features as the stations of «Feature tree»: the top features, each with its actions. */
+export function listFeatureStations(features: readonly FeatureListItem[]): MetroStationNode[] {
+  const childrenById = groupChildren(features);
+  const createNode = (feature: FeatureListItem): MetroStationNode => ({
+    id: feature.id,
+    item: feature,
+    children: (childrenById.get(feature.id) ?? []).map(createNode),
+  });
+  return (childrenById.get(undefined) ?? []).map(createNode);
+}
+
 /**
- * The positions of the metro map (S37a). The app is the hub. Each top feature with actions is a line:
- * a head station, then its actions from the top to the bottom. The top features without actions are
- * the stations of one line without a number, in the last column. A feature below a head that has
- * actions is an interchange: its branch is visible when `expandedIds` has it. The pipes are
- * horizontal, vertical or at 45°, and no pipe crosses another pipe or a label.
+ * The positions of the metro map (S37a, S71a). The hub is the app or the entry of the code. Each top
+ * station with children is a line: a head station, then its children from the top to the bottom. The
+ * top stations without children are the stations of one line without a number, in the last column. A
+ * station below a head that has children is an interchange: its branch is visible when `expandedIds`
+ * has it. The pipes are horizontal, vertical or at 45°, and no pipe crosses another pipe or a label.
  * The card of the functions that no code reaches is below the hub, without a pipe: then the lines are
  * more to the right (S40c).
  */
 export function layoutMetroMap(
-  features: readonly FeatureListItem[],
-  repoName: string,
+  topStations: readonly MetroStationNode[],
+  hubName: string,
   expandedIds: ReadonlySet<string>,
   measureText: MeasureText,
   unreachedItem?: UnreachedItem,
 ): MetroMapLayout {
-  const childrenById = groupChildren(features);
-  const childrenOf = (feature: FeatureListItem): FeatureListItem[] => childrenById.get(feature.id) ?? [];
-  const tree: PlacementTree = { childrenOf, expandedIds, measureText };
-  const topFeatures = childrenById.get(undefined) ?? [];
-  const lineFeatures = topFeatures.filter((feature) => childrenOf(feature).length > 0);
-  const appFeatures = topFeatures.filter((feature) => childrenOf(feature).length === 0);
-  const bundleCount = lineFeatures.length + (appFeatures.length > 0 ? 1 : 0);
-  const heads = lineFeatures.map((feature, index) => {
-    const actions = childrenOf(feature);
-    const data = createStationData('head', feature, actions.length, expandedIds.has(feature.id), index + 1);
-    return { feature, actions, data, height: computeLabelHeight(data, measureText) };
+  const tree: PlacementTree = { expandedIds, measureText };
+  const lineStations = topStations.filter(({ children }) => children.length > 0);
+  const appStations = topStations.filter(({ children }) => children.length === 0);
+  const bundleCount = lineStations.length + (appStations.length > 0 ? 1 : 0);
+  const heads = lineStations.map((station, index) => {
+    const data = createNodeData('head', station, expandedIds.has(station.id), index + 1);
+    return { station, data, height: computeLabelHeight(data, measureText) };
   });
-  const appHeights = appFeatures.map((feature) =>
-    computeLabelHeight(createStationData('app-station', feature, 0, false, 'app'), measureText),
+  const appHeights = appStations.map((station) =>
+    computeLabelHeight(createNodeData('app-station', station, false, 'app'), measureText),
   );
   // The heads are below the turns of the pipes, also a head with a high label.
   const highestLabel = Math.max(0, ...heads.map(({ height }) => height), ...appHeights.slice(0, 1));
   const headY = bundleCount * PIPE_PITCH + Math.max(HEAD_SPACE, LINE_TURN + LABEL_SPACE + highestLabel / 2);
-  const hub = createHub(repoName, topFeatures.length, bundleCount);
+  const hub = createHub(hubName, topStations.length, bundleCount);
   const nodes: MetroStation[] = [hub];
   const unreachedCard = unreachedItem && createUnreachedCard(hub, unreachedItem);
   if (unreachedCard) nodes.push(unreachedCard);
@@ -222,12 +246,12 @@ export function layoutMetroMap(
     isBranch: boolean,
     firstPipe: MetroPipe,
   ): void => {
-    stations.forEach(({ feature, data, y, height, branch }, index) => {
+    stations.forEach(({ station, data, y, height, branch }, index) => {
       const previous = stations[index - 1];
-      nodes.push(createStation(feature.id, data, x, y, height));
+      nodes.push(createStation(station.id, data, x, y, height));
       edges.push(
         previous
-          ? createPipe(previous.feature.id, feature.id, createStraightPoints(x, previous.y, y), line, isBranch)
+          ? createPipe(previous.station.id, station.id, createStraightPoints(x, previous.y, y), line, isBranch)
           : firstPipe,
       );
       const firstOfBranch = branch?.stations[0];
@@ -241,7 +265,7 @@ export function layoutMetroMap(
         [branchX, branch.pipeY + BRANCH_END_TURN],
         [branchX, firstOfBranch.y],
       ];
-      const branchPipe = createPipe(feature.id, firstOfBranch.feature.id, points, line, true);
+      const branchPipe = createPipe(station.id, firstOfBranch.station.id, points, line, true);
       drawStations(branch.stations, branchX, line, true, branchPipe);
     });
   };
@@ -260,32 +284,32 @@ export function layoutMetroMap(
   let x = unreachedCard
     ? unreachedCard.position.x + UNREACHED_CARD_WIDTH + UNREACHED_CARD_SPACE + LINE_TURN
     : FIRST_LINE_X;
-  heads.forEach(({ feature, actions, data, height }, index) => {
+  heads.forEach(({ station: head, data, height }, index) => {
     const line = index + 1;
-    nodes.push(createStation(feature.id, data, x, headY, height));
-    edges.push(createBundlePipe(feature.id, index, x, line));
+    nodes.push(createStation(head.id, data, x, headY, height));
+    edges.push(createBundlePipe(head.id, index, x, line));
     if (!data.isExpanded) {
       x += COLUMN_WIDTH;
       return;
     }
     const { stations, takenSpaces } = placeLine(
-      actions,
+      head.children,
       line,
       tree,
       (firstHeight) => headY + Math.max(FIRST_STATION_SPACE, height / 2 + LABEL_SPACE + firstHeight / 2),
     );
     const [first] = stations;
     if (first) {
-      const firstPipe = createPipe(feature.id, first.feature.id, createStraightPoints(x, headY, first.y), line, false);
+      const firstPipe = createPipe(head.id, first.station.id, createStraightPoints(x, headY, first.y), line, false);
       drawStations(stations, x, line, false, firstPipe);
     }
     x += COLUMN_WIDTH * (1 + Math.max(...takenSpaces.map((space) => space.column)));
   });
-  const { stations: appStations } = placeLine(appFeatures, 'app', tree, () => headY);
-  const [firstAppStation] = appStations;
+  const { stations: placedAppStations } = placeLine(appStations, 'app', tree, () => headY);
+  const [firstAppStation] = placedAppStations;
   if (firstAppStation) {
-    const firstPipe = createBundlePipe(firstAppStation.feature.id, heads.length, x, 'app');
-    drawStations(appStations, x, 'app', false, firstPipe);
+    const firstPipe = createBundlePipe(firstAppStation.station.id, heads.length, x, 'app');
+    drawStations(placedAppStations, x, 'app', false, firstPipe);
   }
   return { nodes, edges };
 }
@@ -297,17 +321,17 @@ export function layoutMetroMap(
  * pipe of the next one, thus a free column always exists.
  */
 function placeLine(
-  features: readonly FeatureListItem[],
+  lineStations: readonly MetroStationNode[],
   line: MetroLine,
   tree: PlacementTree,
   findFirstY: (labelHeight: number) => number,
 ): PlacedLine {
-  const { childrenOf, expandedIds, measureText } = tree;
+  const { expandedIds, measureText } = tree;
   const stations: PlacedStation[] = [];
-  for (const feature of features) {
-    const actionCount = childrenOf(feature).length;
-    const kind = line === 'app' ? 'app-station' : actionCount > 0 ? 'interchange' : 'station';
-    const data = createStationData(kind, feature, actionCount, actionCount > 0 && expandedIds.has(feature.id), line);
+  for (const station of lineStations) {
+    const hasChildren = station.children.length > 0;
+    const kind = line === 'app' ? 'app-station' : hasChildren ? 'interchange' : 'station';
+    const data = createNodeData(kind, station, hasChildren && expandedIds.has(station.id), line);
     const height = computeLabelHeight(data, measureText);
     const previous = stations[stations.length - 1];
     const y = previous
@@ -315,7 +339,7 @@ function placeLine(
         Math.max(STATION_SPACE, previous.height / 2 + LABEL_SPACE + height / 2) +
         (previous.data.isExpanded ? OPEN_INTERCHANGE_SPACE : 0)
       : findFirstY(height);
-    stations.push({ feature, data, y, height });
+    stations.push({ station, data, y, height });
   }
   const takenSpaces: TakenSpace[] = stations.map(({ y, height }) => ({
     column: 0,
@@ -326,7 +350,7 @@ function placeLine(
   for (const station of [...stations].reverse()) {
     if (!station.data.isExpanded) continue;
     const pipeY = station.y + station.height / 2 + BRANCH_PIPE_SPACE;
-    const branch = placeLine(childrenOf(station.feature), line, tree, (height) =>
+    const branch = placeLine(station.station.children, line, tree, (height) =>
       Math.max(pipeY + BRANCH_STATION_SPACE, pipeY + BRANCH_LABEL_SPACE + height / 2),
     );
     const findSpaces = (column: number): TakenSpace[] => [
@@ -352,11 +376,11 @@ function hasOverlap(spaces: readonly TakenSpace[], takenSpaces: readonly TakenSp
   );
 }
 
-function createHub(repoName: string, featureCount: number, bundleCount: number): MetroStation {
+function createHub(name: string, stationCount: number, bundleCount: number): MetroStation {
   const data: MetroStationData = {
     kind: 'hub',
-    name: repoName,
-    actionCount: featureCount,
+    name,
+    actionCount: stationCount,
     isExpanded: true,
     labelLeft: 0,
     labelWidth: 0,
@@ -397,25 +421,36 @@ function createUnreachedCard(hub: MetroStation, item: UnreachedItem): MetroStati
   };
 }
 
-/** The data of a station of a feature. */
+/** The data of a station of a feature or of a function. `ref` marks an end station of the code (S71a). */
 export function createStationData(
   kind: Exclude<StationKind, 'hub' | 'unreached'>,
-  feature: FeatureListItem,
+  item: StationItem,
   actionCount: number,
   isExpanded: boolean,
   line: MetroLine,
+  ref?: string,
 ): MetroStationData {
   return {
     kind,
-    name: feature.name,
+    name: item.name,
     line,
     actionCount,
     isExpanded,
     labelLeft: LABEL_SHAPES[kind].left,
     labelWidth: LABEL_SHAPES[kind].width,
-    tags: listFeatureTags(feature),
-    feature,
+    tags: listFeatureTags(item),
+    feature: item,
+    ...(ref !== undefined && { ref }),
   };
+}
+
+function createNodeData(
+  kind: Exclude<StationKind, 'hub' | 'unreached'>,
+  { item, children, ref }: MetroStationNode,
+  isExpanded: boolean,
+  line: MetroLine,
+): MetroStationData {
+  return createStationData(kind, item, children.length, isExpanded, line, ref);
 }
 
 /** A station box: the symbol is at `SYMBOL_X`, in the vertical middle, and the label is on its right. */

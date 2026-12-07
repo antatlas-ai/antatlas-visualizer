@@ -109,11 +109,13 @@ export function listUnreachedNodeIds(unreached: readonly UnreachedFile[]): Set<s
 
 /** The number of the functions with code that no code of the tree reaches. A marked node is not a new function. */
 export function countUnreachedFunctions(unreached: readonly UnreachedFile[]): number {
-  const countFunctions = (node: TreeNode): number => {
-    const isFunction = node.mark === undefined && node.kind !== 'file' && !node.isAbstract;
-    return node.children.reduce((sum, child) => sum + countFunctions(child), isFunction ? 1 : 0);
-  };
   return unreached.flatMap(({ nodes }) => nodes).reduce((sum, node) => sum + countFunctions(node), 0);
+}
+
+/** The number of the functions with code in a node and below it: a group, a file and a mark are not functions. */
+export function countFunctions(node: PageNode): number {
+  const isFunction = node.mark === undefined && node.kind !== 'file' && node.kind !== 'group' && !node.isAbstract;
+  return node.children.reduce((sum, child) => sum + countFunctions(child), isFunction ? 1 : 0);
 }
 
 /** The text of the card for a screen reader: what it tells, its marks, and what Enter does. */
