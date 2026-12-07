@@ -32,7 +32,7 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Divide the engine into the necessary stages, in their order.
 >   2. Start the development.
 
-Progress (2026-12-07): 98 of 102 stages are done, 4 are open.
+Progress (2026-12-07): 99 of 102 stages are done, 3 are open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -133,7 +133,7 @@ Progress (2026-12-07): 98 of 102 stages are done, 4 are open.
 | S68a | The card of a feature: the files, the calls of other features, the shared code by file, the test command, the uncommitted files and the last commits | — | done |
 | S68b | The selection: from the text of a task to the card of the task, and the command `context` | — | done |
 | S68c | The hook before each prompt of the user: `prompt-hook` | — | done |
-| S68g | The adjacent features in the card of the task: the parent feature, the callers and the called features | — | todo |
+| S68g | The adjacent features in the card of the task: the parent feature, the callers and the called features | — | done |
 | S68d | The board: the panel «Task cards» with «Sent» and «Preview» | — | todo |
 | S68e | The meter: the tasks with the card of the task | — | todo |
 | S68f | The card of the task for a subagent | — | todo |

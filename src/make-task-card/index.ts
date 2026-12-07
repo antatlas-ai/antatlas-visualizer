@@ -7,7 +7,13 @@ export {
   readEarlierPromptContexts,
   writePromptSubmitOutput,
 } from './claude-code-prompt-hook.ts';
+export {
+  type AdjacentFeature,
+  type AdjacentRelation,
+  findAdjacentFeatures,
+  MAX_ADJACENT_FEATURES,
+} from './find-adjacent-features.ts';
 export { findNamedFeatures, MAX_TASK_FEATURES } from './find-named-features.ts';
-export { makeTaskCard, type TaskCardMap } from './make-task-card.ts';
+export { MAX_ADJACENT_SECTION_BYTES, makeTaskCard, type TaskCardMap } from './make-task-card.ts';
 export { makeTaskCardRecord, type TaskCardRecord } from './make-task-card-record.ts';
 export { type SelectionWay, selectTaskFeatures, type TaskSelection } from './select-task-features.ts';

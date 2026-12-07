@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
 import type { LanguageModel, LanguageModelRequest } from '../src/language-model/language-model.ts';
 import { makeFeatureCard } from '../src/make-feature-card/index.ts';
-import { makeTaskCard, selectTaskFeatures } from '../src/make-task-card/index.ts';
+import { MAX_ADJACENT_SECTION_BYTES, makeTaskCard, selectTaskFeatures } from '../src/make-task-card/index.ts';
+import { makeAdjacentMap } from './support/adjacent-feature-map.ts';
 import { PROMPT_SUBMIT_PAYLOAD } from './support/claude-code-hook-payloads.ts';
 import { findFeatureId, makeTaskCardReaders, makeTaskMap } from './support/task-card-map.ts';
 
@@ -135,6 +136,73 @@ describe('makeTaskCard', () => {
     const text = makeTaskCard({ map, selection, readers: makeTaskCardReaders() });
     expect(text).toContain('AntAtlas card of the feature «Build the map»');
     expect(text).not.toMatch(/\p{Script=Cyrillic}/u);
+  });
+
+  describe('the adjacent features (S68g)', () => {
+    // A long description: each arrow has 3 bytes in UTF-8.
+    const LONG_TEXT = `Calls the board ${'→'.repeat(90)}`;
+
+    /** The task card of the features with these names on the map of the adjacent features. */
+    function makeAdjacentCard(
+      names: string[],
+      { callerCount = 0, ownFunctionCount = 0, earlierContexts = [] as string[] } = {},
+    ) {
+      const map = makeAdjacentMap({ callerCount, ownFunctionCount, descriptionText: LONG_TEXT });
+      const featureIds = names.map((name) => findFeatureId(map, name));
+      const readers = makeTaskCardReaders();
+      const text = makeTaskCard({ map, selection: { featureIds, way: 'name' }, readers, earlierContexts });
+      const fullCards = featureIds.map((id) => makeFeatureCard(map, id, readers) ?? '');
+      return { text, fullCards, section: text.split('\n\n').at(-1) ?? '' };
+    }
+
+    it('gives the section after the cards: the parent, the callers, the called features', () => {
+      const { section } = makeAdjacentCard(['Show the board']);
+      expect(section).toBe(
+        [
+          'Adjacent features 4:',
+          '  «Show the page» (parent of «Show the board») — Shows the page of the map! — src/page/App.tsx',
+          '  «Show the sidebar» (calls «Show the board») — (no description) — src/page/show-sidebar.ts',
+          '  «Command line» (calls «Show the board») — Reads the options. — src/cli/run-cli.ts',
+          '  «Read the map» (called by «Show the board») — Reads the map file. — src/map/load-map.ts',
+        ].join('\n'),
+      );
+    });
+
+    it('gives no section when no feature is adjacent', () => {
+      const map = makeTaskMap();
+      const build = findFeatureId(map, 'Build the map');
+      const readers = makeTaskCardReaders();
+      const text = makeTaskCard({ map, selection: { featureIds: [build], way: 'name' }, readers });
+      expect(text).not.toContain('Adjacent features');
+    });
+
+    it('keeps the section in 1,200 bytes: it cuts its last lines', () => {
+      const { section } = makeAdjacentCard(['Show the board'], { callerCount: 10 });
+      const lines = section.split('\n');
+      expect(measureBytes(section)).toBeLessThanOrEqual(MAX_ADJACENT_SECTION_BYTES);
+      expect(lines.length - 1).toBeLessThan(8);
+      expect(lines[0]).toBe(`Adjacent features ${lines.length - 1}:`);
+      expect(lines[1]).toContain('«Show the page» (parent of «Show the board»)');
+    });
+
+    it('gives one line for the section that the context already has', () => {
+      const first = makeAdjacentCard(['Show the board']).text;
+      const second = makeAdjacentCard(['Show the board'], { earlierContexts: ['other text', first] }).text;
+      expect(second.split('\n\n').slice(1)).toEqual([
+        'Show the board: the card is above, with no change',
+        'Adjacent features: the list is above, with no change',
+      ]);
+    });
+
+    it('keeps the full text in 8,192 bytes: it cuts the cards, not the section', () => {
+      const names = ['Show the board', 'Show the page', 'Show the sidebar'];
+      const { text, fullCards, section } = makeAdjacentCard(names, { callerCount: 10, ownFunctionCount: 60 });
+      expect(measureBytes(fullCards.join('\n\n'))).toBeGreaterThan(8192);
+      expect(measureBytes(text)).toBeLessThanOrEqual(8192);
+      expect(measureBytes(section)).toBeGreaterThan(900);
+      expect(section).toMatch(/^Adjacent features \d+:/);
+      expect(text).toContain('AntAtlas card of the feature «Show the sidebar»');
+    });
   });
 
   it('tells a map without a branch', () => {
