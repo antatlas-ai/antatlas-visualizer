@@ -4280,6 +4280,7 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
     the result of `git log -3 --oneline`;
   - `meter --repo <worktree>`: `Search hook reports: 1 (tasks with a report: 1)` and `Hook reports: 0`;
   - then the worktree and only the transcript of this run were removed.
+- QA: Codex: 2 findings — 0 fixed, 2 in Later, 0 dropped.
 
 ### S64 — The tests of the callers, when no test calls the function
 
@@ -5185,3 +5186,8 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   Keep each pattern of `-e` (and of `--regexp`), and check each one as a plain identifier.
 - (qa of S63a) The search hook takes `"$symbol"` and `$x` as a function name, but Bash expands them (`'$x'` is a real
   name). — Keep the quotes of each word in `findSearchCommands`, and refuse a pattern that Bash expands.
+- (qa of S63b) The description of «Live project target search» in `.antatlas/features.json` says that the code watch
+  uses the current target, but the watcher uses the language of the server start. — Tell that the status and the
+  update find the target again, and that the watcher uses the language of the start.
+- (qa of S63b) The descriptions of the meter in `.antatlas/features.json` do not tell the count of the reports of
+  `search-hook`. — Add the line `Search hook reports: N (tasks with a report: M)` to the description.
