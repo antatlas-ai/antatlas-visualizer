@@ -1122,9 +1122,17 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - (qa of S68c) `prompt-hook` loses a task card that it made when the write of `task-cards.jsonl` fails. — Catch the
   error of the record write apart from the card, and send the card.
 - (qa of S68c) `makeTaskCard` finds an earlier card with `includes`: a new card that is the start of a longer earlier
-  card (for example, the last line became shorter) becomes the line «the card is above, with no change». — Compare
-  the full text of each earlier card: split the earlier context into its cards.
+  card (for example, the last line became shorter) becomes the line «the card is above, with no change». The list
+  «Adjacent features» (S68g) has the same problem. — Compare the full text of each earlier card and of the adjacent
+  list: split the earlier context into its sections.
 - (qa of S68c) `listAgentHookKinds` counts a hook of antatlas under each event. A `prompt-hook` under the wrong event
   in the shared settings stops `setup` from adding it under `UserPromptSubmit`. — Count a kind only under its event.
 - (qa of S68c) The task card shows the commit subjects as they are, also in another language, but the plan says that
   the card is always in English. — Decide: an English summary of a subject, or the subject as data with a note.
+- (qa of S68g) `findAdjacentFeatures` counts the calls by the feature name: two features with the same name add their
+  counts, and the list can show the wrong feature and file. — Keep the feature id on each call of the card, and count
+  and find by the id.
+- (qa of S68g) The adjacent list cuts a file path of more than 100 characters with `toOneLineValue`: the agent cannot
+  open that file. — Keep the full path; make the description shorter, or remove the line when it does not fit.
+- (qa of S68g) `findAdjacentFeatures` collects the card of each selected feature again: each prompt with a card scans
+  the tree and the call graph two times. — Give the feature cards that `makeTaskCard` has to the adjacent list.

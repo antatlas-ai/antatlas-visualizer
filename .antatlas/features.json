@@ -2444,7 +2444,7 @@
     },
     {
       "name": "Task card for agents",
-      "description": "The user gives the text of a task, and this feature prints a card of the task for a coding agent. It reads the stored map and selects the features of the task. Then it writes the card of each feature, at most 8192 bytes. A task without a card gives a reason. It uses the feature cards of Feature card for agents and a Claude model through Claude Code.",
+      "description": "The user sends the text of a coding task. This feature finds the features of the stored map that the text names, or it asks a Claude model through Claude Code to select at most 3 features. It shows a task card of at most 8192 bytes, or a line that tells why no card is made. It uses the cards of Feature card for agents.",
       "file": "bin/antatlas-viz.ts",
       "function": "runTaskContext"
     },
@@ -2475,7 +2475,7 @@
     },
     {
       "name": "Write the task card text",
-      "description": "This feature writes the full text of the task card, with a maximum of 8192 bytes. The head shows the commit and branch of the map, the number of features and how the features were selected. Then it adds the card of each feature from Feature card for agents. A card that the agent already got becomes one short line. A text that is too long loses lines from the last card first.",
+      "description": "This feature makes the text of the task card: a head with the map commit and branch, then the card of each selected feature. It adds a short list of the parent, caller and called features. A card that the agent already got becomes one line. The text has at most 8192 bytes, and the last card becomes shorter first. It uses Feature card for agents.",
       "file": "src/make-task-card/make-task-card.ts",
       "function": "makeTaskCard"
     },
@@ -2513,7 +2513,7 @@
     },
     {
       "name": "Claude Code prompt hook",
-      "description": "This feature gives a task card to the agent before each user prompt in Claude Code. It reads the prompt, the stored map and a fast Claude model, and selects the features of the task. A card that the agent already has after the last compaction becomes one line. It keeps a record of each decision, and an error or a prompt without a card gives no output.",
+      "description": "When the user submits a prompt in Claude Code, this feature gives the agent a card of the task. It finds the features of the prompt on the stored map by name or with a small Claude model. A card that the agent already has after the last compaction becomes one line. It writes each decision into a private record file in the git folder.",
       "file": "bin/antatlas-viz.ts",
       "function": "runPromptHook"
     },
@@ -2540,6 +2540,30 @@
       "description": "This action puts the task card text into the JSON output that Claude Code expects from a prompt hook. Claude Code reads this output and adds the text to the context of the agent before the agent answers the prompt.",
       "file": "src/make-task-card/claude-code-prompt-hook.ts",
       "function": "writePromptSubmitOutput"
+    },
+    {
+      "name": "Check text in earlier agent context",
+      "description": "This action checks if the agent already got a text earlier in the same context. It compares the text with the earlier texts after the last compaction of the session log. The task card uses the result to make a repeated card or list shorter.",
+      "file": "src/make-task-card/make-task-card.ts",
+      "function": "isAbove"
+    },
+    {
+      "name": "Replace a repeated card with one line",
+      "description": "This action makes one short line for a feature card that the agent already has. The line gives the feature name and tells that the card is above, with no change. The task card uses this line instead of the full card text, and this makes the card shorter.",
+      "file": "src/make-task-card/make-task-card.ts",
+      "function": "aboveLine"
+    },
+    {
+      "name": "Write the adjacent feature list",
+      "description": "This action writes a list of the adjacent features for the task card. Each line has the feature name, its relation to a selected feature, the first sentence of its description and its main file. The list has at most 1,200 bytes. When the list is longer, it removes the last lines.",
+      "file": "src/make-task-card/make-task-card.ts",
+      "function": "formatAdjacentFeatures"
+    },
+    {
+      "name": "Find the adjacent features",
+      "description": "This action finds at most 8 features next to the selected features of a task. It takes the parent feature first. Then it takes the features that call a selected feature, and the features that a selected feature calls. It counts the calls of each feature and puts the features with more calls first. It uses the call facts of Feature card for agents.",
+      "file": "src/make-task-card/find-adjacent-features.ts",
+      "function": "findAdjacentFeatures"
     }
   ]
 }
