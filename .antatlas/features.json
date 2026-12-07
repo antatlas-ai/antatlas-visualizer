@@ -58,7 +58,7 @@
     },
     {
       "name": "Code map web viewer",
-      "description": "This feature starts a local web server that shows the code map page in a browser. It gives the stored map and its status, and it starts a map update when the page asks. It sends live code changes and agent searches to each open page. It uses Stored map file, Code map engine, Stored map updates, Feature change review, Live code changes and Live agent searches.",
+      "description": "This feature starts a local web server on the computer that shows the code map page in the browser. It gives the map, its status, map updates, reviews of changed features, changed lines and feature cards. It sends live code changes and agent searches to each open page. It uses Stored map file, Code map engine, Stored map updates, Feature change review and Feature card for agents.",
       "file": "src/show-code-map/index.ts"
     },
     {
@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This feature shows the stored code map in the browser as a metro map of the features or as a tree of the code steps. It loads the map from the local server and asks for a new build after code changes. The user finds and selects features, marks them as viewed and opens their changed lines. It also shows uncommitted edits, test counts and the file searches of coding agents.",
+      "description": "This page reads the stored map from the server and shows it as a metro map of features or as a tree of code steps. The user finds and selects features and marks them as viewed. The user also sees changed lines, tests and agent searches. The page uses Stored map updates, Live code changes, Agent search feed, Feature change details and Feature card for agents.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -142,13 +142,13 @@
     },
     {
       "name": "Command project target",
-      "description": "This feature gives the project target to the commands that build the map or name the features. The target is the language and the entry files of the project, and the program finds it at the start. If the target is missing, this feature stops the command with an error. Usually the start of the program already stopped with the usage text before this point.",
+      "description": "This feature gives the project target to the commands that build the map and name the features. The target is the language and the entry files of the repository. The program finds the target at the start. If the program finds no target, it stops with the usage text before a command runs. It uses the target search of Repository target detection.",
       "file": "bin/antatlas-viz.ts",
       "function": "findTargetOfCommand"
     },
     {
       "name": "Live project target search",
-      "description": "This feature finds the language and the entry files of the project again each time the map viewer needs them. The working tree can change while the viewer runs, and a commit can rename or remove the entry file. It uses Repository target detection with the repository folder and the entry file from the start command. The map status, the map update and the automatic feature texts use its result.",
+      "description": "This feature finds the project target again each time that the map viewer needs it, because the files can change while the viewer runs. It uses the repository folder and the optional entry file from the command line. It gives the language and the entry files from Repository target detection. The viewer uses the result to check the map status and to update the map.",
       "file": "bin/antatlas-viz.ts",
       "function": "findServerTarget"
     },
@@ -178,7 +178,7 @@
     },
     {
       "name": "Change the map theme",
-      "description": "The user chooses the \"Feature tree\" theme or the \"Classic\" theme. This feature shows the map in that theme and keeps the choice in the browser storage. In \"Classic\", it removes old view moves. In \"Feature tree\", it opens the branches above the selected feature and moves the view to it.",
+      "description": "The user chooses the theme \"Feature tree\" or the theme \"Classic\". The page keeps the choice in the browser storage for the next visit. In \"Classic\", the page removes old view moves. In \"Feature tree\", it removes the old tree layout. It opens the branches above the selected feature and moves the view to that feature.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onThemeChange"
     },
@@ -196,13 +196,13 @@
     },
     {
       "name": "Show the selected feature panel",
-      "description": "This feature shows the panel of the selected feature. The panel has the path, the description, the change mark text, the tests and the lists of the files. It has buttons to mark the feature as viewed, show the changes, show the code and close the panel. A review error shows in the panel.",
+      "description": "This panel shows the selected feature: its path, its description, the change mark text, its tests and its file lists. The panel has buttons that mark the feature as viewed, show the changes, show the code, copy the card for an agent and close the panel. It uses Feature card for agents and Feature change details.",
       "file": "src/show-code-map/web-page/map-view/FeaturePanel.tsx",
       "function": "FeaturePanel"
     },
     {
       "name": "Mark a feature as viewed",
-      "description": "The user clicks \"Mark as viewed\" in the panel of a feature. This feature sends the feature, the commit and the entry files of the map to the server. The server removes the marks of the feature and of the features below it. If the page still shows the same map, it then removes these marks and keeps the view. If the server refuses, the panel shows that the mark stays.",
+      "description": "The user clicks \"Mark as viewed\" in the panel. The page sends the feature id, the map commit and the entry files to the server. The server removes the marks of the feature and of the features below it. The page then removes those marks, closes the changes panel and keeps the feature in place. A failure shows \"The mark stays\" in the panel.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureReview"
     },
@@ -267,7 +267,7 @@
     },
     {
       "name": "Run one map update at a time",
-      "description": "When a page asks for a map update, this feature starts one update. A second request during that update gets the result of the update that runs. After the end of the update, the next request starts a new update. The map status uses it to tell the page that an update runs.",
+      "description": "This feature lets only one map update run at a time. A page that asks for an update during a running update gets the result of that update. When the update ends, the next request starts a new update. The map status also tells the page that an update runs now.",
       "file": "src/show-code-map/http-server/create-routes.ts",
       "function": "shareRunningCall"
     },
@@ -285,7 +285,7 @@
     },
     {
       "name": "Keep a live event stream open",
-      "description": "This feature opens a stream of live events for one open page. It sends a first line at once, so that the page knows that the stream is open. It connects the page to a feed of code changes or agent searches. When the page closes or the server stops, it disconnects the page from the feed.",
+      "description": "This feature opens a live event stream from the server to one page. It sends a first line at once, so that the page knows that it listens. It connects the page to the feed of code changes or agent searches. The stream stays open until the page closes or the server stops, and then the page is removed from the feed.",
       "file": "src/show-code-map/http-server/create-routes.ts",
       "function": "streamEvents"
     },
@@ -303,7 +303,7 @@
     },
     {
       "name": "Load the map for the page",
-      "description": "This feature reads the stored map file of the repository and gives it to the page. If the file is not there or it cannot read the file, it builds a map of the current files in memory. This map uses the names and the descriptions from the feature file. It uses Stored map file and Code map engine.",
+      "description": "This feature gives the map that the page shows. It reads the stored map file of the repository. When no stored map exists or the file cannot be read, it builds a new map of the working files in memory. It uses the names and descriptions from the feature file. It uses Stored map file and Code map engine.",
       "file": "src/show-code-map/index.ts",
       "function": "loadStoredMap"
     },
@@ -411,7 +411,7 @@
     },
     {
       "name": "Open the branches of changed code",
-      "description": "This feature finds the code steps that stay open when a new map opens. For each feature with a new or changed mark, it adds the path from the entry point to the feature. It also adds the full branch of the feature and the path to each colored step of shared code. The other branches can then close.",
+      "description": "When a new map shows, this feature finds each feature with a new or changed mark. It gives the code steps that the page keeps open: the path from the top to the feature, its full branch, and the path to the colored shared code. It uses the step index of Claude Code edit hook.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "findOpenedNodes"
     },
@@ -423,13 +423,13 @@
     },
     {
       "name": "Mark all features as viewed",
-      "description": "The user clicks \"Mark all as viewed\" in the header. This feature sends the features with a new or changed mark, the commit and the entry files to the server. After a good answer, it removes the marks on the page if the same map is still shown. If the server refuses, the page shows that the marks stay. It uses Feature change review.",
+      "description": "The user clicks the header button to mark all features as viewed. The page sends the ids of the features with a new or changed mark, with the map commit and entry files. When the server accepts and the map is the same, the page removes the marks and keeps the view. A failure shows the message \"The marks stay\".",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onAllFeaturesReview"
     },
     {
       "name": "Turn live changes on or off",
-      "description": "The user turns the \"Live changes\" switch on or off. This feature keeps the choice in the browser storage. When the switch is on, the features with files that are not in a commit show an edit mark. The map also shows the searches of coding agents. When it is off, the page hides these signs.",
+      "description": "The user turns the \"Live changes\" switch on or off. The page keeps the choice in the browser storage. When the switch is on, features with uncommitted files pulse in amber, and agent searches show lights. When the switch is off, the page hides these signs.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLiveChangesToggle"
     },
@@ -447,7 +447,7 @@
     },
     {
       "name": "Open the code of a feature",
-      "description": "The user clicks \"Show the code\" in the panel of a feature in the \"Feature tree\" theme. This feature changes the theme to \"Classic\" and keeps this choice in the browser storage. It opens the branch of the feature, moves the view to it and gives the keyboard focus to its box. On a new map, it waits for the first measure of the tree.",
+      "description": "In \"Feature tree\", the user clicks \"Show the code\" in the panel. This feature changes the theme to \"Classic\" and keeps the choice in the browser storage. It opens the branch of the feature and the paths to its shared code. Then it moves the view and gives the keyboard focus to the feature box. On a new map, it waits for the first measure.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onShowCode"
     },
@@ -651,19 +651,19 @@
     },
     {
       "name": "Expand all branches",
-      "description": "The user clicks \"Expand all\". In the \"Feature tree\" theme, this feature opens each feature with actions and keeps the hub at its place. In the \"Classic\" theme, it opens all of the boxes of the code tree and keeps the root at its place.",
+      "description": "The user clicks \"Expand all\" in the header. In \"Feature tree\", this feature opens each feature with actions, and the hub stays at its place on the screen. In \"Classic\", it opens all code boxes, and the root box stays at its place.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onExpandAll"
     },
     {
       "name": "Collapse all branches",
-      "description": "The user clicks \"Collapse all\". In the \"Feature tree\" theme, this feature closes all of the branches. In the \"Classic\" theme, it closes each branch below the root. Then the view moves to show all of the short map that stays.",
+      "description": "The user clicks \"Collapse all\" in the header. In \"Feature tree\", this feature closes all branches and moves the view to show the map. In \"Classic\", it closes each box with children below the root. Then it fits the view to the short tree that stays.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onCollapseAll"
     },
     {
       "name": "Go to a selected feature",
-      "description": "The user selects a feature in the search list. This feature selects it, removes the review error and closes the changes panel. In \"Feature tree\", it opens the branches above the feature. In \"Classic\", it opens the path, the branch and the shared code of the feature. Then the view moves to the feature.",
+      "description": "The user chooses a feature in the search. This feature selects it, removes the review error and closes the changes panel. In \"Feature tree\", it opens the groups above the feature. In \"Classic\", it opens the path, the branch and the paths to the shared code. Then the view moves to the feature, also for the same feature again.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureSelect"
     },
@@ -687,7 +687,7 @@
     },
     {
       "name": "Make the map title",
-      "description": "This feature makes the title of the page header from the map. The title has the name of the repository. A small line tells the tool, the entry files, and the branch with a short commit, or \"not stored\". When some descriptions are older than their code, the title shows a warning with their number.",
+      "description": "This feature makes the header title from the map. It gives the name of the repository. It also gives a small line with the tool name, the entry files, and the branch with a short commit, or \"not stored\". When features have old descriptions, it adds a warning with their number.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "formatMapTitle"
     },
@@ -711,7 +711,7 @@
     },
     {
       "name": "Close the panel with Escape",
-      "description": "The user presses Escape while a feature is selected. This feature closes the panel of the feature and removes the review error. It does nothing when the search list already used the key, or when the key comes from a dialog, for example the legend.",
+      "description": "While a feature is selected, the Escape key closes the panel of that feature and removes the review error. This feature ignores the key when the search used it first. It also ignores the key when the focus is in a dialog, for example the legend or the test coverage.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onKeyDown"
     },
@@ -825,7 +825,7 @@
     },
     {
       "name": "Select a clicked feature",
-      "description": "The user clicks a station of the metro map. This feature selects the feature of the station, removes the review error and closes the changes panel. When the feature has actions, it also opens or closes its branch. The clicked station stays at the same place on the screen.",
+      "description": "The user clicks a station in \"Feature tree\". This feature selects the feature of the station, removes the review error and closes the changes panel. When the feature has actions, it opens or closes the branch of the feature. The clicked station stays at the same place on the screen.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureClick"
     },
@@ -969,7 +969,7 @@
     },
     {
       "name": "Answer a map request",
-      "description": "The page asks for the code map, and this feature gives the map of the repository. It gives the stored map, or a map that it builds in memory when no stored map is available. For a map in memory, it finds the language and the entry file again at each request, because the user can change the branch.",
+      "description": "The page asks the server for the code map. This feature loads the stored map, or a map that it builds in memory, and gives it to the page as data. When the map cannot be loaded, the page gets an error message.",
       "file": "src/show-code-map/index.ts",
       "function": "loadMap"
     },
@@ -980,13 +980,13 @@
     },
     {
       "name": "Project change filter",
-      "description": "This feature tells the live watch of the project which file changes are important for the map page. A file counts when it is the file of feature texts, or a file that can change the map in the language of the project at the server start. When the language is not known, each file counts. It gives the stored map file and uses Live code changes to send each change to the page.",
+      "description": "This feature tells the watcher of the server which changed files of the project are important to the map. A file is important when it is the file of feature texts or a file that the code language can use to change the map. When the code language is not known at the start, each file counts as a change. It uses Live code changes and gives it the place of the stored map file.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchCodeChanges"
     },
     {
       "name": "Agent search feed",
-      "description": "This feature gives the web viewer a live feed of the code searches that coding agents do in this repository. It finds the session log folders of Claude Code and Codex on this machine from the environment and the home folder. It uses Live agent searches to watch these logs, and it sends each new search to the Code map web viewer.",
+      "description": "This feature connects the map server to the searches of coding agents in the project. It finds the session log folders of Claude Code and Codex on this machine, from the environment and the home folder. It uses Live agent searches to watch these logs. It sends each new agent search to the interactive map page.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchAgentSearches"
     },
@@ -1058,7 +1058,7 @@
     },
     {
       "name": "Show a map load error",
-      "description": "This feature shows an error when the first map does not load from the server. The page tells the user to check the tool and shows a Reload button with the error message. If the page already shows a map, the map stays and the error does not show.",
+      "description": "When the first map does not come from the server, the page shows an error. When a map already shows, the page keeps that map. The error tells the user to check that the tool runs and to reload. It shows a reload button and the message of the problem.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLoadError"
     },
@@ -1292,7 +1292,7 @@
     },
     {
       "name": "Open the unreached code",
-      "description": "The user clicks the card of the functions that the app does not call. This feature clears the selected feature and changes the theme to \"Classic\". It keeps this theme in the browser storage. It opens the branch of these functions by one level and moves the view to it. On a new map, it waits for the first measure of the tree.",
+      "description": "The user clicks the \"Not reached\" card. This feature clears the selected feature and changes the theme to \"Classic\". It keeps that choice in the browser storage. It opens the branch of the functions that no code reaches by one level, then moves the view and the focus to it. On a new map, it waits for the first measure of the tree.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onUnreachedSelect"
     },
@@ -1538,13 +1538,13 @@
     },
     {
       "name": "Changed lines of a feature",
-      "description": "This feature gives the changed lines of a feature with an old description to the map page. It sends the request of the page to Feature change details, together with two readers that use git. One reader compares the files of the feature between two commits. The other reader finds the last commit that changed each file, and the lines of that commit.",
+      "description": "The map page asks for the changed lines of a feature that has a mark. This feature sends the request to Feature change details and gives it two readers that use git in the repository. One reader compares the files of the feature between two commits. The other reader finds the last commit of each file and the lines that this commit changed.",
       "file": "bin/antatlas-viz.ts",
       "function": "readFeatureChanges"
     },
     {
       "name": "Keep the panel height for the layout",
-      "description": "This feature measures the height of the feature panel and keeps it for the page. The map uses this height to put the tooltips and the selected station next to the panel.",
+      "description": "This feature measures the height of the feature panel and keeps it for the page. The map uses this height to move the view. Thus the panel does not cover the selected station.",
       "file": "src/show-code-map/web-page/map-view/FeaturePanel.tsx",
       "function": "usePanelHeight"
     },
@@ -1556,13 +1556,13 @@
     },
     {
       "name": "List the tests of a feature",
-      "description": "In the panel, this feature lists the test files that call the functions of the feature. It also tells the count of the tests of the features below it.",
+      "description": "This feature shows the test files that call the functions of the selected feature. It also shows the number of the tests with the tests of the features below it. Each test file counts one time.",
       "file": "src/show-code-map/web-page/map-view/FeaturePanel.tsx",
       "function": "PanelTests"
     },
     {
       "name": "Open the file lists of a feature",
-      "description": "In the panel, this feature shows the files of the feature in lists that the user can open. Each file shows its count of tests. Each file also shows why it is in the feature: its own code, the functions that the feature calls, or the features below it.",
+      "description": "This feature shows the lists of the files of the selected feature, and the user opens or closes each list. Each file shows its number of tests and a reason. The reason tells the own functions of the feature in the file, the shared functions that it calls, or the features below it.",
       "file": "src/show-code-map/web-page/map-view/FeaturePanel.tsx",
       "function": "PanelModules"
     },
@@ -1748,7 +1748,7 @@
     },
     {
       "name": "Edit impact report",
-      "description": "The user gives a file of the repository and a range of lines. This feature shows the functions of the stored map that contain the lines now, their callers, the features of the callers and the tests. It uses the stored map file and the git difference from the map commit, as the Claude Code edit hook does. Without a stored map, it stops with code 2. If git cannot read the difference, it stops with code 1.",
+      "description": "The user gives a file and a range of lines, and this feature tells what an edit of these lines affects. It reads the stored map and compares the file with the map commit through git. It shows the functions that hold the lines, their callers, the features of the callers and the tests. It uses Claude Code edit hook to find the file and to make the report.",
       "file": "bin/antatlas-viz.ts",
       "function": "runEditImpact"
     },
@@ -1760,19 +1760,19 @@
     },
     {
       "name": "Give the file changes to the report",
-      "description": "This feature gives the report the changes of one file between the commit of the stored map and the working tree. It uses git to compare the two versions of the file. The report then moves the function lines of the map to their lines of now.",
+      "description": "This feature gives the impact report a way to read the changes of one file. For each request, it asks git for the changed parts of the file between the commit of the stored map and the working tree. The report uses these parts to find the current lines of the functions of the map.",
       "file": "bin/antatlas-viz.ts",
       "function": "readDiffParts"
     },
     {
       "name": "Read the edited line range",
-      "description": "This feature reads the line range that the user gives as one number N or as N-M. It accepts only whole numbers, with 1 ≤ N ≤ M and at most 10000 lines. For a wrong text, it gives no range, and the report shows the usage and stops.",
+      "description": "This feature reads the line range that the user gives as one number or as two numbers with a dash. It checks that the first line is 1 or more and that the last line is not before the first line. The range has at most 10000 lines. A different text gives no range, and the command then shows the usage.",
       "file": "bin/antatlas-viz.ts",
       "function": "parseLineRange"
     },
     {
       "name": "Find the edited file in the repository",
-      "description": "This feature finds the path of the edited file from the root of the repository. It accepts a path from the root or an absolute path. It follows symbolic links to the real path, and it accepts a removed file. It refuses a folder, a broken link and a path outside the repository. The Edit impact report command also uses it.",
+      "description": "This feature changes the path of the edited file into a path from the root of the repository. It accepts an absolute path or a path from the root, and it removes symbolic links from the path. A removed file is accepted. A path outside the repository, a folder or a broken symbolic link gives no result, and the hook then gives no output.",
       "file": "bin/antatlas-viz.ts",
       "function": "findFileInRepo"
     },
@@ -1850,13 +1850,13 @@
     },
     {
       "name": "Claude Code edit hook",
-      "description": "After each file edit or file write by Claude Code, this feature reads the hook input and reports the effect of the edit. It finds the edited lines, the file in the repository and the stored map file. It checks that the file still has the edited lines at their places. When a function of the map changed, it gives a short Edit impact report to the agent. In other conditions, it gives no output and does not stop the agent.",
+      "description": "This feature runs after each Edit, MultiEdit or Write of Claude Code and tells the agent what the edit affects. It finds the edited lines and the file, reads the stored map and checks that the file still has the lines of the edit. It gives the short impact report only when the edit changed a function of the map. An error never stops the agent: the hook then gives no output.",
       "file": "bin/antatlas-viz.ts",
       "function": "runEditHook"
     },
     {
       "name": "Read the hook input",
-      "description": "This feature reads the hook input that Claude Code sends, in parts, until the end. It counts the bytes of the input. When the input has more than 10 MB, it stops the read and the hook gives no output. Else it gives the full input as UTF-8 text.",
+      "description": "This feature reads the hook input from the standard input to its end, in parts. The input can have at most 10 MB. A larger input stops the read, and the hook then gives no output.",
       "file": "bin/antatlas-viz.ts",
       "function": "readStandardInput"
     },
@@ -1868,13 +1868,13 @@
     },
     {
       "name": "Agent work meter",
-      "description": "The user runs the meter command with optional start, end and compare dates. This feature reads the Claude Code session logs of the repository, also the logs of subagents. It shows the sessions, model calls, estimated cost, search calls and reports of the Claude Code edit hook. A compare date gives two reports: one before that date and one from that date.",
+      "description": "This feature measures the work of Claude Code in the repository from the session logs of the agent and its subagents. It counts sessions, tasks, model calls and the estimated token cost. It also counts search calls, edit calls, test runs, edit hook reports and later searches. The user can give a period or a compare date, and then it gives two reports: before and from that date.",
       "file": "bin/antatlas-viz.ts",
       "function": "runWorkMeter"
     },
     {
       "name": "Read the report period dates",
-      "description": "This feature reads the start, end and compare dates of the meter command and changes them to times. If the user does not give a date, the report has no limit at that side. If the program cannot read a date, it stops the command. It shows the usage text and gives the exit code 2.",
+      "description": "This feature reads the start date, the end date and the compare date that the user gives for the work report. It changes each date text into a time. When a text is not a correct date, it shows an error message and the usage text, and the command stops with exit code 2.",
       "file": "bin/antatlas-viz.ts",
       "function": "parseDateOption"
     },
@@ -1988,7 +1988,7 @@
     },
     {
       "name": "Feature card for agents",
-      "description": "This feature gives a short text card of one feature of the stored map to a coding agent. The user gives the id or the exact name of the feature. When no feature or many features have the name, it shows an error. The card shows the functions, the callers, the tests and the changes of the feature, with their current lines from git, in 8192 bytes or fewer.",
+      "description": "This feature prints a card of one feature of the stored map for a coding agent. The user gives the id or the exact name. The card shows the description, the functions with their current lines, the calls from other features and the tests. It uses git for the current lines. It gives an error when no feature or many features have the name.",
       "file": "bin/antatlas-viz.ts",
       "function": "runFeatureCard"
     },
@@ -2051,6 +2051,11 @@
       "description": "This action keeps the most first lines of the card that fit in 8,192 bytes of UTF-8 text, with the line breaks. It removes the other lines. It adds a last line that tells how many lines it removed and the byte limit.",
       "file": "src/make-feature-card/format-feature-card.ts",
       "function": "cutToByteLimit"
+    },
+    {
+      "name": "Agent card for the map page",
+      "description": "This feature makes the text of a feature card for the button that copies the card for an agent on the map page. It checks that the stored map has the same commit and entry files as the map on the page. If they differ, it tells the user to reload the page. Else it gives the card text with the current function lines from Feature card for agents.",
+      "file": "src/make-feature-card/index.ts"
     }
   ]
 }

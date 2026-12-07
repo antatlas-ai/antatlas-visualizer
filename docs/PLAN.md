@@ -4145,6 +4145,12 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   tree» and in «Classic». At 375 px, the button is in the panel in the two themes, and the page has no horizontal
   scroll (`scrollWidth` 375). A 409 of the route showed «Cannot copy: The stored map changed after the page loaded
   it. Reload the page.» with `role="status"` for 4.4 s.
+- QA: Codex: 6 findings — 0 fixed, 6 in Later, 0 dropped. 3 were in Later before this review: an id that a new
+  build at the same commit gives to another feature (the code is the same, so only a new engine can do it), the state
+  of the copy on another feature, and the problem line below the visible part of the panel at 375 px. New in Later: a
+  copy that writes the clipboard after a close of the panel, a query of more than 16 KB with some hundreds of entry
+  files (Node answers 431: a test with a URL of 17,000 characters), and the repeated steps of `makeFeatureCard`. No
+  finding is on the main path of the stage: the code did not change.
 
 ### S62e — The meter: the tasks that start with a card
 
@@ -5051,3 +5057,14 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (build of S62d) At 375 px, the panel has at most 50% of the height and scrolls: the line «Cannot copy: …» comes
   below the buttons, and it can be below the visible part of the panel. — Scroll the line into the view, or show the
   problem on the button.
+- (qa of S62d) A copy that waits for its card writes the clipboard also after a close of the panel. A close, a new
+  selection and a click on «Copy for the agent» in the time of the request can give the earlier card last. In one
+  panel, the button is disabled during the request. — Stop the request and the write of a copy on a close of the
+  panel or a new selection (an `AbortController`), and test it.
+- (qa of S62d) `GET /api/features/card` and `GET /api/features/changes` send each entry file in the query. With some
+  hundreds of entry files, the request line is more than 16 KB: Node answers 431, and the copy and the changes fail.
+  This repo has 2 entry files. — Send a short version of the shown map (for example a hash of the commit and the entry
+  files) in the query, and test a map with 500 entry files.
+- (qa of S62d) `makeShownFeatureCard` repeats the steps of `makeFeatureCard` (`collectFeatureCard`, `findCurrentLines`,
+  `formatFeatureCard`): its file cannot import `index.ts`. A test compares the two texts on one map. — Move
+  `makeFeatureCard` into its own file, and call it from `makeShownFeatureCard` and from `index.ts`.
