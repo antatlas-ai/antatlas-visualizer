@@ -166,7 +166,7 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     kind: 'unreached-card',
     sample: 'Not reached',
     meaning:
-      'Functions that the app does not call: for example migrations or unused code. Click the card or press Enter to show them in «Classic».',
+      'Functions that the app does not call: for example migrations or unused code. Click the card or press Enter to show them in «Code calls».',
     themes: FEATURE_TREE,
   },
   { kind: 'selected', sample: 'selected', meaning: 'The selected feature and the path to it from the top.' },

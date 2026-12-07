@@ -2,7 +2,7 @@ import type { TreeNode, TreeNodeKind, UnreachedFile } from '../../../code-map-co
 import { removeIds } from './collapse-branches.ts';
 import type { TooltipItem } from './list-features.ts';
 
-// The functions that no code of the tree reaches (S40b) are next to the tree in the map. «Classic» shows
+// The functions that no code of the tree reaches (S40b) are next to the tree in the map. «Code calls» shows
 // them in a branch of their own, below the root (S40c): the folders, the files, then the functions with
 // their calls. «Feature tree» shows one card with the number of the functions. The map does not change.
 
@@ -71,7 +71,7 @@ export function findUnreachedGroups(unreached: readonly UnreachedFile[]): Set<st
 }
 
 /**
- * The collapsed nodes of «Classic» after a click on the card: the branch is open by one level, also when
+ * The collapsed nodes of «Code calls» after a click on the card: the branch is open by one level, also when
  * its folders were open before, and the root does not hide it (qa of S40c).
  */
 export function openUnreachedBranch(
@@ -118,7 +118,7 @@ export function countUnreachedFunctions(unreached: readonly UnreachedFile[]): nu
 
 /** The text of the card for a screen reader: what it tells, its marks, and what Enter does. */
 export function formatUnreachedLabel(summary: string, marks: readonly string[]): string {
-  return `${[UNREACHED_NAME, summary, ...marks].join(', ')}. Enter shows them in «Classic».`;
+  return `${[UNREACHED_NAME, summary, ...marks].join(', ')}. Enter shows them in «Code calls».`;
 }
 
 function formatFunctionCount(count: number): string {

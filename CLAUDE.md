@@ -58,7 +58,7 @@ shared folder has a noun name: what it holds. The map tells the files and the fu
 | `src/make-task-card/` ◆ | The card of a task: from the text of a task to its features and their cards. |
 | `src/make-repo-card/` ◆ | The card of the repo at the start of a session. |
 | `src/install-agent-hooks/` ◆ | Installs the hooks of AntAtlas in a repo (`setup`). |
-| `src/show-code-map/` ◆ | The server (Hono) and the page (React, React Flow, ELK): the themes «Feature tree» (the default) and «Classic». |
+| `src/show-code-map/` ◆ | The server (Hono) and the page (React, React Flow, ELK): the themes «Feature tree» (the default) and «Code calls». |
 | `src/code-map-contract/` | Shared: the schema of the map (`zod`) and the queries of the map. No `node:` modules: the page uses it. |
 | `src/analysed-repo/` | Shared: the files of the analysed repo, the feature file and `package.json`. `repo-files.ts` is the only code that reads and writes the files of the repo. |
 | `src/agent-tool-calls/` | Shared: the searches and the reads in the commands of the agents. |

@@ -135,7 +135,7 @@ describe('the layout of the metro map', () => {
     expect(layout.edges.map((edge) => edge.id)).toEqual(withoutCard.edges.map((edge) => edge.id));
     expect(findSymbol(layout, 'Account')[0]).toBeGreaterThan(findSymbol(withoutCard, 'Account')[0]);
     expect(formatStationLabel(card.data)).toBe(
-      'Not reached, 12 functions that the app does not call. Enter shows them in «Classic».',
+      'Not reached, 12 functions that the app does not call. Enter shows them in «Code calls».',
     );
     // A changed file in no feature (S39a): the card has the tag, and the space for it.
     const item = createUnreachedItem(12, ['tests/new.test.ts']);

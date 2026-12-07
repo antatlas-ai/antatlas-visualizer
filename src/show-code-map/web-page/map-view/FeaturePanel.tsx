@@ -25,7 +25,7 @@ interface Props {
   isChangesOpen?: boolean | undefined;
   /** The «Close» button: the page clears the selected feature. */
   onClose: () => void;
-  /** The «Show the code» button of «Feature tree»: the page shows «Classic» with this feature (S29b). */
+  /** The «Show the code» button of «Feature tree»: the page shows «Code calls» with this feature (S29b). */
   onShowCode?: (() => void) | undefined;
   /**
    * The «Copy for the agent» button (S62d): it gives the text of the card of the feature, from the server. Absent: a

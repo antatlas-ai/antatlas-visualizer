@@ -57,7 +57,7 @@ interface Props {
   unreachedItem: UnreachedItem | undefined;
   /** A click on a station, or Enter or Space on it: select the feature, and open or close its branch. */
   onStationSelect: (featureId: string) => void;
-  /** A click on the card of the functions that no code reaches: «Classic» shows them. */
+  /** A click on the card of the functions that no code reaches: «Code calls» shows them. */
   onUnreachedSelect: () => void;
 }
 

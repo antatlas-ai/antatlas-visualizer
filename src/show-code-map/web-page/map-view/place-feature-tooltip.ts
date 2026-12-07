@@ -11,7 +11,7 @@ const TOOLTIP_WIDTH = 340;
 /** A side of a node where its tooltip can be. */
 export type TooltipSide = 'right' | 'left' | 'below' | 'above';
 
-/** «Classic»: the tree goes down, thus the tooltip is above the node. */
+/** «Code calls»: the tree goes down, thus the tooltip is above the node. */
 export const SIDES_ABOVE_FIRST: readonly TooltipSide[] = ['above', 'below'];
 /** «Feature tree»: the next stations are below the station, thus the tooltip is at its side. */
 export const SIDES_NEXT_FIRST: readonly TooltipSide[] = ['right', 'left', 'below', 'above'];

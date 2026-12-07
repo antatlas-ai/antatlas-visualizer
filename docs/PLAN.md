@@ -32,7 +32,16 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Divide the engine into the necessary stages, in their order.
 >   2. Start the development.
 
-Progress (2026-12-07): 102 of 102 stages are done, 0 are open.
+> **S70–S71**
+>
+> - **Goal** — The theme «Classic» gets a more relevant name, and it shows the relations in the code as a metro map.
+> - **Context** — The theme «Feature tree» shows the features as a metro map. The theme «Classic» shows the code
+>   tree as boxes with lines between them.
+> - **Tasks**
+>   1. Give the button «Classic» a more relevant name, for example «Code view». Claude can propose the name.
+>   2. Show the relations in the code as the stations of a metro map, in the same style as «Feature tree».
+
+Progress (2026-12-07): 103 of 104 stages are done, 1 is open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -138,6 +147,8 @@ Progress (2026-12-07): 102 of 102 stages are done, 0 are open.
 | S68e | The meter: the tasks with the card of the task | — | done |
 | S68f | The card of the task for a subagent | — | done |
 | S69 | Cut the start context: `CLAUDE.md` with only the commands and the rules, and the plugin `sdd` off in this repo | — | done |
+| S70 | A more relevant name for the theme «Classic» | Claude proposes | done |
+| S71 | The code theme shows the relations in the code as a metro map, in the style of «Feature tree» | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -763,6 +774,10 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `permissionDecision`, so the hook gives none and the permission check of the tool stays. `SubagentStart` has no
   prompt in its input. A record of a subagent has `agentType`; the meter skips these records, because they are not
   decisions before a prompt of the user. Revisit if: Claude Code renames the tool `Agent` or ignores `updatedInput`.
+- **S70** — the theme «Classic» gets the visible name «Code calls» — accepted by the owner (2026-12-07). The theme
+  shows the calls between the functions; «view» does not tell what it shows. The stored value `classic` in the
+  browser storage does not change: it is the data of the users. The code comments use the new name. Revisit if: S71
+  changes what the theme shows.
 
 ## Later
 

@@ -116,7 +116,7 @@ export function MapView({
 // Shows all of the tree when its text stays readable. Else shows the tree at the smallest readable
 // zoom: the root at the top, and the middle of the tree in the middle of the view when the root
 // stays in the view. The user starts at the entry point and sees as much of the tree as possible.
-// A fit request of the first layout wins: «Show the code» opens «Classic» at the feature (S29b).
+// A fit request of the first layout wins: «Show the code» opens «Code calls» at the feature (S29b).
 function InitialView({ rootId, hasFitRequest }: { rootId: string | undefined; hasFitRequest: boolean }) {
   const isInitialized = useNodesInitialized();
   const flow = useReactFlow();

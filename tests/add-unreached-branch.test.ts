@@ -157,7 +157,7 @@ describe('the branch of the functions that no code reaches', () => {
     const item = createUnreachedItem(4, ['tests/new.test.ts']);
     expect(item).toMatchObject({ editedFiles: ['tests/new.test.ts'], outsideFiles: ['tests/new.test.ts'] });
     expect(formatUnreachedLabel(item?.summary ?? '', ['Edited'])).toBe(
-      'Not reached, 4 functions that the app does not call, Edited. Enter shows them in «Classic».',
+      'Not reached, 4 functions that the app does not call, Edited. Enter shows them in «Code calls».',
     );
   });
 

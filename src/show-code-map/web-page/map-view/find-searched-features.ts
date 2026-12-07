@@ -24,7 +24,7 @@ export function findSearchedFeatures(
 }
 
 /**
- * The light of each box of «Classic»: the light of its file. The box of a feature also gets the
+ * The light of each box of «Code calls»: the light of its file. The box of a feature also gets the
  * light of the feature: a file in a collapsed branch lights the box of its feature.
  */
 export function findSearchedNodes(

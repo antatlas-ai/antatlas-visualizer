@@ -25,7 +25,7 @@ interface Props {
   unreachedItem: UnreachedItem | undefined;
   /** A click on a row: select the feature, and open or close its actions. */
   onStationSelect: (featureId: string) => void;
-  /** A click on the last row: «Classic» shows the functions that no code reaches. */
+  /** A click on the last row: «Code calls» shows the functions that no code reaches. */
   onUnreachedSelect: () => void;
 }
 

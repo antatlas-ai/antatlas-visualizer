@@ -1,5 +1,6 @@
 /**
- * A theme of the map: «Feature tree» shows the features as a metro map (S37a, S55), and «Classic» shows the code.
+ * A theme of the map: «Feature tree» shows the features as a metro map (S37a, S55), and «Code calls» shows the code.
+ * The id `classic` of «Code calls» is the old name (S70): it is the data of the users, thus it does not change.
  */
 export type MapTheme = 'feature-tree' | 'classic';
 

@@ -99,7 +99,7 @@ type PageState =
     };
 
 /**
- * The collapsed nodes of «Classic», and what the view does after the next layout: keep the anchor
+ * The collapsed nodes of «Code calls», and what the view does after the next layout: keep the anchor
  * node at the same place on the screen, or move to the nodes of a fit request.
  */
 interface CollapseState {
@@ -107,7 +107,7 @@ interface CollapseState {
   anchor?: string | undefined;
   fit?: FitRequest | undefined;
   /**
-   * The collapsed nodes of a new map when its full tree is too large to read. «Classic» measures
+   * The collapsed nodes of a new map when its full tree is too large to read. «Code calls» measures
    * the full tree when it shows this map the first time (S29b): «Feature tree» does not
    * wait for this layout.
    */
@@ -121,8 +121,8 @@ interface MetroViewState {
   fit?: FitRequest | undefined;
 }
 
-/** What «Classic» opens for a feature, and where its view moves. */
-interface ClassicReveal {
+/** What «Code calls» opens for a feature, and where its view moves. */
+interface CodeCallsReveal {
   openedIds: string[];
   fit: FitRequest;
 }
@@ -150,7 +150,7 @@ export function App() {
     setOpenToolPanel((previous) => (previous === panel ? undefined : previous));
     toolPanelButtons.current[panel]?.focus();
   }, []);
-  // The selected feature for the work that ends later: the first layout of «Classic» shows it.
+  // The selected feature for the work that ends later: the first layout of «Code calls» shows it.
   const selectedRef = useRef<FeatureListItem | undefined>(undefined);
   selectedRef.current = selected;
   const fitRequestCount = useRef(0);
@@ -165,7 +165,7 @@ export function App() {
   const [markRequest, setMarkRequest] = useState<MarkRequest | undefined>();
 
   // A new map clears the selected feature: the ids of the nodes change from one build to the next.
-  // «Classic» opens with the features collapsed when the full tree is too large to read: the user
+  // «Code calls» opens with the features collapsed when the full tree is too large to read: the user
   // sees the parts of the app first. The branches of the new and the changed features stay open
   // (S24). «Feature tree» opens each line, and the branches above a mark (S37a).
   const showMap = useCallback(async (map: CodeMap) => {
@@ -227,7 +227,7 @@ export function App() {
         }));
       }
       // The full branch of each new mark opens, also a path that the user collapsed after an earlier
-      // mark. The user collapsed the other branches: they stay. «Classic» did not measure the map
+      // mark. The user collapsed the other branches: they stay. «Code calls» did not measure the map
       // yet: its first collapse keeps the branch open too (qa of S29b).
       const newlyMarkedFeatures = findNewlyMarkedFeatures(previousMap?.features ?? [], map.features);
       if (newlyMarkedFeatures.length > 0) {
@@ -325,13 +325,13 @@ export function App() {
     [mapFeatures],
   );
   const nestedIndex = useMemo(() => (root ? indexNodes(root) : undefined), [root]);
-  // The tree of «Classic»: with the branch of the functions that no code reaches (S40c).
+  // The tree of «Code calls»: with the branch of the functions that no code reaches (S40c).
   const isUnreachedEdited = outsideEdits.unreachedFiles.length > 0;
   const classicRoot = useMemo(
     () => root && unreached && addUnreachedBranch(root, unreached, isUnreachedEdited),
     [root, unreached, isUnreachedEdited],
   );
-  // The test files that call a function: the boxes of «Classic» name them (S43a).
+  // The test files that call a function: the boxes of «Code calls» name them (S43a).
   const testNames = useMemo(() => findTestNames(tests ?? []), [tests]);
   const classicNodes = useMemo(() => (classicRoot ? flattenTree(classicRoot).nodes : []), [classicRoot]);
   // The test coverage of the header (S44, S45): all of the code that the tests run, not only their own calls.
@@ -376,11 +376,11 @@ export function App() {
   );
   const featureBranch = useMemo(() => (selected ? findBranch(selected) : undefined), [findBranch, selected]);
 
-  // A selected feature expands in «Classic»: the path to it, all of the nodes below it, and the paths
+  // A selected feature expands in «Code calls»: the path to it, all of the nodes below it, and the paths
   // to the code that it shares with other branches. Then the view moves to the feature. After «Show
   // the code», the box of the feature gets the keyboard focus.
-  const findClassicReveal = useCallback(
-    (feature: FeatureListItem, isFocusMoved = false): ClassicReveal | undefined => {
+  const findCodeCallsReveal = useCallback(
+    (feature: FeatureListItem, isFocusMoved = false): CodeCallsReveal | undefined => {
       const branch = findBranch(feature);
       if (!root || !branch) return undefined;
       return {
@@ -399,11 +399,11 @@ export function App() {
     (): FitRequest => ({ key: ++fitRequestCount.current, nodes: [UNREACHED_ID], focusId: UNREACHED_ID }),
     [],
   );
-  // «Show the code» or the card «Not reached» on a map that «Classic» did not measure yet: the first
+  // «Show the code» or the card «Not reached» on a map that «Code calls» did not measure yet: the first
   // measure moves the view and the focus.
   const requestedReveal = useRef<'feature' | 'unreached' | undefined>(undefined);
 
-  // «Classic» shows a new map the first time: it measures the full tree, and collapses the features
+  // «Code calls» shows a new map the first time: it measures the full tree, and collapses the features
   // when the tree is too large to read. A feature that the user selected before opens. The functions that
   // no code reaches are closed, and the measure does not count them (S40c).
   const pendingCollapse = collapse.pendingCollapse;
@@ -426,7 +426,7 @@ export function App() {
           setCollapse({ collapsed: openUnreachedBranch(collapsed, root.id, unreached), fit: createUnreachedFit() });
           return;
         }
-        const reveal = selectedRef.current && findClassicReveal(selectedRef.current, request === 'feature');
+        const reveal = selectedRef.current && findCodeCallsReveal(selectedRef.current, request === 'feature');
         setCollapse(reveal ? { collapsed: removeIds(collapsed, reveal.openedIds), fit: reveal.fit } : { collapsed });
       })
       .catch((error: unknown) => {
@@ -435,9 +435,9 @@ export function App() {
     return () => {
       isCurrent = false;
     };
-  }, [theme, root, mapFeatures, unreached, pendingCollapse, testNames, findClassicReveal, createUnreachedFit]);
+  }, [theme, root, mapFeatures, unreached, pendingCollapse, testNames, findCodeCallsReveal, createUnreachedFit]);
 
-  // ELK computes the layout of the visible tree of «Classic» again after each change of the collapsed
+  // ELK computes the layout of the visible tree of «Code calls» again after each change of the collapsed
   // nodes. The words of the new and the changed code change the height of a node: a review computes
   // it again.
   useEffect(() => {
@@ -456,7 +456,7 @@ export function App() {
       isCurrent = false;
     };
   }, [theme, classicRoot, features, collapse, changedCode, testNames]);
-  // «Live changes» off removes the marks from the boxes of «Classic» at once: the layout without them
+  // «Live changes» off removes the marks from the boxes of «Code calls» at once: the layout without them
   // comes from ELK later (qa of S30).
   const shownLayout = useMemo(
     () => layout && (isLiveChangesOn ? layout : hideEditedMarks(layout)),
@@ -483,7 +483,7 @@ export function App() {
     setMetroView((previous) => ({ expandedIds: new Set([...previous.expandedIds, ...ancestorIds]), fit }));
   };
 
-  // A feature from the search: «Classic» opens its branch, «Feature tree» opens the branches above it.
+  // A feature from the search: «Code calls» opens its branch, «Feature tree» opens the branches above it.
   // Then the view moves to the feature, also when the user selects the same feature again.
   const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
     setSelected(feature);
@@ -496,7 +496,7 @@ export function App() {
       revealInMetroMap(feature);
       return;
     }
-    const reveal = findClassicReveal(feature);
+    const reveal = findCodeCallsReveal(feature);
     if (!reveal) return;
     setCollapse((previous) => ({
       ...previous,
@@ -525,7 +525,7 @@ export function App() {
     setTheme(nextTheme);
     storeThemeChoice(findBrowserStorage(), nextTheme);
     requestedReveal.current = undefined;
-    // An old fit request of «Classic» does not move its new view: «Classic» opens again only with a
+    // An old fit request of «Code calls» does not move its new view: «Code calls» opens again only with a
     // new layout (qa of S29b).
     if (nextTheme === 'classic') setCollapse((previous) => ({ ...previous, anchor: undefined, fit: undefined }));
     if (nextTheme !== 'classic') {
@@ -539,8 +539,8 @@ export function App() {
     storeLiveChangesChoice(findBrowserStorage(), isOn);
   };
 
-  // «Show the code» of the panel: «Classic» opens the branch of the same feature, and the box of the
-  // feature gets the keyboard focus: the button of the panel is not in «Classic». A new map opens it
+  // «Show the code» of the panel: «Code calls» opens the branch of the same feature, and the box of the
+  // feature gets the keyboard focus: the button of the panel is not in «Code calls». A new map opens it
   // after the first measure of the full tree.
   const onShowCode = (feature: FeatureListItem): void => {
     setTheme('classic');
@@ -549,7 +549,7 @@ export function App() {
       requestedReveal.current = 'feature';
       return;
     }
-    const reveal = findClassicReveal(feature, true);
+    const reveal = findCodeCallsReveal(feature, true);
     setCollapse((previous) =>
       reveal
         ? { collapsed: removeIds(previous.collapsed, reveal.openedIds), fit: reveal.fit }
@@ -557,7 +557,7 @@ export function App() {
     );
   };
 
-  // A click on the card «Not reached»: «Classic» opens the branch of the functions that no code reaches,
+  // A click on the card «Not reached»: «Code calls» opens the branch of the functions that no code reaches,
   // without a selected feature (S40c).
   const onUnreachedSelect = (): void => {
     if (!root || !unreached) return;
@@ -659,7 +659,7 @@ export function App() {
     });
   };
 
-  // «Expand all» and «Collapse all» act on the boxes of «Classic» or on the branches of «Feature tree».
+  // «Expand all» and «Collapse all» act on the boxes of «Code calls» or on the branches of «Feature tree».
   const onExpandAll = (): void => {
     if (state.kind !== 'ready') return;
     if (theme !== 'classic') {

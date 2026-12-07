@@ -7,12 +7,12 @@ interface Props {
 
 const THEME_NAMES: Record<MapTheme, string> = {
   'feature-tree': 'Feature tree',
-  classic: 'Classic',
+  classic: 'Code calls',
 };
 
 // The radio group «Theme» in the header (S29b, S55): «Feature tree» shows the features as a metro map (S37a), and
-// «Classic» shows the code. The arrow keys move between the
-// themes, as in each radio group.
+// «Code calls» shows the calls between the functions (S70: the id `classic` stays, it is the data of the users). The
+// arrow keys move between the themes, as in each radio group.
 export function ThemeSwitch({ theme, onThemeChange }: Props) {
   return (
     <fieldset className="theme-switch">

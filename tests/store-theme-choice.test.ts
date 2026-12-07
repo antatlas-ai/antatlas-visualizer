@@ -32,7 +32,7 @@ describe('the choice of the theme', () => {
     expect(readThemeChoice(undefined)).toBe('feature-tree');
   });
 
-  it('keeps the choice of the user for the next visit: a stored «Classic» wins', () => {
+  it('keeps the choice of the user for the next visit: a stored `classic` («Code calls») wins', () => {
     const storage = createStorage();
     storeThemeChoice(storage, 'classic');
     expect(storage.values.get(THEME_STORAGE_KEY)).toBe('classic');
