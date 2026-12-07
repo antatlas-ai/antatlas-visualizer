@@ -4448,6 +4448,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   folder (Claude Code 2.1.332). The real run: `claude -p "Say OK"` in the repo root answered «OK», and its log has the
   record `hook_additional_context` of `SessionStart` with the card, 1,540 bytes: 28 top features by name only (the
   full text is longer than 4,096 bytes) and 11 uncommitted files on the map.
+- QA: Codex: 6 findings — 0 fixed, 3 in Later, 3 dropped. No finding is on the main path: each one needs a rare
+  settings file, a git error or a control character in a path. Dropped as «in Later» (qa of S66): the kind from the
+  full command, the local hook that stays next to a shared hook, and the removal of an empty list from before (the
+  line now names `SessionStart` too).
 
 ### S67b — The card of the repo at the start of a session: the meter
 
@@ -5348,5 +5352,14 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (qa of S66) When `.claude/settings.json` gets a hook of antatlas after `setup`, the local hook of the same kind stays,
   and the two hooks run. — Remove the local hook of a kind that the shared settings have, and tell it in the output.
 - (qa of S66) `setup`, then `setup --remove`, removes a `PostToolUse: []` or a `hooks: {}` that was in the file before,
-  and can remove the file. — Remove a container only when it has no other key and `setup` made it (compare with
-  the text before `setup`, or keep a mark).
+  and can remove the file. Since S67a, the same for a `SessionStart: []`. — Remove a container only when it has no
+  other key and `setup` made it (compare with the text before `setup`, or keep a mark).
+- (qa of S67a) A `session-hook` in `.claude/settings.json` with the matcher `startup` only stops `setup`: the local
+  hook for `clear` and `compact` is not added. `listAgentHookKinds` does not read the matcher. — Compare the sources of
+  the shared matcher with `startup|clear|compact`, and add a local hook only for the sources that it does not have.
+- (qa of S67a) `readUncommittedFiles` gives `[]` when `git rev-parse HEAD` fails for another reason than an unborn
+  branch: the card then tells 0 uncommitted files, but git did not check the working tree. — Use only
+  `readChangedFiles` (`git status` also works on an unborn branch), so that a failure gives `undefined` and no card.
+- (qa of S67a) The last line of the card puts a control character of the real path of the tool or of the repo as a
+  space: the command can open another path. — Quote such a path with `$'…'` and escapes, and keep the command on one
+  line.
