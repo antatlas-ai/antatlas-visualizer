@@ -75,7 +75,8 @@ export interface FeatureCard {
   changedFunctions?: ChangedFunction[];
 }
 
-type CardMap = Pick<CodeMap, 'root' | 'features' | 'tests'>;
+/** The parts of the map that the card reads. */
+export type CardMap = Pick<CodeMap, 'root' | 'features' | 'tests'>;
 
 /** The card of the feature with this id. `undefined`: the map has no feature with this id. */
 export function collectFeatureCard(map: CardMap, featureId: string): FeatureCard | undefined {

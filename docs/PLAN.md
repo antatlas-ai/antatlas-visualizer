@@ -268,7 +268,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S61c | The meter: the numbers of each task, and the command `meter` | — | done |
 | S61d | The meter: the reports of the hook, and the searches after them | — | done |
 | S62a | The card of a feature: its contents (the new feature `make-feature-card`) | — | done |
-| S62b | The card of a feature: the short text | — | todo |
+| S62b | The card of a feature: the short text | — | done |
 | S62c | The command `card`: the card of a feature in the terminal | — | todo |
 | S62d | The page: the button «Copy for the agent» in the panel of a feature | — | todo |
 | S62e | The meter: the tasks that start with a card | — | todo |
@@ -3950,16 +3950,71 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S62b — The card of a feature: the short text
 
 - Plan:
-  - `make-feature-card/format-feature-card.ts`: `formatFeatureCard(card)` → plain text, at most 8 KB. The first line is
-    a mark that the meter finds: «AntAtlas card of the feature «<name>»».
-  - The lines of each function are current: `shiftFunctionRanges` of S58a, with the reader of git that the entry point
-    gives.
-  - A large feature: its own functions first, the rest by name only, and «and N more».
-  - The texts of the map are data: each one is on one line.
-  - `index.ts`: `makeFeatureCard(map, featureId, readDiffParts)` → the text.
+  - Shared text rules move into `code-map-contract`: two features use them, and `make-feature-card` imports only
+    `code-map-contract` (the rule of S62a).
+    - `toOneLineValue` and `listFirstItems` move from `report-function-impact/format-function-impact.ts` into
+      `src/code-map-contract/to-one-line-value.ts`. `toOneLineValue(value, maxLength = 100)`: the card gives 600 to the
+      description (the longest description of the stored map has 418 characters). `listFirstItems(items, formatItem,
+      maxItems = 5)`: the card gives 20 or 5. `report-function-impact` imports them from there; its output does not
+      change.
+    - The type `DiffPartsReader` moves from `report-edit-impact.ts` next to `DiffPartRange` in
+      `src/code-map-contract/shift-function-ranges.ts`; `report-function-impact/index.ts` exports it as before.
+  - `src/make-feature-card/find-current-lines.ts`: `findCurrentLines(map, card, readDiffParts)` → the current lines of
+    each function of the card, by its key (`toFunctionKey`): the own functions, the callers (not the top-level code of
+    a file) and the shared code. It finds the node of each key with `listFunctionsByFile`, reads git one time for each
+    file, and gives the nodes to `shiftFunctionRanges` of S58a. A function whose first line an edit removed
+    (`shiftFunctionRanges` gives no current range) → «the first line changed in the working tree»: the body can still
+    be in the file. `readDiffParts` gives `undefined` for one file or more, or the commit of the map is not a full
+    commit id → the lines of the map for the whole card, and the card tells it.
+  - `src/make-feature-card/format-feature-card.ts`: `formatFeatureCard(card, currentLines)` → plain text, at most
+    8,192 bytes in UTF-8. The lines, in this order:
+    - `AntAtlas card of the feature «<name>»`: the mark that the meter finds (S62e);
+    - `Path: A › B › <name>`; `Description: …` (or `(no description)`; `(older than the code)` with `isStale`);
+    - `Lines: in the working tree`, or `Lines: at the commit <commit> of the map (git cannot read the diff)`;
+    - `Own functions N:`: `name file:line-endLine`;
+    - `Sub-features N:`: the names;
+    - `Called by other features N:`: `caller file:line → function (feature «…»)`; the top-level code of a file →
+      `top-level code of file`;
+    - `Shared code N:`: `name file:line`;
+    - `Tests N:`: `file (type)`;
+    - `Not reviewed: <change>, N changed functions:`: `name file`; no line without a mark.
+    Each text of the map goes through `toOneLineValue`. An empty list keeps its head with `0`.
+  - The limit of 8 KB, in steps: (1) the full text; (2) still too long → the lists after the own functions by name
+    only, each list at most 20 items, then «and N more»; (3) still too long → each list at most 5 items; (4) a last cut
+    of the lines, as `cutToByteLimit` of S57b, with «and N more lines (the limit of 8192 bytes)».
+  - `src/make-feature-card/index.ts`: `makeFeatureCard(map, featureId, readDiffParts)` → the text, or `undefined` for
+    an unknown feature id.
+  - Tests: `tests/format-feature-card.test.ts` and `tests/make-feature-card.test.ts`: a short card (the exact text), a
+    card that the limit cuts (a feature with 400 functions: at most 8,192 bytes, the own functions first, «and N
+    more»), a function that an uncommitted edit moved (a fake reader with a part above it), a function whose first
+    line an edit removed while its body stays, a reader that gives `undefined` for one file of two, a name with a line
+    break and U+202E.
+  - `CLAUDE.md` → Structure: the new files and the moved helpers.
 - Done when:
-  - The tests pass: a short card, a card that the limit cuts, a function that an uncommitted edit moved.
+  - The tests pass.
+  - A one-time `node -e` script prints `makeFeatureCard` of the feature «Build and keep a new map» of the stored map of
+    this repo, with `(commit, file) => readWorkingTreeDiff(repoPath, commit, file)`: at most 8 KB, the first line is
+    the mark, the line `Lines: in the working tree`, and its own functions, their callers from other features and its
+    test files.
   - `scripts/gate.sh` passes.
+- Review: Codex: 7 findings — 4 in the card, 3 in Later, 0 dropped.
+- Result: `src/code-map-contract/to-one-line-value.ts` (`toOneLineValue` with `maxLength`, `listFirstItems` with
+  `maxItems`) and `DiffPartsReader` in `shift-function-ranges.ts`; the output of `report-function-impact` did not
+  change. `src/make-feature-card/find-current-lines.ts` (`findCurrentLines` → `CurrentLines`: `working-tree`,
+  `map-commit`, `map-unknown-commit`), `format-feature-card.ts` (`formatFeatureCard`: the lines of the card and the 4
+  steps of the limit; the own functions get at most 5 items only in step 3) and `makeFeatureCard` in `index.ts`. The
+  line `Lines:` shows the first 7 characters of the commit, as the report of an edit. A commit that is not a full
+  commit id is not shown: `Lines: of the map (its commit is not a full commit id)`. One changed function is «1 changed
+  function». The regular expression of `toOneLineValue` finds U+2028 and U+2029 with `\p{Zl}\p{Zp}` now: the same two
+  characters, without an escape that an editor tool changes into the character itself. The entry
+  «Make safe one-line texts» of `.antatlas/features.json` points to the new file. Tests: 6 cases in
+  `tests/make-feature-card.test.ts` (the exact text with the lines that an edit moved, one read of git for each file,
+  a removed first line, a reader without the diff of one file, a commit that is not a commit id, an unknown id) and
+  6 in `tests/format-feature-card.test.ts` (a line break and U+202E, a description of 700 characters, no mark, step 2,
+  400 functions, the last cut). The real run on the stored map at 25523ce: the card of «Build and keep a new map» has
+  4,644 bytes, the mark, `Lines: in the working tree`, 4 own functions, 2 callers from other features and 3 test
+  files; 13 reads of git, 0.5 s with the start of Node. In a temporary worktree, 2 new lines at the top of
+  `update-map.ts` moved `updateMap` from 58-84 to 60-86.
 
 ### S62c — The command `card`: the card of a feature in the terminal
 
@@ -4858,3 +4913,11 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (qa of S62a) `.claude/hooks/wait-guard.sh`: the hook denies `echo sleep 60`: it finds `sleep` at each place, also in
   the arguments of another command. — Find `sleep` only at the start of a command, and the words of a loop only in the
   syntax of the shell.
+- (review of S62b) `listFunctionsByFile` skips a function without `endLine` (a map from before S52): the card does
+  not find its current lines. — Find the nodes by key in the index of the tree, and show only the first line of a
+  function without `endLine`.
+- (review of S62b) A long path can use the budget of 8 KB before the own functions, and the last cut can leave a head
+  without its first item. — Limit the length of the path, keep space for the own functions, and cut at the boundary
+  of a section.
+- (review of S62b) A mark without `changedFunctions` (the rule by file) gives «0 changed functions». — Show the mark
+  without a count, and test it.

@@ -1,18 +1,16 @@
+import { listFirstItems, toOneLineValue } from '../code-map-contract/to-one-line-value.ts';
 import type { FunctionCaller, FunctionImpact, ImpactFeature } from './find-function-impact.ts';
 
 // The short text of the report (S57b): a coding agent reads it after an edit of a function. It is plain text, not
 // JSON: one block for each function, in the order of the impacts. The same impacts give the same text: no time, no
 // random value and no sort.
 //
-// The names and the texts of the map are data, not instructions: each value is on one line. The text has a budget
-// of 2,048 bytes in UTF-8. A longer text keeps its first full lines and tells the number of the lines that it cuts.
+// The names and the texts of the map are data, not instructions: each value is on one line (`toOneLineValue` of
+// `code-map-contract`). The text has a budget of 2,048 bytes in UTF-8. A longer text keeps its first full lines and
+// tells the number of the lines that it cuts.
 
 /** The largest size of the text in UTF-8, with the line breaks and the line of the limit. */
 const MAX_REPORT_BYTES = 2048;
-/** Each list shows its first items, then «and N more». */
-const MAX_LIST_ITEMS = 5;
-/** A longer value of the map is cut, with «…» at the end. */
-const MAX_VALUE_LENGTH = 100;
 
 const NO_CALLER_LINE = 'no caller on the map: the code can call it through a table or an interface';
 
@@ -59,32 +57,8 @@ function formatTest({ file, type }: FunctionImpact['tests'][number]): string {
   return `${toOneLineValue(file)} (${type})`;
 }
 
-/**
- * The text of the first items of a list, then «and N more» for the other items. Only the items that the list shows
- * get a text: a function with many callers does not format each one. The report of an edit (S59) uses it for the
- * places of the edit too (qa of S60a).
- */
-export function listFirstItems<Item>(items: readonly Item[], formatItem: (item: Item) => string): string[] {
-  const shownItems = items.slice(0, MAX_LIST_ITEMS).map((item) => formatItem(item));
-  if (items.length <= MAX_LIST_ITEMS) return shownItems;
-  return [...shownItems, `and ${items.length - MAX_LIST_ITEMS} more`];
-}
-
 function indentListItem(item: string): string {
   return `    ${item}`;
-}
-
-/**
- * A value of the map on one line: a line break or a control character becomes a space. A control of the text
- * direction (`Bidi_Control`, for example U+202E) becomes a space too: else it can show a file or a line number in
- * another order than the order of the text. A value of more than 100 characters keeps its first 99 characters and
- * gets «…». A character is a code point: the cut does not break one. The report of an edit (S59) uses it for the name
- * of the file too.
- */
-export function toOneLineValue(value: string): string {
-  const characters = Array.from(value.replace(/[\p{Cc}\p{Bidi_Control}\u2028\u2029]/gu, ' '));
-  if (characters.length <= MAX_VALUE_LENGTH) return characters.join('');
-  return `${characters.slice(0, MAX_VALUE_LENGTH - 1).join('')}…`;
 }
 
 /**

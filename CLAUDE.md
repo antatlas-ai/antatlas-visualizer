@@ -237,8 +237,9 @@ feature imports only the `index.ts` of a feature.
   the type of each test file; a key that is not on the map or the key of a file gives no item; an empty `callers` is
   «no caller on the map»), `format-function-impact.ts` (`formatFunctionImpact(impacts)`, S57b: the short text of the
   report, plain text: one block for each function in the order of the impacts, «called by», «other features» and
-  «tests»; each list shows its first 5 items, then «and N more»; each value of the map is on one line, at most 100
-  characters, and a control of the text direction becomes a space, qa of S57b; the text has at most 2,048 bytes in
+  «tests»; each list shows its first 5 items, then «and N more» (`listFirstItems`); each value of the map is on one
+  line, at most 100 characters, and a control of the text direction becomes a space (`toOneLineValue`), qa of S57b;
+  the two rules are in `code-map-contract/to-one-line-value.ts` since S62b; the text has at most 2,048 bytes in
   UTF-8, and the last line tells the number of the cut lines; an empty list gives an empty text),
   `find-edited-functions.ts` (`findEditedFunctions(map, file, editedLines, parts, removalPoints)` →
   `{ functionKeys, newCodeLines }`,
@@ -255,12 +256,13 @@ feature imports only the `index.ts` of a feature.
   `{ text, editedFunctionCount }` or `{ problem }`, S59: `lines` is a list of ranges, one for `impact` and one for each
   part of an edit of Claude Code, S60a; `removalPoints` are the removals of an edit of Claude Code; the first line
   tells the first 5 places, then «and N more», and the lines of the new code too (`listFirstItems` of
-  `format-function-impact.ts`), qa of S60a;
+  `code-map-contract/to-one-line-value.ts`, S62b), qa of S60a;
   a commit of the map that is not a full commit id is a problem, and the report does not show it, qa of S59; a file
   with no node in the tree or in `unreached` gives one line, and the diff is not read; `readDiffParts`
-  (`DiffPartsReader`) gives the parts of the diff from the commit of the map, the entry point gives the reader of git;
+  (`DiffPartsReader` of `code-map-contract/shift-function-ranges.ts`, S62b; `index.ts` exports it as before) gives the
+  parts of the diff from the commit of the map, the entry point gives the reader of git;
   then `findEditedFunctions` → `findFunctionImpact` → `formatFunctionImpact`, and one line for each continuous range of
-  `newCodeLines`; the name of the file is on one line with `toOneLineValue` of `format-function-impact.ts`),
+  `newCodeLines`; the name of the file is on one line with `toOneLineValue` of `code-map-contract`),
   `claude-code-edit-hook.ts` (S60a, the adapter on the hook `PostToolUse` of Claude Code: `readClaudeCodeEdit(payload)`
   → `{ filePath, lineRanges, removalPoints, linesAfterEdit }` or `undefined`: a `zod` schema checks the input; the
   lines come from `tool_response.structuredPatch` of this edit only, also for a `Write`: each group of adjacent changed
@@ -328,8 +330,25 @@ feature imports only the `index.ts` of a feature.
   each pair of a caller and a called function one time; the top-level code of a file has `isTopLevelCode`;
   `sharedCode`: the functions with code of `sharedNodes` of `findFeatureBranch` with the nodes of the features below
   it as `excludedNodes`, in the order of the tree; `tests`: the test files that call the own functions
-  (`findFunctionTests`); `change` and `changedFunctions` of the feature). No code calls it yet: the command `card`
-  (S62c) will. It imports only `code-map-contract`, and no package.
+  (`findFunctionTests`); `change` and `changedFunctions` of the feature). `index.ts`: `makeFeatureCard(map,
+  featureId, readDiffParts)` → the short text of the card, or `undefined` for an unknown feature id (S62b): the stored
+  map with its `commit`, and the reader of git that the entry point gives (`DiffPartsReader`). `find-current-lines.ts`
+  (`findCurrentLines(map, card, readDiffParts)` → `CurrentLines`, S62b: the current lines of the own functions, of the
+  callers that are functions and of the shared code, by the key of `toFunctionKey`; it finds the nodes with
+  `listFunctionsByFile`, reads git one time for each file in the order of the card, and gives the nodes to
+  `shiftFunctionRanges`; a function without a current range has `isFirstLineChanged`; git that cannot read one file
+  gives the lines of the map for the whole card (`map-commit`); a commit of the map that is not a full commit id is not
+  read and not shown (`map-unknown-commit`)). `format-feature-card.ts` (`formatFeatureCard(card, currentLines)`, S62b:
+  plain text, at most 8,192 bytes in UTF-8; the first line `AntAtlas card of the feature «<name>»` is the mark that the
+  meter finds (S62e); then `Path:`, `Description:` (at most 600 characters; `(no description)`; `(older than the
+  code)`), `Lines:` (`in the working tree`, `at the commit <7 characters> of the map (git cannot read the diff)` or
+  `of the map (its commit is not a full commit id)`), and the lists `Own functions N:` (`name file:line-endLine`),
+  `Sub-features N:`, `Called by other features N:` (`caller file:line → function (feature «…»)`, `top-level code of
+  file`), `Shared code N:`, `Tests N:` (`file (type)`) and, only with a mark, `Not reviewed: <change>, N changed
+  functions:`; an empty list keeps its head with 0; each text of the map goes through `toOneLineValue`. The limit in
+  steps: the full text; the lists after the own functions by name only, at most 20 items each; each list at most 5
+  items, the own functions too; a cut of the last lines with «and N more lines (the limit of 8192 bytes)»). No code
+  calls `makeFeatureCard` yet: the command `card` (S62c) will. It imports only `code-map-contract`, and no package.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
   it starts the observers that the entry point gives, and its `close` stops the observers and the
@@ -519,7 +538,12 @@ feature imports only the `index.ts` of a feature.
   from the parts of the diff (`DiffPartRange`) between the commit of the map and the working tree; each result keeps
   its node of the map, and thus the key of the map. A part above moves the two lines, a part inside moves the last
   line; a part that covers the first line and has new lines keeps the function (an edit of the signature); a removal
-  of the first line without new lines gives no current range).
+  of the first line without new lines gives no current range; `DiffPartsReader`, S62b: the type of the reader of the
+  parts of the diff of one file from the commit of the map, which the entry point gives to `report-function-impact`
+  and `make-feature-card`). `to-one-line-value.ts` (S62b, from `format-function-impact.ts` of S57b: the shared text
+  rules of the report of an edit and of the card; `toOneLineValue(value, maxLength = 100)`: a value of the map on one
+  line, a control character, a control of the text direction, U+2028 and U+2029 become a space, a longer value gets
+  «…»; `listFirstItems(items, formatItem, maxItems = 5)`: the first items, then «and N more»).
   `find-node-features.ts` (`findNodeFeatures`, S56a: the feature of each node: the feature whose own nodes, without
   the features below it, hold the node; the panel «Changes» of the page uses it; `findCallFeature`, S57a: the one rule
   for the feature of a call: a `repeat` or a `recursion` node has its own feature, an expanded node has the feature of

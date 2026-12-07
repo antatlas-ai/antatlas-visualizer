@@ -1808,8 +1808,8 @@
     },
     {
       "name": "Make safe one-line texts",
-      "description": "This feature changes a text of the map to one safe line. Line breaks, control characters and text direction marks become spaces. A text that is longer than 100 characters keeps its first 99 characters and gets an ellipsis. The report uses it for names of functions, files, features and tests.",
-      "file": "src/report-function-impact/format-function-impact.ts",
+      "description": "This feature changes a text of the map to one safe line. Line breaks, control characters and text direction marks become spaces. A text that is longer than the limit keeps the characters before the limit and gets an ellipsis. The limit is 100 characters, and 600 for the description in the card of a feature. The impact report and the card use it for names of functions, files, features and tests.",
+      "file": "src/code-map-contract/to-one-line-value.ts",
       "function": "toOneLineValue"
     },
     {

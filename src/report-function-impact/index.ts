@@ -1,6 +1,7 @@
 // ◆ Report the impact of a function (S57a): what a change of a function affects. This file is the only entrance of
 // the feature.
 
+export type { DiffPartsReader } from '../code-map-contract/shift-function-ranges.ts';
 export {
   type ClaudeCodeEdit,
   isEditInFile,
@@ -17,7 +18,6 @@ export {
 } from './find-function-impact.ts';
 export { formatFunctionImpact } from './format-function-impact.ts';
 export {
-  type DiffPartsReader,
   type EditedLineRange,
   type EditImpactMap,
   type EditImpactReport,

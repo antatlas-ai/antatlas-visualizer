@@ -15,6 +15,13 @@ export interface DiffPartRange {
   newCount: number;
 }
 
+/**
+ * The parts of the diff of one file between the commit of the map and the working tree. `undefined`: git cannot
+ * read the diff. The entry point gives the reader of git: the report of an edit (S59) and the card of a feature
+ * (S62b) read only the map.
+ */
+export type DiffPartsReader = (commit: string, file: string) => readonly DiffPartRange[] | undefined;
+
 /** A function of the map and its lines in the working tree. */
 export interface ShiftedFunction {
   /** The node of the map: its lines are the lines at the commit of the map, and they give the key of the map. */

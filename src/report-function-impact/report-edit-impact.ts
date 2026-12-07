@@ -1,19 +1,15 @@
 import type { CodeMap, TreeNode } from '../code-map-contract/code-map-schema.ts';
 import { CommitIdSchema } from '../code-map-contract/feature-changes-schema.ts';
-import type { DiffPartRange } from '../code-map-contract/shift-function-ranges.ts';
+import type { DiffPartsReader } from '../code-map-contract/shift-function-ranges.ts';
+import { listFirstItems, toOneLineValue } from '../code-map-contract/to-one-line-value.ts';
 import { findEditedFunctions } from './find-edited-functions.ts';
 import { findFunctionImpact } from './find-function-impact.ts';
-import { formatFunctionImpact, listFirstItems, toOneLineValue } from './format-function-impact.ts';
+import { formatFunctionImpact } from './format-function-impact.ts';
 
 // The report for the edited lines of a file (S59): the command `impact` and the hook of Claude Code (S60a) use it.
 // The map tells the functions at the commit of the map; the diff from that commit to the working tree tells how the
-// uncommitted edits moved them.
-
-/**
- * The parts of the diff of one file between the commit of the map and the working tree. `undefined`: git cannot
- * read the diff. The entry point gives the reader of git: this feature reads only the map.
- */
-export type DiffPartsReader = (commit: string, file: string) => readonly DiffPartRange[] | undefined;
+// uncommitted edits moved them. The entry point gives the reader of git (`DiffPartsReader` of `code-map-contract`):
+// this feature reads only the map.
 
 /** The edited lines of the file in the working tree: `first` ≤ `last`. */
 export interface EditedLineRange {
