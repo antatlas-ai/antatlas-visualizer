@@ -1142,3 +1142,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   open that file. — Keep the full path; make the description shorter, or remove the line when it does not fit.
 - (qa of S68g) `findAdjacentFeatures` collects the card of each selected feature again: each prompt with a card scans
   the tree and the call graph two times. — Give the feature cards that `makeTaskCard` has to the adjacent list.
+- (qa of S68d) «Preview» makes the card with no session history: it shows a full card when the hook would send a
+  reference to a card that is already in the session. The accepted card said «Preview» gives the card of
+  `context --task`. — Decide: let the user select a session, and use the prompt history of that session.
+- (qa of S68d) When the first read of `task-cards.jsonl` fails, «Sent» stays on «Loading» until the file changes. —
+  Send the read error to the page, and let the user try again.
+- (qa of S68d) The user can change the text of the task during «Selecting…» and then sees the card of the old text
+  below the new text. — Clear the result when the text changes, and ignore a response for an earlier text.
+- (qa of S68d) The tabs «Sent» and «Preview» have no arrow-key navigation, and no ARIA link from each tab to its
+  panel. — Add the arrow keys, `aria-controls` and `aria-labelledby`.
+- (qa of S68d) The reader and the follower of `task-cards.jsonl` are in `bin/antatlas-viz.ts`, not in the task-card
+  feature. — Move them into `src/make-task-card/`, and let the CLI give them to the server.
