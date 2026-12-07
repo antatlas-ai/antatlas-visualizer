@@ -142,13 +142,13 @@
     },
     {
       "name": "Command project target",
-      "description": "This feature gives the project target to the commands that build the map and give names to the features. The target has the language and the entry files of the project. The tool found the target at its start. If the tool found no target, this feature stops the command with an error. It uses the target search of the Code map engine.",
+      "description": "This feature gives the project target to the commands that build the map and name the features. The target is the language and the entry files that the tool found in the repository at the start. If the tool found no target, the feature stops with an error. Usually the start of the tool already stopped with the usage text in that case.",
       "file": "bin/antatlas-viz.ts",
       "function": "findTargetOfCommand"
     },
     {
       "name": "Live project target search",
-      "description": "This feature finds the language and the entry files of the project again each time that the map server needs them. The working tree can change while the server runs, and a commit can rename or remove the entry file. The server uses the result to check the status of the stored map and to update the map. It uses Repository target detection with the repository folder and the entry file option.",
+      "description": "This feature finds the project target again each time that the map server needs it. The target is the language and the entry files of the repository. The working tree can change while the server runs, and a commit can rename or remove the entry file. The server uses the new target for the map status and the map update. It uses the search of Repository target detection, with the repository path and the entry file option.",
       "file": "bin/antatlas-viz.ts",
       "function": "findServerTarget"
     },
@@ -980,13 +980,13 @@
     },
     {
       "name": "Project change filter",
-      "description": "This feature tells the live watch of the project which file changes count for the map. A file counts when it is the feature text file or when the language of the project can change the map with it. The stored map file does not count. When the language is not known at the start, each file counts. It uses Live code changes and the language rules of the Code map engine.",
+      "description": "This feature starts the watch of the repository files for the map page and tells it about each code change. A file counts as a change when it is the file of the feature texts or a file that can change the map in the language of the project. When the project has no entry file at the start, each file counts. It uses Live code changes and gives it the path of the stored map file.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchCodeChanges"
     },
     {
       "name": "Agent search feed",
-      "description": "This feature gives the map page a live feed of the code searches of coding agents in the repository. It finds the session log folders of Claude Code and Codex on this machine with Agent work meter. It then uses Live agent searches to read these logs and send each new agent search to the page.",
+      "description": "This feature gives the map page a live feed of the code searches that coding agents do in the repo. It finds the session log folders of Claude Code and Codex on this machine from the environment and the home folder. It then uses Live agent searches to read these logs and send each new search to the page. It uses the log folder search of Agent work meter.",
       "file": "bin/antatlas-viz.ts",
       "function": "watchAgentSearches"
     },
@@ -1538,7 +1538,7 @@
     },
     {
       "name": "Changed lines of a feature",
-      "description": "The map page asks for the changed lines of a feature that has a mark for an old description. This feature sends the request to Feature change details, together with two git readers. One reader compares the files of the feature between two commits. The other reader finds the last commit that changed each file, with its changed lines.",
+      "description": "The map page asks for the changed lines of a feature with a mark for an old description. This feature uses Feature change details and gives it two git readers. One reader compares the files of the feature between two commits. The other reader shows the last commit of each file and its changed lines. The page then shows these lines to the user.",
       "file": "bin/antatlas-viz.ts",
       "function": "readFeatureChanges"
     },
@@ -1748,7 +1748,7 @@
     },
     {
       "name": "Edit impact report",
-      "description": "The user gives a file of the repository and a range of edited lines. This feature finds the functions of the stored map that hold the lines now, their callers, the features of the callers and the tests. It compares the file with the map commit through git. It gives exit code 2 without a stored map and exit code 1 when git cannot read the changes.",
+      "description": "The user gives a file of the repository and a range of its lines. This feature reports the functions of the stored map that hold the edited lines, their callers, the features of the callers and the tests. It uses git to compare the file with the map commit, and it can add a command that runs only those tests. The exit code is 2 without a stored map and 1 when git cannot read the diff.",
       "file": "bin/antatlas-viz.ts",
       "function": "runEditImpact"
     },
@@ -1760,19 +1760,19 @@
     },
     {
       "name": "Give the file changes to the report",
-      "description": "This feature gives the report a way to read the changes of one file. It compares the file at the commit of the stored map with the file in the working tree through git. The report uses these changes to find the current lines of the functions of the map.",
+      "description": "This feature gives the report a way to read the changes of the file. It uses git to compare the file in the working tree with the commit of the stored map. The report then finds the current lines of each function on the map.",
       "file": "bin/antatlas-viz.ts",
       "function": "readDiffParts"
     },
     {
       "name": "Read the edited line range",
-      "description": "This feature reads the line option as one number or as two numbers with a dash. It accepts only whole numbers, a first line of 1 or more, and a last line that is not before the first line. The range has at most 10,000 lines. A wrong text stops the command and shows the usage.",
+      "description": "This feature reads the line range that the user gives: one line number N, or a range N-M. It accepts only whole numbers from 1, with N at or below M and at most 10,000 lines. It gives the first and the last line. If the text is not correct, the command shows the usage and stops.",
       "file": "bin/antatlas-viz.ts",
       "function": "parseLineRange"
     },
     {
       "name": "Find the edited file in the repository",
-      "description": "The user gives a path from the repository root or an absolute path. This feature finds the real path without symbolic links and checks that it is a file inside the repository. A removed file is accepted. It gives the path from the root with forward slashes, or no path for a folder or a path outside the repository.",
+      "description": "This feature finds the path of the edited file from the root of the repository. It accepts a path from the root or an absolute path, and it follows symbolic links to the real path. It accepts a removed file. It gives no path for a folder, a broken link or a file outside the repository.",
       "file": "bin/antatlas-viz.ts",
       "function": "findFileInRepo"
     },
@@ -1850,13 +1850,13 @@
     },
     {
       "name": "Claude Code edit hook",
-      "description": "After an edit or a write of a file by Claude Code, this feature tells the agent which functions of the stored map the edit changed. It reads the hook input, finds the edited lines and checks that the file is in the repository. It also checks that the file still has the lines of the edit. It uses the Edit impact report and gives the report to the agent, or it gives nothing.",
+      "description": "After an edit or a write of a file by Claude Code, this hook reads the edit and gives the agent a report on the changed functions of the stored map. It checks that the file is in the repository and that the file still has the lines of the edit. It uses the Edit impact report and git. It gives no output when no function of the map changed.",
       "file": "bin/antatlas-viz.ts",
       "function": "runEditHook"
     },
     {
       "name": "Read the hook input",
-      "description": "This feature reads the hook input from the standard input in parts until the end. It gives the input as text. When the input is larger than 10 MB, it stops and gives no text, and the hook then gives no output.",
+      "description": "This feature reads the hook input from the standard input in parts until the end. It counts the bytes. When the input has more than 10 MB, it stops and gives no text. Else it gives the full input as UTF-8 text.",
       "file": "bin/antatlas-viz.ts",
       "function": "readStandardInput"
     },
@@ -1868,49 +1868,49 @@
     },
     {
       "name": "Agent work meter",
-      "description": "The user asks for a report of the work of Claude Code in the repository, from its session logs and the logs of its subagents. It counts sessions, tasks, model calls, an estimated cost and the share of calls that only search or read code. It also counts the reports of Claude Code edit hook and Claude Code search hook. A compare date gives two reports: before and from that date.",
+      "description": "This feature measures the work of Claude Code in the repository from its session logs and the logs of its subagents. The user can give a start date, an end date and a compare date. It shows a text report of the tasks, the model calls, the estimated cost, the searches, the edits, the test runs and the hook reports. With a compare date, it gives one report before the date and one report from the date.",
       "file": "bin/antatlas-viz.ts",
       "function": "runWorkMeter"
     },
     {
       "name": "Read the report period dates",
-      "description": "The user gives a start date, an end date or a compare date as text. This feature changes each date into a time in milliseconds. A text that is not a date stops the command with the usage text and the exit code 2. A missing date gives no limit for the report period.",
+      "description": "This feature reads the start date, the end date and the compare date from the command. It changes each date into a time in milliseconds. A date that is not correct stops the command with the usage text and the exit code 2.",
       "file": "bin/antatlas-viz.ts",
       "function": "parseDateOption"
     },
     {
       "name": "Read Claude Code session logs",
-      "description": "This feature finds the Claude Code log folder of the repository and reads each session log and each subagent log in it. It makes the tasks of each session from the log lines. It removes the sessions without a task and sorts the sessions by the time of their first task. Each subagent log is one more session.",
+      "description": "This feature finds the session logs of the repository in the log folder of Claude Code, and the logs of their subagents. It reads each log into tasks and marks the subagent logs. It removes the sessions without a task. It gives the sessions in the order of their first task.",
       "file": "src/measure-agent-work/index.ts",
       "function": "readClaudeCodeSessions"
     },
     {
       "name": "Estimate the token cost of a call",
-      "description": "This feature gives the estimated cost of one model call for each kind of token. The unit is the price of one input token. A cache read costs 0.1. A 5-minute cache write costs 1.25. A 1-hour cache write costs 2. An output token costs 5. The ratios are the same for each model.",
+      "description": "This feature estimates the cost of one model call from its token counts. It multiplies each count by a price ratio: input 1, cache read 0.1, cache write 1.25 or 2, and output 5. The unit of the cost is the price of one input token, not money.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "estimateTokenCosts"
     },
     {
       "name": "Find calls that run the tests",
-      "description": "This feature finds the shell commands that run the tests or the gate script, for example npm test, npx vitest or vitest run. The meter counts the model calls with such a command and their estimated cost.",
+      "description": "This feature checks if a shell tool call runs the tests or the gate script. The command must contain npm test, npx vitest, vitest run or the gate script. The report counts these calls and their cost.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "isTestRunCall"
     },
     {
       "name": "Write the agent work report",
-      "description": "This feature writes the plain text report of the meter. It counts only the tasks with a model call in the period. It shows the sessions, the subagents, the tasks, the model calls and the estimated cost. It also shows the cost shares, the searches before the first edit, the hook reports, the misses after the reports and a comparison of tasks with a feature card.",
+      "description": "This feature makes the plain text report of the agent work in a period. It counts the sessions, the subagents, the tasks, the model calls and the estimated cost by token kind. It shows the search-only, edit and test calls, the hook reports and the cost of the repository cards. It also compares the tasks with a feature card and the other tasks.",
       "file": "src/measure-agent-work/format-work-report.ts",
       "function": "formatWorkReport"
     },
     {
       "name": "Keep only calls in the period",
-      "description": "This feature keeps a model call only when its time is at or after the start date and before the end date of the period. When the user gives no start date or no end date, that side has no limit.",
+      "description": "This feature checks if a time is in the report period. The time must be at or after the start date and before the end date. A date that the user does not give puts no limit on that side.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "isInPeriod"
     },
     {
       "name": "Read the shell command of a call",
-      "description": "This feature gives the shell command text of a tool call when the tool is the shell tool and the command is text. For other tools, it gives nothing. The checks for searches, test runs and full test runs use this text.",
+      "description": "This feature gives the command text of a shell tool call. Another tool, or a shell call without a text command, gives no command.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "readBashCommand"
     },
@@ -1928,7 +1928,7 @@
     },
     {
       "name": "Find calls that edit files",
-      "description": "This feature finds the tool calls that change a file: the edit, multi-edit, write and notebook edit tools of Claude Code. The meter counts the model calls with such a tool call and their cost. The first of these calls marks the first edit of a task.",
+      "description": "This feature checks if a tool call changes a file: an edit, a multiple edit, a write or a notebook edit. The report counts the model calls with such a tool call and their cost. The first edit also ends the count of searches before the first edit.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "isEditCall"
     },
@@ -1940,13 +1940,13 @@
     },
     {
       "name": "Count searches for reported names",
-      "description": "This feature counts the tool calls after an edit hook report that search for a name from that report. The name is a reported function or one of its callers. It reads the search pattern or the patterns of the shell searches, and the name must be a full word in a pattern. A read of a file does not count.",
+      "description": "This feature counts the searches that come after an edit report and look for a name from that report. A search is a Grep pattern or a search in a shell command, not a file read. It counts the search when the pattern holds a reported function name or caller name as a full word. It uses the names from the edit reports of the Claude Code edit hook.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "isReportedNameSearch"
     },
     {
       "name": "Find full test runs",
-      "description": "This feature finds a shell command with a part that runs all of the tests: npm test, npx vitest run or vitest run with only options or redirections. A path or a file filter makes it a run of some tests only. The meter counts these runs only after an edit hook report that named test files.",
+      "description": "This feature checks if a shell command runs all of the tests with npm test, npx vitest run or vitest run. All of the other words must be options or redirections. A path or a file filter makes it a run of only some tests. The report counts full runs after an edit report that named the tests.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "isFullTestRun"
     },
@@ -1964,31 +1964,31 @@
     },
     {
       "name": "Attach edit hook reports to calls",
-      "description": "This feature finds the reports of the edit hook and of the search hook in the hook text after a tool call. It attaches each report to the model call that made that tool call. It keeps the edit reports and the search reports apart. It ignores other hook text and the hooks that do not run after a tool call.",
+      "description": "This feature reads the extra text that a hook adds after a tool call in a session log. It finds the model call that sent the tool call. It keeps the edit impact reports and the search reports of the Claude Code edit hook and search hook on that call. The texts of other hooks do not count.",
       "file": "src/measure-agent-work/read-claude-code-session.ts",
       "function": "addHookReports"
     },
     {
       "name": "Find user prompts that start tasks",
-      "description": "This feature reads a user record of the log and gives its text when the record is a real prompt of the user. It ignores tool results, meta records, compact summaries and the messages of the harness, for example task notifications, local command output and interruptions. Each prompt that it finds starts a new task.",
+      "description": "This feature reads a user record of the session log and gives its text when the user wrote it as a prompt. It does not accept tool results, summaries of a compaction, meta records or messages of the tool itself, for example task notices or interrupts. Each prompt starts a new task.",
       "file": "src/measure-agent-work/read-claude-code-session.ts",
       "function": "readPrompt"
     },
     {
       "name": "Collect tool calls of each answer",
-      "description": "This feature reads the parts of a model answer and keeps each tool call with its id, its tool name and its input. It ignores the other parts. When an answer has more than one log line, the session reader adds the tool calls of each line to the same model call.",
+      "description": "This feature reads the parts of an answer of the model. It keeps each tool call with its id, the name of the tool and the input. The other parts of the answer are not kept.",
       "file": "src/measure-agent-work/read-claude-code-session.ts",
       "function": "readToolCalls"
     },
     {
       "name": "Count tokens of each model call",
-      "description": "This feature reads the token counts of a model answer: the input tokens, the cache reads, the cache writes for 5 minutes and for 1 hour, and the output tokens. When the log has no split of the cache writes, all of the cache writes count as writes for 5 minutes.",
+      "description": "This feature reads the token counts of an answer of the model: input, cache reads, cache writes for 5 minutes and for 1 hour, and output. When the log does not split the cache writes, it counts all of them as writes for 5 minutes.",
       "file": "src/measure-agent-work/read-claude-code-session.ts",
       "function": "readTokenUsage"
     },
     {
       "name": "Feature card for agents",
-      "description": "The user gives the id or the exact name of a feature. This feature reads the stored map and writes a text card for a coding agent, at most 8192 bytes. The card shows the path, the description, the functions with their current lines, the callers from other features, the shared code and the tests. It uses the git comparison of Edit impact report to find the current lines.",
+      "description": "The user gives the id or the exact name of a feature. This command reads the stored map and gives a card of that feature for a coding agent. The card shows the path, the description, the functions with their current lines from git, the callers, the shared code and the tests. When no feature or more than one feature has the name, it shows an error.",
       "file": "bin/antatlas-viz.ts",
       "function": "runFeatureCard"
     },
@@ -2065,7 +2065,7 @@
     },
     {
       "name": "Add token costs to task totals",
-      "description": "This feature adds the input, cache read, cache write and output costs of one model call to the cost totals of its task. The report then uses these totals to show the cost share of each kind of token.",
+      "description": "This feature adds the estimated costs of one model call to the totals of its task. It keeps a separate total for the input, the cache reads, the cache writes and the output.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "addTokenCosts"
     },
@@ -2077,37 +2077,37 @@
     },
     {
       "name": "Add up calls and costs",
-      "description": "This feature adds the call counts and the estimated costs of a list of call groups and gives one total. The report uses it for all of the model calls, the calls that only search or read the code, the edit calls and the test run calls.",
+      "description": "This feature adds the call counts and the estimated costs of many groups of model calls. It gives one total with the number of calls and the sum of the costs.",
       "file": "src/measure-agent-work/format-work-report.ts",
       "function": "sumGroups"
     },
     {
       "name": "List searches before first edit",
-      "description": "This feature gives a sorted list of numbers. Each number tells how many calls only searched or read the code before the first edit of a task. Only the tasks with an edit in the period are in the list.",
+      "description": "This feature looks at each task with an edit. It takes the number of search-only calls before the first edit of the task. It gives these numbers as a sorted list.",
       "file": "src/measure-agent-work/format-work-report.ts",
       "function": "listSearchesBeforeEdit"
     },
     {
       "name": "Format counts with separators",
-      "description": "This feature writes a number with commas as thousands separators, for example 5,452. A fraction keeps at most one decimal, for example 4.5. All of the counts and costs in the report use this format.",
+      "description": "This feature writes a number for the report with commas between the thousands. A fraction keeps one decimal, for example 4.5. A large count shows as 5,452.",
       "file": "src/measure-agent-work/format-work-report.ts",
       "function": "formatCount"
     },
     {
       "name": "Show cost shares by token",
-      "description": "This feature shows a cost as a percent of the total estimated cost, with one decimal. The report uses it for the cost of each kind of token: cache reads, cache writes, output and input. It also uses it for the calls that only search or read, the edit calls and the test run calls.",
+      "description": "This feature shows a cost as a percent of the estimated cost of all of the model calls, with one decimal. The report uses it for the cache reads, the cache writes, the output and the input tokens. It also uses it for the search-only, edit and test calls.",
       "file": "src/measure-agent-work/format-work-report.ts",
       "function": "costShare"
     },
     {
       "name": "Summarize searches before edits",
-      "description": "This feature writes the report line about the calls that only search or read the code before the first edit of a task. It shows the median, the 90th percentile and the number of tasks with an edit. When no task has an edit, the line tells this.",
+      "description": "This feature writes one report line about the search-only calls before the first edit of a task. It shows the median, the 90th percentile and the number of tasks with an edit. When no task has an edit, the line tells this.",
       "file": "src/measure-agent-work/format-work-report.ts",
       "function": "formatSearchesBeforeEdit"
     },
     {
       "name": "Compare tasks with a feature card",
-      "description": "This feature compares the tasks with a feature card in their prompt and the other tasks, side by side. It shows the task counts, the median and the 90th percentile of the searches before the first edit, the median model calls and the median cost of a task. An empty group shows a dash. Without a task with a card, it writes only one line.",
+      "description": "This feature compares the tasks whose prompt holds a feature card with the other tasks, side by side. It shows the task counts and the median and 90th percentile of search-only calls before the first edit. It also shows the median calls and the median cost of a task. Without a task with a card, it shows one line with zero.",
       "file": "src/measure-agent-work/format-work-report.ts",
       "function": "formatCardComparison"
     },
@@ -2120,13 +2120,13 @@
     },
     {
       "name": "Claude Code search hook",
-      "description": "After Claude Code runs a shell search or a Grep in the repository, this feature finds the plain function names in the search. It finds the functions with these names on the stored map. It gives the agent their callers, the features of the callers and the tests. It uses the report blocks of Edit impact report and gives nothing when no function matches.",
+      "description": "After each shell or Grep search of Claude Code, this feature finds the searched names that are plain function names. It accepts only searches inside the repository. It finds the functions with these names in the Stored map file. It gives the agent their callers, the features of the callers and the tests, in the report format of Edit impact report. Else it gives nothing.",
       "file": "bin/antatlas-viz.ts",
       "function": "runSearchHook"
     },
     {
       "name": "Read package settings for tests",
-      "description": "This feature reads the package file at the repository root for the test command line of the report. It uses the package file reader of Code map engine. A missing or bad package file does not stop the report. Then the report only has no command to run the tests.",
+      "description": "This feature reads the package settings file at the root of the repository. The report uses it to find the test runner for the line with the test command. If the file is absent or cannot be read, the report has no test command, but the other lines of the report stay.",
       "file": "bin/antatlas-viz.ts",
       "function": "readPackageFileForReport"
     },
@@ -2157,7 +2157,7 @@
     },
     {
       "name": "Claude Code hook setup",
-      "description": "This feature adds or removes the hooks of this tool in the local Claude Code settings file of the repo. The hooks give the edit report, the search report and the repo card. It shows one line for each added, replaced or removed hook. After an addition, it gives a warning when git does not ignore the local settings file.",
+      "description": "This command adds three hooks of this tool to the local Claude Code settings file of the repo: the edit hook, the search hook and the session hook. With the remove option, it removes only these hooks. It shows one line for each change. It gives a warning when git does not ignore the local settings file, and it stops with an error when a settings file is not a JSON object.",
       "file": "bin/antatlas-viz.ts",
       "function": "runHookSetup"
     },
@@ -2213,7 +2213,7 @@
     },
     {
       "name": "Claude Code session hook",
-      "description": "When Claude Code starts, clears or compacts a session, this feature gives the repository card to the agent. It reads the hook input and checks the event and its source. It uses the Stored map file and the uncommitted files from git to make the card. When a check fails, it gives no output, and the exit code is always 0.",
+      "description": "When Claude Code starts, clears or compacts a session, this feature gives the agent a card of the repository. It reads the hook input and checks the start reason. It makes the card from the stored map, its top features and the uncommitted files from Git. It gives no output when the input is wrong, the map is missing or Git fails.",
       "file": "bin/antatlas-viz.ts",
       "function": "runSessionHook"
     },
@@ -2355,6 +2355,13 @@
       "description": "This action reads the agent context again when the stored map changes, for example after an update or a review. The panel then shows the cards of the new map.",
       "file": "src/show-code-map/web-page/map-view/AgentContextView.tsx",
       "function": "onMapChange"
+    },
+    {
+      "name": "Read the git diff of the edited file",
+      "description": "This feature gives the report the changes of the edited file between the commit of the stored map and the working tree. It uses git to read this difference. The report uses these changes to find the edited functions in the stored map.",
+      "file": "bin/antatlas-viz.ts",
+      "function": "readDiffParts",
+      "line": 252
     }
   ]
 }

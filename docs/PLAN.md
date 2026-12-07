@@ -4583,6 +4583,8 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   its time is in the period; its later API calls stop at the next card of the session (a compaction gives a new card).
   The real run: `meter --repo . --since 2026-12-07` → `Repo cards: 3 (sessions with a card: 3)`, `median 1,235 bytes ·
   largest 1,540 bytes`, `The estimated cost of the repo cards: 2,475 (0.2% of the cost of these sessions)`.
+- QA: Codex: 3 findings — 0 fixed, 3 in Later, 0 dropped. No finding is critical: the formula of the cost is the
+  one of the plan, the real logs have the time on each hook record, and a session with a card has an API cost.
 
 ## Decisions
 
@@ -5507,3 +5509,11 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   changes during the break. — Call `setVersion` in `onConnect` after the first connection.
 - (qa of S67b) A settings file that is a symbolic link to a file outside the repo looks absent, so the panel tells
   «Off». — Give a problem «the file is outside the repo» for a path that exists but that `isFileInRepo` refuses.
+- (qa of S67c) The cost of a repo card charges a cache write also when no API call comes after the card, and the first
+  later API call gets a write and a read. The formula is the one of the plan of S67c. — Charge the write to the first
+  API call after the card, a read to each later one, and no cost without an API call.
+- (qa of S67c) `HookContextRecordSchema` requires `timestamp` for each attachment, so a record of `edit-hook` or
+  `search-hook` without a valid time is not counted any more. The 189 real records of this repo all have the time. —
+  Require the time only for a repo card, and add a test with a report without `timestamp`.
+- (qa of S67c) `formatShare` shows `Infinity%` (or `NaN%`) when the sessions with a repo card have no API cost in the
+  period. — Show `-` when the total is 0.
