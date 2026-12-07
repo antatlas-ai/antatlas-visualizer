@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
 import type { DiffPartRange } from '../src/code-map-contract/shift-function-ranges.ts';
-import { makeFeatureCard, makeShownFeatureCard, type ShownCardMap } from '../src/make-feature-card/index.ts';
+import {
+  type FeatureCardReaders,
+  makeFeatureCard,
+  makeShownFeatureCard,
+  type ShownCardMap,
+} from '../src/make-feature-card/index.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 // The card of the feature that the page shows in its panel (S62d). The map has two entry files: `src/cli.ts`
@@ -45,6 +50,14 @@ function makeMap(): ShownCardMap {
 const readDiffParts = (_commit: string, file: string): DiffPartRange[] =>
   file === 'src/build.ts' ? [{ oldFirst: 0, oldCount: 0, newFirst: 1, newCount: 2 }] : [];
 
+/** The readers of the card: the edit above, no commit, no uncommitted file and no test command. */
+const readers: FeatureCardReaders = {
+  readDiffParts,
+  readLastCommits: () => [],
+  readUncommittedFiles: () => [],
+  findTestCommand: () => undefined,
+};
+
 function findFeatureId(map: ShownCardMap, name: string): string {
   const feature = map.features.find((item) => item.name === name);
   if (feature === undefined) throw new Error(`The test map has no feature «${name}».`);
@@ -55,8 +68,8 @@ describe('makeShownFeatureCard', () => {
   it('gives the text of makeFeatureCard for a feature of the shown map, with the lines of the working tree', () => {
     const map = makeMap();
     const featureId = findFeatureId(map, 'Build');
-    const result = makeShownFeatureCard({ map, commit: COMMIT, entries: ENTRIES, featureId, readDiffParts });
-    expect(result).toEqual({ text: makeFeatureCard(map, featureId, readDiffParts) });
+    const result = makeShownFeatureCard({ map, commit: COMMIT, entries: ENTRIES, featureId, readers });
+    expect(result).toEqual({ text: makeFeatureCard(map, featureId, readers) });
     expect('text' in result && result.text.split('\n')).toEqual(
       expect.arrayContaining(['AntAtlas card of the feature «Build»', '  buildMap src/build.ts:7-16']),
     );
@@ -69,7 +82,7 @@ describe('makeShownFeatureCard', () => {
       problem: 'The stored map changed after the page loaded it. Reload the page.',
       isMapChanged: true,
     };
-    const request = { map, commit: COMMIT, entries: ENTRIES, featureId, readDiffParts };
+    const request = { map, commit: COMMIT, entries: ENTRIES, featureId, readers };
     expect(makeShownFeatureCard({ ...request, map: undefined })).toEqual(changed);
     expect(makeShownFeatureCard({ ...request, commit: 'b'.repeat(40) })).toEqual(changed);
     expect(makeShownFeatureCard({ ...request, entries: ['src/cli.ts'] })).toEqual(changed);
@@ -82,7 +95,7 @@ describe('makeShownFeatureCard', () => {
       commit: COMMIT,
       entries: ENTRIES,
       featureId: 'n999',
-      readDiffParts,
+      readers,
     });
     expect(result).toEqual({ problem: 'The stored map has no feature with the id n999.', isMapChanged: false });
   });

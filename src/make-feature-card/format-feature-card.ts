@@ -1,7 +1,8 @@
 import { toFunctionKey } from '../code-map-contract/find-function-at-line.ts';
 import { listFirstItems, toOneLineValue } from '../code-map-contract/to-one-line-value.ts';
-import type { CardFunction, FeatureCard, OutsideCaller, OwnFunction } from './collect-feature-card.ts';
+import type { CalledFeature, CardFunction, FeatureCard, OutsideCaller, OwnFunction } from './collect-feature-card.ts';
 import type { CurrentLines } from './find-current-lines.ts';
+import type { CardCommit, CardContext } from './read-card-context.ts';
 
 // The short text of the card (S62b): a person gives it to a coding agent with a task. It is plain text, not JSON.
 // The first line is the mark that the meter finds (S62e). The same card gives the same text: no time, no random
@@ -16,6 +17,8 @@ const MAX_CARD_BYTES = 8192;
 /** The longest description of the stored map of this repo has 418 characters. */
 const MAX_DESCRIPTION_LENGTH = 600;
 const FIRST_LINE_CHANGED = 'the first line changed in the working tree';
+/** The largest number of the files of the shared code: the card of «Agent card for the map page» had 49 lines. */
+const MAX_SHARED_CODE_FILES = 10;
 
 /** The form of the lists in one step of the limit. */
 interface ListForm {
@@ -35,10 +38,10 @@ const LIST_FORMS: readonly ListForm[] = [
 const textEncoder = new TextEncoder();
 
 /** The text of the card: at most 8,192 bytes in UTF-8. */
-export function formatFeatureCard(card: FeatureCard, currentLines: CurrentLines): string {
+export function formatFeatureCard(card: FeatureCard, context: CardContext): string {
   let lines: string[] = [];
   for (const form of LIST_FORMS) {
-    lines = formatCardLines(card, currentLines, form);
+    lines = formatCardLines(card, context, form);
     const text = lines.join('\n');
     if (measureBytes(text) <= MAX_CARD_BYTES) return text;
   }
@@ -46,14 +49,13 @@ export function formatFeatureCard(card: FeatureCard, currentLines: CurrentLines)
 }
 
 /** The lines of the card in one form of the lists. An empty list keeps its head with 0. */
-function formatCardLines(card: FeatureCard, currentLines: CurrentLines, form: ListForm): string[] {
+function formatCardLines(card: FeatureCard, context: CardContext, form: ListForm): string[] {
+  const { currentLines, testCommand } = context;
   const { maxOwnFunctions, maxOtherItems, isByNameOnly } = form;
   const formatPlace = (cardFunction: CardFunction & { endLine?: number }, hasEndLine = false) =>
     formatFunctionPlace(cardFunction, currentLines, hasEndLine);
-  const formatSharedFunction = (sharedFunction: CardFunction) =>
-    isByNameOnly
-      ? toOneLineValue(sharedFunction.name)
-      : `${toOneLineValue(sharedFunction.name)} ${formatPlace(sharedFunction)}`;
+  const formatCommit = ({ commit, date, subject }: CardCommit) =>
+    `${toOneLineValue(commit)} ${toOneLineValue(date)} ${toOneLineValue(subject)}`;
   return [
     `AntAtlas card of the feature «${toOneLineValue(card.name)}»`,
     `Path: ${card.path.map((name) => toOneLineValue(name)).join(' › ')}`,
@@ -66,16 +68,87 @@ function formatCardLines(card: FeatureCard, currentLines: CurrentLines, form: Li
       maxOwnFunctions,
     ),
     ...formatList('Sub-features', card.subFeatures, (name) => toOneLineValue(name), maxOtherItems),
+    ...formatList('Files', listCardFiles(card), (file) => file, maxOtherItems),
     ...formatList(
       'Called by other features',
       card.callers,
       (caller) => formatOutsideCaller(caller, isByNameOnly ? undefined : formatPlace),
       maxOtherItems,
     ),
-    ...formatList('Shared code', card.sharedCode, formatSharedFunction, maxOtherItems),
+    ...formatList(
+      'Calls other features',
+      card.calledFeatures,
+      (calledFeature) => formatCalledFeature(calledFeature, isByNameOnly ? undefined : formatPlace),
+      maxOtherItems,
+    ),
+    ...formatSharedCode(card.sharedCode, Math.min(MAX_SHARED_CODE_FILES, maxOtherItems)),
     ...formatList('Tests', card.tests, ({ file, type }) => `${toOneLineValue(file)} (${type})`, maxOtherItems),
+    `Run: ${testCommand === undefined ? '(no test command)' : toOneLineValue(testCommand, Number.POSITIVE_INFINITY)}`,
+    ...formatOptionalList(
+      'Uncommitted files',
+      context.uncommittedFiles,
+      '(git cannot list them)',
+      (file) => toOneLineValue(file),
+      maxOtherItems,
+    ),
     ...formatChange(card, maxOtherItems, isByNameOnly),
+    ...formatOptionalList(
+      'Last commits',
+      context.lastCommits,
+      '(git cannot read the history)',
+      formatCommit,
+      maxOtherItems,
+    ),
   ];
+}
+
+/** The own files with «(own)», then the used files with «(used)» (S68a). */
+function listCardFiles({ files }: FeatureCard): string[] {
+  return [
+    ...files.ownFiles.map((file) => `${toOneLineValue(file)} (own)`),
+    ...files.usedFiles.map((file) => `${toOneLineValue(file)} (used)`),
+  ];
+}
+
+/** A list that a reader can fail to give: then one line with the reason. */
+function formatOptionalList<Item>(
+  head: string,
+  items: readonly Item[] | undefined,
+  reason: string,
+  formatItem: (item: Item) => string,
+  maxItems: number,
+): string[] {
+  return items === undefined ? [`${head}: ${reason}`] : formatList(head, items, formatItem, maxItems);
+}
+
+/**
+ * The shared code by file (S68a): `Shared code N functions in M files:`, then one line for each file with its number
+ * of functions, in the order of the first function of each file. At most `maxFiles` files.
+ */
+function formatSharedCode(sharedCode: readonly CardFunction[], maxFiles: number): string[] {
+  const countByFile = new Map<string, number>();
+  for (const { file } of sharedCode) countByFile.set(file, (countByFile.get(file) ?? 0) + 1);
+  const head = `Shared code ${formatCount(sharedCode.length, 'function')} in ${formatCount(countByFile.size, 'file')}:`;
+  const formatFile = ([file, count]: [string, number]) => `${toOneLineValue(file)} (${formatCount(count, 'function')})`;
+  return [head, ...listFirstItems([...countByFile], formatFile, maxFiles).map(indentListItem)];
+}
+
+/** `1 function`, `2 functions`. */
+function formatCount(count: number, noun: string): string {
+  return `${count} ${count === 1 ? noun : `${noun}s`}`;
+}
+
+/**
+ * `ownFunction → calledFunction file:line-endLine (feature «…»)` (S68a). Without `formatPlace`, the called function is
+ * by name only. The own function is by name: the list of the own functions tells its lines.
+ */
+function formatCalledFeature(
+  { ownFunction, calledFunction, featureName }: CalledFeature,
+  formatPlace: ((cardFunction: OwnFunction, hasEndLine: boolean) => string) | undefined,
+): string {
+  const calledText =
+    toOneLineValue(calledFunction.name) + (formatPlace === undefined ? '' : ` ${formatPlace(calledFunction, true)}`);
+  return `${toOneLineValue(ownFunction.name)} → ${calledText} (feature «${toOneLineValue(featureName)}»)`;
 }
 
 /** The head of a list with the number of its items, then its first items, each on an indented line. */

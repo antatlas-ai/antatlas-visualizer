@@ -10,6 +10,7 @@ import {
 import type { FeatureChangeGroup } from '../../code-map-contract/feature-changes-schema.ts';
 import { findFeaturesBelow, indexNodes } from '../../code-map-contract/find-feature-branch.ts';
 import { findNodeFeatures } from '../../code-map-contract/find-node-features.ts';
+import { splitFeatureModules } from '../../code-map-contract/split-feature-modules.ts';
 import { AgentContextView, type FeatureCardSource } from './map-view/AgentContextView.tsx';
 import { AgentSearchStatus } from './map-view/AgentSearchStatus.tsx';
 import { addFeatureTests, findTestNames } from './map-view/add-feature-tests.ts';
@@ -69,7 +70,6 @@ import {
   requestFeatureReview,
   type ShownMap,
 } from './map-view/request-feature-review.ts';
-import { splitFeatureModules } from './map-view/split-feature-modules.ts';
 import { readLiveChangesChoice, storeLiveChangesChoice } from './map-view/store-live-changes-choice.ts';
 import { findBrowserStorage, type MapTheme, readThemeChoice, storeThemeChoice } from './map-view/store-theme-choice.ts';
 import { TestCoverageDialog } from './map-view/TestCoverageDialog.tsx';

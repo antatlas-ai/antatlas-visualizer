@@ -1,7 +1,7 @@
 import type { Feature, TreeNode } from '../../../code-map-contract/code-map-schema.ts';
+import type { FeatureModules } from '../../../code-map-contract/split-feature-modules.ts';
 import type { FeatureTests } from './add-feature-tests.ts';
 import type { FeatureEdits } from './find-edited-features.ts';
-import type { FeatureModules } from './split-feature-modules.ts';
 
 /** One line of the feature list: a feature of the map and the text that the page shows for it. */
 export interface FeatureListItem extends Feature, FeatureEdits, FeatureTests, FeatureModules {

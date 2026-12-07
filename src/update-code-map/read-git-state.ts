@@ -276,6 +276,39 @@ export function readUncommittedFiles(repoPath: string): string[] | undefined {
   return readCommit(repoPath, 'HEAD') === undefined ? [] : readChangedFiles(repoPath);
 }
 
+/** A commit of the history: its short id, the date of the commit (`YYYY-MM-DD`) and its subject. */
+export interface LastCommit {
+  commit: string;
+  date: string;
+  subject: string;
+}
+
+/**
+ * The last `count` commits that changed one of the files, the newest first, for the card of a feature (S68a). The
+ * paths are from the repo folder. No file or no commit in the repo: an empty list. `undefined`: git cannot read the
+ * history. One run of `git log`; a path is never an option or a pathspec of git (`--literal-pathspecs`).
+ */
+export function readLastCommits(repoPath: string, files: readonly string[], count: number): LastCommit[] | undefined {
+  if (files.length === 0 || count < 1 || readCommit(repoPath, 'HEAD') === undefined) return [];
+  const log = runGit(repoPath, [
+    '--literal-pathspecs',
+    'log',
+    `--max-count=${Math.floor(count)}`,
+    '--format=%h%x00%cs%x00%s',
+    'HEAD',
+    '--',
+    ...files,
+  ]);
+  if (log.output === undefined) return undefined;
+  return log.output
+    .split('\n')
+    .filter((line) => line !== '')
+    .map((line) => {
+      const [commit = '', date = '', subject = ''] = line.split('\0');
+      return { commit, date, subject };
+    });
+}
+
 function readCommit(repoPath: string, revision: string): string | undefined {
   return runGit(repoPath, ['rev-parse', '--verify', '--quiet', `${revision}^{commit}`]).output?.trim() || undefined;
 }

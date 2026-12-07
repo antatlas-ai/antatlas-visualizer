@@ -14,8 +14,10 @@ export { runFunctionCheck } from './check-map-functions.ts';
 export { checkMapUpdate, checkStoredMapWithoutEntry, type WaitingSplitCounter } from './check-map-update.ts';
 export {
   canGitKeepFile,
+  type LastCommit,
   readCommitDate,
   readFileChangesBetween,
+  readLastCommits,
   readLastFileChanges,
   readUncommittedFiles,
   readWorkingTreeDiff,

@@ -17,6 +17,7 @@ import { toFunctionKey } from '../code-map-contract/find-function-at-line.ts';
 import { findFunctionCallers } from '../code-map-contract/find-function-callers.ts';
 import { findFunctionTests } from '../code-map-contract/find-function-tests.ts';
 import { findCallFeature, findNodeFeatures } from '../code-map-contract/find-node-features.ts';
+import { splitFeatureModules } from '../code-map-contract/split-feature-modules.ts';
 
 // The card of a feature (S62a): what a coding agent must know about one feature before a task. The agent then does
 // not search for the code of the feature, its callers and its tests. The card reads only the map.
@@ -43,6 +44,24 @@ export interface OutsideCaller {
   featureName: string;
 }
 
+/** A call of a function of the feature into a function of another feature (S68a). */
+export interface CalledFeature {
+  /** The own function of the feature that makes the call. */
+  ownFunction: CardFunction;
+  /** The called function, with its last line when the map has it. */
+  calledFunction: OwnFunction;
+  /** The name of the feature of the called function. */
+  featureName: string;
+}
+
+/** The files of the feature in two lists (`splitFeatureModules`, S47, S68a). */
+export interface CardFiles {
+  /** The files that only this feature, with the features below it, uses. */
+  ownFiles: readonly string[];
+  /** The other files that the feature uses: other code uses them too. */
+  usedFiles: readonly string[];
+}
+
 /** What a coding agent must know about one feature before a task. */
 export interface FeatureCard {
   id: string;
@@ -56,6 +75,13 @@ export interface FeatureCard {
   ownFunctions: OwnFunction[];
   /** The names of the features just below this feature, in the order of the map. */
   subFeatures: string[];
+  /** The files of the feature: the own files and the used files. */
+  files: CardFiles;
+  /**
+   * The calls of the own functions into the functions of other features, not of this feature or of a feature below
+   * it. Each pair of an own function and a called function one time, in the order of the tree.
+   */
+  calledFeatures: CalledFeature[];
   /**
    * The calls of the own functions from other features, not from this feature or a feature below it. A call from
    * code in no feature is not in the list. Each pair of a caller and a called function one time, in the order of the
@@ -76,7 +102,7 @@ export interface FeatureCard {
 }
 
 /** The parts of the map that the card reads. */
-export type CardMap = Pick<CodeMap, 'root' | 'features' | 'tests'>;
+export type CardMap = Pick<CodeMap, 'root' | 'features' | 'tests' | 'unreached'>;
 
 /** The card of the feature with this id. `undefined`: the map has no feature with this id. */
 export function collectFeatureCard(map: CardMap, featureId: string): FeatureCard | undefined {
@@ -90,6 +116,9 @@ export function collectFeatureCard(map: CardMap, featureId: string): FeatureCard
   const { featureNodes: ownNodes, sharedNodes } = findFeatureBranch(index, feature, nodesBelow);
   const ownFunctions = listFunctions(index, ownNodes);
   const { change, changedFunctions } = feature;
+  const featureByNode = findNodeFeatures(index, map.features);
+  const insideFeatures = new Set([featureId, ...featuresBelow]);
+  const [{ ownModules = [], otherModules = [] } = {}] = splitFeatureModules(map.root, map.unreached ?? [], [feature]);
   return {
     id: feature.id,
     name: feature.name,
@@ -103,7 +132,9 @@ export function collectFeatureCard(map: CardMap, featureId: string): FeatureCard
       ...(endLine !== undefined && { endLine }),
     })),
     subFeatures: map.features.filter(({ parent }) => parent === featureId).map(({ name }) => name),
-    callers: findOutsideCallers(map, index, ownFunctions, new Set([featureId, ...featuresBelow])),
+    files: { ownFiles: ownModules, usedFiles: otherModules },
+    calledFeatures: findCalledFeatures(map, index, featureByNode, ownNodes, insideFeatures),
+    callers: findOutsideCallers(map, index, featureByNode, ownFunctions, insideFeatures),
     sharedCode: listFunctions(index, sharedNodes).map(toCardFunction),
     tests: findFunctionTests(map.tests, new Set(ownFunctions.map(({ id }) => id))).map(({ file, type }) => ({
       file,
@@ -151,10 +182,10 @@ function listFunctions(index: NodeIndex, nodeIds: ReadonlySet<string>): TreeNode
 function findOutsideCallers(
   map: CardMap,
   index: NodeIndex,
+  featureByNode: ReadonlyMap<string, string>,
   functions: readonly TreeNode[],
   insideFeatures: ReadonlySet<string>,
 ): OutsideCaller[] {
-  const featureByNode = findNodeFeatures(index, map.features);
   const nameByFeature = new Map(map.features.map(({ id, name }) => [id, name]));
   const callers = new Map<string, OutsideCaller>();
   for (const functionCall of findFunctionCallers(index, new Set(functions.map(toFunctionKey)))) {
@@ -171,6 +202,44 @@ function findOutsideCallers(
     });
   }
   return [...callers.values()];
+}
+
+/**
+ * The calls of the own functions into the functions of the features that are not in `insideFeatures` (S68a). The
+ * feature of a called function is the feature whose own nodes hold its expanded node: the same rule as the list
+ * «Called by other features» of the card of that feature. A call into code of no feature is shared code, not a call
+ * of a feature. Each pair of an own function and a called function one time, in the order of the tree.
+ */
+function findCalledFeatures(
+  map: CardMap,
+  index: NodeIndex,
+  featureByNode: ReadonlyMap<string, string>,
+  ownNodes: ReadonlySet<string>,
+  insideFeatures: ReadonlySet<string>,
+): CalledFeature[] {
+  const nameByFeature = new Map(map.features.map(({ id, name }) => [id, name]));
+  // The expanded node of each function of another feature: a `repeat` node can have other lines than its target.
+  const outsideFunctions = new Map<string, { node: TreeNode; featureName: string }>();
+  for (const node of index.nodeById.values()) {
+    const featureId = featureByNode.get(node.id);
+    const featureName = featureId === undefined ? undefined : nameByFeature.get(featureId);
+    if (!isFunctionWithCode(node) || featureId === undefined || featureName === undefined) continue;
+    if (insideFeatures.has(featureId) || outsideFunctions.has(toFunctionKey(node))) continue;
+    outsideFunctions.set(toFunctionKey(node), { node, featureName });
+  }
+  const calls = new Map<string, CalledFeature>();
+  for (const { functionKey, caller } of findFunctionCallers(index, new Set(outsideFunctions.keys()))) {
+    const outsideFunction = outsideFunctions.get(functionKey);
+    const pairKey = `${toFunctionKey(caller)}\n${functionKey}`;
+    if (!ownNodes.has(caller.id) || !isFunctionWithCode(caller) || !outsideFunction || calls.has(pairKey)) continue;
+    const { node, featureName } = outsideFunction;
+    calls.set(pairKey, {
+      ownFunction: toCardFunction(caller),
+      calledFunction: { ...toCardFunction(node), ...(node.endLine !== undefined && { endLine: node.endLine }) },
+      featureName,
+    });
+  }
+  return [...calls.values()];
 }
 
 function toCardFunction({ name, file, line }: Pick<TreeNode, 'name' | 'file' | 'line'>): CardFunction {

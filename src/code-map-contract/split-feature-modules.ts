@@ -1,5 +1,8 @@
-import type { Feature, TreeNode, UnreachedFile } from '../../../code-map-contract/code-map-schema.ts';
-import { findFeatureNodes, indexNodes } from '../../../code-map-contract/find-feature-branch.ts';
+import type { Feature, TreeNode, UnreachedFile } from './code-map-schema.ts';
+import { findFeatureNodes, indexNodes } from './find-feature-branch.ts';
+
+// The two lists of the files of a feature (S47): the page shows them in the panel, and the card of a feature for a
+// coding agent tells them (S68a). No `node:` modules: the page and the server use this file.
 
 /** The modules of a feature on the page (S47): the two lists together are its `modules`. */
 export interface FeatureModules {

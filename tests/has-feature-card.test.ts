@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type CurrentLines, type FeatureCard, formatFeatureCard } from '../src/make-feature-card/index.ts';
+import { type CardContext, type FeatureCard, formatFeatureCard } from '../src/make-feature-card/index.ts';
 import { hasFeatureCard } from '../src/measure-agent-work/has-feature-card.ts';
 
 // The card of a feature in the prompt of a task (S62e). The meter keeps its own copy of the mark of the card: the
@@ -12,11 +12,18 @@ const CARD: FeatureCard = {
   description: 'Measures the work of the agent.',
   ownFunctions: [{ name: 'countTaskWork', file: 'src/count-task-work.ts', line: 5, endLine: 15 }],
   subFeatures: [],
+  files: { ownFiles: ['src/count-task-work.ts'], usedFiles: [] },
+  calledFeatures: [],
   callers: [],
   sharedCode: [],
   tests: [],
 };
-const IN_WORKING_TREE: CurrentLines = { place: 'working-tree', linesByKey: new Map() };
+const IN_WORKING_TREE: CardContext = {
+  currentLines: { place: 'working-tree', linesByKey: new Map() },
+  testCommand: undefined,
+  uncommittedFiles: [],
+  lastCommits: [],
+};
 const CARD_TEXT = formatFeatureCard(CARD, IN_WORKING_TREE);
 
 describe('hasFeatureCard', () => {

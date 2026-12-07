@@ -20,6 +20,7 @@ import {
   uninstallAgentHooks,
 } from '../src/install-agent-hooks/index.ts';
 import {
+  type FeatureCardReaders,
   type FoundFeature,
   findFeaturesByName,
   makeFeatureCard,
@@ -41,6 +42,7 @@ import {
 import { countWaitingSplits, runNamer, runSubFeatureCheck } from '../src/name-and-describe-features/index.ts';
 import {
   type EditedLineRange,
+  findTestCommand,
   isEditInFile,
   readClaudeCodeEdit,
   readClaudeCodeSearch,
@@ -62,6 +64,7 @@ import {
   hasStoredMap,
   readCommitDate,
   readFileChangesBetween,
+  readLastCommits,
   readLastFileChanges,
   readUncommittedFiles,
   readWorkingTreeDiff,
@@ -210,6 +213,19 @@ function readPackageFileForReport(realRepoPath: string): PackageFile | undefined
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The readers of the card of a feature (S68a): git and the package file of the repo. The command `card`, the button
+ * «Copy for the agent» and the panel «Agent context» use the same readers, so each place shows one form of the card.
+ */
+function makeFeatureCardReaders(repoFolder: string): FeatureCardReaders {
+  return {
+    readDiffParts: (commit, file) => readWorkingTreeDiff(repoFolder, commit, file),
+    readLastCommits: (files, count) => readLastCommits(repoFolder, files, count),
+    readUncommittedFiles: () => readUncommittedFiles(repoFolder),
+    findTestCommand: (testFiles) => findTestCommand(readPackageFileForReport(repoFolder), testFiles),
+  };
 }
 
 /** Reads stdin to its end, in chunks. `undefined`: the input has more than `maxBytes` bytes, and the read stops. */
@@ -527,9 +543,7 @@ function runFeatureCard(): number {
     );
     return 1;
   }
-  const card = makeFeatureCard(map, feature.id, (commit, diffFile) =>
-    readWorkingTreeDiff(realRepoPath, commit, diffFile),
-  );
+  const card = makeFeatureCard(map, feature.id, makeFeatureCardReaders(realRepoPath));
   if (card === undefined) throw new Error(`no feature with the id ${toOneLineValue(feature.id)}`);
   // A line end only below the limit: the output has at most 8,192 bytes.
   process.stdout.write(Buffer.byteLength(card, 'utf8') < MAX_CARD_OUTPUT_BYTES ? `${card}\n` : card);
@@ -718,11 +732,7 @@ const { url } = startServer({
   // The card of a feature of the map that the page shows (S62d): the same text as `card`, with the lines of the
   // working tree. The server does not import the feature that makes the card.
   readFeatureCard: (request) =>
-    makeShownFeatureCard({
-      map: readMapFile(repoPath),
-      ...request,
-      readDiffParts: (commit, file) => readWorkingTreeDiff(repoPath, commit, file),
-    }),
+    makeShownFeatureCard({ map: readMapFile(repoPath), ...request, readers: makeFeatureCardReaders(repoPath) }),
   // What AntAtlas sends to a coding agent in this repo (S67b): the same card of the repo as `session-hook`. The
   // server imports neither the feature of the card nor the feature of the hooks.
   readAgentContext: () => readAgentContext(repoPath),

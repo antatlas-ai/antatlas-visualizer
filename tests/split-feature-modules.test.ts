@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { UnreachedFile } from '../src/code-map-contract/code-map-schema.ts';
-import { splitFeatureModules } from '../src/show-code-map/web-page/map-view/split-feature-modules.ts';
+import { splitFeatureModules } from '../src/code-map-contract/split-feature-modules.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 /** A function of `<file>.ts`; with `name`, it is the node of a feature. */

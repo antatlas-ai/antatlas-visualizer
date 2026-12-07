@@ -26,8 +26,8 @@ export type CurrentLines =
 export type CurrentLinesMap = Pick<CodeMap, 'root' | 'unreached'> & { commit: string };
 
 /**
- * The current lines of the functions of the card: the own functions, the callers (not the top-level code of a file)
- * and the shared code. It reads git one time for each file of these functions, in the order of the card. When git
+ * The current lines of the functions of the card: the own functions, the functions of other features that they call
+ * and the callers (not the top-level code of a file). It reads git one time for each file of these functions, in the order of the card. When git
  * cannot read one file, the whole card has the lines of the map: one card does not mix two commits. A function that
  * the map has without `endLine` (a map from before S52) has no current lines: the card shows its lines of the map.
  */
@@ -54,11 +54,14 @@ export function findCurrentLines(
   return { place: 'working-tree', linesByKey };
 }
 
-/** The functions of the card with lines: the own functions, the callers that are functions, and the shared code. */
+/**
+ * The functions of the card with lines: the own functions, the functions of other features that they call (S68a) and
+ * the callers that are functions. The card tells the shared code by file, without lines (S68a).
+ */
 function listCardFunctions(card: FeatureCard): CardFunction[] {
   return [
     ...card.ownFunctions,
+    ...card.calledFeatures.map(({ calledFunction }) => calledFunction),
     ...card.callers.filter(({ caller }) => !caller.isTopLevelCode).map(({ caller }) => caller),
-    ...card.sharedCode,
   ];
 }

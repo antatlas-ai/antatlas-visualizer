@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readWorkingTreeDiff } from '../src/update-code-map/index.ts';
+import { readLastCommits, readWorkingTreeDiff } from '../src/update-code-map/index.ts';
 
 // The reader of the diff between a commit and the working tree (S58a), with real git in a temporary repo. The spy on
 // `execFileSync` counts the runs of git.
@@ -110,5 +110,41 @@ describe('readWorkingTreeDiff', () => {
     vi.mocked(execFileSync).mockClear();
     expect(readWorkingTreeDiff(repo, `--output=${join(repo, 'diff.txt')}`, 'src/app.ts')).toBeUndefined();
     expect(execFileSync).not.toHaveBeenCalled();
+  });
+});
+
+describe('readLastCommits', () => {
+  it('gives the last commits of the files, the newest first, with the short id, the date and the subject', () => {
+    const repo = makeGitRepo();
+    writeFileSync(join(repo, 'src/other.ts'), 'other\n');
+    git(repo, 'add', '.');
+    git(repo, 'commit', '--quiet', '-m', 'add the other file');
+    writeFileSync(join(repo, 'src/app.ts'), 'changed\n');
+    git(repo, 'commit', '--quiet', '-am', 'stage(S68a): change the app');
+    const commits = readLastCommits(repo, ['src/app.ts'], 3);
+    expect(commits?.map(({ subject }) => subject)).toEqual(['stage(S68a): change the app', 'first']);
+    expect(commits?.[0]?.commit).toBe(git(repo, 'rev-parse', '--short', 'HEAD'));
+    expect(commits?.[0]?.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(readLastCommits(repo, ['src/app.ts', 'src/other.ts'], 2)?.map(({ subject }) => subject)).toEqual([
+      'stage(S68a): change the app',
+      'add the other file',
+    ]);
+  });
+
+  it('reads a path that starts with `:` or `-` as a path, and gives an empty list without a file or a commit', () => {
+    const repo = makeGitRepo();
+    // With pathspec magic, `:(top)` is the whole repo; with the option, it is a file that is not in the history.
+    expect(readLastCommits(repo, [':(top)', '--all'], 3)).toEqual([]);
+    expect(readLastCommits(repo, [], 3)).toEqual([]);
+    const emptyRepo = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-empty-')));
+    folders.push(emptyRepo);
+    git(emptyRepo, 'init', '--quiet', '--initial-branch=main');
+    expect(readLastCommits(emptyRepo, ['src/app.ts'], 3)).toEqual([]);
+  });
+
+  it('gives an empty list for a folder that is not in a git repo: it has no commit', () => {
+    const folder = realpathSync(mkdtempSync(join(tmpdir(), 'antatlas-no-git-')));
+    folders.push(folder);
+    expect(readLastCommits(folder, ['src/app.ts'], 3)).toEqual([]);
   });
 });

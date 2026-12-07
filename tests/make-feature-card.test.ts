@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
 import type { DiffPartRange, DiffPartsReader } from '../src/code-map-contract/shift-function-ranges.ts';
-import { type FeatureCardMap, makeFeatureCard } from '../src/make-feature-card/index.ts';
+import { type FeatureCardMap, type FeatureCardReaders, makeFeatureCard } from '../src/make-feature-card/index.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 // The short text of the card with the current lines of its functions (S62b). At the commit of the map, the entry
@@ -83,6 +83,21 @@ function makeDiffReader(
   return Object.assign(readDiffParts, { requests });
 }
 
+/**
+ * The readers of the card with fakes of git and of the package file: one last commit, two uncommitted files (one of
+ * them is not a file of «Build») and the command of Vitest.
+ */
+function makeReaders(readDiffParts: DiffPartsReader) {
+  return {
+    readDiffParts,
+    readLastCommits: vi.fn((_files: readonly string[], _count: number) => [
+      { commit: '1234abc', date: '2026-12-07', subject: 'stage(S68a): The card of a feature' },
+    ]),
+    readUncommittedFiles: vi.fn(() => ['src/other.ts', 'src/parse.ts']),
+    findTestCommand: vi.fn((testFiles: readonly string[]) => `npx vitest run ${testFiles.join(' ')}`),
+  } satisfies FeatureCardReaders;
+}
+
 /** An uncommitted edit adds 3 lines at the start of `src/build.ts`. */
 const THREE_LINES_ABOVE: DiffPartRange[] = [{ oldFirst: 0, oldCount: 0, newFirst: 1, newCount: 3 }];
 
@@ -96,7 +111,7 @@ describe('makeFeatureCard', () => {
   it('gives the exact text of a short card, with the lines that an uncommitted edit moved', () => {
     const map = makeMap();
     const readDiffParts = makeDiffReader({ 'src/build.ts': THREE_LINES_ABOVE });
-    expect(makeFeatureCard(map, findBuildFeatureId(map), readDiffParts)?.split('\n')).toEqual([
+    expect(makeFeatureCard(map, findBuildFeatureId(map), makeReaders(readDiffParts))?.split('\n')).toEqual([
       'AntAtlas card of the feature «Build»',
       'Path: CLI › Build',
       'Description: Builds the map.',
@@ -106,24 +121,45 @@ describe('makeFeatureCard', () => {
       '  readGraph src/build.ts:23-33',
       '  parseFile src/parse.ts:1-9',
       'Sub-features 0:',
+      'Files 3:',
+      '  src/parse.ts (own)',
+      '  src/build.ts (used)',
+      '  src/log.ts (used)',
       'Called by other features 2:',
       '  runCli src/cli.ts:1 → buildMap (feature «CLI»)',
       '  App src/page.tsx:1 → readGraph (feature «Page»)',
-      'Shared code 1:',
-      '  log src/log.ts:1',
+      'Calls other features 0:',
+      'Shared code 1 function in 1 file:',
+      '  src/log.ts (1 function)',
       'Tests 1:',
       '  tests/build.test.ts (unit)',
+      'Run: npx vitest run tests/build.test.ts',
+      'Uncommitted files 1:',
+      '  src/parse.ts',
       'Not reviewed: changed, 1 changed function:',
       '  readGraph src/build.ts',
+      'Last commits 1:',
+      '  1234abc 2026-12-07 stage(S68a): The card of a feature',
     ]);
+  });
+
+  it('gives the called functions of other features their lines in the working tree', () => {
+    const map = makeMap();
+    const pageFeature = map.features.find(({ name }) => name === 'Page');
+    const readDiffParts = makeDiffReader({ 'src/build.ts': THREE_LINES_ABOVE });
+    const lines = makeFeatureCard(map, pageFeature?.id ?? '', makeReaders(readDiffParts))?.split('\n') ?? [];
+    expect(lines.slice(lines.indexOf('Calls other features 1:'), lines.indexOf('Calls other features 1:') + 2)).toEqual(
+      ['Calls other features 1:', '  App → readGraph src/build.ts:23-33 (feature «Build»)'],
+    );
   });
 
   it('reads git one time for each file of the functions of the card, in the order of the card', () => {
     const map = makeMap();
     const readDiffParts = makeDiffReader({});
-    makeFeatureCard(map, findBuildFeatureId(map), readDiffParts);
+    makeFeatureCard(map, findBuildFeatureId(map), makeReaders(readDiffParts));
     expect(readDiffParts.requests).toEqual(
-      ['src/build.ts', 'src/parse.ts', 'src/cli.ts', 'src/page.tsx', 'src/log.ts'].map((file) => [COMMIT, file]),
+      // The card tells the shared code by file, without lines: `src/log.ts` is not read.
+      ['src/build.ts', 'src/parse.ts', 'src/cli.ts', 'src/page.tsx'].map((file) => [COMMIT, file]),
     );
   });
 
@@ -133,7 +169,7 @@ describe('makeFeatureCard', () => {
     const readDiffParts = makeDiffReader({
       'src/build.ts': [{ oldFirst: 20, oldCount: 1, newFirst: 19, newCount: 0 }],
     });
-    const lines = makeFeatureCard(map, findBuildFeatureId(map), readDiffParts)?.split('\n') ?? [];
+    const lines = makeFeatureCard(map, findBuildFeatureId(map), makeReaders(readDiffParts))?.split('\n') ?? [];
     expect(lines).toContain('Lines: in the working tree');
     expect(lines).toContain('  buildMap src/build.ts:5-15');
     expect(lines).toContain('  readGraph src/build.ts (the first line changed in the working tree)');
@@ -144,7 +180,7 @@ describe('makeFeatureCard', () => {
   it('gives the lines of the map for the whole card when git cannot read one file of the card', () => {
     const map = makeMap();
     const readDiffParts = makeDiffReader({ 'src/build.ts': THREE_LINES_ABOVE, 'src/parse.ts': undefined });
-    const lines = makeFeatureCard(map, findBuildFeatureId(map), readDiffParts)?.split('\n') ?? [];
+    const lines = makeFeatureCard(map, findBuildFeatureId(map), makeReaders(readDiffParts))?.split('\n') ?? [];
     expect(lines.slice(3, 8)).toEqual([
       'Lines: at the commit abcdef0 of the map (git cannot read the diff)',
       'Own functions 3:',
@@ -158,16 +194,49 @@ describe('makeFeatureCard', () => {
   it('does not read git and does not show the commit of the map when it is not a full commit id', () => {
     const map = makeMap('main\nInjected line');
     const readDiffParts = makeDiffReader({ 'src/build.ts': THREE_LINES_ABOVE });
-    const text = makeFeatureCard(map, findBuildFeatureId(map), readDiffParts) ?? '';
+    const text = makeFeatureCard(map, findBuildFeatureId(map), makeReaders(readDiffParts)) ?? '';
     expect(readDiffParts.requests).toEqual([]);
     expect(text.split('\n')[3]).toBe('Lines: of the map (its commit is not a full commit id)');
     expect(text).not.toContain('Injected line');
     expect(text).toContain('  buildMap src/build.ts:5-15');
   });
 
-  it('gives `undefined` for an unknown feature id, and does not read git', () => {
+  it('gives `undefined` for an unknown feature id, and runs no reader', () => {
     const readDiffParts = makeDiffReader({});
-    expect(makeFeatureCard(makeMap(), 'n404', readDiffParts)).toBeUndefined();
+    const readers = makeReaders(readDiffParts);
+    expect(makeFeatureCard(makeMap(), 'n404', readers)).toBeUndefined();
     expect(readDiffParts.requests).toEqual([]);
+    expect(readers.readLastCommits).not.toHaveBeenCalled();
+    expect(readers.readUncommittedFiles).not.toHaveBeenCalled();
+    expect(readers.findTestCommand).not.toHaveBeenCalled();
+  });
+
+  it('gives the readers the test files, the files of the own functions, and keeps only the uncommitted files of the feature', () => {
+    const map = makeMap();
+    const readers = makeReaders(makeDiffReader({}));
+    const lines = makeFeatureCard(map, findBuildFeatureId(map), readers)?.split('\n') ?? [];
+    expect(readers.findTestCommand).toHaveBeenCalledWith(['tests/build.test.ts']);
+    expect(readers.readLastCommits).toHaveBeenCalledWith(['src/build.ts', 'src/parse.ts'], 3);
+    expect(lines).toContain('Run: npx vitest run tests/build.test.ts');
+    // `src/other.ts` is not a file of «Build».
+    expect(lines.slice(lines.indexOf('Uncommitted files 1:'), lines.indexOf('Uncommitted files 1:') + 2)).toEqual([
+      'Uncommitted files 1:',
+      '  src/parse.ts',
+    ]);
+  });
+
+  it('tells the facts that git cannot give, and keeps the rest of the card', () => {
+    const map = makeMap();
+    const readers = {
+      ...makeReaders(makeDiffReader({})),
+      readLastCommits: () => undefined,
+      readUncommittedFiles: () => undefined,
+      findTestCommand: () => undefined,
+    };
+    const lines = makeFeatureCard(map, findBuildFeatureId(map), readers)?.split('\n') ?? [];
+    expect(lines).toContain('Run: (no test command)');
+    expect(lines).toContain('Uncommitted files: (git cannot list them)');
+    expect(lines.at(-1)).toBe('Last commits: (git cannot read the history)');
+    expect(lines).toContain('  buildMap src/build.ts:5-15');
   });
 });

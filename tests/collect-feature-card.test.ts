@@ -137,6 +137,10 @@ describe('collectFeatureCard', () => {
         { name: 'parseFile', file: 'parse.ts', line: 1, endLine: 9 },
       ],
       subFeatures: ['Write'],
+      // Only «Write», a feature below «Build», has code in `write.ts`. Other code calls the functions of `build.ts`.
+      files: { ownFiles: ['write.ts'], usedFiles: ['build.ts', 'format.ts', 'log.ts', 'parse.ts', 'util.ts'] },
+      // `buildMap` calls `writeMap` of «Write», a feature below «Build»: not a call of another feature.
+      calledFeatures: [],
       callers: [
         {
           calledFunction: { name: 'buildMap', file: 'build.ts', line: 1 },
@@ -186,6 +190,15 @@ describe('collectFeatureCard', () => {
         { name: 'formatLine', file: 'format.ts', line: 1, endLine: 9 },
       ],
       subFeatures: [],
+      files: { ownFiles: ['write.ts'], usedFiles: ['format.ts', 'parse.ts', 'util.ts'] },
+      // A call into the feature above is a call of another feature. `trim` is in no feature: shared code.
+      calledFeatures: [
+        {
+          ownFunction: { name: 'serialize', file: 'write.ts', line: 12 },
+          calledFunction: { name: 'parseFile', file: 'parse.ts', line: 1, endLine: 9 },
+          featureName: 'Build',
+        },
+      ],
       callers: [
         {
           calledFunction: { name: 'writeMap', file: 'write.ts', line: 1 },
@@ -215,6 +228,24 @@ describe('collectFeatureCard', () => {
     expect(card?.ownFunctions).toEqual([{ name: 'App', file: 'page.tsx', line: 1, endLine: 9 }]);
     // Two calls of `readGraph` give one function of the shared code.
     expect(card?.sharedCode.map(({ name }) => name)).toEqual(['readGraph', 'parseFile', 'formatLine']);
+  });
+
+  it('gives each call of an own function into another feature one time, with the feature of the called function', () => {
+    // `App` calls `readGraph` of «Build» two times, and `formatLine` of «Write».
+    expect(collectFeatureCard(MAP, 'p1')?.calledFeatures).toStrictEqual([
+      {
+        ownFunction: { name: 'App', file: 'page.tsx', line: 1 },
+        calledFunction: { name: 'readGraph', file: 'build.ts', line: 10, endLine: 20 },
+        featureName: 'Build',
+      },
+      {
+        ownFunction: { name: 'App', file: 'page.tsx', line: 1 },
+        calledFunction: { name: 'formatLine', file: 'format.ts', line: 1, endLine: 9 },
+        featureName: 'Write',
+      },
+    ]);
+    // The top-level code of `config.ts` is not an own function: its call of `parseFile` is not in the list.
+    expect(collectFeatureCard(MAP, 'c1')?.calledFeatures).toEqual([]);
   });
 
   it('gives a call from code in no feature no place in the card', () => {
