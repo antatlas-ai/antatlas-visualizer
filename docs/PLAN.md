@@ -4194,6 +4194,8 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   a card: 2 / 2`, `Search-only calls before the first edit: median 1.5 / 7.5 · p90 2 / 9 (tasks with an edit: 2 / 2)`,
   `API calls of a task: median 2.5 / 8.5`, `The estimated cost of a task: median 250 / 850`; with `--compare`, each
   of the two reports has the block.
+- QA: Codex: 1 finding — 0 fixed, 1 in Later, 0 dropped. The median of the cost of a task uses the rounded costs:
+  the cost is in input tokens, thus the difference is less than one token, and the report stays correct.
 
 ### S63 — The report after a search for the name of a function
 
@@ -5100,3 +5102,6 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (qa of S62d) `makeShownFeatureCard` repeats the steps of `makeFeatureCard` (`collectFeatureCard`, `findCurrentLines`,
   `formatFeatureCard`): its file cannot import `index.ts`. A test compares the two texts on one map. — Move
   `makeFeatureCard` into its own file, and call it from `makeShownFeatureCard` and from `index.ts`.
+- (qa of S62e) `formatCardComparison` rounds the cost of each task before it calculates the median. Two groups with
+  different medians can then show the same value. — Calculate the median from the original costs, and round only the
+  shown median.

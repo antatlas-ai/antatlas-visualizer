@@ -1868,7 +1868,7 @@
     },
     {
       "name": "Agent work meter",
-      "description": "This feature measures the work of Claude Code in the repository from the session logs of the agent and its subagents. It counts sessions, tasks, model calls and the estimated token cost. It also counts search calls, edit calls, test runs, edit hook reports and later searches. The user can give a period or a compare date, and then it gives two reports: before and from that date.",
+      "description": "This feature measures the work of Claude Code in the repository from its session logs, and the logs of its subagents are included. The user can give a start date, an end date and a compare date. It gives a text report with the calls, the estimated cost and the searches. With a compare date, it gives two reports: before the date and from the date.",
       "file": "bin/antatlas-viz.ts",
       "function": "runWorkMeter"
     },
@@ -1886,31 +1886,31 @@
     },
     {
       "name": "Estimate the token cost of a call",
-      "description": "This feature gives the estimated cost of the tokens of one model call, for each token type. An input token costs 1 and a cache read costs 0.1. A cache write costs 1.25 for 5 minutes or 2 for 1 hour. An output token costs 5. The unit is the price of one input token, not dollars.",
+      "description": "This feature estimates the cost of the tokens of one model call. It multiplies each token count by a fixed price ratio: input 1, cache read 0.1, cache write 1.25 or 2, and output 5. The unit of the cost is the price of one input token, not dollars.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "estimateTokenCosts"
     },
     {
       "name": "Find calls that run the tests",
-      "description": "This feature finds the tool calls that run the tests. It checks if a shell command contains \"npm test\", \"npx vitest\", \"vitest run\" or the gate script of the project. The report counts the calls with such a command as test-run calls and shows their share of the cost.",
+      "description": "This feature finds the shell commands that run the tests or the gate script. It looks for npm test, npx vitest, vitest run and the gate script in the command. The work meter counts the model calls with such a command and their cost.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "isTestRunCall"
     },
     {
       "name": "Write the agent work report",
-      "description": "This feature makes the text of the work report. It counts only the tasks and the sessions that have calls in the period. It shows the counts, the estimated cost and the cost share of each token type. It also shows the cost shares of search, edit and test calls, and the median and p90 of searches before the first edit. It also counts the hook reports and the misses after them.",
+      "description": "This feature makes the plain text report of the agent work in a period. It counts the sessions, the subagents, the tasks and the model calls. It shows the estimated cost and the cost share of each token kind and call kind. It also shows the edit hook reports, the misses after them, and a comparison of tasks with and without a feature card.",
       "file": "src/measure-agent-work/format-work-report.ts",
       "function": "formatWorkReport"
     },
     {
       "name": "Keep only calls in the period",
-      "description": "This feature checks the time of a model call against the report period. It keeps a call at or after the start date and before the end date. When the period has no start date or no end date, that limit does not apply.",
+      "description": "This feature checks the time of a model call against the report period. A call counts when its time is at or after the start date and before the end date. A missing date gives no limit on that side.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "isInPeriod"
     },
     {
       "name": "Read the shell command of a call",
-      "description": "This feature gives the text of the shell command of a tool call. It gives no text when the tool call is not a shell command or when its command is not text. The other checks use this text to find searches, test runs and full test runs.",
+      "description": "This feature finds the text of the shell command in a tool call of the agent. It gives the command only when the tool is the shell tool and the command is text. For other tools, it gives no command.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "readBashCommand"
     },
@@ -1928,7 +1928,7 @@
     },
     {
       "name": "Find calls that edit files",
-      "description": "This feature finds the tool calls that change a file. These are the edit, multi-edit, write and notebook edit tools of Claude Code. The report counts the calls with such a tool as edit calls. The first edit call also stops the count of searches before the first edit.",
+      "description": "This feature finds the tool calls that change a file: Edit, MultiEdit, Write and NotebookEdit. The work meter counts each model call with such a tool call as an edit call. It also uses the first edit to count the searches before it.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "isEditCall"
     },
@@ -1940,13 +1940,13 @@
     },
     {
       "name": "Count searches for reported names",
-      "description": "This feature finds a tool call that searches for a name from an earlier edit report. It takes the pattern of a search tool call or the patterns of a shell search command. Then it checks whether a reported function name or caller name is in a pattern as a whole word. A file read does not count. It uses the shell command reader of Agent search feed.",
+      "description": "This feature counts a search that looks for a name from an earlier edit hook report. It reads the pattern of a Grep call, or the search patterns of a shell command. A search counts when its pattern has a reported function name or caller name as a full word. File reads do not count.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "isReportedNameSearch"
     },
     {
       "name": "Find full test runs",
-      "description": "This feature finds a shell command that runs all of the tests: \"npm test\", \"npx vitest run\" or \"vitest run\". It splits the command into parts and removes the redirections. A run counts only when each argument is an option. A path or a file filter makes it a run of only some of the tests.",
+      "description": "This feature finds a shell command that runs all of the tests: npm test, npx vitest run or vitest run. Each argument of that part must be an option or a redirection. A path or a file filter makes the run partial. The work meter counts such runs after a report that named tests.",
       "file": "src/measure-agent-work/count-task-work.ts",
       "function": "isFullTestRun"
     },
@@ -2056,6 +2056,60 @@
       "name": "Agent card for the map page",
       "description": "This feature makes the text of a feature card for the button that copies the card for an agent on the map page. It checks that the stored map has the same commit and entry files as the map on the page. If they differ, it tells the user to reload the page. Else it gives the card text with the current function lines from Feature card for agents.",
       "file": "src/make-feature-card/index.ts"
+    },
+    {
+      "name": "Detect a feature card in prompts",
+      "description": "This feature checks the prompt of a task for the card of a feature. A card has a first line with the name of the feature and a second line with its path. The work report uses the result to compare the tasks with a card and the tasks without a card.",
+      "file": "src/measure-agent-work/has-feature-card.ts",
+      "function": "hasFeatureCard"
+    },
+    {
+      "name": "Add token costs to task totals",
+      "description": "This feature adds the estimated costs of one call to the totals of its task. It keeps a separate total for input, cache reads, cache writes and output. The work report uses these totals to show the share of the cost for each kind of token.",
+      "file": "src/measure-agent-work/count-task-work.ts",
+      "function": "addTokenCosts"
+    },
+    {
+      "name": "Find shell words with unknown values",
+      "description": "This feature checks if the shell changes a word before the program gets it. Examples are a variable, a command in backquotes and the home folder. A folder change with such a word makes the folder unknown, so the next parts of the command do not count as searches.",
+      "file": "src/agent-tool-calls/find-search-commands.ts",
+      "function": "isExpandedWord"
+    },
+    {
+      "name": "Add up calls and costs",
+      "description": "This step adds the call counts and the estimated costs of many groups of agent calls. It gives the totals for all calls, for the calls that only search or read the code, for the edit calls and for the test-run calls.",
+      "file": "src/measure-agent-work/format-work-report.ts",
+      "function": "sumGroups"
+    },
+    {
+      "name": "List searches before first edit",
+      "description": "This step finds each task that has an edit. It counts the search-only calls before the first edit of the task and gives a sorted list of these counts.",
+      "file": "src/measure-agent-work/format-work-report.ts",
+      "function": "listSearchesBeforeEdit"
+    },
+    {
+      "name": "Format counts with separators",
+      "description": "This step writes a number with commas between the thousands and at most one decimal. All of the lines of the report use it for their counts.",
+      "file": "src/measure-agent-work/format-work-report.ts",
+      "function": "formatCount"
+    },
+    {
+      "name": "Show cost shares by token",
+      "description": "This step shows a part of the estimated cost as a percent of the total cost, with one decimal. The report uses it for the cost of the cache reads, the cache writes, the output and the input tokens.",
+      "file": "src/measure-agent-work/format-work-report.ts",
+      "function": "costShare"
+    },
+    {
+      "name": "Summarize searches before edits",
+      "description": "This step writes one line about the search-only calls before the first edit. It shows the median, the 90th percentile and the number of tasks with an edit. If no task has an edit, the line tells this.",
+      "file": "src/measure-agent-work/format-work-report.ts",
+      "function": "formatSearchesBeforeEdit"
+    },
+    {
+      "name": "Compare tasks with a feature card",
+      "description": "This step compares the tasks that have a feature card in the prompt with the other tasks, side by side. It shows the task counts and the median and 90th percentile of the searches before the first edit. It also shows the median calls and the median cost of a task. A group without a value shows a dash.",
+      "file": "src/measure-agent-work/format-work-report.ts",
+      "function": "formatCardComparison"
     }
   ]
 }
