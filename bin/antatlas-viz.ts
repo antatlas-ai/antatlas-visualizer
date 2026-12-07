@@ -8,6 +8,8 @@ import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH, readMapFile } from '../src/analysed-repo/map-file.ts';
 import { readRepoFile } from '../src/analysed-repo/repo-files.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
+import { toOneLineValue } from '../src/code-map-contract/to-one-line-value.ts';
+import { type FoundFeature, findFeaturesByName, makeFeatureCard } from '../src/make-feature-card/index.ts';
 import {
   countTaskWork,
   formatWorkReport,
@@ -51,6 +53,7 @@ const USAGE = [
   '       antatlas-viz impact [--repo <path>] --file <file> --lines <first>[-<last>]',
   '       antatlas-viz edit-hook [--repo <path>]',
   '       antatlas-viz meter [--repo <path>] [--since <date>] [--until <date>] [--compare <date>]',
+  '       antatlas-viz card [--repo <path>] --feature <name or id>',
   '',
   '  build  build the map and store it in .antatlas/map.json of the repo, at the last commit of the',
   '         target branch (--branch, default main); HEAD must be at that commit, and the files of',
@@ -79,6 +82,11 @@ const USAGE = [
   '         a reported name and the full test runs after them; only the API calls at or after --since',
   '         and before --until count; --compare gives two reports: before the date and from the date;',
   '         a date is a value of Date.parse: 2026-12-04 is 00:00 UTC',
+  '  card   print the card of a feature of the stored map for a coding agent: its path, its',
+  '         description, its functions with their lines in the working tree, the calls from other',
+  '         features, its shared code and its tests, at most 8192 bytes; --feature is the id or the',
+  '         exact name of the feature; the exit code is 1 when no feature or more than one feature',
+  '         has the name, 2 without a stored map',
 ].join('\n');
 
 function exitWithUsage(message: string): never {
@@ -112,6 +120,7 @@ function parseCommandLine() {
         since: { type: 'string' },
         until: { type: 'string' },
         compare: { type: 'string' },
+        feature: { type: 'string' },
         help: { type: 'boolean', short: 'h', default: false },
       },
     });
@@ -128,7 +137,7 @@ if (values.help) {
 }
 
 const [command, ...extraArguments] = positionals;
-const COMMANDS = ['name', 'build', 'check', 'impact', 'edit-hook', 'meter'];
+const COMMANDS = ['name', 'build', 'check', 'impact', 'edit-hook', 'meter', 'card'];
 if ((command !== undefined && !COMMANDS.includes(command)) || extraArguments.length > 0)
   exitWithUsage(`unknown command: ${positionals.join(' ')}`);
 
@@ -273,6 +282,63 @@ if (command === 'impact') {
     exitCode = runEditImpact();
   } catch (error) {
     // A map that cannot be read, or a path that cannot be read: as `check`, the exit code 2.
+    console.error(`antatlas-viz: ${(error as Error).message}`);
+    exitCode = 2;
+  }
+  await exitAfterOutput(exitCode);
+}
+
+/** The largest output of `card`: the card has at most 8,192 bytes in UTF-8 (S62b). */
+const MAX_CARD_OUTPUT_BYTES = 8192;
+
+/**
+ * `antatlas-viz card` (S62c): the card of a feature for a coding agent, on stdout. `--feature` is the id or the exact
+ * name of the feature. It needs only the stored map and git, not the entry file: the card shows the lines of the
+ * functions in the working tree. Returns the exit code: 2 without a stored map, 1 when no feature or more than one
+ * feature has the name, else 0. Each value of the map and of `--feature` in a message is on one line.
+ */
+function runFeatureCard(): number {
+  const nameOrId = values.feature;
+  if (!nameOrId) exitWithUsage('card needs --feature <name or id>');
+  const realRepoPath = realpathSync(repoPath);
+  const map = readMapFile(realRepoPath);
+  if (!map) {
+    console.error('antatlas-viz: the repo has no stored map. Run `antatlas-viz build` first.');
+    return 2;
+  }
+  const features = findFeaturesByName(map, nameOrId);
+  const [feature] = features;
+  if (feature === undefined) {
+    console.error(`antatlas-viz: No feature «${toOneLineValue(nameOrId)}» on the stored map.`);
+    return 1;
+  }
+  if (features.length > 1) {
+    const name = toOneLineValue(nameOrId);
+    const formatFeature = ({ id, path }: FoundFeature) =>
+      `  ${path.map((pathName) => toOneLineValue(pathName)).join(' › ')} — id ${toOneLineValue(id)}`;
+    console.error(
+      [
+        `antatlas-viz: ${features.length} features have the name «${name}». Give the id of one with --feature:`,
+        ...features.map(formatFeature),
+      ].join('\n'),
+    );
+    return 1;
+  }
+  const card = makeFeatureCard(map, feature.id, (commit, diffFile) =>
+    readWorkingTreeDiff(realRepoPath, commit, diffFile),
+  );
+  if (card === undefined) throw new Error(`no feature with the id ${toOneLineValue(feature.id)}`);
+  // A line end only below the limit: the output has at most 8,192 bytes.
+  process.stdout.write(Buffer.byteLength(card, 'utf8') < MAX_CARD_OUTPUT_BYTES ? `${card}\n` : card);
+  return 0;
+}
+
+if (command === 'card') {
+  let exitCode: number;
+  try {
+    exitCode = runFeatureCard();
+  } catch (error) {
+    // A map that cannot be read (bad JSON, a failed schema): as `impact`, the exit code 2.
     console.error(`antatlas-viz: ${(error as Error).message}`);
     exitCode = 2;
   }

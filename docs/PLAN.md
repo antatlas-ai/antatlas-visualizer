@@ -269,7 +269,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S61d | The meter: the reports of the hook, and the searches after them | — | done |
 | S62a | The card of a feature: its contents (the new feature `make-feature-card`) | — | done |
 | S62b | The card of a feature: the short text | — | done |
-| S62c | The command `card`: the card of a feature in the terminal | — | todo |
+| S62c | The command `card`: the card of a feature in the terminal | — | done |
 | S62d | The page: the button «Copy for the agent» in the panel of a feature | — | todo |
 | S62e | The meter: the tasks that start with a card | — | todo |
 | S63 | The report after a search for the name of a function | — | todo |
@@ -4025,14 +4025,53 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S62c — The command `card`: the card of a feature in the terminal
 
 - Plan:
-  - `bin/antatlas-viz.ts`: the command `card --repo <path> --feature <name or id>` prints the card. Two features with
-    the same name → the list of their paths, and the exit code 1. No stored map → the exit code 2.
-  - `CLAUDE.md`: the command in «Commands».
+  - `src/make-feature-card/find-features-by-name.ts`: `findFeaturesByName(map, nameOrId)` → the feature whose `id` is
+    the value; when no id matches, each feature whose `name` is the value exactly. `index.ts` exports it.
+  - `bin/antatlas-viz.ts`: the command `card --repo <path> --feature <name or id>` (`card` in `COMMANDS`, a new option
+    `--feature`). It runs before the search of the entry file, as `impact`: the real path of the repo, `readMapFile`,
+    `findFeaturesByName`, then `makeFeatureCard` (S62b) with
+    `(commit, file) => readWorkingTreeDiff(realRepoPath, commit, file)`.
+    - One feature → the card on stdout with `process.stdout.write`, then `exitAfterOutput`. A line end follows only
+      when the card has fewer than 8,192 bytes: stdout has at most 8,192 bytes. The exit code 0.
+    - Two features or more with the name → on stderr, the path (`A › B › name`) and the id of each one; the exit
+      code 1. The user then gives the id.
+    - No feature → on stderr «No feature «X» on the stored map»; the exit code 1.
+    - Each name, path, id and value of `--feature` in a message goes through `toOneLineValue`
+      (`src/code-map-contract/to-one-line-value.ts`, S62b): a line break or a control of the text direction does not
+      change the output.
+    - No stored map → the exit code 2. A map that `readMapFile` cannot read (bad JSON, a failed schema) → the error
+      on stderr, the exit code 2, with a `try`/`catch` as `impact` has. No `--feature` → the usage, the exit code 2.
+    - The usage text gets the command.
+  - Tests:
+    - `tests/find-features-by-name.test.ts`: an id, a name, two features with one name, an unknown value.
+    - `tests/antatlas-viz.test.ts`: `card` on a fixture repo with a stored map → the exit code 0 and the mark on the
+      first line; an unknown feature → 1; no stored map → 2; a stored map with bad JSON → 2; no `--feature` → 2.
+    - `tests/antatlas-viz.test.ts`: two features with one name below different parents (two entries of the feature
+      file) → the exit code 1, and stderr has the two paths and the two ids; `card --feature <one of the ids>` → the
+      card of that feature.
+    - `tests/antatlas-viz.test.ts`: lines added above a known function in the working tree → the card shows the new
+      line of the function: the CLI gives the diff of the working tree to the card.
+  - `CLAUDE.md`: the command in «Commands», and the command and the new file in «Structure».
 - Done when:
-  - On this repo, `card --feature "Build and keep a new map"` prints the card: at most 8 KB, with its own functions,
-    their callers from other features and its test files.
-  - The command ends in at most 1 s.
+  - On this repo, `node bin/antatlas-viz.ts card --repo . --feature "Build and keep a new map"` prints the card: at
+    most 8 KB, the line `Lines: in the working tree`, its own functions, their callers from other features and its
+    test files. `time` shows at most 1 s.
+  - `--feature n99999` gives the message and the exit code 1.
   - `scripts/gate.sh` passes.
+- Review: Codex: 6 findings — 6 in the card (the owner took all of them), 0 in Later, 0 dropped.
+- Result: `src/make-feature-card/find-features-by-name.ts` (`findFeaturesByName` → `FoundFeature[]`: `id` and `path`)
+  and its export in `index.ts`; `findFeaturePath` of `collect-feature-card.ts` is exported: the list of the features
+  with one name and the card show the same path. `bin/antatlas-viz.ts`: the command `card`, the option `--feature`
+  and the usage text. An empty `--feature ""` is a usage error too. Two features with one name → stderr:
+  `antatlas-viz: 2 features have the name «Read». Give the id of one with --feature:`, then one line
+  `  A › Read — id <id>` for each one. No feature → `antatlas-viz: No feature «X» on the stored map.` Tests: 4 cases
+  in the new `tests/find-features-by-name.test.ts` (an id that wins over a name, an exact name, two features with one
+  name, an unknown value) and 3 in `tests/antatlas-viz.test.ts` (the card with the lines of the working tree, also 2
+  new lines above `loadConfig`: 5-7 → 7-9; two features «Read» from 4 entries of the feature file, then the card of
+  one id; no stored map, no `--feature`, an unknown feature, a value with a line break and U+202E, bad JSON and a
+  failed schema). The real run on the stored map at a709c3e: `card --repo . --feature "Build and keep a new map"` gave
+  the exit code 0, 4,645 bytes, the mark, `Lines: in the working tree`, 4 own functions, 2 callers from other features
+  and 3 test files, in 0.48 s; `--feature n99999` gave the message and the exit code 1.
 
 ### S62d — The page: the button «Copy for the agent» in the panel of a feature
 

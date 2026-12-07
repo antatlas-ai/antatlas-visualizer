@@ -43,6 +43,11 @@ Idea: `docs/IDEA.md` · Plan and decisions: `docs/PLAN.md`
   «Before <date>» and «From <date>», each in the limits of `--since` and `--until`; a date is a value of `Date.parse`:
   `2026-12-04` is 00:00 UTC):
   `node bin/antatlas-viz.ts meter --repo <path> [--since <date>] [--until <date>] [--compare <date>]`
+- Print the card of a feature for a coding agent (S62c; it reads only the stored map and git, also without the entry
+  file; at most 8,192 bytes on stdout, with the lines of the functions in the working tree; `--feature` is the id or the
+  exact name of the feature; exit code 1 when no feature or more than one feature has the name: stderr then lists the
+  path and the id of each one; 2 without a stored map, with a map that cannot be read or without `--feature`):
+  `node bin/antatlas-viz.ts card --repo <path> --feature <name or id>`
 - Build (the page only, Vite → `dist/web/`): `npm run build`
 - Gate (all checks; git's pre-commit hook runs it before every commit; each check has a time limit of 300 s, or
   `SOLO_GATE_LIMIT=<seconds>`, and fails at the limit): `scripts/gate.sh`
@@ -82,6 +87,10 @@ feature imports only the `index.ts` of a feature.
   (S61d), it prints two reports: «Before <date>» ends at the date or at `--until`, and «From <date>» starts at the
   date or at `--since`; the date is in the ISO form. A wrong date is a usage error; a log that it cannot read gives
   the exit code 1.
+  The command `card` (S62c) runs before the search of the entry file, as `impact`: the real path of the repo,
+  `readMapFile`, `findFeaturesByName`, then `makeFeatureCard` with `readWorkingTreeDiff`. It writes the card with
+  `process.stdout.write`, and a line end only when the card has fewer than 8,192 bytes. Each name, path, id and value of
+  `--feature` in a message goes through `toOneLineValue`. A map that `readMapFile` cannot read gives the exit code 2.
 - `src/build-code-map/` — ◆ builds the map of a repo. Other features use only `index.ts`
   (`findTarget`, `buildMap`, `findMissingFunctions`). `build-map.ts`: the call graph → the walk → the tests → the
   features → the list of the features → `CodeMapSchema.parse`; the caller gives the named features.
@@ -347,8 +356,11 @@ feature imports only the `index.ts` of a feature.
   file`), `Shared code N:`, `Tests N:` (`file (type)`) and, only with a mark, `Not reviewed: <change>, N changed
   functions:`; an empty list keeps its head with 0; each text of the map goes through `toOneLineValue`. The limit in
   steps: the full text; the lists after the own functions by name only, at most 20 items each; each list at most 5
-  items, the own functions too; a cut of the last lines with «and N more lines (the limit of 8192 bytes)»). No code
-  calls `makeFeatureCard` yet: the command `card` (S62c) will. It imports only `code-map-contract`, and no package.
+  items, the own functions too; a cut of the last lines with «and N more lines (the limit of 8192 bytes)»).
+  `find-features-by-name.ts` (`findFeaturesByName(map, nameOrId)` → `FoundFeature[]`, S62c: the feature whose `id` is
+  the value; when no id is the value, each feature whose `name` is the value exactly, in the order of the map; each one
+  with its `id` and `path` (`findFeaturePath` of `collect-feature-card.ts`, the same path as the card)). The command
+  `card` (S62c) calls `findFeaturesByName` and `makeFeatureCard`. It imports only `code-map-contract`, and no package.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
   it starts the observers that the entry point gives, and its `close` stops the observers and the

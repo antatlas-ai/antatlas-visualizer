@@ -114,11 +114,17 @@ export function collectFeatureCard(map: CardMap, featureId: string): FeatureCard
   };
 }
 
-/** The names of the features from the top feature down to the feature, through `parent`. */
-function findFeaturePath(featureById: ReadonlyMap<string, Feature>, feature: Feature): string[] {
+/** The fields of a feature that its path needs. */
+export type PathFeature = Pick<Feature, 'id' | 'name' | 'parent'>;
+
+/**
+ * The names of the features from the top feature down to the feature, through `parent`. The last name is the name of
+ * the feature. The card and the list of the features with one name (S62c) use it.
+ */
+export function findFeaturePath(featureById: ReadonlyMap<string, PathFeature>, feature: PathFeature): string[] {
   const path: string[] = [];
   const visited = new Set<string>();
-  for (let current: Feature | undefined = feature; current && !visited.has(current.id); ) {
+  for (let current: PathFeature | undefined = feature; current && !visited.has(current.id); ) {
     visited.add(current.id);
     path.unshift(current.name);
     current = current.parent === undefined ? undefined : featureById.get(current.parent);

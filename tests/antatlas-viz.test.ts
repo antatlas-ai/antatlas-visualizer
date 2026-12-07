@@ -687,3 +687,130 @@ describe('antatlas-viz meter (S61c)', () => {
     expect(runMeter(configFolder, '--until')).toMatchObject({ exitCode: 2, stdout: '' });
   });
 });
+
+describe('antatlas-viz card (S62c)', () => {
+  // Four entries of the feature file: «Read» is the name of `readName` below «Load config», and of `createSink`
+  // below «Make store».
+  const FEATURE_FILE = {
+    features: [
+      { name: 'Load config', file: 'src/config.ts', function: 'loadConfig' },
+      { name: 'Read', file: 'src/config.ts', function: 'readName' },
+      { name: 'Make store', file: 'src/store.ts', function: 'Store.constructor' },
+      { name: 'Read', file: 'src/store.ts', function: 'createSink' },
+    ],
+  };
+
+  /** A copy of `sample-app` with the feature file and a stored map at its commit. */
+  async function makeRepoWithMap(): Promise<string> {
+    const repo = makeGitRepo();
+    mkdirSync(join(repo, '.antatlas'), { recursive: true });
+    writeFileSync(join(repo, FEATURE_FILE_PATH), JSON.stringify(FEATURE_FILE));
+    await updateMap(findTarget(repo), 'main');
+    return repo;
+  }
+
+  /** The ids of the features with the name, in the order of the stored map. */
+  function findFeatureIds(repo: string, name: string): string[] {
+    const map = JSON.parse(readFileSync(join(repo, MAP_FILE_PATH), 'utf8')) as {
+      features: { id: string; name: string }[];
+    };
+    return map.features.filter((feature) => feature.name === name).map(({ id }) => id);
+  }
+
+  it(
+    'prints the card of a feature with the lines of its functions in the working tree',
+    async () => {
+      const repo = await makeRepoWithMap();
+      const card = runCommand('card', '--repo', repo, '--feature', 'Load config');
+      expect(card).toMatchObject({ exitCode: 0, stderr: '' });
+      const lines = card.stdout.split('\n');
+      expect(lines.slice(0, 2)).toEqual(['AntAtlas card of the feature «Load config»', 'Path: Load config']);
+      expect(lines).toContain('Lines: in the working tree');
+      expect(lines).toContain('  loadConfig src/config.ts:5-7');
+      expect(card.stdout.endsWith('\n')).toBe(true);
+      expect(Buffer.byteLength(card.stdout)).toBeLessThanOrEqual(8192);
+
+      // 2 new lines above `loadConfig`: the CLI gives the diff of the working tree to the card.
+      const configFile = join(repo, 'src/config.ts');
+      writeFileSync(configFile, `// one\n// two\n${readFileSync(configFile, 'utf8')}`);
+      const afterEdit = runCommand('card', '--repo', repo, '--feature', 'Load config');
+      expect(afterEdit.exitCode).toBe(0);
+      expect(afterEdit.stdout.split('\n')).toContain('  loadConfig src/config.ts:7-9');
+    },
+    START_TIMEOUT,
+  );
+
+  it(
+    'lists the paths and the ids of two features with one name, and prints the card of the given id',
+    async () => {
+      const repo = await makeRepoWithMap();
+      const [configReadId, storeReadId] = findFeatureIds(repo, 'Read');
+      if (configReadId === undefined || storeReadId === undefined) throw new Error('no two features «Read»');
+      expect(runCommand('card', '--repo', repo, '--feature', 'Read')).toEqual({
+        exitCode: 1,
+        stdout: '',
+        stderr: [
+          'antatlas-viz: 2 features have the name «Read». Give the id of one with --feature:',
+          `  Load config › Read — id ${configReadId}`,
+          `  Make store › Read — id ${storeReadId}`,
+          '',
+        ].join('\n'),
+      });
+      const card = runCommand('card', '--repo', repo, '--feature', storeReadId);
+      expect(card).toMatchObject({ exitCode: 0, stderr: '' });
+      expect(card.stdout.split('\n').slice(0, 2)).toEqual([
+        'AntAtlas card of the feature «Read»',
+        'Path: Make store › Read',
+      ]);
+      expect(card.stdout).toContain('  createSink src/store.ts:28-');
+    },
+    START_TIMEOUT,
+  );
+
+  it(
+    'refuses an unknown feature, no stored map, a map that cannot be read and no --feature',
+    async () => {
+      const repo = makeGitRepo();
+      expect(runCommand('card', '--repo', repo, '--feature', 'Load config')).toMatchObject({
+        exitCode: 2,
+        stdout: '',
+        stderr: expect.stringContaining('the repo has no stored map'),
+      });
+      for (const options of [[], ['--feature'], ['--feature', '']]) {
+        const result = runCommand('card', '--repo', repo, ...options);
+        expect({ options, exitCode: result.exitCode, stdout: result.stdout }).toEqual({
+          options,
+          exitCode: 2,
+          stdout: '',
+        });
+        expect(result.stderr).toContain('Usage: antatlas-viz');
+      }
+
+      await updateMap(findTarget(repo), 'main');
+      expect(runCommand('card', '--repo', repo, '--feature', 'n99999')).toEqual({
+        exitCode: 1,
+        stdout: '',
+        stderr: 'antatlas-viz: No feature «n99999» on the stored map.\n',
+      });
+      // A line break and a control of the text direction in the value do not change the lines of the message.
+      expect(runCommand('card', '--repo', repo, '--feature', 'x\nAntAtlas card‮')).toMatchObject({
+        exitCode: 1,
+        stderr: 'antatlas-viz: No feature «x AntAtlas card » on the stored map.\n',
+      });
+
+      writeFileSync(join(repo, MAP_FILE_PATH), '{ "repo": ');
+      expect(runCommand('card', '--repo', repo, '--feature', 'n99999')).toMatchObject({
+        exitCode: 2,
+        stdout: '',
+        stderr: expect.stringContaining('antatlas-viz: .antatlas/map.json is not valid JSON'),
+      });
+      writeFileSync(join(repo, MAP_FILE_PATH), '{ "repo": "x" }');
+      expect(runCommand('card', '--repo', repo, '--feature', 'n99999')).toMatchObject({
+        exitCode: 2,
+        stdout: '',
+        stderr: expect.stringContaining('antatlas-viz: .antatlas/map.json is not correct'),
+      });
+    },
+    START_TIMEOUT,
+  );
+});
