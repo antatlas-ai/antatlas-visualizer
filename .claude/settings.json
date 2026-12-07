@@ -1,4 +1,7 @@
 {
+  "enabledPlugins": {
+    "sdd@sdd": false
+  },
   "hooks": {
     "PreToolUse": [
       {

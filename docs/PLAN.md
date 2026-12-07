@@ -200,6 +200,23 @@ The owner's plan. The owner gives the details of each stage when it starts.
 >   4. Make a plan of stages, and start the development.
 > - **Constraints** — No manual step for a person.
 
+> **S69**
+>
+> - **Goal** — `CLAUDE.md` does not make the context window of a session grow any more.
+> - **Context** — `CLAUDE.md` has 81 KB (30,500 tokens). It goes into each session and each subagent. Each stage adds
+>   text to «Structure».
+> - **Tasks**
+>   1. Remove the descriptions from `CLAUDE.md`.
+>   2. Analyze the text: keep what the agent needs, and remove the rest.
+>   3. Stop the text that makes the window grow.
+> - **Constraints** — Cut with judgment: keep the necessary parts.
+
+> **S69 (an addition of the owner)**
+>
+> - **Goal** — The plugin `sdd` does not load in the sessions of this repo.
+> - **Tasks**
+>   1. Turn off the plugin `sdd` in this repo.
+
 | Id | Stage | Talk | Status |
 |---|---|---|---|
 | S01 | Stack choice | Claude proposes | done |
@@ -302,6 +319,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S68d | The board: the panel «Task cards» with «Sent» and «Preview» | — | todo |
 | S68e | The meter: the tasks with the card of the task | — | todo |
 | S68f | The card of the task for a subagent | — | todo |
+| S69 | Cut the start context: `CLAUDE.md` with only the commands and the rules, and the plugin `sdd` off in this repo | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -4760,6 +4778,28 @@ same card, one line tells it. After a compaction or a `/clear`, the card goes ag
     agent.
 - Done when: a real subagent of this repo gets the card of its prompt, and «Sent» shows it.
 
+### S69 — Cut the start context: `CLAUDE.md` with only the commands and the rules, and the plugin `sdd` off in this repo
+
+- Plan:
+  - The facts of 2026-12-07: a session of this repo started with 85–91k tokens (about 9% of the window of 1M), and a
+    subagent with 67k. `/context` measured `CLAUDE.md` at 30.5k tokens: 81 KB, and «Structure» had 70 KB of them.
+    Each stage added a paragraph to «Structure»: 8 KB at S15a (2026-11-27), 48 KB at S59, 81 KB at S67c.
+  - `CLAUDE.md` keeps only: one line for each command, one line for each folder of `src/`, the rules of the
+    architecture, the conventions and the workflow. The first convention: this file holds only the commands and the
+    rules.
+  - It does not keep the descriptions of the files, the functions and the stages. The map gives them to the agent: the
+    repo card, `card`, the reports of the hooks, and the card of the task of S68. `docs/PLAN.md` and git keep the
+    stages.
+  - `.claude/settings.json`: `"enabledPlugins": { "sdd@sdd": false }`. The skills and the agents of `sdd` do not load
+    in this repo. The user settings keep the plugin for the other repos.
+  - No build agent and no QA: the stage changes no code.
+- Done when: `claude -p "/context"` in this repo shows `CLAUDE.md` at about 3.3k tokens and no skill or agent of
+  `sdd`; `scripts/gate.sh` passes.
+- Result: `CLAUDE.md` has 8,728 bytes (it had 81,037). `claude -p "/context"` in this repo: 21.2k tokens at the start
+  (it was 50.1k); `CLAUDE.md` 3.4k tokens (it was 30.5k); the skills 6.5k (it was 9.9k); the custom agents 869 (it was
+  2.7k); no line with `sdd:`. An interactive session gets about 29k fewer tokens at its start, and each subagent gets
+  the same cut of `CLAUDE.md`.
+
 ## Decisions
 
 - **S01** — the stack below — accepted by the owner.
@@ -5346,6 +5386,11 @@ same card, one line tells it. After a compaction or a `/clear`, the card goes ag
   and a preview of the card for a typed task, in a separate panel «Task cards» (S68d). Then the meter (S68e) and the
   subagents (S68f). The map has no imports: the calls give the links between the files. Revisit if: the meter of
   S68e shows no fewer search-only calls before the first edit than the median of 6.5 since 2026-12-05.
+- **S69** — the owner decided (2026-12-07): `CLAUDE.md` holds only the commands and the rules. It does not describe a
+  file, a function or a stage: each line goes into each session and each subagent, and the map describes the code. A
+  stage card does not ask for «`CLAUDE.md` up to date». A new CLI command gets one line. The plugin `sdd` is off in
+  this repo. Revisit if: an agent of this repo fails a task because `CLAUDE.md` has no rule for it. Then add the
+  rule, not a description.
 
 ## Later
 
