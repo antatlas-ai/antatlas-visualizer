@@ -6,10 +6,12 @@ import { AGENT_SEARCH_EVENT } from '../../code-map-contract/agent-search-event-s
 import type { CodeMap } from '../../code-map-contract/code-map-schema.ts';
 import { CommitIdSchema, type FeatureChanges } from '../../code-map-contract/feature-changes-schema.ts';
 import type { MapUpdateStatus } from '../../code-map-contract/map-update-status-schema.ts';
+import { TASK_CARDS_EVENT, type TaskCardDecision } from '../../code-map-contract/task-card-record-schema.ts';
 import { hostGuard } from './host-guard.ts';
 import { originGuard } from './origin-guard.ts';
 import { type AgentSearchFeed, queueAgentSearches } from './share-agent-searches.ts';
 import { type CodeChangeFeed, queueCodeChanges } from './share-code-changes.ts';
+import { queueTaskCards, type TaskCardFeed } from './share-task-cards.ts';
 
 export interface RouteDependencies {
   /** Gives the map of the repo: the stored map, or a map that the engine builds in memory. */
@@ -48,6 +50,13 @@ export interface RouteDependencies {
   codeChanges: CodeChangeFeed;
   /** The searches of the agents in the repo: `GET /api/agent-searches/events` gives them to each open page (S31). */
   agentSearches: AgentSearchFeed;
+  /** The records of the hook before a prompt: `GET /api/task-cards/events` gives them to each open page (S68d). */
+  taskCards: TaskCardFeed;
+  /**
+   * Gives the card of a typed task, as `context --task` gives it (S68d): the panel «Task cards» → «Preview». The entry
+   * point gives it: the server does not import the feature that makes the card.
+   */
+  previewTaskCard: (task: string) => Promise<TaskCardDecision>;
   /** The built page (dist/web). Absent in dev, where Vite serves the page. */
   webFolder?: string;
 }
@@ -78,6 +87,10 @@ const SHOWN_FEATURE_QUERY_ERROR = 'Give "featureId", a commit id and "entries".'
 type ReviewResult = { isReviewed: true } | { isReviewed: false; problem: string };
 type FeatureChangesResult = { changes: FeatureChanges } | { problem: string; isMapChanged: boolean };
 type FeatureCardResult = { text: string } | { problem: string; isMapChanged: boolean };
+/** The longest text of a task in the preview: the hook gets the prompts of a user, not files. */
+const MAX_PREVIEW_TASK_LENGTH = 20_000;
+/** The body of `POST /api/task-card/preview` (S68d): the text of a task. */
+const TaskCardPreviewRequestSchema = z.object({ task: z.string().min(1).max(MAX_PREVIEW_TASK_LENGTH) });
 
 export function createRoutes(dependencies: RouteDependencies): Hono {
   const app = new Hono();
@@ -130,6 +143,29 @@ export function createRoutes(dependencies: RouteDependencies): Hono {
         onEnd: () => stream.abort(),
       }),
     ),
+  );
+  // The panel «Task cards» → «Sent» (S68d): the newest records at the connection, then after each change of the file.
+  app.get('/api/task-cards/events', (context) =>
+    streamEvents(context, (stream) =>
+      dependencies.taskCards.subscribe({
+        onTaskCards: queueTaskCards((records) =>
+          stream.writeSSE({ event: TASK_CARDS_EVENT, data: JSON.stringify(records) }),
+        ),
+        onEnd: () => stream.abort(),
+      }),
+    ),
+  );
+  // The panel «Task cards» → «Preview» (S68d): the card of a typed task. The model can run: it costs money, so only a
+  // POST of the page of this server starts it.
+  app.post('/api/task-card/preview', originGuard, (context) =>
+    respond(context, 'cannot make the card of the task', async () => {
+      const body: unknown = await context.req.json().catch(() => undefined);
+      const request = TaskCardPreviewRequestSchema.safeParse(body);
+      if (!request.success) {
+        return context.json({ error: `Give "task": a text of 1 to ${MAX_PREVIEW_TASK_LENGTH} characters.` }, 400);
+      }
+      return dependencies.previewTaskCard(request.data.task);
+    }),
   );
   // The «Viewed» button of the page: the review writes `.antatlas/map.json` into the repo.
   app.post('/api/features/review', originGuard, (context) =>

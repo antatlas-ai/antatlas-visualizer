@@ -291,6 +291,11 @@ describe('the module boundaries of src/', () => {
     ['src/make-task-card/make-task-card.ts', '../name-and-describe-features/index.ts'],
     ['src/make-task-card/make-task-card.ts', '../analysed-repo/map-file.ts'],
     ['src/make-task-card/make-task-card.ts', 'node:child_process'],
+    // The board of the task cards (S68d): the entry point gives the reader, the follower and the preview to the server.
+    ['src/show-code-map/index.ts', '../make-task-card/index.ts'],
+    ['src/show-code-map/http-server/create-routes.ts', '../../make-task-card/make-task-card-record.ts'],
+    ['src/show-code-map/web-page/map-view/TaskCardsView.tsx', '../../../make-task-card/index.ts'],
+    ['src/make-task-card/make-task-card-record.ts', 'node:fs'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -346,6 +351,10 @@ describe('the module boundaries of src/', () => {
     ['src/make-task-card/make-task-card.ts', '../make-feature-card/index.ts'],
     ['src/make-task-card/select-task-features.ts', '../language-model/language-model.ts'],
     ['src/make-task-card/select-task-features.ts', 'zod'],
+    // The schema of a record of the task cards (S68d): the hook writes it, the server and the page read it.
+    ['src/make-task-card/make-task-card-record.ts', '../code-map-contract/task-card-record-schema.ts'],
+    ['src/show-code-map/http-server/parse-task-card-records.ts', '../../code-map-contract/task-card-record-schema.ts'],
+    ['src/show-code-map/web-page/map-view/TaskCardsView.tsx', '../../../code-map-contract/task-card-record-schema.ts'],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });

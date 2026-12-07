@@ -71,6 +71,7 @@ import {
 } from './map-view/request-feature-review.ts';
 import { readLiveChangesChoice, storeLiveChangesChoice } from './map-view/store-live-changes-choice.ts';
 import { findBrowserStorage, type MapTheme, readThemeChoice, storeThemeChoice } from './map-view/store-theme-choice.ts';
+import { TaskCardsView } from './map-view/TaskCardsView.tsx';
 import { TestCoverageDialog } from './map-view/TestCoverageDialog.tsx';
 import { ThemeSwitch } from './map-view/ThemeSwitch.tsx';
 import { useAgentSearches } from './map-view/use-agent-searches.ts';
@@ -139,6 +140,8 @@ export function App() {
   // The changed feature whose panel «Changes» the user opened with «Show the changes» (S54). Each new selection of a
   // feature, a review of the feature and a map without its mark `changed` close it.
   const [openChangesId, setOpenChangesId] = useState<string | undefined>();
+  // The panel «Task cards» (S68d) opens in the place of the panel «Changes»: only one of the two panels is open.
+  const [isTaskCardsOpen, setIsTaskCardsOpen] = useState(false);
   // The selected feature for the work that ends later: the first layout of «Classic» shows it.
   const selectedRef = useRef<FeatureListItem | undefined>(undefined);
   selectedRef.current = selected;
@@ -701,6 +704,17 @@ export function App() {
                 markRequest={markRequest}
               />
               {testCoverage && state.tests.length > 0 && <TestCoverageDialog coverage={testCoverage} />}
+              <button
+                type="button"
+                className="page-button"
+                aria-pressed={isTaskCardsOpen}
+                onClick={() => {
+                  setIsTaskCardsOpen((isOpen) => !isOpen);
+                  setOpenChangesId(undefined);
+                }}
+              >
+                Task cards
+              </button>
             </div>
           </>
         )}
@@ -765,7 +779,10 @@ export function App() {
             onChangesToggle={
               state.commit === undefined
                 ? undefined
-                : () => setOpenChangesId((previous) => (previous === selected.id ? undefined : selected.id))
+                : () => {
+                    setOpenChangesId((previous) => (previous === selected.id ? undefined : selected.id));
+                    setIsTaskCardsOpen(false);
+                  }
             }
             isChangesOpen={openChangesId === selected.id}
             onClose={() => onFeatureSelect(undefined)}
@@ -789,6 +806,15 @@ export function App() {
               onClose={() => setOpenChangesId(undefined)}
             />
           )}
+        {state.kind === 'ready' && isTaskCardsOpen && (
+          <TaskCardsView
+            isFeatureOnMap={(featureId) => (features ?? state.features).some((feature) => feature.id === featureId)}
+            onFeatureSelect={(featureId) =>
+              onFeatureSelect((features ?? state.features).find((feature) => feature.id === featureId))
+            }
+            onClose={() => setIsTaskCardsOpen(false)}
+          />
+        )}
       </main>
     </div>
   );

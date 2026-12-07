@@ -38,6 +38,9 @@ describe('startServer', () => {
         onAgentSearch = onSearch;
         return { close: closeSearchWatch };
       },
+      readTaskCardRecordText: () => '',
+      followTaskCardRecords: () => ({ close: () => {} }),
+      previewTaskCard: () => Promise.reject(new Error('no preview')),
     });
     const response = await fetch(`${server.url}api/agent-searches/events`);
     const reader = response.body?.getReader();
@@ -61,5 +64,70 @@ describe('startServer', () => {
     server.close();
     expect(closeSearchWatch).toHaveBeenCalledOnce();
     expect(await reader.read()).toEqual({ done: true, value: undefined });
+  });
+
+  it('gives the valid records of the file to an open page, again after each change, and close stops the follower (S68d)', async () => {
+    const card = {
+      time: '2026-12-07T17:00:00.000Z',
+      sessionId: 's1',
+      prompt: 'change the build',
+      features: [{ id: 'n1', name: 'Build' }],
+      way: 'name',
+      bytes: 4,
+      text: 'card',
+    };
+    const noCard = { time: '2026-12-07T17:01:00.000Z', sessionId: 's1', prompt: 'go', reason: 'a short text' };
+    let recordText = `${JSON.stringify(card)}\n{"time": "cut\n`;
+    let onRecordChange = (): void => {};
+    const closeFollow = vi.fn();
+    const server = startServer({
+      repoPath: '.',
+      findTarget: () => {
+        throw new Error('no entry file');
+      },
+      port: await findFreePort(),
+      webFolder: '/no/web/folder',
+      loadMapStatus: () => {
+        throw new Error('no status');
+      },
+      updateMap: () => Promise.reject(new Error('no update')),
+      reviewFeature: () => ({ isReviewed: false, problem: 'no review' }),
+      reviewAllFeatures: () => ({ isReviewed: false, problem: 'no review' }),
+      readFeatureChanges: () => ({ problem: 'no changes', isMapChanged: false }),
+      readFeatureCard: () => ({ problem: 'no card', isMapChanged: false }),
+      watchCodeChanges: () => ({ close: () => {} }),
+      watchAgentSearches: () => ({ close: () => {} }),
+      readTaskCardRecordText: () => recordText,
+      followTaskCardRecords: (onChange) => {
+        onRecordChange = onChange;
+        return { close: closeFollow };
+      },
+      previewTaskCard: () => Promise.reject(new Error('no preview')),
+    });
+    const response = await fetch(`${server.url}api/task-cards/events`);
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('no body');
+    const decoder = new TextDecoder();
+    let text = '';
+    const readEvents = async (count: number): Promise<unknown[]> => {
+      let events: unknown[] = [];
+      while (events.length < count) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        text += decoder.decode(value, { stream: true });
+        events = [...text.matchAll(/event: task-cards\ndata: (.*)\n\n/g)].map((match) =>
+          JSON.parse(match[1] as string),
+        );
+      }
+      return events;
+    };
+    expect((await readEvents(1))[0]).toEqual([card]);
+
+    recordText += `${JSON.stringify(noCard)}\n`;
+    onRecordChange();
+    expect((await readEvents(2))[1]).toEqual([noCard, card]);
+
+    server.close();
+    expect(closeFollow).toHaveBeenCalledOnce();
   });
 });

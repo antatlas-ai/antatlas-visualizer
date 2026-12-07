@@ -1227,6 +1227,110 @@ body {
   outline-offset: 2px;
 }
 
+/* The panel «Task cards» (S68d): in the place of the panel «Changes», with its frame. */
+.task-cards-view__tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 10px;
+}
+
+.task-cards-view__tab[aria-selected="true"] {
+  border-color: var(--fg);
+  font-weight: 600;
+}
+
+.task-cards-view__records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task-cards-view__record {
+  padding: 8px 0;
+  border-top: 1px solid var(--node-border);
+}
+
+.task-cards-view__record-head {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.task-cards-view__record-head:focus-visible {
+  outline: 2px solid var(--fg);
+  outline-offset: 2px;
+}
+
+.task-cards-view__time {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.task-cards-view__prompt {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task-cards-view__meta {
+  margin: 4px 0 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.task-cards-view__label {
+  display: block;
+  margin: 8px 0 4px;
+  font-weight: 600;
+}
+
+.task-cards-view__text {
+  max-height: 360px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid var(--node-border);
+  border-radius: 4px;
+  background: var(--bg);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.task-cards-view__preview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.task-cards-view__preview > .task-cards-view__record {
+  align-self: stretch;
+}
+
+.task-cards-view__field {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px;
+  border: 1px solid var(--node-border);
+  border-radius: 4px;
+  background: var(--node-bg);
+  color: var(--fg);
+  font: inherit;
+  resize: vertical;
+}
+
 .feature-changes-view__code-head {
   display: flex;
   flex-wrap: wrap;

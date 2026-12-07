@@ -2,13 +2,21 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { type AgentSearchEvent, AgentSearchEventSchema } from '../src/code-map-contract/agent-search-event-schema.ts';
 import { type CodeMap, CodeMapSchema } from '../src/code-map-contract/code-map-schema.ts';
 import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
+import {
+  type TaskCardDecision,
+  TaskCardDecisionSchema,
+  type TaskCardRecord,
+  TaskCardRecordSchema,
+} from '../src/code-map-contract/task-card-record-schema.ts';
 import { createRoutes, type RouteDependencies } from '../src/show-code-map/http-server/create-routes.ts';
 import { parseHostName } from '../src/show-code-map/http-server/host-guard.ts';
 import { shareAgentSearches } from '../src/show-code-map/http-server/share-agent-searches.ts';
 import { type CodeChangeSubscriber, shareCodeChanges } from '../src/show-code-map/http-server/share-code-changes.ts';
+import { shareTaskCards } from '../src/show-code-map/http-server/share-task-cards.ts';
 
 const MAP: CodeMap = {
   repo: 'my-repo',
@@ -43,6 +51,8 @@ function createTestRoutes(dependencies: Partial<RouteDependencies> = {}) {
     readFeatureCard: () => ({ problem: 'no card', isMapChanged: false }),
     codeChanges: { subscribe: () => () => {} },
     agentSearches: { subscribe: () => () => {} },
+    taskCards: { subscribe: () => () => {} },
+    previewTaskCard: async () => ({ reason: 'no preview' }),
     ...dependencies,
   });
 }
@@ -609,6 +619,139 @@ describe('GET /api/agent-searches/events', () => {
       headers: { host: 'evil.example:4747' },
     });
     expect(response.status).toBe(403);
+  });
+});
+
+describe('GET /api/task-cards/events (S68d)', () => {
+  const RECORD: TaskCardRecord = {
+    time: '2026-12-07T17:00:00.000Z',
+    sessionId: 's1',
+    prompt: 'change the build',
+    modelMilliseconds: 4201,
+    features: [{ id: 'n1', name: 'Build' }],
+    way: 'model',
+    bytes: 4,
+    text: 'card',
+  };
+
+  async function readText(reader: ReadableStreamDefaultReader<Uint8Array>, part: string): Promise<string> {
+    const decoder = new TextDecoder();
+    let text = '';
+    while (!text.includes(part)) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+    return text;
+  }
+
+  it('gives the records at the connection and after each change, as server-sent events', async () => {
+    let records: TaskCardRecord[] = [];
+    const feed = shareTaskCards(() => records);
+    const response = await createTestRoutes({ taskCards: feed }).request('/api/task-cards/events', LOCAL);
+    expect(response.headers.get('content-type')).toBe('text/event-stream');
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('no body');
+    expect(await readText(reader, 'data: []')).toContain('event: task-cards\ndata: []\n\n');
+    records = [RECORD];
+    feed.publish();
+    const text = await readText(reader, '"text":"card"');
+    const data = text.match(/event: task-cards\ndata: (.*)\n\n/)?.[1];
+    expect(z.array(TaskCardRecordSchema).parse(JSON.parse(data ?? ''))).toEqual([RECORD]);
+    await reader.cancel();
+  });
+
+  it('ends the stream when the server stops', async () => {
+    const feed = shareTaskCards(() => []);
+    const response = await createTestRoutes({ taskCards: feed }).request('/api/task-cards/events', LOCAL);
+    const reader = response.body?.getReader();
+    if (!reader) throw new Error('no body');
+    await readText(reader, 'data: []');
+    feed.end();
+    await readText(reader, 'never in the stream');
+    expect(await reader.read()).toEqual({ done: true, value: undefined });
+  });
+
+  it('refuses a host that is not local', async () => {
+    const response = await createTestRoutes().request('/api/task-cards/events', {
+      headers: { host: 'evil.example:4747' },
+    });
+    expect(response.status).toBe(403);
+  });
+});
+
+describe('POST /api/task-card/preview (S68d)', () => {
+  const PAGE = { host: '127.0.0.1:4747', origin: 'http://127.0.0.1:4747', 'content-type': 'application/json' };
+  const CARD: TaskCardDecision = {
+    modelMilliseconds: 3100,
+    features: [{ id: 'n1', name: 'Build' }],
+    way: 'model',
+    bytes: 4,
+    text: 'card',
+  };
+
+  it('gives the text of the task to the preview, and gives its card', async () => {
+    const previewTaskCard = vi.fn(async () => CARD);
+    const response = await createTestRoutes({ previewTaskCard }).request('/api/task-card/preview', {
+      method: 'POST',
+      headers: PAGE,
+      body: JSON.stringify({ task: 'change the build of the map' }),
+    });
+    expect(response.status).toBe(200);
+    expect(TaskCardDecisionSchema.parse(await response.json())).toEqual(CARD);
+    expect(previewTaskCard).toHaveBeenCalledWith('change the build of the map');
+  });
+
+  it('gives the reason of a task without a card', async () => {
+    const response = await createTestRoutes({ previewTaskCard: async () => ({ reason: 'a short text' }) }).request(
+      '/api/task-card/preview',
+      { method: 'POST', headers: PAGE, body: JSON.stringify({ task: 'go' }) },
+    );
+    expect(await response.json()).toEqual({ reason: 'a short text' });
+  });
+
+  it('gives the message of an error with 500', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const app = createTestRoutes({ previewTaskCard: () => Promise.reject(new Error('The repo has no stored map.')) });
+    const response = await app.request('/api/task-card/preview', {
+      method: 'POST',
+      headers: PAGE,
+      body: JSON.stringify({ task: 'change the build of the map' }),
+    });
+    expect(response.status).toBe(500);
+    expect(await response.json()).toEqual({ error: 'The repo has no stored map.' });
+  });
+
+  it('refuses a body without a task, and does not run the preview', async () => {
+    const previewTaskCard = vi.fn(async () => CARD);
+    for (const body of ['{}', '{"task":""}', 'not json', JSON.stringify({ task: 'x'.repeat(20_001) })]) {
+      const response = await createTestRoutes({ previewTaskCard }).request('/api/task-card/preview', {
+        method: 'POST',
+        headers: PAGE,
+        body,
+      });
+      expect(response.status).toBe(400);
+    }
+    expect(previewTaskCard).not.toHaveBeenCalled();
+  });
+
+  it('refuses a page of another site and a host that is not local: the model costs money', async () => {
+    const previewTaskCard = vi.fn(async () => CARD);
+    const app = createTestRoutes({ previewTaskCard });
+    const body = JSON.stringify({ task: 'change the build of the map' });
+    const otherSite = await app.request('/api/task-card/preview', {
+      method: 'POST',
+      headers: { ...PAGE, origin: 'https://evil.example' },
+      body,
+    });
+    expect(otherSite.status).toBe(403);
+    const otherHost = await app.request('/api/task-card/preview', {
+      method: 'POST',
+      headers: { ...PAGE, host: 'evil.example:4747' },
+      body,
+    });
+    expect(otherHost.status).toBe(403);
+    expect(previewTaskCard).not.toHaveBeenCalled();
   });
 });
 

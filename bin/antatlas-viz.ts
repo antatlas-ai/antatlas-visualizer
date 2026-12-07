@@ -1,11 +1,26 @@
 #!/usr/bin/env node
-import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import {
+  appendFileSync,
+  closeSync,
+  existsSync,
+  fstatSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  realpathSync,
+  type Stats,
+  statSync,
+  unwatchFile,
+  watchFile,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
-import { MAP_FILE_PATH, readMapFile } from '../src/analysed-repo/map-file.ts';
+import { MAP_FILE_PATH, readMapFile, type StoredCodeMap } from '../src/analysed-repo/map-file.ts';
 import { type PackageFile, readPackageFile } from '../src/analysed-repo/package-file.ts';
 import { readRepoFile } from '../src/analysed-repo/repo-files.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
@@ -29,10 +44,12 @@ import {
 import { makeRepoCard, readClaudeCodeSessionStart, writeSessionStartOutput } from '../src/make-repo-card/index.ts';
 import {
   makeTaskCard,
+  makeTaskCardDecision,
   makeTaskCardRecord,
   readClaudeCodePromptSubmit,
   readEarlierPromptContexts,
   selectTaskFeatures,
+  type TaskCardDecisionInput,
   type TaskCardRecord,
   writePromptSubmitOutput,
 } from '../src/make-task-card/index.ts';
@@ -366,6 +383,45 @@ async function runPromptHook(repoFolder: string): Promise<string | undefined> {
   const realRepoPath = realpathSync(repoFolder);
   const map = readMapFile(realRepoPath);
   if (map === undefined) return undefined;
+  const transcriptPath = promptSubmit.transcriptPath;
+  const { modelMilliseconds, decision } = await decideTaskCard({
+    realRepoPath,
+    map,
+    task: promptSubmit.prompt,
+    // The first prompt of a session can come before the session log exists.
+    readEarlierContexts: () =>
+      existsSync(transcriptPath) ? readEarlierPromptContexts(readFileSync(transcriptPath, 'utf8')) : [],
+  });
+  writeTaskCardRecord(
+    realRepoPath,
+    makeTaskCardRecord({
+      time: new Date(),
+      sessionId: promptSubmit.sessionId,
+      prompt: promptSubmit.prompt,
+      modelMilliseconds,
+      decision,
+    }),
+  );
+  return 'reason' in decision ? undefined : writePromptSubmitOutput(decision.text);
+}
+
+/**
+ * The selection and the card of a task (S68b, S68c, S68d): the features that the text names, else that the model
+ * selects in at most 15 s. `context`, `prompt-hook` and «Preview» of the board use it, so each place gives the same
+ * card. `readEarlierContexts` gives the texts that the context of the agent has: a card of a feature in them becomes
+ * one line. `modelMilliseconds` is absent when the model did not run.
+ */
+async function decideTaskCard({
+  realRepoPath,
+  map,
+  task,
+  readEarlierContexts = () => [],
+}: {
+  realRepoPath: string;
+  map: StoredCodeMap;
+  task: string;
+  readEarlierContexts?: () => string[];
+}): Promise<{ modelMilliseconds: number | undefined; decision: TaskCardDecisionInput }> {
   const model = new ClaudeCodeLanguageModel({ model: TASK_MODEL, timeoutMs: TASK_MODEL_TIMEOUT_MILLISECONDS });
   let modelMilliseconds: number | undefined;
   const timedModel: LanguageModel = {
@@ -379,32 +435,17 @@ async function runPromptHook(repoFolder: string): Promise<string | undefined> {
       }
     },
   };
-  const selection = await selectTaskFeatures({ map, prompt: promptSubmit.prompt, model: timedModel });
-  const recordHead = {
-    time: new Date(),
-    sessionId: promptSubmit.sessionId,
-    prompt: promptSubmit.prompt,
-    modelMilliseconds,
-  };
-  if ('reason' in selection) {
-    writeTaskCardRecord(realRepoPath, makeTaskCardRecord({ ...recordHead, decision: { reason: selection.reason } }));
-    return undefined;
-  }
-  const transcriptPath = promptSubmit.transcriptPath;
+  const selection = await selectTaskFeatures({ map, prompt: task, model: timedModel });
+  if ('reason' in selection) return { modelMilliseconds, decision: { reason: selection.reason } };
   const text = makeTaskCard({
     map,
     selection,
     readers: makeFeatureCardReaders(realRepoPath),
-    // The first prompt of a session can come before the session log exists.
-    earlierContexts: existsSync(transcriptPath) ? readEarlierPromptContexts(readFileSync(transcriptPath, 'utf8')) : [],
+    earlierContexts: readEarlierContexts(),
   });
   const names = new Map(map.features.map(({ id, name }) => [id, name]));
   const features = selection.featureIds.map((id) => ({ id, name: names.get(id) ?? id }));
-  writeTaskCardRecord(
-    realRepoPath,
-    makeTaskCardRecord({ ...recordHead, decision: { features, way: selection.way, text } }),
-  );
-  return writePromptSubmitOutput(text);
+  return { modelMilliseconds, decision: { features, way: selection.way, text } };
 }
 
 /** Appends the record to `<git dir>/antatlas/task-cards.jsonl`. A repo without git gets no record. */
@@ -415,6 +456,54 @@ function writeTaskCardRecord(realRepoPath: string, record: TaskCardRecord): void
   // The record holds the prompts of the user: only the owner of the file can read it.
   mkdirSync(dirname(recordFile), { recursive: true, mode: 0o700 });
   appendFileSync(recordFile, `${JSON.stringify(record)}\n`, { mode: 0o600 });
+}
+
+/** The most bytes of the end of the record file that the board reads (S68d): the newest records are at the end. */
+const MAX_TASK_CARD_READ_BYTES = 1024 * 1024;
+/** The time between two checks of the record file: the hook runs in another process. */
+const TASK_CARD_FOLLOW_INTERVAL_MILLISECONDS = 500;
+
+/**
+ * The text of the last lines of the record file (S68d), at most 1 MiB, or `''` without the file. The first line of a
+ * part can be cut: the server skips a line that is not JSON.
+ */
+function readTaskCardRecordText(recordFile: string): string {
+  let file: number;
+  try {
+    file = openSync(recordFile, 'r');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return '';
+    throw error;
+  }
+  try {
+    const size = fstatSync(file).size;
+    const length = Math.min(size, MAX_TASK_CARD_READ_BYTES);
+    const buffer = Buffer.alloc(length);
+    readSync(file, buffer, 0, length, size - length);
+    return buffer.toString('utf8');
+  } finally {
+    closeSync(file);
+  }
+}
+
+/** Calls `onChange` after each change of the record file, also when the hook makes the file (S68d). */
+function followTaskCardRecords(recordFile: string, onChange: () => void): { close: () => void } {
+  const onStat = (current: Stats, previous: Stats): void => {
+    if (current.mtimeMs !== previous.mtimeMs || current.size !== previous.size) onChange();
+  };
+  watchFile(recordFile, { interval: TASK_CARD_FOLLOW_INTERVAL_MILLISECONDS, persistent: false }, onStat);
+  return { close: () => unwatchFile(recordFile, onStat) };
+}
+
+/**
+ * «Preview» of the panel «Task cards» (S68d): the decision for a typed task, the same as `context --task` gives. The
+ * text of the task does not go into the record file: the agent did not get the card.
+ */
+async function previewTaskCard(task: string) {
+  const realRepoPath = realpathSync(repoPath);
+  const map = readMapFile(realRepoPath);
+  if (!map) throw new Error('The repo has no stored map. Run `antatlas-viz build` first.');
+  return makeTaskCardDecision(await decideTaskCard({ realRepoPath, map, task }));
 }
 
 /** The commands of the hooks of Claude Code: they read the input of the hook on stdin. */
@@ -648,13 +737,12 @@ async function runTaskContext(): Promise<number> {
     console.error('antatlas-viz: the repo has no stored map. Run `antatlas-viz build` first.');
     return 2;
   }
-  const model = new ClaudeCodeLanguageModel({ model: TASK_MODEL, timeoutMs: TASK_MODEL_TIMEOUT_MILLISECONDS });
-  const selection = await selectTaskFeatures({ map, prompt: task, model });
-  if ('reason' in selection) {
-    process.stdout.write(`No card: ${replaceControlCharacters(selection.reason)}\n`);
+  const { decision } = await decideTaskCard({ realRepoPath, map, task });
+  if ('reason' in decision) {
+    process.stdout.write(`No card: ${replaceControlCharacters(decision.reason)}\n`);
     return 0;
   }
-  const card = makeTaskCard({ map, selection, readers: makeFeatureCardReaders(realRepoPath) });
+  const card = decision.text;
   // A line end only below the limit: the output has at most 8,192 bytes.
   process.stdout.write(Buffer.byteLength(card, 'utf8') < MAX_CARD_OUTPUT_BYTES ? `${card}\n` : card);
   return 0;
@@ -814,6 +902,9 @@ const { branch, entry } = values;
 const findServerTarget = (): Target => findTarget(repoPath, entry);
 /** The language of the target at the start: it tells the files that can change the map. */
 const startLanguage = target?.language;
+const serverGitFolder = readGitFolder(repoPath);
+/** The record file of `prompt-hook`: the server shows it on the board (S68d). */
+const taskCardRecordFile = serverGitFolder === undefined ? undefined : join(serverGitFolder, TASK_CARD_RECORD_PATH);
 const { url } = startServer({
   repoPath,
   findTarget: findServerTarget,
@@ -853,6 +944,12 @@ const { url } = startServer({
   // The session logs of Claude Code and Codex on this machine tell each search of the agents.
   watchAgentSearches: (onAgentSearch) =>
     watchAgentSearches(repoPath, { logFolders: findAgentLogFolders(process.env, homedir()), onAgentSearch }),
+  // The board of the task cards (S68d): the records that `prompt-hook` writes, and the card of a typed task. A repo
+  // without git has no record file.
+  readTaskCardRecordText: () => (taskCardRecordFile === undefined ? '' : readTaskCardRecordText(taskCardRecordFile)),
+  followTaskCardRecords: (onChange) =>
+    taskCardRecordFile === undefined ? { close: () => {} } : followTaskCardRecords(taskCardRecordFile, onChange),
+  previewTaskCard,
 });
 const targetText = target
   ? `${target.language.id}, ${target.entryFiles.length === 1 ? 'entry' : 'entries'} ${target.entryFiles.join(', ')}`

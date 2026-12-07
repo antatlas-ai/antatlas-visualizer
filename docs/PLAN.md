@@ -32,7 +32,7 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Divide the engine into the necessary stages, in their order.
 >   2. Start the development.
 
-Progress (2026-12-07): 99 of 102 stages are done, 3 are open.
+Progress (2026-12-07): 100 of 102 stages are done, 2 are open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -134,7 +134,7 @@ Progress (2026-12-07): 99 of 102 stages are done, 3 are open.
 | S68b | The selection: from the text of a task to the card of the task, and the command `context` | — | done |
 | S68c | The hook before each prompt of the user: `prompt-hook` | — | done |
 | S68g | The adjacent features in the card of the task: the parent feature, the callers and the called features | — | done |
-| S68d | The board: the panel «Task cards» with «Sent» and «Preview» | — | todo |
+| S68d | The board: the panel «Task cards» with «Sent» and «Preview» | — | done |
 | S68e | The meter: the tasks with the card of the task | — | todo |
 | S68f | The card of the task for a subagent | — | todo |
 | S69 | Cut the start context: `CLAUDE.md` with only the commands and the rules, and the plugin `sdd` off in this repo | — | done |
@@ -752,6 +752,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `sessionId`, `prompt` (200 characters), `modelMilliseconds` (only when the model ran), then `features` (id and
   name), `way`, `bytes`, `text`, or `reason`. S68d and S68e read this file. Revisit if: Claude Code changes the
   format of the session log.
+- **S68d** — the schema of a record is in `code-map-contract` (`task-card-record-schema.ts`): the hook writes it, the
+  server and the page read it. The server reads only the last 1 MiB of the file, and `GET /api/task-cards/events`
+  sends the 50 newest valid records as the data of each event: at the connection and after each change. The entry
+  point follows the file with `fs.watchFile` (500 ms): the hook writes it from another process, and the file can be
+  absent at the start. `context`, `prompt-hook` and «Preview» use one function of the entry point, so the three give
+  the same card. Revisit if: the file grows so fast that 1 MiB has fewer than 50 records.
 
 ## Later
 

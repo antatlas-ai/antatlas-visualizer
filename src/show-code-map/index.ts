@@ -6,8 +6,10 @@ import { buildMap, type Target } from '../build-code-map/index.ts';
 import type { AgentSearchEvent } from '../code-map-contract/agent-search-event-schema.ts';
 import { CODE_CHANGE_EVENTS } from '../code-map-contract/code-change-events.ts';
 import { createRoutes, type RouteDependencies } from './http-server/create-routes.ts';
+import { parseTaskCardRecords } from './http-server/parse-task-card-records.ts';
 import { shareAgentSearches } from './http-server/share-agent-searches.ts';
 import { shareCodeChanges } from './http-server/share-code-changes.ts';
+import { shareTaskCards } from './http-server/share-task-cards.ts';
 
 export interface ServerOptions {
   repoPath: string;
@@ -40,6 +42,15 @@ export interface ServerOptions {
    * from the feature that watches the searches.
    */
   watchAgentSearches: (onAgentSearch: (event: AgentSearchEvent) => void) => { close: () => void };
+  /**
+   * Reads the end of the record file of the hook before a prompt (S68d): the text of its last lines, or `''` without
+   * the file. The server validates each line. The entry point gives it from the feature that makes the card of a task.
+   */
+  readTaskCardRecordText: () => string;
+  /** Starts the follower of the record file: `onChange` after each change of the file (S68d). */
+  followTaskCardRecords: (onChange: () => void) => { close: () => void };
+  /** Gives the card of a typed task, as `context --task` gives it: «Preview» of the panel «Task cards» (S68d). */
+  previewTaskCard: RouteDependencies['previewTaskCard'];
 }
 
 export function startServer(options: ServerOptions): { url: string; close: () => void } {
@@ -50,6 +61,8 @@ export function startServer(options: ServerOptions): { url: string; close: () =>
   );
   const agentSearches = shareAgentSearches();
   const searchWatch = options.watchAgentSearches(agentSearches.publish);
+  const taskCards = shareTaskCards(() => parseTaskCardRecords(options.readTaskCardRecordText()));
+  const taskCardFollow = options.followTaskCardRecords(taskCards.publish);
   const app = createRoutes({
     loadMap: () => loadStoredMap(options.repoPath, options.findTarget),
     loadMapStatus: options.loadMapStatus,
@@ -60,6 +73,8 @@ export function startServer(options: ServerOptions): { url: string; close: () =>
     readFeatureCard: options.readFeatureCard,
     codeChanges,
     agentSearches,
+    taskCards,
+    previewTaskCard: options.previewTaskCard,
     webFolder: existsSync(options.webFolder) ? options.webFolder : undefined,
   });
   const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: options.port });
@@ -69,8 +84,10 @@ export function startServer(options: ServerOptions): { url: string; close: () =>
     close: () => {
       codeWatch.close();
       searchWatch.close();
+      taskCardFollow.close();
       codeChanges.end();
       agentSearches.end();
+      taskCards.end();
       server.close();
     },
   };
