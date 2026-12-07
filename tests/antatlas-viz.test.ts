@@ -7,6 +7,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   utimesSync,
   writeFileSync,
@@ -735,6 +736,8 @@ describe('antatlas-viz prompt-hook (S68c)', () => {
           reason: 'the text has fewer than 3 words',
         },
       ]);
+      // The records hold the prompts: only the owner can read the file.
+      expect(statSync(join(repo, '.git/antatlas/task-cards.jsonl')).mode & 0o777).toBe(0o600);
 
       // A function of the map in the prompt: the card comes without the model.
       const task = 'change the default name in loadConfig';

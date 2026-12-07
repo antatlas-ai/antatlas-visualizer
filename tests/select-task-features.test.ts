@@ -33,6 +33,14 @@ describe('selectTaskFeatures', () => {
     ['/solo', 'a slash command without text'],
     ['/clear  ', 'a slash command without text'],
     ['/solo go', 'the text has fewer than 3 words'],
+    [
+      '<agent-message from="a8bc82901dbefada1">\n[Subagent hand-back] The report names renderTree and the CLI.',
+      'a message of an agent, not of the user',
+    ],
+    [
+      '<task-notification>\n<task-id>b1</task-id>\n<status>completed</status> renderTree runs\n</task-notification>',
+      'a message of an agent, not of the user',
+    ],
   ])('gives no card for «%s», and the model does not run', async (prompt, reason) => {
     const { model, requests } = fakeModel([CLI]);
     expect(await selectTaskFeatures({ map, prompt, model })).toEqual({ reason });

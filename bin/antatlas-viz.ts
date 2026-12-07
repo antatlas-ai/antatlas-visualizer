@@ -412,8 +412,9 @@ function writeTaskCardRecord(realRepoPath: string, record: TaskCardRecord): void
   const gitFolder = readGitFolder(realRepoPath);
   if (gitFolder === undefined) return;
   const recordFile = join(gitFolder, TASK_CARD_RECORD_PATH);
-  mkdirSync(dirname(recordFile), { recursive: true });
-  appendFileSync(recordFile, `${JSON.stringify(record)}\n`);
+  // The record holds the prompts of the user: only the owner of the file can read it.
+  mkdirSync(dirname(recordFile), { recursive: true, mode: 0o700 });
+  appendFileSync(recordFile, `${JSON.stringify(record)}\n`, { mode: 0o600 });
 }
 
 /** The commands of the hooks of Claude Code: they read the input of the hook on stdin. */

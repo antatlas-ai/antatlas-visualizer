@@ -1117,3 +1117,14 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   `context`.
 - (qa of S68b) `makeTaskCard` repeats the steps that assemble a feature card, so the commands `card` and `context` can
   show different content after a change. — Share the steps, and keep the byte limit in the formatter.
+- (qa of S68c) `prompt-hook` loses the task card when the session log becomes unavailable between `existsSync` and
+  `readFileSync`. — Read the log one time, and use no earlier contexts when the read fails.
+- (qa of S68c) `prompt-hook` loses a task card that it made when the write of `task-cards.jsonl` fails. — Catch the
+  error of the record write apart from the card, and send the card.
+- (qa of S68c) `makeTaskCard` finds an earlier card with `includes`: a new card that is the start of a longer earlier
+  card (for example, the last line became shorter) becomes the line «the card is above, with no change». — Compare
+  the full text of each earlier card: split the earlier context into its cards.
+- (qa of S68c) `listAgentHookKinds` counts a hook of antatlas under each event. A `prompt-hook` under the wrong event
+  in the shared settings stops `setup` from adding it under `UserPromptSubmit`. — Count a kind only under its event.
+- (qa of S68c) The task card shows the commit subjects as they are, also in another language, but the plan says that
+  the card is always in English. — Decide: an English summary of a subject, or the subject as data with a note.

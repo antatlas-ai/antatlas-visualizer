@@ -6,7 +6,7 @@ import { findFeaturesByName } from '../make-feature-card/index.ts';
 import { findNamedFeatures, MAX_TASK_FEATURES, type NamedFeaturesMap } from './find-named-features.ts';
 
 // The selection of the features for the text of a task (S68b). A short text or a slash command without text gets no
-// card. A text that names a function, a file or a feature of the map gets their features, without the model. Else the
+// card. A message of an agent gets no card (qa of S68c). A text that names a function, a file or a feature of the map gets their features, without the model. Else the
 // language model reads the index of the features and selects at most 3 of them.
 
 /** The way of the selection: a name of the map in the text, or the language model. */
@@ -32,6 +32,16 @@ const SYSTEM_PROMPT = [
 
 const AnswerSchema = z.object({ featureIds: z.array(z.string()) });
 
+/**
+ * Claude Code sends the report of a subagent (`<agent-message …>`) and the end of a background task
+ * (`<task-notification>`) to the hook `UserPromptSubmit` as a prompt. The user did not write them.
+ */
+const AGENT_MESSAGE_PATTERN = /^<(?:agent-message[\s>]|task-notification>)/;
+
+function isAgentMessage(prompt: string): boolean {
+  return AGENT_MESSAGE_PATTERN.test(prompt.trimStart());
+}
+
 /** The features for the text of a task: the local match first, then the model. */
 export async function selectTaskFeatures({
   map,
@@ -42,6 +52,7 @@ export async function selectTaskFeatures({
   prompt: string;
   model: LanguageModel;
 }): Promise<TaskSelection> {
+  if (isAgentMessage(prompt)) return { reason: 'a message of an agent, not of the user' };
   const words = prompt.trim().split(/\s+/).filter(Boolean);
   if (words[0]?.startsWith('/')) words.shift();
   if (prompt.trim().startsWith('/') && words.length === 0) return { reason: 'a slash command without text' };
