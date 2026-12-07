@@ -3886,6 +3886,12 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   map at 292dc9b; then `meter --repo . --compare 2026-12-04T18:35:00Z` gave «Before»: 103 sessions (subagents: 30),
   439 tasks, 0 hook reports; «From»: 14 sessions (subagents: 9), 24 tasks, 459 API calls, 12 hook reports in 1 task,
   0 searches for a reported name, 0 full test runs after a report.
+- QA: Codex: 6 findings — 0 fixed, 6 in Later, 0 dropped. 4 were in Later before this review: `npm test` in quoted
+  text or a here-document (a new case on the line of `echo "npm test"`); `--project=unit`; `NaN%` in a period
+  without an API call (a new case: `--compare`); `hasTests` after a cut. New in Later: `vitest run --reporter dot`
+  (on the line of a filter: the same fix), the word boundary `\bsave\b`, and the `EPIPE` of `meter … | head -3` from
+  the build. Each one is a rare input or a small error of a count; the real run of the stage still gives the numbers
+  of its result.
 
 ### S62a — The card of a feature: its contents (the new feature `make-feature-card`)
 
@@ -4771,7 +4777,8 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (review of S61c) The baseline line «Tests, lint, build: 19%» counts more commands than the test runs of S61c. —
   Count `npm run lint`, `npm run build`, `tsc` and `biome` too, in a group «tests, lint, build».
 - (review of S61c) A period without an API call can give `NaN` in the shares of the report. — Print one line «No API
-  call in the period.».
+  call in the period.». (qa of S61d) `meter --compare <date>` with a date before the first log gives it in the block
+  «Before»: `NaN%` in each of the 8 shares.
 - (review of S61c) The shared parser of the options of the CLI accepts each option for each command (`check --file x`
   too). — Give each command its list of options; an option of another command is a usage error.
 - (review of S61c) The report does not show the size of the context. — Add the mean and the maximum context of an API
@@ -4779,10 +4786,22 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (qa of S61c) The rule of a test run finds `npm test` at any place in the text of a `Bash` command: `echo "npm test"`
   and `grep "npm test" CLAUDE.md` are test-run calls. — Find the program and its arguments in each command of the
   shell text (the parts between `&&`, `||`, `;` and `|`), not in the full text; add a test for `echo "npm test"`.
+  (qa of S61d) `isFullTestRun` of `count-task-work.ts` splits the text at `;`, `|` and a line break also in quoted
+  text and in a here-document: a line `npm test` in a here-document is a full test run. — Use the shell parser of
+  `find-search-commands.ts` for the two rules.
 
 - (review of S61d) A log of a subagent has the `sessionId` of its parent session. — Give the session of a subagent
   the id `<session id>/<agent id>`.
 - (review of S61d) A report that the limit of 2,048 bytes cuts after the line `tests N:` gives `hasTests` without a
   test file. — Set `hasTests` only when the report has a line of a test file.
 - (review of S61d) A test run with a filter (`-t`, `--project`) and without a path counts as a full test run. — Read
-  the arguments of the command: a filter makes it a part run.
+  the arguments of the command: a filter makes it a part run. (qa of S61d) The value of an option in the next word
+  is not a path: `vitest run --reporter dot` is a full test run, but the meter does not count it. — Read each option
+  with its value before the check for a path.
+- (qa of S61d) A search for a reported name with a regex word boundary before the name (`rg '\bsave\b'`) is not a
+  search for `save`: the `b` of `\b` is a character of a name. The logs of this repo have 6 such commands in 576
+  `grep` and `rg` commands. — In `hasWord` of `count-task-work.ts`, a letter after a `\` is not a part of the name;
+  add a test for `\bsave\b`.
+- (qa of S61d) A `meter` output into a pipe that closes early (`meter … | head -3`) can stop with an `EPIPE` stack
+  trace from `exitAfterOutput` of `bin/antatlas-viz.ts`. 3 runs of the QA did not show it again: it depends on the
+  time. — Ignore the error `EPIPE` of `stdout` in `exitAfterOutput`, and exit with the code of the command.
