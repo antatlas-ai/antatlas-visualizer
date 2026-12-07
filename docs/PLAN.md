@@ -3941,6 +3941,11 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   The real run on the stored map at 60b234c: the card of «Build and keep a new map» (`n492`, path «Map build command
   > Build and keep a new map») has 4 own functions, 2 callers from other features, 3 test files, 10 sub-features and
   53 functions of shared code, in 0.2 s.
+- QA: Codex: 5 findings — 0 fixed, 5 in Later, 0 dropped. Each finding is on the files of the commit 60b234c (the
+  wait guard and the time limit of the gate), before the stage, not on the code of S62a. Each one is on a gate file:
+  the owner changes the gate. The QA runs showed each one: a child process that keeps the output pipe stops the timer
+  of the gate; `SOLO_GATE_LIMIT=0` has no limit; the wait guard lets `cat <<EOF; sleep 40` and `sleep "31"` pass, and
+  denies `echo sleep 60`. The build did the 2 items `(review of S62a)` of Later: they are not in Later now.
 
 ### S62b — The card of a feature: the short text
 
@@ -4837,8 +4842,19 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (qa of S61d) A `meter` output into a pipe that closes early (`meter … | head -3`) can stop with an `EPIPE` stack
   trace from `exitAfterOutput` of `bin/antatlas-viz.ts`. 3 runs of the QA did not show it again: it depends on the
   time. — Ignore the error `EPIPE` of `stdout` in `exitAfterOutput`, and exit with the code of the command.
-- (review of S62a) `findOwnFeatureNodes` gives the feature node before its parts: a part that is higher in the tree can
-  come later in `ownFunctions` of the card. — Go through the index of the nodes in the order of the tree, and keep only
-  the nodes of the set.
-- (review of S62a) The tests of `collectFeatureCard` can pass with an empty `tests`, `sharedCode` or
-  `changedFunctions`. — Add a feature tree with a test file, a shared function and a mark that a person did not review.
+- (qa of S62a) `scripts/gate.sh`: when a check exits and its child process keeps the output pipe open, the timer of
+  `run_with_limit` stops, and `$(…)` waits for the child without a limit: the gate can hang. The QA run: a limit of
+  2 s, and the gate waited 8 s for a background `sleep 8`. — Keep the timer until the output pipe closes (perl reads
+  the output of the check itself), and stop the process group at the limit. Change `templates/gate.sh` of the solo
+  skill first, then this file.
+- (qa of S62a) `scripts/gate.sh`: `SOLO_GATE_LIMIT=0`, or a value that is not a number, gives `alarm 0`: the checks
+  run without a time limit. — Refuse a value that is not a positive integer before the first check.
+- (qa of S62a) `.claude/hooks/wait-guard.sh`: the rule of a heredoc also removes the rest of its first line:
+  `cat <<EOF; sleep 40` passes. — Remove only the body and the last line of the heredoc, and keep the commands of the
+  first line. The hook is an exact copy of `templates/wait-guard.sh` of solo 0.15.0: change the template first, then
+  copy it.
+- (qa of S62a) `.claude/hooks/wait-guard.sh`: the hook removes the texts in quotes before it reads the durations:
+  `sleep "31"` passes. — Read a number in quotes as the duration of a `sleep`.
+- (qa of S62a) `.claude/hooks/wait-guard.sh`: the hook denies `echo sleep 60`: it finds `sleep` at each place, also in
+  the arguments of another command. — Find `sleep` only at the start of a command, and the words of a loop only in the
+  syntax of the shell.
