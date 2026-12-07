@@ -20,7 +20,13 @@ import { MAP_FILE_PATH } from '../src/analysed-repo/map-file.ts';
 import { findTarget } from '../src/build-code-map/index.ts';
 import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status-schema.ts';
 import { runFunctionCheck, updateMap } from '../src/update-code-map/index.ts';
-import { claudeCodeAnswer, claudeCodePrompt, claudeCodeToolUse } from './support/agent-log-lines.ts';
+import {
+  claudeCodeAnswer,
+  claudeCodeHookContext,
+  claudeCodePrompt,
+  claudeCodeToolUse,
+  EDIT_HOOK_REPORTS,
+} from './support/agent-log-lines.ts';
 import { EDIT_PAYLOAD, UPDATE_WRITE_PAYLOAD } from './support/claude-code-hook-payloads.ts';
 
 // The tests start the server of the CLI on a temporary repo and read its routes.
@@ -588,7 +594,7 @@ describe('antatlas-viz meter (S61c)', () => {
 
     const report = runMeter(configFolder, '--repo', repo, '--until', '2026-12-04');
     expect(report).toMatchObject({ exitCode: 0, stderr: '' });
-    expect(report.stdout).toContain('Sessions: 1 · tasks: 1 · API calls: 2\n');
+    expect(report.stdout).toContain('Sessions: 1 (subagents: 0) · tasks: 1 · API calls: 2\n');
     expect(report.stdout).toContain('Search-only calls: 30.0% of the cost · 50.0% of the calls (calls: 1)\n');
     expect(report.stdout).toContain('median 1 · p90 1 (tasks with an edit: 1)');
 
@@ -598,8 +604,81 @@ describe('antatlas-viz meter (S61c)', () => {
     expect(runMeter(configFolder, '--repo', repoLink).stdout).toContain('API calls: 3\n');
   });
 
+  it('compares the work before a date with the work from it, with the logs of the subagents (S61d)', () => {
+    const repo = makeTemporaryFolder('antatlas-meter-repo-');
+    const configFolder = makeTemporaryFolder('antatlas-meter-config-');
+    const projectFolder = join(configFolder, 'projects', repo.replace(/[^a-zA-Z0-9]/g, '-'));
+    mkdirSync(join(projectFolder, 'session-1', 'subagents'), { recursive: true });
+    const edit = (id: string) => claudeCodeToolUse(id, 'Edit', { file_path: join(repo, 'a.ts') });
+    const userLines = [
+      claudeCodePrompt({ text: 'Fix the tooltip', at: '2026-12-03T10:00:00.000Z' }),
+      claudeCodeAnswer({ messageId: 'message-1', at: '2026-12-03T10:00:01.000Z', parts: [edit('call-1')] }),
+      claudeCodePrompt({ text: '/solo', at: '2026-12-05T10:00:00.000Z' }),
+      claudeCodeAnswer({ messageId: 'message-2', at: '2026-12-05T10:00:01.000Z' }),
+    ];
+    const subagent = { agentId: 'a1' };
+    const subagentLines = [
+      claudeCodePrompt({ text: 'Mode: BUILD', at: '2026-12-05T10:01:00.000Z', ...subagent }),
+      claudeCodeAnswer({
+        messageId: 'message-3',
+        at: '2026-12-05T10:01:01.000Z',
+        parts: [edit('call-3')],
+        ...subagent,
+      }),
+      claudeCodeHookContext({
+        toolUseId: 'call-3',
+        text: EDIT_HOOK_REPORTS.twoFunctions,
+        at: '2026-12-05T10:01:02.000Z',
+        ...subagent,
+      }),
+      claudeCodeAnswer({
+        messageId: 'message-4',
+        at: '2026-12-05T10:01:03.000Z',
+        parts: [
+          claudeCodeToolUse('call-4', 'Grep', { pattern: 'tokenCost' }),
+          claudeCodeToolUse('call-5', 'Bash', { command: 'npm test' }),
+        ],
+        ...subagent,
+      }),
+    ];
+    writeFileSync(join(projectFolder, 'session-1.jsonl'), `${userLines.join('\n')}\n`);
+    writeFileSync(join(projectFolder, 'session-1', 'subagents', 'agent-a1.jsonl'), `${subagentLines.join('\n')}\n`);
+
+    const report = runMeter(configFolder, '--repo', repo, '--compare', '2026-12-04', '--until', '2026-12-06');
+    expect(report).toMatchObject({ exitCode: 0, stderr: '' });
+    const [before, from] = report.stdout.split('\n\n');
+    expect(before).toMatch(
+      /^Before 2026-12-04T00:00:00\.000Z:\nSessions: 1 \(subagents: 0\) · tasks: 1 · API calls: 1\n/,
+    );
+    expect(before).toContain('Hook reports: 0 (tasks with a report: 0)');
+    expect(from).toMatch(/^From 2026-12-04T00:00:00\.000Z:\nSessions: 2 \(subagents: 1\) · tasks: 2 · API calls: 3\n/);
+    expect(from).toContain(
+      [
+        'Hook reports: 1 (tasks with a report: 1)',
+        'Searches for a reported name: 1',
+        'Full test runs after a report with tests: 1',
+      ].join('\n'),
+    );
+    // `--since` after the date of `--compare`: the report «From» starts at `--since`.
+    const fromSince = runMeter(
+      configFolder,
+      '--repo',
+      repo,
+      '--compare',
+      '2026-12-04',
+      '--since',
+      '2026-12-05T10:01:00Z',
+    );
+    expect(fromSince.stdout.split('\n\n')[1]).toContain('Sessions: 1 (subagents: 1) · tasks: 1 · API calls: 2\n');
+  });
+
   it('refuses a wrong date and an option without its value', () => {
     const configFolder = makeTemporaryFolder('antatlas-meter-config-');
+    expect(runMeter(configFolder, '--compare', 'last week')).toMatchObject({
+      exitCode: 2,
+      stdout: '',
+      stderr: expect.stringContaining('antatlas-viz: not a date: --compare last week'),
+    });
     expect(runMeter(configFolder, '--since', 'yesterday')).toMatchObject({
       exitCode: 2,
       stdout: '',

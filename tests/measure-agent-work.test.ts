@@ -30,14 +30,15 @@ describe('readClaudeCodeSessions', () => {
     writeFileSync(join(projectFolder, path), `${lines.join('\n')}\n`);
   }
 
-  it('gives the sessions with a task in the order of their first task, without the logs of the subagents', () => {
+  it('gives the sessions with a task in the order of their first task; the log of a subagent is a session', () => {
     writeLog('session-a.jsonl', [
       claudeCodePrompt({ text: 'The later session', at: '2026-12-02T09:00:00.000Z', sessionId: 'session-a' }),
       claudeCodeAnswer({ messageId: 'message-a', at: '2026-12-02T09:00:01.000Z', sessionId: 'session-a' }),
     ]);
-    writeLog('session-a/subagents/agent-1.jsonl', [
-      claudeCodePrompt({ text: 'The prompt of a subagent', at: '2026-12-01T08:00:00.000Z', sessionId: 'session-a' }),
-      claudeCodeAnswer({ messageId: 'message-s', at: '2026-12-01T08:00:01.000Z', sessionId: 'session-a' }),
+    const subagent = { sessionId: 'session-a', agentId: 'a1' };
+    writeLog('session-a/subagents/agent-a1.jsonl', [
+      claudeCodePrompt({ text: 'The prompt of a subagent', at: '2026-12-02T09:00:02.000Z', ...subagent }),
+      claudeCodeAnswer({ messageId: 'message-s', at: '2026-12-02T09:00:03.000Z', ...subagent }),
     ]);
     writeLog('session-b.jsonl', [
       claudeCodePrompt({ text: 'The earlier session', at: '2026-12-01T09:00:00.000Z', sessionId: 'session-b' }),
@@ -55,9 +56,12 @@ describe('readClaudeCodeSessions', () => {
       claudeCodeSlashCommand('clear', '', '2026-11-30T09:00:02.000Z', 'session-c'),
     ]);
     const sessions = readClaudeCodeSessions(logFolder, REPO);
-    expect(sessions.map((session) => [session.id, session.tasks.map((task) => task.prompt)])).toEqual([
-      ['session-b', ['The earlier session']],
-      ['session-a', ['The later session']],
+    expect(
+      sessions.map((session) => [session.id, session.isSubagent ?? false, session.tasks.map((task) => task.prompt)]),
+    ).toEqual([
+      ['session-b', false, ['The earlier session']],
+      ['session-a', false, ['The later session']],
+      ['session-a', true, ['The prompt of a subagent']],
     ]);
   });
 

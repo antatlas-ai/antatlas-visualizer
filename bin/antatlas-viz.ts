@@ -50,7 +50,7 @@ const USAGE = [
   '       antatlas-viz check [--repo <path>] [--entry <file>] [--branch <name>]',
   '       antatlas-viz impact [--repo <path>] --file <file> --lines <first>[-<last>]',
   '       antatlas-viz edit-hook [--repo <path>]',
-  '       antatlas-viz meter [--repo <path>] [--since <date>] [--until <date>]',
+  '       antatlas-viz meter [--repo <path>] [--since <date>] [--until <date>] [--compare <date>]',
   '',
   '  build  build the map and store it in .antatlas/map.json of the repo, at the last commit of the',
   '         target branch (--branch, default main); HEAD must be at that commit, and the files of',
@@ -73,10 +73,12 @@ const USAGE = [
   '  edit-hook  the hook PostToolUse of Claude Code: read the input of the hook on stdin; after an',
   '         Edit or a Write that changed a function of the stored map, print the JSON of the hook with',
   '         the report of `impact` for the edited lines; else print nothing; the exit code is always 0',
-  '  meter  measure the work of Claude Code in the repo from its session logs: the sessions, the',
-  '         tasks and the API calls, the estimated cost, and the share of the calls that only search',
-  '         or read the code; only the API calls at or after --since and before --until count; a date',
-  '         is a value of Date.parse: 2026-12-04 is 00:00 UTC',
+  '  meter  measure the work of Claude Code in the repo from its session logs, also the logs of the',
+  '         subagents: the sessions, the tasks and the API calls, the estimated cost, the share of the',
+  '         calls that only search or read the code, the reports of `edit-hook`, and the searches for',
+  '         a reported name and the full test runs after them; only the API calls at or after --since',
+  '         and before --until count; --compare gives two reports: before the date and from the date;',
+  '         a date is a value of Date.parse: 2026-12-04 is 00:00 UTC',
 ].join('\n');
 
 function exitWithUsage(message: string): never {
@@ -109,6 +111,7 @@ function parseCommandLine() {
         lines: { type: 'string' },
         since: { type: 'string' },
         until: { type: 'string' },
+        compare: { type: 'string' },
         help: { type: 'boolean', short: 'h', default: false },
       },
     });
@@ -276,7 +279,10 @@ if (command === 'impact') {
   await exitAfterOutput(exitCode);
 }
 
-/** A date of `--since` or `--until`: a value of `Date.parse`, in milliseconds. A wrong date is a usage error. */
+/**
+ * A date of `--since`, `--until` or `--compare`: a value of `Date.parse`, in milliseconds. A wrong date is a usage
+ * error.
+ */
 function parseDateOption(name: string, text: string | undefined): number | undefined {
   if (text === undefined) return undefined;
   const time = Date.parse(text);
@@ -285,22 +291,40 @@ function parseDateOption(name: string, text: string | undefined): number | undef
 }
 
 /**
- * `antatlas-viz meter` (S61c): the work of Claude Code in the repo, from its session logs. It needs no map and no
- * entry file. Claude Code names the log folder of a project by the real path of its folder.
+ * `antatlas-viz meter` (S61c): the work of Claude Code in the repo, from its session logs, also the logs of the
+ * subagents (S61d). It needs no map and no entry file. Claude Code names the log folder of a project by the real path
+ * of its folder. `--compare` gives two reports, before the date and from the date, each in the limits of `--since` and
+ * `--until` (S61d).
  */
 function runWorkMeter(): void {
   const period: WorkPeriod = {
     since: parseDateOption('since', values.since),
     until: parseDateOption('until', values.until),
   };
+  const compareTime = parseDateOption('compare', values.compare);
   const logFolder = findAgentLogFolders(process.env, homedir()).find((folder) => folder.agent === 'claude-code');
   if (logFolder === undefined) throw new Error('no log folder of Claude Code');
   const sessions = readClaudeCodeSessions(logFolder.folder, realpathSync(repoPath));
-  const sessionWorks = sessions.map((session) => ({
-    id: session.id,
-    tasks: session.tasks.map((task) => countTaskWork(task, period)),
-  }));
-  console.log(formatWorkReport(sessionWorks));
+  const formatPeriodReport = (reportPeriod: WorkPeriod) =>
+    formatWorkReport(
+      sessions.map((session) => ({
+        id: session.id,
+        ...(session.isSubagent ? { isSubagent: true as const } : {}),
+        tasks: session.tasks.map((task) => countTaskWork(task, reportPeriod)),
+      })),
+    );
+  if (compareTime === undefined) {
+    console.log(formatPeriodReport(period));
+    return;
+  }
+  const compareDate = new Date(compareTime).toISOString();
+  const before: WorkPeriod = { since: period.since, until: Math.min(period.until ?? compareTime, compareTime) };
+  const from: WorkPeriod = { since: Math.max(period.since ?? compareTime, compareTime), until: period.until };
+  console.log(
+    [`Before ${compareDate}:`, formatPeriodReport(before), '', `From ${compareDate}:`, formatPeriodReport(from)].join(
+      '\n',
+    ),
+  );
 }
 
 if (command === 'meter') {

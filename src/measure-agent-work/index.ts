@@ -19,11 +19,14 @@ export { formatWorkReport, type SessionWork } from './format-work-report.ts';
 
 /**
  * The sessions of Claude Code in a repo, in the order of their first task. A session without a task is not in the
- * list: its log has no prompt with an API call.
+ * list: its log has no prompt with an API call. The log of each subagent is one more session (S61d).
  */
 export function readClaudeCodeSessions(logFolder: string, repoPath: string): AgentSession[] {
   return listClaudeCodeSessionFiles(logFolder, repoPath)
-    .map((file) => readClaudeCodeSession(readFileSync(file, 'utf8').split('\n')))
+    .map((file): AgentSession => {
+      const session = readClaudeCodeSession(readFileSync(file.path, 'utf8').split('\n'));
+      return file.isSubagent ? { ...session, isSubagent: true } : session;
+    })
     .filter((session) => session.tasks.length > 0)
     .sort((first, second) => findFirstTaskTime(first) - findFirstTaskTime(second));
 }

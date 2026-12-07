@@ -4,8 +4,10 @@ import { readClaudeCodeSession } from '../src/measure-agent-work/read-claude-cod
 import {
   type ClaudeCodeUsage,
   claudeCodeAnswer,
+  claudeCodeHookContext,
   claudeCodePrompt,
   claudeCodeToolUse,
+  EDIT_HOOK_REPORTS,
 } from './support/agent-log-lines.ts';
 
 /** The time of the second `second` of the test session. */
@@ -16,17 +18,21 @@ function atSecond(second: number): string {
 /** One tool call of an answer: the tool and its input. */
 type TestToolCall = [tool: string, input: Record<string, unknown>];
 
-/** One answer of the task: its tool calls, and its usage (default: 100 input tokens, cost 100). */
+/**
+ * One answer of the task: its tool calls, its usage (default: 100 input tokens, cost 100), and the reports of
+ * `edit-hook` after its first tool call (S61d).
+ */
 interface TestAnswer {
   toolCalls?: TestToolCall[];
   usage?: Partial<ClaudeCodeUsage>;
+  hookReports?: string[];
 }
 
 /** A task with one prompt and an answer at each second from the second 1, read from the lines of a log. */
 function makeTask(answers: TestAnswer[]): AgentTask {
   const lines = [
     claudeCodePrompt({ text: 'Fix the tooltip', at: atSecond(0) }),
-    ...answers.map((answer, index) =>
+    ...answers.flatMap((answer, index) => [
       claudeCodeAnswer({
         messageId: `message-${index + 1}`,
         at: atSecond(index + 1),
@@ -35,7 +41,10 @@ function makeTask(answers: TestAnswer[]): AgentTask {
           claudeCodeToolUse(`call-${index + 1}-${callIndex + 1}`, tool, input),
         ),
       }),
-    ),
+      ...(answer.hookReports ?? []).map((text) =>
+        claudeCodeHookContext({ toolUseId: `call-${index + 1}-1`, text, at: atSecond(index + 1) }),
+      ),
+    ]),
   ];
   const [task] = readClaudeCodeSession(lines).tasks;
   if (!task) throw new Error('no task');
@@ -136,5 +145,103 @@ describe('countTaskWork', () => {
     expect(onlySecond4.apiCalls.callCount).toBe(1);
     expect(onlySecond4.searchOnlyCalls.callCount).toBe(1);
     expect(countTaskWork(task, { since: Date.parse(atSecond(6)) }).apiCalls).toEqual({ callCount: 0, cost: 0 });
+  });
+
+  describe('the reports of `edit-hook` and the misses after them (S61d)', () => {
+    // The names of `twoFunctions`: `formatWorkReport`, `tokenCost`, and the caller `runWorkMeter`; with a test file.
+    const REPORT_WITH_TESTS = EDIT_HOOK_REPORTS.twoFunctions;
+    // The name of `topLevelCaller`: `runWorkMeter`; no test file.
+    const REPORT_WITHOUT_TESTS = EDIT_HOOK_REPORTS.topLevelCaller;
+    const grep = (pattern: string): TestToolCall => ['Grep', { pattern }];
+    const bash = (command: string): TestToolCall => ['Bash', { command }];
+
+    it('counts the reports, and the searches for a reported name only in the later API calls', () => {
+      const work = countTaskWork(
+        makeTask([
+          { toolCalls: [grep('tokenCost')] },
+          // The search of the API call with the edit comes before the report: it is not a miss.
+          { toolCalls: [EDIT, grep('formatWorkReport')], hookReports: [REPORT_WITH_TESTS] },
+          { toolCalls: [grep('tokenCost'), grep('runWorkMeter\\(')] },
+          { toolCalls: [EDIT], hookReports: [REPORT_WITHOUT_TESTS, REPORT_WITHOUT_TESTS] },
+        ]),
+        {},
+      );
+      expect(work.hookReports).toBe(3);
+      expect(work.reportedNameSearches).toBe(2);
+    });
+
+    it('counts a `Grep` or a search of a `Bash` command whose pattern has a reported name as a word', () => {
+      const misses: TestToolCall[] = [
+        grep('function formatWorkReport'),
+        grep('\\.tokenCost\\b'),
+        bash('rg -n "runWorkMeter|readMapFile" src bin'),
+        bash('cd /work/repo && grep -rn tokenCost src | head -5'),
+        bash('git grep -n formatWorkReport'),
+      ];
+      const others: TestToolCall[] = [
+        grep('formatWorkReports'),
+        grep('myTokenCost'),
+        ['Glob', { pattern: '**/formatWorkReport*' }],
+        ['Read', { file_path: '/work/repo/src/tokenCost.ts' }],
+        bash("sed -n '/formatWorkReport/,+5p' src/a.ts"),
+        bash('cat src/tokenCost.ts'),
+        bash('rg --files src'),
+        ['Agent', { prompt: 'Find formatWorkReport' }],
+      ];
+      const work = countTaskWork(
+        makeTask([{ toolCalls: [EDIT], hookReports: [REPORT_WITH_TESTS] }, { toolCalls: [...misses, ...others] }]),
+        {},
+      );
+      expect(work.reportedNameSearches).toBe(misses.length);
+    });
+
+    it('counts a full test run after a report with tests; not a run of a part of the tests and not the gate', () => {
+      const fullRuns: TestToolCall[] = [
+        bash('npm test'),
+        bash('npx vitest run'),
+        bash('vitest run --reporter=dot 2>&1 | tail -20'),
+        bash('cd /work/repo && npm test -- --run > /tmp/test.log'),
+      ];
+      const otherRuns: TestToolCall[] = [
+        bash('npx vitest run tests/count-task-work.test.ts'),
+        bash('npm test -- tests/a.test.ts'),
+        bash('scripts/gate.sh'),
+        bash('npm run lint'),
+        bash('echo "npm test"'),
+      ];
+      const afterReport = countTaskWork(
+        makeTask([
+          { toolCalls: [bash('npm test')] },
+          { toolCalls: [EDIT, bash('npm test')], hookReports: [REPORT_WITH_TESTS] },
+          { toolCalls: [...fullRuns, ...otherRuns] },
+        ]),
+        {},
+      );
+      expect(afterReport.fullTestRunsAfterReport).toBe(fullRuns.length);
+      const afterReportWithoutTests = countTaskWork(
+        makeTask([{ toolCalls: [EDIT], hookReports: [REPORT_WITHOUT_TESTS] }, { toolCalls: fullRuns }]),
+        {},
+      );
+      expect(afterReportWithoutTests.fullTestRunsAfterReport).toBe(0);
+    });
+
+    it('counts only the reports and the misses in the period', () => {
+      // A report at the second 1, the misses at the seconds 2 and 3.
+      const task = makeTask([
+        { toolCalls: [EDIT], hookReports: [REPORT_WITH_TESTS] },
+        { toolCalls: [grep('tokenCost'), bash('npm test')] },
+        { toolCalls: [grep('runWorkMeter')] },
+      ]);
+      expect(countTaskWork(task, { until: Date.parse(atSecond(3)) })).toMatchObject({
+        hookReports: 1,
+        reportedNameSearches: 1,
+        fullTestRunsAfterReport: 1,
+      });
+      expect(countTaskWork(task, { since: Date.parse(atSecond(2)) })).toMatchObject({
+        hookReports: 0,
+        reportedNameSearches: 0,
+        fullTestRunsAfterReport: 0,
+      });
+    });
   });
 });

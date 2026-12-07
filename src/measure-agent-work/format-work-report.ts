@@ -1,11 +1,14 @@
 import type { CallGroupWork, TaskWork } from './count-task-work.ts';
 
 // The text of the meter (S61c): the numbers of the work of the agent in a period, as the baseline table of the agent
-// context plan (§1). The costs are estimates: their unit is the price of one input token.
+// context plan (§1). The costs are estimates: their unit is the price of one input token. The last lines tell the
+// reports of the hook `edit-hook` and the misses after them (S61d).
 
-/** One session and the work of each of its tasks: the report counts the sessions. */
+/** One session and the work of each of its tasks: the report counts the sessions, and the subagents in them. */
 export interface SessionWork {
   id: string;
+  /** The log of a subagent (S61d). */
+  isSubagent?: true;
   tasks: TaskWork[];
 }
 
@@ -19,32 +22,37 @@ const P90_SHARE = 0.9;
  */
 export function formatWorkReport(sessionWorks: readonly SessionWork[]): string {
   const sessions = sessionWorks
-    .map((session) => session.tasks.filter((task) => task.apiCalls.callCount > 0))
-    .filter((tasks) => tasks.length > 0);
-  const tasks = sessions.flat();
+    .map((session) => ({ ...session, tasks: session.tasks.filter((task) => task.apiCalls.callCount > 0) }))
+    .filter((session) => session.tasks.length > 0);
+  const subagentCount = sessions.filter((session) => session.isSubagent).length;
+  const tasks = sessions.flatMap((session) => session.tasks);
   const total = sumGroups(tasks.map((task) => task.apiCalls));
   const searchOnly = sumGroups(tasks.map((task) => task.searchOnlyCalls));
   const edits = sumGroups(tasks.map((task) => task.editCalls));
   const testRuns = sumGroups(tasks.map((task) => task.testRunCalls));
-  const tokenCost = (pick: (task: TaskWork) => number) => tasks.reduce((sum, task) => sum + pick(task), 0);
+  const sumTasks = (pick: (task: TaskWork) => number) => tasks.reduce((sum, task) => sum + pick(task), 0);
   const costShare = (cost: number) => formatShare(cost, total.cost);
   const searchesBeforeEdit = tasks
     .flatMap((task) => (task.searchOnlyCallsBeforeFirstEdit === undefined ? [] : [task.searchOnlyCallsBeforeFirstEdit]))
     .sort((first, second) => first - second);
+  const tasksWithReport = tasks.filter((task) => task.hookReports > 0).length;
   return [
-    `Sessions: ${formatCount(sessions.length)} · tasks: ${formatCount(tasks.length)} · API calls: ${formatCount(total.callCount)}`,
+    `Sessions: ${formatCount(sessions.length)} (subagents: ${formatCount(subagentCount)}) · tasks: ${formatCount(tasks.length)} · API calls: ${formatCount(total.callCount)}`,
     `The estimated cost: ${formatCount(Math.round(total.cost))} (the unit is the price of one input token)`,
     [
       'The cost by token:',
-      `cache read ${costShare(tokenCost((task) => task.tokenCosts.cacheRead))}`,
-      `· cache write ${costShare(tokenCost((task) => task.tokenCosts.cacheWrite))}`,
-      `· output ${costShare(tokenCost((task) => task.tokenCosts.output))}`,
-      `· input ${costShare(tokenCost((task) => task.tokenCosts.input))}`,
+      `cache read ${costShare(sumTasks((task) => task.tokenCosts.cacheRead))}`,
+      `· cache write ${costShare(sumTasks((task) => task.tokenCosts.cacheWrite))}`,
+      `· output ${costShare(sumTasks((task) => task.tokenCosts.output))}`,
+      `· input ${costShare(sumTasks((task) => task.tokenCosts.input))}`,
     ].join(' '),
     `Search-only calls: ${costShare(searchOnly.cost)} of the cost · ${formatShare(searchOnly.callCount, total.callCount)} of the calls (calls: ${formatCount(searchOnly.callCount)})`,
     `Edit calls: ${costShare(edits.cost)} of the cost (calls: ${formatCount(edits.callCount)})`,
     `Test-run calls: ${costShare(testRuns.cost)} of the cost (calls: ${formatCount(testRuns.callCount)})`,
     formatSearchesBeforeEdit(searchesBeforeEdit),
+    `Hook reports: ${formatCount(sumTasks((task) => task.hookReports))} (tasks with a report: ${formatCount(tasksWithReport)})`,
+    `Searches for a reported name: ${formatCount(sumTasks((task) => task.reportedNameSearches))}`,
+    `Full test runs after a report with tests: ${formatCount(sumTasks((task) => task.fullTestRunsAfterReport))}`,
   ].join('\n');
 }
 

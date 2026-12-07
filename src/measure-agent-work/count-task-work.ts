@@ -1,8 +1,11 @@
 import { findSearchCommands } from '../agent-tool-calls/find-search-commands.ts';
 import type { AgentTask, ApiCall, TokenUsage, ToolCall } from './agent-session.ts';
+import { readImpactReport } from './read-impact-report.ts';
 
 // The numbers of the work of one task (S61c): the API calls, the calls that only search or read the code, the edit
 // calls and the test runs, with their estimated cost. The rules follow the baseline of the agent context plan (§1).
+// The reports of the hook `edit-hook`, and the misses after them (S61d): a search for a name that a report gave, and a
+// full test run after a report that named the tests.
 
 /** The time of the work that the meter counts, in milliseconds: at or after `since`, before `until`. */
 export interface WorkPeriod {
@@ -39,6 +42,15 @@ export interface TaskWork {
   tokenCosts: TokenCosts;
   /** The search-only calls before the first edit call. Absent: the task has no edit call in the period. */
   searchOnlyCallsBeforeFirstEdit?: number;
+  /** The number of the reports of the hook `edit-hook` (S60a) in the period. */
+  hookReports: number;
+  /**
+   * The tool calls after a report that search for a name of the report: a reported function or one of its callers.
+   * A `Grep`, or a search of a `Bash` command (not a read), whose pattern has the name as a word.
+   */
+  reportedNameSearches: number;
+  /** The full test runs after a report that named the test files: `npm test` or `vitest run` without a path. */
+  fullTestRunsAfterReport: number;
 }
 
 /**
@@ -68,7 +80,25 @@ const HISTORY_READ_COMMAND = /^\s*(?:cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*&&\s*)?git\s
 /** A command that runs the tests or the gate. */
 const TEST_RUN_COMMAND = /\bnpm test\b|\bnpx vitest\b|\bvitest run\b|\bscripts\/gate\.sh\b/;
 
-/** The work of a task: only its API calls with `at` in the period count, in the order of the log. */
+/**
+ * The run of all of the tests at the start of a part of a shell command: `npm test`, `npx vitest run`, `vitest run`.
+ * The group is the text of the arguments. The gate (`scripts/gate.sh`) is not one: the pre-commit hook runs it.
+ */
+const TEST_COMMAND = /^(?:npm\s+test|(?:npx\s+)?vitest\s+run)(?=\s|$)(.*)$/s;
+
+/** The separators of the parts of a shell command: `&&`, `||`, `;`, `|` and a line break. */
+const SHELL_PART_SEPARATOR = /&&|\|\||[;|\n]/;
+
+/** A redirection and its file: `2>&1`, `>/dev/null`, `> out.txt`. */
+const REDIRECTION = /\d*[<>]+&?\s*\S*/g;
+
+/** A character of a name of the code: a name in a pattern is a word when no such character is next to it. */
+const NAME_CHARACTER = /[\w$]/;
+
+/**
+ * The work of a task: only its API calls with `at` in the period count, in the order of the log. A miss after a
+ * report is a tool call of a later API call of the task, in the period.
+ */
 export function countTaskWork(task: AgentTask, period: WorkPeriod): TaskWork {
   const work: TaskWork = {
     apiCalls: { callCount: 0, cost: 0 },
@@ -76,8 +106,13 @@ export function countTaskWork(task: AgentTask, period: WorkPeriod): TaskWork {
     editCalls: { callCount: 0, cost: 0 },
     testRunCalls: { callCount: 0, cost: 0 },
     tokenCosts: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
+    hookReports: 0,
+    reportedNameSearches: 0,
+    fullTestRunsAfterReport: 0,
   };
   let searchOnlyCallCount = 0;
+  const reportedNames = new Set<string>();
+  let hasReportedTests = false;
   for (const apiCall of task.apiCalls.filter((call) => isInPeriod(call.at, period))) {
     const tokenCosts = estimateTokenCosts(apiCall.usage);
     const cost = tokenCosts.input + tokenCosts.cacheRead + tokenCosts.cacheWrite + tokenCosts.output;
@@ -93,6 +128,18 @@ export function countTaskWork(task: AgentTask, period: WorkPeriod): TaskWork {
       work.searchOnlyCallsBeforeFirstEdit ??= searchOnlyCallCount;
     }
     if (apiCall.toolCalls.some(isTestRunCall)) addCall(work.testRunCalls, cost);
+    // The misses use only the reports of the earlier API calls.
+    for (const toolCall of apiCall.toolCalls) {
+      if (isReportedNameSearch(toolCall, apiCall.folder, reportedNames)) work.reportedNameSearches += 1;
+      if (hasReportedTests && isFullTestRun(toolCall)) work.fullTestRunsAfterReport += 1;
+    }
+    // The agent sent the tool calls of this API call before it got their reports.
+    for (const report of apiCall.hookReports ?? []) {
+      const { functionNames, callerNames, hasTests } = readImpactReport(report);
+      work.hookReports += 1;
+      for (const name of [...functionNames, ...callerNames]) reportedNames.add(name);
+      hasReportedTests ||= hasTests;
+    }
   }
   return work;
 }
@@ -144,6 +191,52 @@ function isEditCall(toolCall: ToolCall): boolean {
 function isTestRunCall(toolCall: ToolCall): boolean {
   const command = readBashCommand(toolCall);
   return command !== undefined && TEST_RUN_COMMAND.test(command);
+}
+
+/** A `Grep`, or a search of a `Bash` command, whose pattern has a reported name as a word. */
+function isReportedNameSearch(toolCall: ToolCall, folder: string, reportedNames: ReadonlySet<string>): boolean {
+  if (reportedNames.size === 0) return false;
+  return readSearchPatterns(toolCall, folder).some((pattern) =>
+    [...reportedNames].some((name) => hasWord(pattern, name)),
+  );
+}
+
+/** The pattern of a `Grep`, and the patterns of the searches of a `Bash` command; a read has no pattern to count. */
+function readSearchPatterns(toolCall: ToolCall, folder: string): string[] {
+  if (toolCall.tool === 'Grep') return typeof toolCall.input.pattern === 'string' ? [toolCall.input.pattern] : [];
+  const command = readBashCommand(toolCall);
+  if (command === undefined) return [];
+  return findSearchCommands(command, folder).flatMap((search) =>
+    search.isRead || search.pattern === undefined ? [] : [search.pattern],
+  );
+}
+
+/** True when `name` is in `text` as a word: no letter, digit, `_` or `$` just before it or just after it. */
+function hasWord(text: string, name: string): boolean {
+  for (let index = text.indexOf(name); index !== -1; index = text.indexOf(name, index + 1)) {
+    if (!isNameCharacter(text[index - 1]) && !isNameCharacter(text[index + name.length])) return true;
+  }
+  return false;
+}
+
+function isNameCharacter(character: string | undefined): boolean {
+  return character !== undefined && NAME_CHARACTER.test(character);
+}
+
+/**
+ * A `Bash` command with a run of all of the tests: a part of the command is `npm test`, `npx vitest run` or
+ * `vitest run`, and each of its arguments is an option or a redirection. A path or a filter of the files makes it a
+ * run of a part of the tests.
+ */
+function isFullTestRun(toolCall: ToolCall): boolean {
+  const command = readBashCommand(toolCall);
+  if (command === undefined) return false;
+  return command.split(SHELL_PART_SEPARATOR).some((part) => {
+    const argumentText = TEST_COMMAND.exec(part.trim())?.[1];
+    if (argumentText === undefined) return false;
+    const words = argumentText.replace(REDIRECTION, ' ').split(/\s+/);
+    return words.every((word) => word === '' || word.startsWith('-'));
+  });
 }
 
 /** The command of a `Bash` tool call; `undefined` for another tool, or without a text command. */

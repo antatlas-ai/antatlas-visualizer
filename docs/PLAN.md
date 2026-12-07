@@ -266,7 +266,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S61a | Shared: the parse of the commands of an agent moves into `agent-tool-calls` | — | done |
 | S61b | The meter: the session logs of a repo as tasks | — | done |
 | S61c | The meter: the numbers of each task, and the command `meter` | — | done |
-| S61d | The meter: the reports of the hook, and the searches after them | — | todo |
+| S61d | The meter: the reports of the hook, and the searches after them | — | done |
 | S62a | The card of a feature: its contents (the new feature `make-feature-card`) | — | todo |
 | S62b | The card of a feature: the short text | — | todo |
 | S62c | The command `card`: the card of a feature in the terminal | — | todo |
@@ -3821,15 +3821,71 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 
 ### S61d — The meter: the reports of the hook, and the searches after them
 
+- Facts of the talk (2026-12-07, from the logs of this repo):
+  - The logs after S60b (2026-12-04 18:35 UTC) have 0 reports of the hook. In them, the agents changed a file of
+    `src/` or `bin/` 1 time with `Edit`, 6 times with `Write` (new files) and about 23 times with a `Bash` command
+    (`python3 -`, `sed -i`, a heredoc). The matcher of the hook is `Edit|MultiEdit|Write`: it does not see a change
+    through `Bash`. A manual run of `edit-hook` with an `Edit` payload on the current map gives the report in 0.5 s.
+  - The meter of S61b reads only the `*.jsonl` files at the top of the project folder. In the `/solo` loop, the
+    subagents make the edits: their logs are `<project folder>/<session id>/subagents/agent-*.jsonl`, and their
+    records have the `sessionId` of the parent session.
+  - In a log, a report of the hook is a record `{"type": "attachment", "attachment": {"type":
+    "hook_additional_context", "hookName": "PostToolUse:Edit", "toolUseID": "<id of the tool call>", "content":
+    ["The impact of the edit of <file> <lines> (the map at <sha>):\n…"]}}`. It comes after the `tool_result` of the
+    edit. The log of the test session of S60b does not exist now.
 - Plan:
-  - The meter finds each report of `edit-hook` in the log (the additional context of the hook), and counts the
-    reports of each task.
-  - A miss: after a report, a search for the name of the reported function or of one of its callers. A full test run
-    (`npm test`) after a report that named the test files is a miss too.
-  - `meter --since <date>` compares the tasks after the date with the tasks before it.
+  - `CLAUDE.md` → Conventions: «Change a file of `src/`, `bin/` or `tests/` only with `Edit`, `MultiEdit` or
+    `Write`, not with a shell command: the hook of S60b sees only these tools.» Without it, the meter has no report to
+    count.
+  - `list-claude-code-session-files.ts`: also the logs of the subagents, `<session id>/subagents/agent-*.jsonl`,
+    after the log of their session. Each log of a subagent is one more session: its first prompt is the prompt of the
+    agent. `AgentSession` gets `isSubagent?: true`. The report counts the sessions as «sessions: N (subagents: M)».
+  - `read-claude-code-session.ts`: an `attachment` record of the type `hook_additional_context`, with a `hookName`
+    that starts with `PostToolUse:` and a text that starts with `The impact of the edit of `, is a report of the hook.
+    It belongs to the API call with the tool call `toolUseID`. `ApiCall` gets `hookReports?: string[]`.
+  - `src/measure-agent-work/read-impact-report.ts`: `readImpactReport(text)` → the names of the reported functions,
+    the names of their callers, and `hasTests` (a block `tests N:`). It reads the format of S57b: a function line at
+    the start of a line, `<name> — <file>:<line> · <feature>`; a caller line after `called by N:`, with 4 spaces. A
+    name to search is the last part after a `.` (`Store.save` → `save`); `top-level code` is not a name. The test uses
+    the real output of `edit-hook` on this repo.
+  - `count-task-work.ts`: `TaskWork` gets `hookReports` (the number) and two counts of misses. A miss is a tool call
+    of a later API call of the same task, in the period: the tool calls of the API call with the reported edit do not
+    count, because the agent sent them before the report.
+    - A search miss: a tool call `Grep`, or a search of `findSearchCommands` (not a read), whose pattern has a
+      reported name as a word.
+    - A test miss: a `Bash` command `npm test`, `npx vitest run` or `vitest run` without a path, after a report with
+      `hasTests`. The gate (`scripts/gate.sh`) is not a miss: the pre-commit hook runs it at each commit.
+  - `format-work-report.ts`: the lines «Hook reports: N (tasks with a report: M)», «Searches for a reported name: N»
+    and «Full test runs after a report with tests: N».
+  - `bin/antatlas-viz.ts`: `meter --compare <date>` gives two reports, «Before <date>» and «From <date>», each in the
+    limits of `--since` and `--until`. `--since` keeps its meaning of S61c: the start of the period. (The plan of
+    2026-12-04 gave the comparison to `--since`; S61c gave `--since` another meaning.)
+  - Tests: `tests/read-impact-report.test.ts`; new cases in `tests/count-task-work.test.ts`,
+    `tests/format-work-report.test.ts`, the test of `listClaudeCodeSessionFiles` and `tests/read-claude-code-session.test.ts`;
+    one case of `--compare` in `tests/antatlas-viz.test.ts`. The builders of `tests/support/agent-log-lines.ts` get a
+    record of the hook and a log of a subagent.
+  - `CLAUDE.md`: the new files, and the command `meter` with `--compare`.
 - Done when:
-  - On the sessions after S60b, `meter` shows the reports, the misses and the comparison with the baseline.
+  - The build changes an existing function of the map with `Edit` (for example `countTaskWork`), after the stored map
+    has the commit of S61c. Then `node bin/antatlas-viz.ts meter --repo . --compare 2026-12-04T18:35:00Z` shows the
+    two reports, with the subagents in the counts of the sessions, and the block «From …» shows at least 1 hook report.
   - `scripts/gate.sh` passes.
+- Review: Codex: 8 findings — 4 in the card (the option `--compare`, only the later API calls are misses, «Done when»
+  with an `Edit` of a function of the map, the test text from `edit-hook`), 3 in Later, 1 dropped (the new field
+  changes the expected object of `tests/read-claude-code-session.test.ts`: the field is optional, and the build updates
+  the tests of the module).
+- Result: `src/measure-agent-work/read-impact-report.ts` (`readImpactReport`); the logs of the subagents in
+  `list-claude-code-session-files.ts` (`{ path, isSubagent }`); the reports of the hook in
+  `read-claude-code-session.ts` (`ApiCall.hookReports`); `hookReports`, `reportedNameSearches` and
+  `fullTestRunsAfterReport` in `count-task-work.ts`; 3 new lines and «(subagents: M)» in `format-work-report.ts`;
+  `meter --compare` in `bin/antatlas-viz.ts`; the convention of the edits and the new files in `CLAUDE.md`. Tests: the
+  new `tests/read-impact-report.test.ts` with 4 real reports of the hook and of `impact` (`EDIT_HOOK_REPORTS` of
+  `tests/support/agent-log-lines.ts`), 4 new cases in `tests/count-task-work.test.ts`, 1 in
+  `tests/read-claude-code-session.test.ts`, 1 of `--compare` in `tests/antatlas-viz.test.ts`. The real record of the
+  hook in the log of the build agent has the format of the card. The build changed `countTaskWork` with `Edit` on the
+  map at 292dc9b; then `meter --repo . --compare 2026-12-04T18:35:00Z` gave «Before»: 103 sessions (subagents: 30),
+  439 tasks, 0 hook reports; «From»: 14 sessions (subagents: 9), 24 tasks, 459 API calls, 12 hook reports in 1 task,
+  0 searches for a reported name, 0 full test runs after a report.
 
 ### S62a — The card of a feature: its contents (the new feature `make-feature-card`)
 
@@ -4519,6 +4575,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   `git blame`) as a read of the code, and its unit of cost is the price of one input token, with the same price ratios
   for each model. The baseline of the agent context plan counts the same, and S61d compares the new tasks with it.
   Revisit if: a model has other price ratios, or the report must show dollars.
+- **S61d** — the meter reads the text of a report of `edit-hook` (the format of S57b) with its own reader
+  (`read-impact-report.ts`), without an import of `report-function-impact`: the meter reads old logs, and a feature
+  imports only the `index.ts` of another feature. A change of the format of `formatFunctionImpact` thus needs a change
+  of the reader too. Revisit if: the report gets a second format, or a JSON part for the agents.
 
 ## Later
 
@@ -4719,3 +4779,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (qa of S61c) The rule of a test run finds `npm test` at any place in the text of a `Bash` command: `echo "npm test"`
   and `grep "npm test" CLAUDE.md` are test-run calls. — Find the program and its arguments in each command of the
   shell text (the parts between `&&`, `||`, `;` and `|`), not in the full text; add a test for `echo "npm test"`.
+
+- (review of S61d) A log of a subagent has the `sessionId` of its parent session. — Give the session of a subagent
+  the id `<session id>/<agent id>`.
+- (review of S61d) A report that the limit of 2,048 bytes cuts after the line `tests N:` gives `hasTests` without a
+  test file. — Set `hasTests` only when the report has a line of a test file.
+- (review of S61d) A test run with a filter (`-t`, `--project`) and without a path counts as a full test run. — Read
+  the arguments of the command: a filter makes it a part run.

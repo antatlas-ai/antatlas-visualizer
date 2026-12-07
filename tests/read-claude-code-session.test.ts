@@ -3,6 +3,7 @@ import { readClaudeCodeSession } from '../src/measure-agent-work/read-claude-cod
 import {
   claudeCodeAnswer,
   claudeCodeCompactSummary,
+  claudeCodeHookContext,
   claudeCodeMetaRecord,
   claudeCodePrompt,
   claudeCodeResult,
@@ -10,6 +11,7 @@ import {
   claudeCodeTaskNotification,
   claudeCodeToolUse,
   claudeCodeUserText,
+  EDIT_HOOK_REPORTS,
 } from './support/agent-log-lines.ts';
 
 const CWD = '/work/repo';
@@ -177,6 +179,35 @@ describe('readClaudeCodeSession', () => {
     const session = readClaudeCodeSession(lines);
     expect(session.tasks.map((task) => task.prompt)).toEqual(['Fix the legend']);
     expect(listTaskCalls(lines)).toEqual([['message-1']]);
+  });
+
+  it('gives each report of `edit-hook` to the API call of its tool call, and no other context of a hook', () => {
+    const report = EDIT_HOOK_REPORTS.twoFunctions;
+    const edit = (id: string) => claudeCodeToolUse(id, 'Edit', { file_path: `${CWD}/src/a.ts` });
+    const hookSuccess = JSON.stringify({
+      type: 'attachment',
+      attachment: { type: 'hook_success', hookName: 'PostToolUse:Edit', toolUseID: 'call-1', content: '' },
+      timestamp: atSecond(2),
+      sessionId: 'session-1',
+    });
+    const lines = [
+      claudeCodePrompt({ text: 'Fix the report', at: atSecond(0) }),
+      claudeCodeAnswer({ messageId: 'message-1', at: atSecond(1), parts: [edit('call-1')] }),
+      claudeCodeAnswer({ messageId: 'message-1', at: atSecond(1), parts: [edit('call-2')] }),
+      claudeCodeResult({ id: 'call-1', output: 'ok', cwd: CWD, at: atSecond(2) }),
+      hookSuccess,
+      claudeCodeHookContext({ toolUseId: 'call-1', text: report, at: atSecond(2) }),
+      claudeCodeResult({ id: 'call-2', output: 'ok', cwd: CWD, at: atSecond(3) }),
+      claudeCodeHookContext({ toolUseId: 'call-2', text: report, at: atSecond(3) }),
+      // Another text of a hook after a tool call, a report of another hook, and a report for an unknown tool call.
+      claudeCodeHookContext({ toolUseId: 'call-2', text: 'Run the linter.', at: atSecond(3) }),
+      claudeCodeHookContext({ toolUseId: 'call-2', text: report, at: atSecond(3), hookName: 'UserPromptSubmit' }),
+      claudeCodeHookContext({ toolUseId: 'call-9', text: report, at: atSecond(3) }),
+      claudeCodeAnswer({ messageId: 'message-2', at: atSecond(4) }),
+    ];
+    const [firstCall, secondCall] = readClaudeCodeSession(lines).tasks[0]?.apiCalls ?? [];
+    expect(firstCall?.hookReports).toEqual([report, report]);
+    expect(secondCall).not.toHaveProperty('hookReports');
   });
 
   it('gives a session without a task for a log without a prompt', () => {

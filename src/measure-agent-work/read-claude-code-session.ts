@@ -35,7 +35,27 @@ const UserRecordSchema = z.object({
   message: z.object({ content: z.union([z.string(), z.array(z.unknown())]) }),
 });
 
-const RecordSchema = z.discriminatedUnion('type', [AssistantRecordSchema, UserRecordSchema]);
+/**
+ * The additional context of a hook (S61d). The hook `edit-hook` (S60a) of an edit writes it after the result of the
+ * tool call: `toolUseID` is the id of the tool call. Another attachment (for example `hook_success`) is not one.
+ */
+const HookContextRecordSchema = z.object({
+  type: z.literal('attachment'),
+  attachment: z.object({
+    type: z.literal('hook_additional_context'),
+    hookName: z.string(),
+    toolUseID: z.string(),
+    content: z.array(z.string()),
+  }),
+});
+
+const RecordSchema = z.discriminatedUnion('type', [AssistantRecordSchema, UserRecordSchema, HookContextRecordSchema]);
+
+/** The start of the name of a hook after a tool call: `PostToolUse:Edit`. */
+const POST_TOOL_USE_HOOK_START = 'PostToolUse:';
+
+/** The start of a report of `edit-hook`: the first line of the format of S59. */
+const IMPACT_REPORT_START = 'The impact of the edit of ';
 
 const ToolUseSchema = z.object({
   type: z.literal('tool_use'),
@@ -61,12 +81,14 @@ const HARNESS_TEXT_STARTS = [
 /**
  * The tasks of one session log, in the order of the lines. A task starts at a prompt, and has the API calls up to the
  * next prompt. A prompt without an API call (for example `/clear`) gives no task. An API call before the first prompt
- * is in no task. The id of the session is the `sessionId` of its records.
+ * is in no task. The id of the session is the `sessionId` of its records. A report of the hook `edit-hook` belongs
+ * to the API call with its tool call (S61d).
  */
 export function readClaudeCodeSession(lines: Iterable<string>): AgentSession {
   let id = '';
   const tasks: AgentTask[] = [];
   const apiCalls = new Map<string, ApiCall>();
+  const apiCallsByToolCall = new Map<string, ApiCall>();
   let currentTask: AgentTask | undefined;
   for (const line of lines) {
     let value: unknown;
@@ -79,6 +101,10 @@ export function readClaudeCodeSession(lines: Iterable<string>): AgentSession {
     }
     const record = RecordSchema.safeParse(value);
     if (!record.success) continue;
+    if (record.data.type === 'attachment') {
+      addHookReports(record.data.attachment, apiCallsByToolCall);
+      continue;
+    }
     id ||= record.data.sessionId;
     if (record.data.type === 'user') {
       const prompt = readPrompt(record.data);
@@ -90,23 +116,39 @@ export function readClaudeCodeSession(lines: Iterable<string>): AgentSession {
     const { message } = record.data;
     if (message.model === SYNTHETIC_MODEL) continue;
     const toolCalls = readToolCalls(message.content);
-    const apiCall = apiCalls.get(message.id);
+    let apiCall = apiCalls.get(message.id);
     if (apiCall) {
       apiCall.toolCalls.push(...toolCalls);
-      continue;
+    } else {
+      apiCall = {
+        messageId: message.id,
+        model: message.model,
+        at: Date.parse(record.data.timestamp),
+        folder: record.data.cwd,
+        usage: readTokenUsage(message.usage),
+        toolCalls,
+      };
+      apiCalls.set(message.id, apiCall);
+      currentTask?.apiCalls.push(apiCall);
     }
-    const newApiCall: ApiCall = {
-      messageId: message.id,
-      model: message.model,
-      at: Date.parse(record.data.timestamp),
-      folder: record.data.cwd,
-      usage: readTokenUsage(message.usage),
-      toolCalls,
-    };
-    apiCalls.set(message.id, newApiCall);
-    currentTask?.apiCalls.push(newApiCall);
+    for (const toolCall of toolCalls) apiCallsByToolCall.set(toolCall.id, apiCall);
   }
   return { id, tasks: tasks.filter((task) => task.apiCalls.length > 0) };
+}
+
+/**
+ * Adds the reports of `edit-hook` in the additional context of a hook to the API call of its tool call. Only a hook
+ * after a tool call, and only a text that starts as a report: another hook can add another context.
+ */
+function addHookReports(
+  context: z.infer<typeof HookContextRecordSchema>['attachment'],
+  apiCallsByToolCall: ReadonlyMap<string, ApiCall>,
+): void {
+  if (!context.hookName.startsWith(POST_TOOL_USE_HOOK_START)) return;
+  const apiCall = apiCallsByToolCall.get(context.toolUseID);
+  const reports = context.content.filter((text) => text.startsWith(IMPACT_REPORT_START));
+  if (apiCall === undefined || reports.length === 0) return;
+  apiCall.hookReports = [...(apiCall.hookReports ?? []), ...reports];
 }
 
 /** The text of a prompt of the user; `undefined` for a tool result and for a message of the harness. */

@@ -15,18 +15,28 @@ describe('listClaudeCodeSessionFiles', () => {
     rmSync(logFolder, { recursive: true, force: true });
   });
 
-  it('lists the session logs at the top of the project folder, without the logs of the subagents', () => {
+  it('lists the session logs at the top of the project folder, each one with the logs of its subagents after it', () => {
     const projectFolder = join(logFolder, '-work-my-repo-v2');
-    mkdirSync(join(projectFolder, 'session-b', 'subagents'), { recursive: true });
+    const subagentFolder = join(projectFolder, 'session-b', 'subagents');
+    mkdirSync(subagentFolder, { recursive: true });
     mkdirSync(join(projectFolder, 'folder.jsonl'));
+    // The subagents of a session without its log, and a log in the session folder that is not a log of a subagent.
+    mkdirSync(join(projectFolder, 'session-x', 'subagents'), { recursive: true });
+    writeFileSync(join(projectFolder, 'session-x', 'subagents', 'agent-9.jsonl'), '');
+    writeFileSync(join(projectFolder, 'session-b', 'notes.jsonl'), '');
     writeFileSync(join(projectFolder, 'session-b.jsonl'), '');
     writeFileSync(join(projectFolder, 'session-a.jsonl'), '');
-    writeFileSync(join(projectFolder, 'session-b', 'subagents', 'agent-1.jsonl'), '');
+    writeFileSync(join(subagentFolder, 'agent-2.jsonl'), '');
+    writeFileSync(join(subagentFolder, 'agent-1.jsonl'), '');
+    writeFileSync(join(subagentFolder, 'agent-1.meta.json'), '');
+    writeFileSync(join(subagentFolder, 'summary.jsonl'), '');
     writeFileSync(join(projectFolder, 'notes.txt'), '');
     writeFileSync(join(logFolder, '-work-other-repo.jsonl'), '');
     expect(listClaudeCodeSessionFiles(logFolder, '/work/my_repo.v2')).toEqual([
-      join(projectFolder, 'session-a.jsonl'),
-      join(projectFolder, 'session-b.jsonl'),
+      { path: join(projectFolder, 'session-a.jsonl'), isSubagent: false },
+      { path: join(projectFolder, 'session-b.jsonl'), isSubagent: false },
+      { path: join(subagentFolder, 'agent-1.jsonl'), isSubagent: true },
+      { path: join(subagentFolder, 'agent-2.jsonl'), isSubagent: true },
     ]);
   });
 

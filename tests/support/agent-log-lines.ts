@@ -101,9 +101,18 @@ export interface ClaudeCodeUsage {
 const NO_USAGE: ClaudeCodeUsage = { input: 0, cacheRead: 0, cacheWrite5m: 0, cacheWrite1h: 0, output: 0 };
 
 /**
+ * The fields of a record of the log of a subagent (S61d): `<session id>/subagents/agent-<agent id>.jsonl`. Its
+ * records have the `sessionId` of the parent session. Without `agentId`: the fields of a session of the user.
+ */
+function sidechainFields(agentId: string | undefined): Record<string, unknown> {
+  return agentId === undefined ? { isSidechain: false } : { isSidechain: true, agentId };
+}
+
+/**
  * One line of an answer of the model in the log of Claude Code, with the message id and the usage (S61b). An answer
  * with more than one part has one line for each part, with the same message id and the same usage.
- * `hasCacheTimes: false` gives the usage of an older log: only the sum of the cache writes.
+ * `hasCacheTimes: false` gives the usage of an older log: only the sum of the cache writes. `agentId` gives a line of
+ * the log of a subagent (S61d).
  */
 export function claudeCodeAnswer(options: {
   messageId: string;
@@ -114,6 +123,7 @@ export function claudeCodeAnswer(options: {
   hasCacheTimes?: boolean;
   parts?: unknown[];
   sessionId?: string;
+  agentId?: string;
 }): string {
   const usage = { ...NO_USAGE, ...options.usage };
   const cacheCreation = {
@@ -122,7 +132,7 @@ export function claudeCodeAnswer(options: {
   };
   return JSON.stringify({
     parentUuid: 'parent-1',
-    isSidechain: false,
+    ...sidechainFields(options.agentId),
     message: {
       model: options.model ?? 'claude-test',
       id: options.messageId,
@@ -155,7 +165,8 @@ export function claudeCodeToolUse(id: string, tool: string, input: Record<string
 
 /**
  * A user record of Claude Code with a text: a prompt of the user, or a message of the harness (S61b). A list of texts
- * gives a list of text parts. `isMeta` and `isCompactSummary` mark the messages of the harness.
+ * gives a list of text parts. `isMeta` and `isCompactSummary` mark the messages of the harness. `agentId` gives a
+ * record of the log of a subagent: its first prompt is the prompt of the agent (S61d).
  */
 export function claudeCodeUserText(options: {
   text: string | string[];
@@ -163,11 +174,12 @@ export function claudeCodeUserText(options: {
   isMeta?: boolean;
   isCompactSummary?: boolean;
   sessionId?: string;
+  agentId?: string;
 }): string {
   const content = Array.isArray(options.text) ? options.text.map((text) => ({ type: 'text', text })) : options.text;
   return JSON.stringify({
     parentUuid: 'parent-1',
-    isSidechain: false,
+    ...sidechainFields(options.agentId),
     type: 'user',
     message: { role: 'user', content },
     ...(options.isMeta ? { isMeta: true } : {}),
@@ -180,10 +192,106 @@ export function claudeCodeUserText(options: {
   });
 }
 
-/** A prompt of the user: the text that the user typed. */
-export function claudeCodePrompt(options: { text: string | string[]; at: string; sessionId?: string }): string {
+/** A prompt of the user: the text that the user typed. With `agentId`: the prompt of a subagent (S61d). */
+export function claudeCodePrompt(options: {
+  text: string | string[];
+  at: string;
+  sessionId?: string;
+  agentId?: string;
+}): string {
   return claudeCodeUserText(options);
 }
+
+/**
+ * The record of the additional context of a hook of Claude Code, after the result of the tool call `toolUseId`
+ * (S61d). The hook `edit-hook` of an `Edit` gives `hookName: 'PostToolUse:Edit'` (the default) and its report as the
+ * text. Claude Code writes the record of the hook `hook_success` with the output of the hook before it.
+ */
+export function claudeCodeHookContext(options: {
+  toolUseId: string;
+  text: string;
+  at: string;
+  hookName?: string;
+  sessionId?: string;
+  agentId?: string;
+}): string {
+  const hookName = options.hookName ?? 'PostToolUse:Edit';
+  return JSON.stringify({
+    parentUuid: 'record-hook-success',
+    ...sidechainFields(options.agentId),
+    attachment: {
+      type: 'hook_additional_context',
+      content: [options.text],
+      hookName,
+      toolUseID: options.toolUseId,
+      hookEvent: hookName.split(':')[0],
+      hookKinds: ['ProjectHookText'],
+    },
+    type: 'attachment',
+    uuid: 'record-hook-context',
+    timestamp: options.at,
+    cwd: '/work/repo',
+    sessionId: options.sessionId ?? 'session-1',
+    version: '2.1.0',
+  });
+}
+
+/**
+ * The real reports of `edit-hook` on this repo (S61d), at the commit 292dc9b of the map: the additional context of
+ * the hook after an `Edit` of the build of S61d, and the output of `impact` for a function with many callers.
+ */
+export const EDIT_HOOK_REPORTS = {
+  /** Two functions; a function with a test file and a function without one. */
+  twoFunctions: [
+    'The impact of the edit of src/measure-agent-work/format-work-report.ts 32-32, 43-46, removal after 36 (the map at 292dc9b):',
+    'formatWorkReport — src/measure-agent-work/format-work-report.ts:20 · «Write the agent work report»',
+    '  called by 1:',
+    '    runWorkMeter — bin/antatlas-viz.ts:291 · «Agent work meter»',
+    '  other features 1: «Agent work meter»',
+    '  tests 1:',
+    '    tests/format-work-report.test.ts (unit)',
+    'tokenCost — src/measure-agent-work/format-work-report.ts:29 · «Write the agent work report»',
+    '  called by 1:',
+    '    formatWorkReport — src/measure-agent-work/format-work-report.ts:20 · «Write the agent work report»',
+    '  tests: none',
+  ].join('\n'),
+  /** A caller that is the top-level code of a file, no test, and the lines of new code. */
+  topLevelCaller: [
+    'The impact of the edit of bin/antatlas-viz.ts 282-282, 291-294, 301-301, 305-324 (the map at 292dc9b):',
+    'runWorkMeter — bin/antatlas-viz.ts:291 · «Agent work meter»',
+    '  called by 1:',
+    '    top-level code — bin/antatlas-viz.ts · in no feature',
+    '  tests: none',
+    'lines 282-282 of bin/antatlas-viz.ts are in no function of the map: new code or top-level code',
+    'lines 291-294 of bin/antatlas-viz.ts are in no function of the map: new code or top-level code',
+  ].join('\n'),
+  /** The methods of a class as the callers of a method. */
+  classMethods: [
+    'The impact of the edit of src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts 367-368 (the map at 292dc9b):',
+    'TypeScriptCallGraph.toCodeFunction — src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts:367 · «Create the map entry of a function»',
+    '  called by 4:',
+    '    TypeScriptCallGraph.findReferencedFunction — src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts:282 · «Find the function behind a reference»',
+    '    TypeScriptCallGraph.findNamedFunctions — src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts:197 · «Find functions named without a call»',
+    '    TypeScriptCallGraph.findFunctionsOfName — src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts:265 · «Match a name to its functions»',
+    '    TypeScriptCallGraph.listFunctions — src/build-code-map/read-call-graph/languages/typescript/open-call-graph.ts:218 · «List all functions of the repository»',
+    '  other features 4: «Find the function behind a reference», «Find functions named without a call», «Match a name to its functions», «List all functions of the repository»',
+    '  tests: none',
+  ].join('\n'),
+  /** More than 5 callers: the list shows 5, then «and 2 more». */
+  manyCallers: [
+    'The impact of the edit of src/analysed-repo/repo-files.ts 37-37 (the map at 292dc9b):',
+    'readRepoFile — src/analysed-repo/repo-files.ts:36 · «Read entry files from package settings»',
+    '  called by 7:',
+    '    readPackageEntryFiles — src/build-code-map/read-call-graph/languages/typescript/find-entry-files.ts:68 · «Read entry files from package settings»',
+    '    findPageEntryFiles — src/build-code-map/read-call-graph/languages/typescript/find-page-entry-files.ts:27 · «Find web page entry scripts»',
+    '    readMapFile — src/analysed-repo/map-file.ts:15 · «Read the stored map file»',
+    '    runEditHook — bin/antatlas-viz.ts:156 · «Claude Code edit hook»',
+    '    readFeatureFile — src/analysed-repo/feature-file.ts:10 · «Read the feature file»',
+    '    and 2 more',
+    '  other features 6: «Find web page entry scripts», «Read the stored map file», «Claude Code edit hook», «Read the feature file», «Automatic feature texts», and 1 more',
+    '  tests: none',
+  ].join('\n'),
+};
 
 /** A slash command of the user, as Claude Code writes it: `/clear` gives `claudeCodeSlashCommand('clear', '', at)`. */
 export function claudeCodeSlashCommand(name: string, args: string, at: string, sessionId?: string): string {

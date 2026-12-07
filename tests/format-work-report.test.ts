@@ -8,6 +8,9 @@ function makeTaskWork(options: {
   editCount?: number;
   testRunCount?: number;
   searchesBeforeEdit?: number;
+  hookReports?: number;
+  reportedNameSearches?: number;
+  fullTestRunsAfterReport?: number;
 }): TaskWork {
   const group = (callCount: number) => ({ callCount, cost: callCount * 10 });
   return {
@@ -17,6 +20,9 @@ function makeTaskWork(options: {
     testRunCalls: group(options.testRunCount ?? 0),
     tokenCosts: { input: 0, cacheRead: options.callCount * 10, cacheWrite: 0, output: 0 },
     ...(options.searchesBeforeEdit === undefined ? {} : { searchOnlyCallsBeforeFirstEdit: options.searchesBeforeEdit }),
+    hookReports: options.hookReports ?? 0,
+    reportedNameSearches: options.reportedNameSearches ?? 0,
+    fullTestRunsAfterReport: options.fullTestRunsAfterReport ?? 0,
   };
 }
 
@@ -32,22 +38,32 @@ describe('formatWorkReport', () => {
             editCount: 60,
             testRunCount: 30,
             searchesBeforeEdit: 3,
+            hookReports: 4,
+            reportedNameSearches: 2,
+            fullTestRunsAfterReport: 1,
           }),
-          makeTaskWork({ callCount: 0 }),
+          makeTaskWork({ callCount: 0, hookReports: 9 }),
         ],
       },
-      { id: 'session-b', tasks: [makeTaskWork({ callCount: 400, searchOnlyCount: 153, searchesBeforeEdit: 5 })] },
-      { id: 'session-c', tasks: [makeTaskWork({ callCount: 0 })] },
+      {
+        id: 'session-a',
+        isSubagent: true,
+        tasks: [makeTaskWork({ callCount: 400, searchOnlyCount: 153, searchesBeforeEdit: 5, hookReports: 1 })],
+      },
+      { id: 'session-c', isSubagent: true, tasks: [makeTaskWork({ callCount: 0 })] },
     ]);
     expect(report).toBe(
       [
-        'Sessions: 2 · tasks: 2 · API calls: 1,000',
+        'Sessions: 2 (subagents: 1) · tasks: 2 · API calls: 1,000',
         'The estimated cost: 10,000 (the unit is the price of one input token)',
         'The cost by token: cache read 100.0% · cache write 0.0% · output 0.0% · input 0.0%',
         'Search-only calls: 45.3% of the cost · 45.3% of the calls (calls: 453)',
         'Edit calls: 6.0% of the cost (calls: 60)',
         'Test-run calls: 3.0% of the cost (calls: 30)',
         'Search-only calls before the first edit of a task: median 4 · p90 5 (tasks with an edit: 2)',
+        'Hook reports: 5 (tasks with a report: 2)',
+        'Searches for a reported name: 2',
+        'Full test runs after a report with tests: 1',
       ].join('\n'),
     );
   });
@@ -58,7 +74,7 @@ describe('formatWorkReport', () => {
         { id: 'session-a', tasks: counts.map((count) => makeTaskWork({ callCount: 1, searchesBeforeEdit: count })) },
       ])
         .split('\n')
-        .at(-1);
+        .find((line) => line.startsWith('Search-only calls before the first edit'));
     // 1 to 10, in another order, and a task without an edit: p90 is the 9th value of 10.
     expect(reportOf([10, 3, 1, 9, 2, 8, 4, undefined, 7, 5, 6])).toBe(
       'Search-only calls before the first edit of a task: median 5.5 · p90 9 (tasks with an edit: 10)',
