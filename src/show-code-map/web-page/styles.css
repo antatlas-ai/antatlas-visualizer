@@ -68,9 +68,11 @@
   }
 }
 
-/* The theme «Feature tree» (S37a, S55): a metro map. It has 36 colors of the lines: 12 hues, each in 3
-   tones. Two adjacent lines have hues that are 150° apart. Each line has 4.5:1 or more on the
-   background, and the number of a line has 4.5:1 or more on its line. */
+/* The theme «Feature tree» (S37a, S55): a metro map. It has 36 colors of the lines: 18 hues, 20° apart,
+   each in 2 tones, with the maximum chroma of the OKLCH gamut (no pale tones). Lines 1–18 have 18
+   different hues, and lines 19–36 have these hues + 10° in the second tone. Two adjacent lines have
+   hues that are 140° apart. Each line has 4.5:1 or more on the background, and the number of a
+   line has 4.5:1 or more on its line. */
 :root[data-theme="feature-tree"] {
   --bg: #fbfbf9;
   --fg: #1d1d1b;
@@ -78,42 +80,42 @@
   --node-bg: #ffffff;
   --node-border: #d5d5cf;
   --lit-bg: #fde8d8;
-  --metro-1: #d22c50;
-  --metro-2: #00805b;
-  --metro-3: #a246c6;
-  --metro-4: #797200;
-  --metro-5: #006ed6;
-  --metro-6: #bd4d00;
-  --metro-7: #007d7d;
-  --metro-8: #c33492;
-  --metro-9: #407e00;
-  --metro-10: #6f59e3;
-  --metro-11: #986600;
-  --metro-12: #00799a;
-  --metro-13: #9d203a;
-  --metro-14: #005f43;
-  --metro-15: #783394;
-  --metro-16: #5a5400;
-  --metro-17: #0051a1;
-  --metro-18: #8e3800;
-  --metro-19: #005c5d;
-  --metro-20: #91266c;
-  --metro-21: #2e5e00;
-  --metro-22: #5142aa;
-  --metro-23: #714b00;
-  --metro-24: #005a73;
-  --metro-25: #9b575d;
-  --metro-26: #29775a;
-  --metro-27: #815d91;
-  --metro-28: #726c27;
-  --metro-29: #456c9e;
-  --metro-30: #985b3f;
-  --metro-31: #007777;
-  --metro-32: #93587a;
-  --metro-33: #51743d;
-  --metro-34: #67649e;
-  --metro-35: #8a6328;
-  --metro-36: #1b738f;
+  --metro-1: #d90d26;
+  --metro-2: #0a845f;
+  --metro-3: #9d0ff5;
+  --metro-4: #936e08;
+  --metro-5: #0a7d9e;
+  --metro-6: #d30c63;
+  --metro-7: #098625;
+  --metro-8: #661cfc;
+  --metro-9: #a56308;
+  --metro-10: #0a7f89;
+  --metro-11: #d50e9c;
+  --metro-12: #607e08;
+  --metro-13: #0d1afc;
+  --metro-14: #bc4e08;
+  --metro-15: #0a8277;
+  --metro-16: #c30ed0;
+  --metro-17: #7e7608;
+  --metro-18: #0979bd;
+  --metro-19: #d63a08;
+  --metro-20: #087964;
+  --metro-21: #b70fea;
+  --metro-22: #796506;
+  --metro-23: #076f9a;
+  --metro-24: #e00e4d;
+  --metro-25: #087844;
+  --metro-26: #7e0ef3;
+  --metro-27: #9c6908;
+  --metro-28: #087689;
+  --metro-29: #db0e83;
+  --metro-30: #438107;
+  --metro-31: #400df0;
+  --metro-32: #ab5807;
+  --metro-33: #087878;
+  --metro-34: #cd0eb5;
+  --metro-35: #656d06;
+  --metro-36: #076acb;
   --metro-app: #1f2a37;
   --metro-number: #ffffff;
 }
@@ -126,42 +128,42 @@
     --node-bg: #22262b;
     --node-border: #3f444b;
     --lit-bg: #3b2416;
-    --metro-1: #ff6b7e;
-    --metro-2: #00b281;
-    --metro-3: #d176f8;
-    --metro-4: #a99f00;
-    --metro-5: #4f9eff;
-    --metro-6: #ff7220;
-    --metro-7: #00aeae;
-    --metro-8: #f767c1;
-    --metro-9: #5cb000;
-    --metro-10: #978fff;
-    --metro-11: #d38f00;
-    --metro-12: #00a9d6;
-    --metro-13: #ffb3b8;
-    --metro-14: #55deab;
-    --metro-15: #e8b4ff;
-    --metro-16: #d3ca53;
-    --metro-17: #a1caff;
-    --metro-18: #ffb695;
-    --metro-19: #00dddd;
-    --metro-20: #ffafdc;
-    --metro-21: #9bd778;
-    --metro-22: #c2c1ff;
-    --metro-23: #fdba54;
-    --metro-24: #5ed4ff;
-    --metro-25: #b87176;
-    --metro-26: #469374;
-    --metro-27: #9c77ad;
-    --metro-28: #8c8743;
-    --metro-29: #5f87ba;
-    --metro-30: #b57559;
-    --metro-31: #2d9292;
-    --metro-32: #af7295;
-    --metro-33: #6b8f57;
-    --metro-34: #817fbb;
-    --metro-35: #a57e44;
-    --metro-36: #3c8eab;
+    --metro-1: #fd1f33;
+    --metro-2: #18dba0;
+    --metro-3: #ae53fd;
+    --metro-4: #e9b114;
+    --metro-5: #14bcec;
+    --metro-6: #fd247b;
+    --metro-7: #17da42;
+    --metro-8: #7f69fd;
+    --metro-9: #ef9211;
+    --metro-10: #18d6e6;
+    --metro-11: #fd1eba;
+    --metro-12: #9dcd14;
+    --metro-13: #497cfd;
+    --metro-14: #fd7222;
+    --metro-15: #19dac9;
+    --metro-16: #ee18fd;
+    --metro-17: #cbbf14;
+    --metro-18: #24a6fd;
+    --metro-19: #fd4c1b;
+    --metro-20: #18d8b5;
+    --metro-21: #ca3ffd;
+    --metro-22: #d7b513;
+    --metro-23: #13b5f9;
+    --metro-24: #fd1158;
+    --metro-25: #17d67d;
+    --metro-26: #9762fd;
+    --metro-27: #f2a613;
+    --metro-28: #18d3f5;
+    --metro-29: #fd259a;
+    --metro-30: #73d614;
+    --metro-31: #6773fd;
+    --metro-32: #f78210;
+    --metro-33: #19d8d8;
+    --metro-34: #fb14de;
+    --metro-35: #b5c314;
+    --metro-36: #248bfd;
     --metro-app: #e8ebf0;
     --metro-number: #15181c;
   }
