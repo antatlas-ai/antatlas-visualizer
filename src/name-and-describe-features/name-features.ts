@@ -5,6 +5,7 @@ import { type CodeMap, type Feature, listMapEntries, type TreeNode } from '../co
 import { indexNodes } from '../code-map-contract/find-feature-branch.ts';
 import { countOwnFunctions, findFeaturesToSplit } from '../code-map-contract/find-features-to-split.ts';
 import { hasCurrentDescription } from '../code-map-contract/mark-stale-features.ts';
+import type { LanguageModel } from '../language-model/language-model.ts';
 import {
   type FeatureGroup,
   type FeatureMap,
@@ -16,7 +17,6 @@ import {
 } from './find-feature-groups.ts';
 import { MAX_SENTENCE_WORDS } from './find-long-sentences.ts';
 import { findSubFeatureNodes, hasNodeBelowAnother, hasSeparateNodes } from './find-sub-feature-nodes.ts';
-import type { LanguageModel } from './language-model.ts';
 
 // The namer gives a correct name and a description to each feature that the engine guessed. A
 // feature with a name from the feature file keeps its name: a person or an AI agent gave it. When

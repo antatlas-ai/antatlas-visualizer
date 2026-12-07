@@ -13,6 +13,7 @@ import { buildMap, findTarget } from '../src/build-code-map/index.ts';
 import type { CodeMap, Feature, TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 import { findFeaturesToSplit } from '../src/code-map-contract/find-features-to-split.ts';
 import { findFeatureAnchors } from '../src/code-map-contract/mark-stale-features.ts';
+import type { LanguageModel, LanguageModelRequest } from '../src/language-model/language-model.ts';
 import {
   findFeatureGroups,
   findFeaturePaths,
@@ -20,7 +21,6 @@ import {
 } from '../src/name-and-describe-features/find-feature-groups.ts';
 import { findLongSentences } from '../src/name-and-describe-features/find-long-sentences.ts';
 import { runNamer } from '../src/name-and-describe-features/index.ts';
-import type { LanguageModel, LanguageModelRequest } from '../src/name-and-describe-features/language-model.ts';
 import {
   addTextsToNamedFeatures,
   type FeatureText,

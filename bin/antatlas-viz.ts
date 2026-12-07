@@ -19,6 +19,7 @@ import {
   SHARED_SETTINGS_FILE_PATH,
   uninstallAgentHooks,
 } from '../src/install-agent-hooks/index.ts';
+import { ClaudeCodeLanguageModel } from '../src/language-model/claude-code-language-model.ts';
 import {
   type FeatureCardReaders,
   type FoundFeature,
@@ -32,6 +33,7 @@ import {
   readClaudeCodeSessionStart,
   writeSessionStartOutput,
 } from '../src/make-repo-card/index.ts';
+import { makeTaskCard, selectTaskFeatures } from '../src/make-task-card/index.ts';
 import {
   countRepoCardWork,
   countTaskWork,
@@ -86,6 +88,7 @@ const USAGE = [
   '       antatlas-viz session-hook [--repo <path>]',
   '       antatlas-viz meter [--repo <path>] [--since <date>] [--until <date>] [--compare <date>]',
   '       antatlas-viz card [--repo <path>] --feature <name or id>',
+  '       antatlas-viz context [--repo <path>] --task <text>',
   '       antatlas-viz setup [--repo <path>] [--remove]',
   '',
   '  build  build the map and store it in .antatlas/map.json of the repo, at the last commit of the',
@@ -128,6 +131,10 @@ const USAGE = [
   '         features, its shared code and its tests, at most 8192 bytes; --feature is the id or the',
   '         exact name of the feature; the exit code is 1 when no feature or more than one feature',
   '         has the name, 2 without a stored map',
+  '  context  print the card of a task for a coding agent: the features that the text of --task',
+  '         names (a function, a file or a feature of the stored map), else at most 3 features that',
+  '         claude-haiku-5-5 selects (`claude -p`, at most 15 s), and the card of each feature, at most',
+  '         8192 bytes; else print `No card: <reason>`; the exit code is 0, 2 without a stored map',
   '  setup  add the hooks `edit-hook` and `search-hook` (PostToolUse) and `session-hook`',
   '         (SessionStart) of this tool into .claude/settings.local.json of the repo, as hooks of',
   '         Claude Code; the other settings stay; a hook that',
@@ -167,6 +174,7 @@ function parseCommandLine() {
         until: { type: 'string' },
         compare: { type: 'string' },
         feature: { type: 'string' },
+        task: { type: 'string' },
         remove: { type: 'boolean', default: false },
         help: { type: 'boolean', short: 'h', default: false },
       },
@@ -194,6 +202,7 @@ const COMMANDS = [
   'session-hook',
   'meter',
   'card',
+  'context',
   'setup',
 ];
 if ((command !== undefined && !COMMANDS.includes(command)) || extraArguments.length > 0)
@@ -556,6 +565,48 @@ if (command === 'card') {
     exitCode = runFeatureCard();
   } catch (error) {
     // A map that cannot be read (bad JSON, a failed schema): as `impact`, the exit code 2.
+    console.error(`antatlas-viz: ${replaceControlCharacters((error as Error).message)}`);
+    exitCode = 2;
+  }
+  await exitAfterOutput(exitCode);
+}
+
+/** The model that selects the features of a task, and its time limit (S68b). */
+const TASK_MODEL = 'claude-haiku-5-5';
+const TASK_MODEL_TIMEOUT_MILLISECONDS = 15_000;
+
+/**
+ * `antatlas-viz context` (S68b): the card of a task for a coding agent, on stdout. The features come from a name of
+ * the map in `--task`, else from the model. A task without a card prints `No card: <reason>`. Returns the exit code:
+ * 2 without a stored map, else 0.
+ */
+async function runTaskContext(): Promise<number> {
+  const task = values.task;
+  if (!task) exitWithUsage('context needs --task <text>');
+  const realRepoPath = realpathSync(repoPath);
+  const map = readMapFile(realRepoPath);
+  if (!map) {
+    console.error('antatlas-viz: the repo has no stored map. Run `antatlas-viz build` first.');
+    return 2;
+  }
+  const model = new ClaudeCodeLanguageModel({ model: TASK_MODEL, timeoutMs: TASK_MODEL_TIMEOUT_MILLISECONDS });
+  const selection = await selectTaskFeatures({ map, prompt: task, model });
+  if ('reason' in selection) {
+    process.stdout.write(`No card: ${replaceControlCharacters(selection.reason)}\n`);
+    return 0;
+  }
+  const card = makeTaskCard({ map, selection, readers: makeFeatureCardReaders(realRepoPath) });
+  // A line end only below the limit: the output has at most 8,192 bytes.
+  process.stdout.write(Buffer.byteLength(card, 'utf8') < MAX_CARD_OUTPUT_BYTES ? `${card}\n` : card);
+  return 0;
+}
+
+if (command === 'context') {
+  let exitCode: number;
+  try {
+    exitCode = await runTaskContext();
+  } catch (error) {
+    // A map that cannot be read (bad JSON, a failed schema): as `card`, the exit code 2.
     console.error(`antatlas-viz: ${replaceControlCharacters((error as Error).message)}`);
     exitCode = 2;
   }

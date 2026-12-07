@@ -8,11 +8,11 @@ import type { CodeMap } from '../code-map-contract/code-map-schema.ts';
 import { findEmptyLoadFeatures } from '../code-map-contract/find-empty-load-features.ts';
 import type { MapUpdateStatus } from '../code-map-contract/map-update-status-schema.ts';
 import { findNodeAnchors, markStaleFeatures } from '../code-map-contract/mark-stale-features.ts';
+import { ClaudeCodeLanguageModel } from '../language-model/claude-code-language-model.ts';
+import type { LanguageModel } from '../language-model/language-model.ts';
 import { checkSubFeatures, type FeatureSplitCheck } from './check-sub-features.ts';
-import { ClaudeCodeLanguageModel } from './claude-code-language-model.ts';
 import type { FeatureGroup, FeatureMap } from './find-feature-groups.ts';
 import { findLongSentences, MAX_SENTENCE_WORDS } from './find-long-sentences.ts';
-import type { LanguageModel } from './language-model.ts';
 import { moveEmptyLoadEntries } from './move-empty-load-entries.ts';
 import {
   addTextsToNamedFeatures,

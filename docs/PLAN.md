@@ -19,7 +19,7 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   4. Make a plan of stages, and start the development.
 > - **Constraints** — No manual step for a person.
 
-Progress (2026-12-07): 96 of 101 stages are done, 5 are open.
+Progress (2026-12-07): 97 of 101 stages are done, 4 are open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -118,7 +118,7 @@ Progress (2026-12-07): 96 of 101 stages are done, 5 are open.
 | S67b | «Agent context» on the page: what AntAtlas sends to the agent, in which form, and when | Claude proposes | done |
 | S67c | The card of the repo at the start of a session: the meter | — | done |
 | S68a | The card of a feature: the files, the calls of other features, the shared code by file, the test command, the uncommitted files and the last commits | — | done |
-| S68b | The selection: from the text of a task to the card of the task, and the command `context` | — | talk |
+| S68b | The selection: from the text of a task to the card of the task, and the command `context` | — | done |
 | S68c | The hook before each prompt of the user: `prompt-hook` | — | todo |
 | S68d | The board: the panel «Task cards» with «Sent» and «Preview» | — | todo |
 | S68e | The meter: the tasks with the card of the task | — | todo |

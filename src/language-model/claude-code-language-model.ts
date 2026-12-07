@@ -10,30 +10,46 @@ export interface CommandResult {
   stderr: string;
 }
 
-/** Runs a command and gives `input` on its stdin. */
-export type RunCommand = (command: string, args: readonly string[], input: string) => Promise<CommandResult>;
+/**
+ * Runs a command and gives `input` on its stdin. At `timeoutMs` milliseconds, it stops the command and gives an
+ * error.
+ */
+export type RunCommand = (
+  command: string,
+  args: readonly string[],
+  input: string,
+  timeoutMs: number,
+) => Promise<CommandResult>;
 
 /** A request with a large repo can take minutes. */
-const TIMEOUT_MILLISECONDS = 10 * 60 * 1000;
+const DEFAULT_TIMEOUT_MILLISECONDS = 10 * 60 * 1000;
 
 /** The command runs in a temporary folder: it must not read the `CLAUDE.md` of a project. */
-export const runCommand: RunCommand = (command, args, input) =>
+export const runCommand: RunCommand = (command, args, input, timeoutMs) =>
   new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
-      cwd: tmpdir(),
-      stdio: ['pipe', 'pipe', 'pipe'],
-      timeout: TIMEOUT_MILLISECONDS,
-    });
+    const child = spawn(command, args, { cwd: tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
+    let isTimedOut = false;
+    const timer = setTimeout(() => {
+      isTimedOut = true;
+      child.kill();
+      reject(new Error(`${command} gave no answer in ${timeoutMs} ms: the command is stopped`));
+    }, timeoutMs);
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       stdout += chunk;
     });
     child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
       stderr += chunk;
     });
-    child.on('error', reject);
-    child.on('close', (code) => resolve({ code, stdout, stderr }));
+    child.on('error', (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (!isTimedOut) resolve({ code, stdout, stderr });
+    });
     child.stdin.on('error', () => {
       // The command stopped before it read all of the input: `close` tells the result.
     });
@@ -55,10 +71,13 @@ const ClaudeOutputSchema = z.object({
 export class ClaudeCodeLanguageModel implements LanguageModel {
   readonly modelName: string;
   readonly #runCommand: RunCommand;
+  readonly #timeoutMs: number;
 
-  constructor(options: { model?: string; run?: RunCommand } = {}) {
+  /** `timeoutMs`: at this limit, the adapter stops the `claude` process and gives an error (default 10 minutes). */
+  constructor(options: { model?: string; run?: RunCommand; timeoutMs?: number } = {}) {
     this.modelName = options.model ?? 'claude-opus-5-5';
     this.#runCommand = options.run ?? runCommand;
+    this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MILLISECONDS;
   }
 
   async ask<T>({ system, prompt, schema }: LanguageModelRequest<T>): Promise<T> {
@@ -83,7 +102,7 @@ export class ClaudeCodeLanguageModel implements LanguageModel {
     ];
     let result: CommandResult;
     try {
-      result = await this.#runCommand('claude', args, prompt);
+      result = await this.#runCommand('claude', args, prompt, this.#timeoutMs);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
         throw new Error('the `claude` command is not found: install Claude Code and log in (`claude`)');

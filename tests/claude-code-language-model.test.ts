@@ -4,16 +4,17 @@ import {
   ClaudeCodeLanguageModel,
   type CommandResult,
   type RunCommand,
-} from '../src/name-and-describe-features/claude-code-language-model.ts';
+  runCommand,
+} from '../src/language-model/claude-code-language-model.ts';
 
 const schema = z.object({ n1: z.string().min(1) });
 const request = { system: 'Give names.', prompt: 'The code.', schema };
 
 /** A fake `claude` command: it records the call and gives `result`. */
 function fakeRun(result: CommandResult | Error) {
-  const calls: { command: string; args: readonly string[]; input: string }[] = [];
-  const run: RunCommand = async (command, args, input) => {
-    calls.push({ command, args, input });
+  const calls: { command: string; args: readonly string[]; input: string; timeoutMs: number }[] = [];
+  const run: RunCommand = async (command, args, input, timeoutMs) => {
+    calls.push({ command, args, input, timeoutMs });
     if (result instanceof Error) throw result;
     return result;
   };
@@ -75,6 +76,29 @@ describe('the Claude Code adapter', () => {
     await expect(new ClaudeCodeLanguageModel({ run }).ask(request)).rejects.toThrow(
       /claude gave an answer of a wrong shape/,
     );
+  });
+
+  it('gives the time limit of the options to the command, 10 minutes by default', async () => {
+    const output = { code: 0, stdout: claudeOutput({ structured_output: { n1: 'x' } }), stderr: '' };
+    const withDefault = fakeRun(output);
+    await new ClaudeCodeLanguageModel({ run: withDefault.run }).ask(request);
+    expect(withDefault.calls[0]?.timeoutMs).toBe(600_000);
+    const withLimit = fakeRun(output);
+    await new ClaudeCodeLanguageModel({ run: withLimit.run, timeoutMs: 15_000 }).ask(request);
+    expect(withLimit.calls[0]?.timeoutMs).toBe(15_000);
+  });
+
+  it('stops a command that gives no answer in the time limit, and gives an error', async () => {
+    const started = Date.now();
+    await expect(runCommand(process.execPath, ['-e', 'setTimeout(() => {}, 10000)'], '', 300)).rejects.toThrow(
+      /gave no answer in 300 ms/,
+    );
+    expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  it('gives the output of a command that ends in the time limit', async () => {
+    const result = await runCommand(process.execPath, ['-e', 'process.stdin.pipe(process.stdout)'], 'abc', 10_000);
+    expect(result).toEqual({ code: 0, stdout: 'abc', stderr: '' });
   });
 
   it('tells how to install Claude Code when the command is not found', async () => {

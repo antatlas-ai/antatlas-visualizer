@@ -37,15 +37,18 @@ const LIST_FORMS: readonly ListForm[] = [
 
 const textEncoder = new TextEncoder();
 
-/** The text of the card: at most 8,192 bytes in UTF-8. */
-export function formatFeatureCard(card: FeatureCard, context: CardContext): string {
+/**
+ * The text of the card: at most `maxBytes` bytes in UTF-8 (8,192 by default). The card of a task (S68b) gives a
+ * smaller limit to a card when it has more than one card.
+ */
+export function formatFeatureCard(card: FeatureCard, context: CardContext, maxBytes = MAX_CARD_BYTES): string {
   let lines: string[] = [];
   for (const form of LIST_FORMS) {
     lines = formatCardLines(card, context, form);
     const text = lines.join('\n');
-    if (measureBytes(text) <= MAX_CARD_BYTES) return text;
+    if (measureBytes(text) <= maxBytes) return text;
   }
-  return cutToByteLimit(lines);
+  return cutToByteLimit(lines, maxBytes);
 }
 
 /** The lines of the card in one form of the lists. An empty list keeps its head with 0. */
@@ -229,25 +232,25 @@ function indentListItem(item: string): string {
 }
 
 /**
- * The lines in one text of at most 8,192 bytes, as the report of an edit (S57b): a longer text keeps the most first
- * lines that fit with the last line «and N more lines (the limit of 8192 bytes)». The budget includes the line
+ * The lines in one text of at most `maxBytes` bytes, as the report of an edit (S57b): a longer text keeps the most
+ * first lines that fit with the last line «and N more lines (the limit of 8192 bytes)». The budget includes the line
  * breaks.
  */
-function cutToByteLimit(lines: readonly string[]): string {
+function cutToByteLimit(lines: readonly string[], maxBytes: number): string {
   let keptLineCount = 0;
   let keptBytes = 0;
   for (const line of lines) {
     // The next line, its line break, and the line of the limit after it.
     const nextBytes = keptBytes + measureBytes(line) + 1;
-    if (nextBytes + measureBytes(formatLimitLine(lines.length - keptLineCount - 1)) > MAX_CARD_BYTES) break;
+    if (nextBytes + measureBytes(formatLimitLine(lines.length - keptLineCount - 1, maxBytes)) > maxBytes) break;
     keptBytes = nextBytes;
     keptLineCount += 1;
   }
-  return [...lines.slice(0, keptLineCount), formatLimitLine(lines.length - keptLineCount)].join('\n');
+  return [...lines.slice(0, keptLineCount), formatLimitLine(lines.length - keptLineCount, maxBytes)].join('\n');
 }
 
-function formatLimitLine(cutLineCount: number): string {
-  return `and ${cutLineCount} more lines (the limit of ${MAX_CARD_BYTES} bytes)`;
+function formatLimitLine(cutLineCount: number, maxBytes: number): string {
+  return `and ${cutLineCount} more lines (the limit of ${maxBytes} bytes)`;
 }
 
 function measureBytes(text: string): number {

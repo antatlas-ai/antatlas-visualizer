@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { z } from 'zod';
-import type { LanguageModel, LanguageModelRequest } from '../../src/name-and-describe-features/language-model.ts';
+import type { LanguageModel, LanguageModelRequest } from '../../src/language-model/language-model.ts';
 
 // A small TypeScript repo with one large feature (S32): `runApp` calls 10 functions in 10 files.
 // Thus the feature has 11 functions of its own: the namer splits it, and after a split into 2

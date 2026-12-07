@@ -22,6 +22,7 @@ The CLI: `node bin/antatlas-viz.ts <command> --repo <path>`.
 | `check [--branch <name>]` | Checks the stored map: the features that need a split, the functions that are not on the map. |
 | `impact --file <file> --lines <first>[-<last>]` | Tells what an edit of these lines affects: the functions, their callers with their features, the tests. |
 | `card --feature <name or id>` | Prints the card of a feature for a coding agent. |
+| `context --task "<text>"` | Prints the card of a task: the features that the text names, else that `claude-haiku-5-5` selects, or `No card: <reason>`. |
 | `meter [--since <date>] [--until <date>] [--compare <date>]` | Measures the work and the cost of Claude Code in the repo from its session logs. |
 | `setup [--remove]` | Adds (or removes) the hooks of AntAtlas in `.claude/settings.local.json` of the repo. |
 | `edit-hook` · `search-hook` · `session-hook` | The hooks of Claude Code: `PostToolUse` after an edit, `PostToolUse` after a search, `SessionStart`. |
@@ -51,12 +52,14 @@ shared folder has a noun name: what it holds. The map tells the files and the fu
 | `src/report-function-impact/` ◆ | The report for an agent after an edit or a search: the callers, their features, the tests, the test command. |
 | `src/measure-agent-work/` ◆ | The meter: the work and the cost of the tasks of Claude Code. |
 | `src/make-feature-card/` ◆ | The card of a feature for an agent. |
+| `src/make-task-card/` ◆ | The card of a task: from the text of a task to its features and their cards. |
 | `src/make-repo-card/` ◆ | The card of the repo at the start of a session. |
 | `src/install-agent-hooks/` ◆ | Installs the hooks of AntAtlas in a repo (`setup`). |
 | `src/show-code-map/` ◆ | The server (Hono) and the page (React, React Flow, ELK): the themes «Feature tree» (the default) and «Classic». |
 | `src/code-map-contract/` | Shared: the schema of the map (`zod`) and the queries of the map. No `node:` modules: the page uses it. |
 | `src/analysed-repo/` | Shared: the files of the analysed repo, the feature file and `package.json`. `repo-files.ts` is the only code that reads and writes the files of the repo. |
 | `src/agent-tool-calls/` | Shared: the searches and the reads in the commands of the agents. |
+| `src/language-model/` | Shared: the interface of a language model and its adapter on `claude -p`. |
 
 - Another feature imports only the `index.ts` of a feature. `tests/architecture.test.ts` holds the import rules of each
   folder. A new folder of `src/` needs a rule there. Code that two features use goes into a shared folder.

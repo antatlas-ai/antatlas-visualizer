@@ -28,6 +28,8 @@ const CLAUDE_CODE_EDIT_HOOK = 'src/report-function-impact/claude-code-edit-hook.
 const CLAUDE_CODE_SEARCH_HOOK = 'src/report-function-impact/claude-code-search-hook.ts';
 /** The adapter on the hook `SessionStart` of Claude Code (S67a): the only file of `make-repo-card` that imports `zod`. */
 const CLAUDE_CODE_SESSION_HOOK = 'src/make-repo-card/claude-code-session-hook.ts';
+/** The only entrance of the feature that makes the card of a feature: the card of a task imports only this file. */
+const MAKE_FEATURE_CARD_ENTRANCE = 'src/make-feature-card/index.ts';
 
 // One folder for each feature of the product, and the shared folders (S16, S61a). The steps of a feature
 // are modules of their own: their rules keep the map independent of the language.
@@ -64,9 +66,12 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
       FEATURE_FILE_SCHEMA,
     ],
   },
+  // Shared: the interface of a language model and its adapter on `claude -p` (S68b). The namer and the card of a task
+  // use it. Only the modules of Node and `zod`.
+  'language-model': { imports: [], isPackageAllowed: (name) => isBuiltin(name) || name === 'zod' },
   // ◆ Name and describe the features. ◆ Show the code map. They do not know each other.
   'name-and-describe-features': {
-    imports: [BUILD_CODE_MAP_ENTRANCE, 'code-map-contract', 'analysed-repo', 'repo-files'],
+    imports: [BUILD_CODE_MAP_ENTRANCE, 'code-map-contract', 'analysed-repo', 'repo-files', 'language-model'],
   },
   'show-code-map': { imports: [BUILD_CODE_MAP_ENTRANCE, 'code-map-contract', 'analysed-repo', 'repo-files'] },
   // ◆ Update the code map: build it and store it at the last commit of the target branch (S19). The
@@ -102,6 +107,12 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
   },
   // ◆ Make the card of a feature (S62a): what a coding agent must know about one feature. It reads only the map.
   'make-feature-card': { imports: ['code-map-contract'], isPackageAllowed: () => false },
+  // ◆ Make the card of a task (S68b): it selects the features of the text of a task, then it gives their cards. It
+  // reads only the map; the entry point gives the readers and the model. Only `zod`: the schema of the answer.
+  'make-task-card': {
+    imports: ['code-map-contract', MAKE_FEATURE_CARD_ENTRANCE, 'language-model'],
+    isPackageAllowed: (name) => name === 'zod',
+  },
   // ◆ Install the hooks of antatlas for Claude Code in a repo (S66). It writes the settings only through `repo-files`.
   'install-agent-hooks': { imports: ['analysed-repo', 'repo-files'], isPackageAllowed: (name) => name === 'zod' },
   // ◆ Make the card of the repo (S67a): what a coding agent must know at the start of a session. It reads only the
@@ -274,6 +285,12 @@ describe('the module boundaries of src/', () => {
     ['src/make-repo-card/index.ts', '../analysed-repo/map-file.ts'],
     [CLAUDE_CODE_SESSION_HOOK, 'node:fs'],
     [CLAUDE_CODE_SESSION_HOOK, '../code-map-contract/code-map-schema.ts'],
+    ['src/language-model/language-model.ts', '../code-map-contract/code-map-schema.ts'],
+    ['src/language-model/claude-code-language-model.ts', '../name-and-describe-features/index.ts'],
+    ['src/make-task-card/make-task-card.ts', '../make-feature-card/collect-feature-card.ts'],
+    ['src/make-task-card/make-task-card.ts', '../name-and-describe-features/index.ts'],
+    ['src/make-task-card/make-task-card.ts', '../analysed-repo/map-file.ts'],
+    ['src/make-task-card/make-task-card.ts', 'node:child_process'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -324,6 +341,11 @@ describe('the module boundaries of src/', () => {
     ['src/make-repo-card/make-repo-card.ts', '../code-map-contract/find-first-sentence.ts'],
     ['src/make-repo-card/index.ts', './claude-code-session-hook.ts'],
     [CLAUDE_CODE_SESSION_HOOK, 'zod'],
+    ['src/name-and-describe-features/index.ts', '../language-model/claude-code-language-model.ts'],
+    ['src/language-model/claude-code-language-model.ts', 'node:child_process'],
+    ['src/make-task-card/make-task-card.ts', '../make-feature-card/index.ts'],
+    ['src/make-task-card/select-task-features.ts', '../language-model/language-model.ts'],
+    ['src/make-task-card/select-task-features.ts', 'zod'],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });
