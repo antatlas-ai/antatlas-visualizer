@@ -313,7 +313,14 @@ feature imports only the `index.ts` of a feature.
   `tool_input.path` or `cwd`; a name is a pattern that is a plain identifier (`^[A-Za-z_$][\w$]*$`), and `isInRepo` of
   the entry point accepts the folder and each path of the search; a path that the shell expands is refused; a failed
   call, another tool or event gives `undefined`; the tests use the real inputs `BASH_GREP_SEARCH_PAYLOAD`,
-  `GREP_TOOL_SEARCH_PAYLOAD` and `BASH_GIT_LOG_PAYLOAD`). It imports only `code-map-contract`; only the two adapters
+  `GREP_TOOL_SEARCH_PAYLOAD` and `BASH_GIT_LOG_PAYLOAD`), `find-test-command.ts` (S65: `findTestCommand(packageFile,
+  testFiles)` → `npx vitest run <files>`, `npx jest <files>`, `node --test <files>` or `undefined`: the runner from
+  `scripts.test` first, then from the names of the dependencies; another runner, no package file, no test file, more
+  than 20 test files or a file with a control character gives no command; a file with another character than a letter,
+  a digit, `.`, `/`, `_`, `-` or `@` goes in single quotes; `TestRunnerPackage`: its own plain type of the package
+  file; `listImpactTestFiles`: `tests`, then `callerTests` of each impact, each file one time). The last line of the
+  report of an edit and of a search is `run: <command>` (`formatTestCommandLine` of `report-edit-impact.ts`), after the
+  text of `formatFunctionImpact`: the limit of 2,048 bytes does not cut it. It imports only `code-map-contract`; only the two adapters
   import `zod`, and only the adapter of the searches imports `agent-tool-calls`. The commands `impact`, `edit-hook` and
   `search-hook` of `bin/antatlas-viz.ts` call it (S59, S60a, S63a).
 - `src/measure-agent-work/` — ◆ measures the work of a coding agent in a repo: the meter (S61b). `index.ts` is the only
@@ -648,7 +655,11 @@ feature imports only the `index.ts` of a feature.
   agent or the namer tells about the code, and its anchor): `feature-file-schema.ts` (the `zod`
   contract), `find-named-feature-node.ts` (`findNamedFeatureNode`: the node of an entry of the feature
   file, by `file`, `function` and `line`), `feature-file.ts` (reads and writes it through
-  `repo-files.ts`). In this repo, git keeps the feature file, but not the stored map.
+  `repo-files.ts`). `package-file.ts` (S65): `readPackageFile(repoPath)` → the parts of `package.json` at the repo
+  root that tell the test runner (`scripts.test`, `dependencies`, `devDependencies`), `undefined` without the file, an
+  error for a file that is not JSON or has a wrong shape; the commands `impact`, `edit-hook` and `search-hook` give it
+  to the report, and a package file that cannot be read removes only the line `run:`. In this repo, git keeps the
+  feature file, but not the stored map.
 - `src/agent-tool-calls/` — shared: the tool calls of the agents (S61a). `watch-agent-searches` and the meter
   (S61c–S61d) and the adapter of the search hook of `report-function-impact` (S63a) use it. No `index.ts`, as the other shared folders. Only
   `code-map-contract` and the modules of Node. `find-search-commands.ts` (`SearchCommand`: one search or one read of a

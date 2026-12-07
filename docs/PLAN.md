@@ -275,7 +275,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S63a | The report after a search for the name of a function: the code and the command `search-hook` | — | done |
 | S63b | The search hook in this repo, the meter, and a real session with it | — | done |
 | S64 | The tests of the callers, when no test calls the function | — | done |
-| S65 | The command of the test runner in the report | — | todo |
+| S65 | The command of the test runner in the report | — | done |
 | S66 | The setup of the hooks in any repo | — | todo |
 | S67 | The card of the repo at the start of a session | — | todo |
 
@@ -4313,14 +4313,39 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S65 — The command of the test runner in the report
 
 - Plan:
-  - `report-function-impact/find-test-command.ts`: `findTestCommand(packageJson, testFiles)` → from `package.json` of
-    the repo: Vitest → `npx vitest run <files>`; Jest → `npx jest <files>`; `node --test` → `node --test <files>`;
-    another runner → no command. The entry point reads `package.json` through `repo-files`.
-  - The report gets one line: «run: …».
+  - `src/analysed-repo/package-file.ts`: `readPackageFile(repoPath)` reads `package.json` at the repo root through
+    `readRepoFile`. A `zod` schema checks only `scripts.test`, `dependencies` and `devDependencies`. No file →
+    `undefined`. A file that is not JSON, or a wrong shape → an error.
+  - `src/report-function-impact/find-test-command.ts`: `findTestCommand(packageFile, testFiles)` → the command, or
+    `undefined`. It has its own plain type of the package file: no import of `analysed-repo`, and no `zod`.
+    - The runner: first `scripts.test` (`vitest` → Vitest, `jest` → Jest, `node --test` → the test runner of Node),
+      then the names in `dependencies` and `devDependencies` (`vitest`, `jest`).
+    - Vitest → `npx vitest run <files>`; Jest → `npx jest <files>`; Node → `node --test <files>`.
+    - Another runner, no package file, no test file, or more than 20 test files → no command.
+    - A file with a character that is not a letter, a digit, `.`, `/`, `_`, `-` or `@` goes in single quotes: an
+      agent can copy the command into a shell.
+  - `reportEditImpact` and `reportSearchImpact` get `packageFile`. The test files are each file of `tests` and of
+    `callerTests` (S64) of the impacts, one time, in the order of the report. The last line of the report is
+    `run: <command>`. It comes after the text of `formatFunctionImpact`, so the limit of 2,048 bytes does not cut it.
+  - `bin/antatlas-viz.ts`: the commands `impact`, `edit-hook` and `search-hook` read the package file with
+    `readPackageFile` and give it to the report. A package file that cannot be read gives the report without the line
+    `run:`.
+  - The meter does not change: `npx vitest run <files>` is not a full test run for `fullTestRunsAfterReport`. The
+    card of a feature does not change.
+  - Tests: `tests/find-test-command.test.ts`, `tests/package-file.test.ts`, and new cases in
+    `tests/report-edit-impact.test.ts` and `tests/report-search-impact.test.ts`.
+  - `CLAUDE.md`: the two new files and the line `run:`.
 - Done when:
-  - The tests pass.
-  - On this repo, the report of `findChangedFunctions` has «run: npx vitest run tests/find-changed-functions.test.ts».
+  - On this repo, `node bin/antatlas-viz.ts impact --repo . --file src/update-code-map/find-changed-functions.ts
+    --lines <the line of findChangedFunctions>` shows `run: npx vitest run tests/find-changed-functions.test.ts`.
   - `scripts/gate.sh` passes.
+- Result: `readPackageFile` (`src/analysed-repo/package-file.ts`), `findTestCommand` and `listImpactTestFiles`
+  (`src/report-function-impact/find-test-command.ts`), and the last line `run: <command>` of `reportEditImpact` and
+  `reportSearchImpact` (`formatTestCommandLine`). The entry point reads the package file for `impact`, `edit-hook` and
+  `search-hook`; a package file that cannot be read removes only the line `run:`. A file with a control character
+  gives no command. The real run: `impact --lines 35` of `find-changed-functions.ts` ends with
+  `run: npx vitest run tests/find-changed-functions.test.ts` (that command passes, 6 tests); `search-hook` after a
+  `Grep` of `findChangedFunctions` gives the same last line.
 
 ### S66 — The setup of the hooks in any repo
 

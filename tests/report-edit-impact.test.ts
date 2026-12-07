@@ -238,6 +238,38 @@ describe('reportEditImpact', () => {
     });
   });
 
+  it('ends with the command of the test runner for the test files of the report, after the new code (S65)', () => {
+    const report = reportEditImpact({
+      map: makeMap(),
+      file: 'src/store.ts',
+      lines: [{ first: 5, last: 12 }],
+      readDiffParts: makeDiffReader([]),
+      packageFile: { devDependencies: { jest: '30.0.0' } },
+    });
+    expect(report).toEqual({
+      text: [
+        FIRST_LINE('src/store.ts', '5-12'),
+        ...SAVE_BLOCK,
+        'lines 5-9 of src/store.ts are in no function of the map: new code or top-level code',
+        'run: npx jest tests/store.test.ts',
+      ].join('\n'),
+      editedFunctionCount: 1,
+    });
+  });
+
+  it('has no line `run:` without a test file, or without a known test runner (S65)', () => {
+    for (const packageFile of [{ scripts: { test: 'vitest run' } }, { scripts: { test: 'mocha' } }]) {
+      const report = reportEditImpact({
+        map: makeMap(),
+        file: 'src/store.ts',
+        lines: [{ first: packageFile.scripts.test === 'mocha' ? 12 : 32, last: 32 }],
+        readDiffParts: makeDiffReader([]),
+        packageFile,
+      });
+      expect('text' in report && report.text).not.toContain('run:');
+    }
+  });
+
   it('gives a problem when git cannot read the diff', () => {
     const report = reportEditImpact({
       map: makeMap(),

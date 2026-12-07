@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { FEATURE_FILE_PATH } from '../src/analysed-repo/feature-file-schema.ts';
 import { MAP_FILE_PATH, readMapFile } from '../src/analysed-repo/map-file.ts';
+import { type PackageFile, readPackageFile } from '../src/analysed-repo/package-file.ts';
 import { readRepoFile } from '../src/analysed-repo/repo-files.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
 import { toOneLineValue } from '../src/code-map-contract/to-one-line-value.ts';
@@ -156,6 +157,18 @@ if ((command !== undefined && !COMMANDS.includes(command)) || extraArguments.len
 /** The largest input of the hook on stdin: a larger input gives no output (S60a). */
 const MAX_HOOK_INPUT_BYTES = 10 * 1024 * 1024;
 
+/**
+ * The package file of the repo for the line `run:` of a report (S65). This is the edge of the reports: a package
+ * file that cannot be read removes only the line `run:`, the report of the callers and the tests stays useful.
+ */
+function readPackageFileForReport(realRepoPath: string): PackageFile | undefined {
+  try {
+    return readPackageFile(realRepoPath);
+  } catch {
+    return undefined;
+  }
+}
+
 /** Reads stdin to its end, in chunks. `undefined`: the input has more than `maxBytes` bytes, and the read stops. */
 async function readStandardInput(maxBytes: number): Promise<string | undefined> {
   const chunks: Buffer[] = [];
@@ -194,6 +207,7 @@ async function runEditHook(repoFolder: string): Promise<string | undefined> {
     lines: edit.lineRanges,
     removalPoints: edit.removalPoints,
     readDiffParts: (commit, diffFile) => readWorkingTreeDiff(realRepoPath, commit, diffFile),
+    packageFile: readPackageFileForReport(realRepoPath),
   });
   if ('problem' in report || report.editedFunctionCount === 0) return undefined;
   if (readRepoFile(realRepoPath, file) !== fileText) return undefined;
@@ -213,7 +227,11 @@ async function runSearchHook(repoFolder: string): Promise<string | undefined> {
   const search = readClaudeCodeSearch(JSON.parse(input), (path) => isPathInRepo(realRepoPath, path));
   const map = search === undefined ? undefined : readMapFile(realRepoPath);
   if (search === undefined || map === undefined) return undefined;
-  const report = reportSearchImpact({ map, names: search.names });
+  const report = reportSearchImpact({
+    map,
+    names: search.names,
+    packageFile: readPackageFileForReport(realRepoPath),
+  });
   if ('problem' in report || report.searchedFunctionCount === 0) return undefined;
   return writeClaudeCodeHookOutput(report.text);
 }
@@ -317,6 +335,7 @@ function runEditImpact(): number {
     file,
     lines: [lines],
     readDiffParts: (commit, diffFile) => readWorkingTreeDiff(realRepoPath, commit, diffFile),
+    packageFile: readPackageFileForReport(realRepoPath),
   });
   if ('problem' in report) {
     console.error(`antatlas-viz: ${report.problem}`);

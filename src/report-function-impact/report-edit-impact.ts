@@ -3,7 +3,8 @@ import { CommitIdSchema } from '../code-map-contract/feature-changes-schema.ts';
 import type { DiffPartsReader } from '../code-map-contract/shift-function-ranges.ts';
 import { listFirstItems, toOneLineValue } from '../code-map-contract/to-one-line-value.ts';
 import { findEditedFunctions } from './find-edited-functions.ts';
-import { findFunctionImpact } from './find-function-impact.ts';
+import { type FunctionImpact, findFunctionImpact } from './find-function-impact.ts';
+import { findTestCommand, listImpactTestFiles, type TestRunnerPackage } from './find-test-command.ts';
 import { formatFunctionImpact } from './format-function-impact.ts';
 
 // The report for the edited lines of a file (S59): the command `impact` and the hook of Claude Code (S60a) use it.
@@ -43,12 +44,15 @@ export function reportEditImpact({
   lines,
   removalPoints = [],
   readDiffParts,
+  packageFile,
 }: {
   map: EditImpactMap;
   file: string;
   lines: readonly EditedLineRange[];
   removalPoints?: readonly number[];
   readDiffParts: DiffPartsReader;
+  /** The package file of the repo (S65): it tells the test runner of the line `run:`. Absent: no line `run:`. */
+  packageFile?: TestRunnerPackage;
 }): EditImpactReport {
   // The map is a file of the repo: a line break in its commit can add a false line to the report.
   if (!CommitIdSchema.safeParse(map.commit).success) {
@@ -66,7 +70,8 @@ export function reportEditImpact({
     Array.from({ length: last - first + 1 }, (_, index) => first + index),
   );
   const { functionKeys, newCodeLines } = findEditedFunctions(map, file, editedLines, parts, removalPoints);
-  const impactText = formatFunctionImpact(findFunctionImpact(map, functionKeys));
+  const impacts = findFunctionImpact(map, functionKeys);
+  const impactText = formatFunctionImpact(impacts);
   const newCodeTexts = listFirstItems(
     findContinuousRanges(newCodeLines),
     ({ first, last }) =>
@@ -76,9 +81,26 @@ export function reportEditImpact({
   const placesText = listFirstItems(places, formatEditPlace).join(', ');
   const firstLine = `The impact of the edit of ${fileText} ${placesText} (the map at ${map.commit.slice(0, 7)}):`;
   return {
-    text: [firstLine, ...(impactText === '' ? [] : [impactText]), ...newCodeTexts].join('\n'),
+    text: [
+      firstLine,
+      ...(impactText === '' ? [] : [impactText]),
+      ...newCodeTexts,
+      ...formatTestCommandLine(packageFile, impacts),
+    ].join('\n'),
     editedFunctionCount: functionKeys.size,
   };
+}
+
+/**
+ * The last line of a report (S65): `run: <command>` with the test files of the impacts, or no line. It comes after the
+ * text of `formatFunctionImpact`: the limit of 2,048 bytes of that text does not cut it.
+ */
+export function formatTestCommandLine(
+  packageFile: TestRunnerPackage | undefined,
+  impacts: readonly FunctionImpact[],
+): string[] {
+  const command = findTestCommand(packageFile, listImpactTestFiles(impacts));
+  return command === undefined ? [] : [`run: ${command}`];
 }
 
 /** A place of the edit: a range of the edited lines, or a removal after a line. */

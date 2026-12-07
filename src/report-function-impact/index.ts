@@ -19,6 +19,7 @@ export {
   type ImpactFeature,
 } from './find-function-impact.ts';
 export { findSearchedFunctions } from './find-searched-functions.ts';
+export { findTestCommand, listImpactTestFiles, type TestRunnerPackage } from './find-test-command.ts';
 export { formatFunctionImpact } from './format-function-impact.ts';
 export {
   type EditedLineRange,

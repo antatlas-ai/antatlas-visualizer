@@ -41,6 +41,8 @@ function makeMap(commit = COMMIT): EditImpactMap {
   return { ...map, commit };
 }
 
+const VITEST_PACKAGE = { scripts: { test: 'vitest run' } };
+
 const SAVE_BLOCK = [
   'save — src/store.ts:10 · «Store»',
   '  called by 1:',
@@ -94,5 +96,26 @@ describe('reportSearchImpact', () => {
     expect(reportSearchImpact({ map: makeMap('abc\nfalse line'), names: ['save'] })).toEqual({
       problem: 'the commit of the stored map is not a full commit id',
     });
+  });
+  it('ends with the command of the test runner of the repo for the test files of the report (S65)', () => {
+    const report = reportSearchImpact({ map: makeMap(), names: ['save'], packageFile: VITEST_PACKAGE });
+    expect('text' in report && report.text.split('\n').at(-1)).toBe('run: npx vitest run tests/store.test.ts');
+    const withoutPackage = reportSearchImpact({ map: makeMap(), names: ['save'] });
+    expect('text' in withoutPackage && withoutPackage.text).not.toContain('run:');
+    const withoutTests = reportSearchImpact({ map: makeMap(), names: ['migrate'], packageFile: VITEST_PACKAGE });
+    expect('text' in withoutTests && withoutTests.text).not.toContain('run:');
+  });
+
+  it('puts the line `run:` after the cut of the blocks at 2,048 bytes (S65)', () => {
+    const map = makeMap();
+    const many = Array.from({ length: 60 }, (_, index) =>
+      node(`f${index}`, 'many', 'src/many.ts', index * 3 + 1, index * 3 + 2),
+    );
+    map.root.children.push(...many);
+    map.tests = [{ file: 'tests/many.test.ts', type: 'unit', nodes: many.map(({ id }) => id) }];
+    const report = reportSearchImpact({ map, names: ['many'], packageFile: VITEST_PACKAGE });
+    const lines = 'text' in report ? report.text.split('\n') : [];
+    expect(lines.at(-1)).toBe('run: npx vitest run tests/many.test.ts');
+    expect(lines.at(-2)).toMatch(/more lines/);
   });
 });
