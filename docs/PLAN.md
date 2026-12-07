@@ -4346,6 +4346,8 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   gives no command. The real run: `impact --lines 35` of `find-changed-functions.ts` ends with
   `run: npx vitest run tests/find-changed-functions.test.ts` (that command passes, 6 tests); `search-hook` after a
   `Grep` of `findChangedFunctions` gives the same last line.
+- QA: Codex: 5 findings — 0 fixed, 4 in Later, 1 dropped. The command of `run:` is a help for the agent: a rare path
+  or script gives a wrong command, not a wrong report. Dropped: the place of `formatTestCommandLine` (a style point).
 
 ### S66 — The setup of the hooks in any repo
 
@@ -5239,3 +5241,12 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   record the node of the load of the module (a `file` node) for a test that imports it; `findCallerTests` then finds
   the test through the top-level code. Add a test on a map that `buildMap` makes from a fixture, and check that
   `countCoveredFunctions` and the tags of the page do not change.
+- (qa of S65) A test file whose path starts with `-` becomes an option of the runner in the line `run:`, also in
+  quotes. — Put `./` before such a path in `findTestCommand`, and add a test for it.
+- (qa of S65) The command of `run:` has paths from the repo root, so it fails when the agent is in another folder. —
+  Start the command with `cd <the repo root> &&`, or tell the folder in the report.
+- (qa of S65) `findScriptRunner` finds a runner name anywhere in `scripts.test` (an argument, a quoted text), and it
+  checks `vitest` first: `jest --ignore vitest` selects Vitest. — Read the program of each command of the script, not
+  each word, and add tests for a runner name in an argument and in quotes.
+- (qa of S65) A `scripts.test` with another runner (`mocha`) and `vitest` in the dependencies gives a Vitest command.
+  — Use the names of the dependencies only when the script does not start a runner (no script, or `npm run …`).
