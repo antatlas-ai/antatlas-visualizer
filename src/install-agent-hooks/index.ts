@@ -1,5 +1,6 @@
 // ◆ Install the hooks of antatlas for Claude Code in a repo (S66): `setup` adds the hooks of the reports of an edit and
-// of a search, and the hook of the card of the repo at the start of a session (S67a), into
+// of a search, the hook of the card of the repo at the start of a session (S67a) and the hook of the card of the task
+// before each prompt (S68c), into
 // `.claude/settings.local.json`, and `setup --remove` removes them. This file is the only entrance of
 // the feature. It reads and writes the files of the repo only through `repo-files.ts`.
 

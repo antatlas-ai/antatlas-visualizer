@@ -19,7 +19,20 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   4. Make a plan of stages, and start the development.
 > - **Constraints** — No manual step for a person.
 
-Progress (2026-12-07): 97 of 101 stages are done, 4 are open.
+> **S68c, S68g**
+>
+> - **Goal** — An engine collects the necessary context for each prompt, and the agent starts the work without a
+>   search.
+> - **Context** — The owner tells a task, for example «change the display of a feature» or «change the test
+>   coverage». The prompt goes into AntAtlas. AntAtlas finds on the map the features that the task changes and the
+>   adjacent features. It makes the context from the data of the map: the description of each feature and the
+>   adjacent modules that the work needs. It sends the context back to the agent. The agent does not search: it uses
+>   the context and starts the work. The card of the task is always in English.
+> - **Tasks**
+>   1. Divide the engine into the necessary stages, in their order.
+>   2. Start the development.
+
+Progress (2026-12-07): 98 of 102 stages are done, 4 are open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -119,7 +132,8 @@ Progress (2026-12-07): 97 of 101 stages are done, 4 are open.
 | S67c | The card of the repo at the start of a session: the meter | — | done |
 | S68a | The card of a feature: the files, the calls of other features, the shared code by file, the test command, the uncommitted files and the last commits | — | done |
 | S68b | The selection: from the text of a task to the card of the task, and the command `context` | — | done |
-| S68c | The hook before each prompt of the user: `prompt-hook` | — | talk |
+| S68c | The hook before each prompt of the user: `prompt-hook` | — | done |
+| S68g | The adjacent features in the card of the task: the parent feature, the callers and the called features | — | todo |
 | S68d | The board: the panel «Task cards» with «Sent» and «Preview» | — | todo |
 | S68e | The meter: the tasks with the card of the task | — | todo |
 | S68f | The card of the task for a subagent | — | todo |
@@ -732,6 +746,12 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   page. The owner did not see its goal, and its text was not clear. The route `GET /api/agent-context` and the code
   that only the panel used are also removed. The hooks and the repo card at the start of a session stay. A later
   stage does not use this panel. Revisit if: the owner asks for a view of what AntAtlas sends to the agent.
+- **S68c** — «one time in a context» compares the exact text of each feature card (full or cut) with the texts of
+  the hooks `UserPromptSubmit` in the session log after its last `compact_boundary`. A card with one changed line
+  goes again in full. Each decision is one JSON line in `<git dir>/antatlas/task-cards.jsonl`: `time`,
+  `sessionId`, `prompt` (200 characters), `modelMilliseconds` (only when the model ran), then `features` (id and
+  name), `way`, `bytes`, `text`, or `reason`. S68d and S68e read this file. Revisit if: Claude Code changes the
+  format of the session log.
 
 ## Later
 

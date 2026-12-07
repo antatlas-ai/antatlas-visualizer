@@ -20,10 +20,10 @@ const MAX_UNCOMMITTED_FILES = 10;
 /** The first line of the card: the meter finds a session with the card by it. */
 export const REPO_CARD_MARK = 'AntAtlas card of the repo';
 
-/** The line that tells the agent about the hooks of the reports (S60b, S63b). */
+/** The line that tells the agent about the hooks of the reports (S60b, S63b) and the hook before a prompt (S68c). */
 const HOOK_LINE =
   'After each edit and each search for a function name, a hook tells the callers, their features and the tests of ' +
-  'the function.';
+  'the function. Before each prompt, a hook gives the card of the task: the cards of its features.';
 
 /** The parts of the stored map that the card reads. */
 export type RepoCardMap = Pick<CodeMap, 'root' | 'features' | 'unreached'> & { branch: string; commit: string };

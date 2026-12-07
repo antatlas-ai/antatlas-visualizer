@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
+import type { LanguageModel, LanguageModelRequest } from '../src/language-model/language-model.ts';
 import { makeFeatureCard } from '../src/make-feature-card/index.ts';
-import { makeTaskCard } from '../src/make-task-card/index.ts';
+import { makeTaskCard, selectTaskFeatures } from '../src/make-task-card/index.ts';
+import { PROMPT_SUBMIT_PAYLOAD } from './support/claude-code-hook-payloads.ts';
 import { findFeatureId, makeTaskCardReaders, makeTaskMap } from './support/task-card-map.ts';
 
 // The card of a task (S68b): the head, then the card of each feature, at most 8,192 bytes. A longer text cuts the
@@ -81,6 +84,57 @@ describe('makeTaskCard', () => {
         .map(measureBytes)
         .every((size) => size <= 512),
     ).toBe(true);
+  });
+
+  it('gives one line for a card that the context already has with the same text (S68c)', () => {
+    const map = makeTaskMap();
+    const ids = ['Command line', 'Build the map'].map((name) => findFeatureId(map, name));
+    const readers = makeTaskCardReaders();
+    const selection = { featureIds: ids, way: 'model' as const };
+    const first = makeTaskCard({ map, selection, readers, earlierContexts: [] });
+    const second = makeTaskCard({ map, selection, readers, earlierContexts: ['other text', first] });
+    expect(second.split('\n\n').slice(1)).toEqual([
+      'Command line: the card is above, with no change',
+      'Build the map: the card is above, with no change',
+    ]);
+    // Only the card of «Build the map» is above: the card of «Command line» goes again in full.
+    const buildCard = makeFeatureCard(map, ids[1] ?? '', readers) ?? '';
+    const third = makeTaskCard({ map, selection, readers, earlierContexts: [buildCard] });
+    expect(third.split('\n\n').slice(1)).toEqual([
+      makeFeatureCard(map, ids[0] ?? '', readers),
+      'Build the map: the card is above, with no change',
+    ]);
+  });
+
+  it('gives the full card again when its text changed', () => {
+    const map = makeTaskMap();
+    const build = findFeatureId(map, 'Build the map');
+    const selection = { featureIds: [build], way: 'name' as const };
+    const first = makeTaskCard({ map, selection, readers: makeTaskCardReaders(), earlierContexts: [] });
+    const changedReaders = {
+      ...makeTaskCardReaders(),
+      readLastCommits: () => [{ commit: '1234567', date: '2026-12-07', subject: 'Change the build' }],
+    };
+    const second = makeTaskCard({ map, selection, readers: changedReaders, earlierContexts: [first] });
+    expect(second).not.toContain('the card is above');
+    expect(second).not.toBe(first);
+  });
+
+  it('gives a card in English for a task in Russian, and does not quote the prompt (S68c)', async () => {
+    const map = makeTaskMap();
+    const build = findFeatureId(map, 'Build the map');
+    const model: LanguageModel = {
+      modelName: 'fake',
+      async ask<T>(request: LanguageModelRequest<T>): Promise<T> {
+        return (request.schema as z.ZodType<T>).parse({ featureIds: [build] });
+      },
+    };
+    const prompt = PROMPT_SUBMIT_PAYLOAD.prompt;
+    const selection = await selectTaskFeatures({ map, prompt, model });
+    if ('reason' in selection) throw new Error(selection.reason);
+    const text = makeTaskCard({ map, selection, readers: makeTaskCardReaders() });
+    expect(text).toContain('AntAtlas card of the feature «Build the map»');
+    expect(text).not.toMatch(/\p{Script=Cyrillic}/u);
   });
 
   it('tells a map without a branch', () => {

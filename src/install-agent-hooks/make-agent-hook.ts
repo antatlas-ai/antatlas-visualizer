@@ -1,36 +1,49 @@
 import type { AgentHookSettings, Hook, HookGroup } from './agent-hook-settings-schema.ts';
 
 /**
- * The hooks of antatlas for Claude Code: the report of an edit (S60a), the report of a search (S63a) and the card of
- * the repo at the start of a session (S67a).
+ * The hooks of antatlas for Claude Code: the report of an edit (S60a), the report of a search (S63a), the card of the
+ * repo at the start of a session (S67a) and the card of the task before each prompt (S68c).
  */
-export type AgentHookKind = 'edit-hook' | 'search-hook' | 'session-hook';
+export type AgentHookKind = 'edit-hook' | 'search-hook' | 'session-hook' | 'prompt-hook';
 
 /** The kinds in the order of the settings. */
-export const AGENT_HOOK_KINDS: readonly AgentHookKind[] = ['edit-hook', 'search-hook', 'session-hook'];
+export const AGENT_HOOK_KINDS: readonly AgentHookKind[] = ['edit-hook', 'search-hook', 'session-hook', 'prompt-hook'];
 
 /** The events of Claude Code with a hook of antatlas. */
-export type AgentHookEvent = 'PostToolUse' | 'SessionStart';
+export type AgentHookEvent = 'PostToolUse' | 'SessionStart' | 'UserPromptSubmit';
 
-export const AGENT_HOOK_EVENTS: readonly AgentHookEvent[] = ['PostToolUse', 'SessionStart'];
+export const AGENT_HOOK_EVENTS: readonly AgentHookEvent[] = ['PostToolUse', 'SessionStart', 'UserPromptSubmit'];
 
 /** The event of each hook. */
 export const HOOK_EVENTS: Readonly<Record<AgentHookKind, AgentHookEvent>> = {
   'edit-hook': 'PostToolUse',
   'search-hook': 'PostToolUse',
   'session-hook': 'SessionStart',
+  'prompt-hook': 'UserPromptSubmit',
 };
 
-/** The tools after which Claude Code runs each hook, or the sources of the start of a session. */
-const HOOK_MATCHERS: Readonly<Record<AgentHookKind, string>> = {
+/**
+ * The tools after which Claude Code runs each hook, or the sources of the start of a session. `undefined`: the event
+ * has no matcher.
+ */
+const HOOK_MATCHERS: Readonly<Record<AgentHookKind, string | undefined>> = {
   'edit-hook': 'Edit|MultiEdit|Write',
   'search-hook': 'Bash|Grep',
   // `resume` gets no card: the session already has it.
   'session-hook': 'startup|clear|compact',
+  'prompt-hook': undefined,
 };
 
-/** The time limit of a hook, in seconds: Claude Code stops the hook at the limit. */
-const HOOK_TIMEOUT_SECONDS = 10;
+/**
+ * The time limit of each hook, in seconds: Claude Code stops the hook at the limit. The hook before a prompt can wait
+ * 15 s for the model.
+ */
+const HOOK_TIMEOUT_SECONDS: Readonly<Record<AgentHookKind, number>> = {
+  'edit-hook': 10,
+  'search-hook': 10,
+  'session-hook': 10,
+  'prompt-hook': 30,
+};
 
 /**
  * The group of the hook of this kind. `toolPath` is the absolute path of `bin/antatlas-viz.ts`, in single quotes: a
@@ -39,21 +52,22 @@ const HOOK_TIMEOUT_SECONDS = 10;
  */
 export function makeAgentHookGroup(kind: AgentHookKind, toolPath: string): HookGroup {
   const quotedToolPath = `'${toolPath.replaceAll("'", `'\\''`)}'`;
+  const matcher = HOOK_MATCHERS[kind];
   return {
-    matcher: HOOK_MATCHERS[kind],
+    ...(matcher !== undefined && { matcher }),
     hooks: [
       {
         type: 'command',
         command: `node ${quotedToolPath} ${kind} --repo "$CLAUDE_PROJECT_DIR"`,
-        timeout: HOOK_TIMEOUT_SECONDS,
+        timeout: HOOK_TIMEOUT_SECONDS[kind],
       },
     ],
   };
 }
 
 /**
- * The kind of a hook of antatlas: a command with `antatlas-viz.ts` and with the word `edit-hook`, `search-hook` or
- * `session-hook`. `undefined`: another hook.
+ * The kind of a hook of antatlas: a command with `antatlas-viz.ts` and with the word `edit-hook`, `search-hook`,
+ * `session-hook` or `prompt-hook`. `undefined`: another hook.
  */
 export function findAgentHookKind(hook: Hook): AgentHookKind | undefined {
   const command = hook.command;
@@ -61,7 +75,7 @@ export function findAgentHookKind(hook: Hook): AgentHookKind | undefined {
   return AGENT_HOOK_KINDS.find((kind) => new RegExp(`(?:^|\\s)${kind}(?:\\s|$)`).test(command));
 }
 
-/** The kinds of the hooks of antatlas in `hooks.PostToolUse` and `hooks.SessionStart` of the settings. */
+/** The kinds of the hooks of antatlas in the lists of the events of `AGENT_HOOK_EVENTS` in the settings. */
 export function listAgentHookKinds(settings: AgentHookSettings): Set<AgentHookKind> {
   const kinds = new Set<AgentHookKind>();
   for (const event of AGENT_HOOK_EVENTS) {

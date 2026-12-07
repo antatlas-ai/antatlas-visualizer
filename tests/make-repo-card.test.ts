@@ -61,7 +61,7 @@ describe('makeRepoCard (S67a)', () => {
         '  src/build.ts',
         '  src/old.ts',
         'After each edit and each search for a function name, a hook tells the callers, their features and the ' +
-          'tests of the function.',
+          'tests of the function. Before each prompt, a hook gives the card of the task: the cards of its features.',
         "The card of one feature: node '/opt/antatlas/bin/antatlas-viz.ts' card --repo '/work/project' " +
           "--feature '<name>'",
       ].join('\n'),

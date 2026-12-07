@@ -75,15 +75,28 @@ describe('makeAgentHookGroup (S66)', () => {
       ],
     });
   });
+
+  it('gives the hook of the card of the task before each prompt, with no matcher and 30 s (S68c)', () => {
+    expect(makeAgentHookGroup('prompt-hook', TOOL_PATH)).toEqual({
+      hooks: [
+        {
+          type: 'command',
+          command: `node '/opt/antatlas tools/bin/antatlas-viz.ts' prompt-hook --repo "$CLAUDE_PROJECT_DIR"`,
+          timeout: 30,
+        },
+      ],
+    });
+  });
 });
 
 describe('addAgentHooks and removeAgentHooks (S66)', () => {
-  it('makes a new file with the three hooks, and the removal gives no file', () => {
+  it('makes a new file with the four hooks, and the removal gives no file', () => {
     const { text, changes } = add(undefined);
     expect(JSON.parse(text ?? '')).toEqual({
       hooks: {
         PostToolUse: [makeAgentHookGroup('edit-hook', TOOL_PATH), makeAgentHookGroup('search-hook', TOOL_PATH)],
         SessionStart: [makeAgentHookGroup('session-hook', TOOL_PATH)],
+        UserPromptSubmit: [makeAgentHookGroup('prompt-hook', TOOL_PATH)],
       },
     });
     expect(text?.startsWith('{\n  "hooks": {\n')).toBe(true);
@@ -92,6 +105,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
       'added edit-hook PostToolUse',
       'added search-hook PostToolUse',
       'added session-hook SessionStart',
+      'added prompt-hook UserPromptSubmit',
     ]);
     const removal = removeAgentHooks(text ?? '', NAME);
     expect(removal.text).toBeUndefined();
@@ -99,7 +113,19 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
       'removed edit-hook',
       'removed search-hook',
       'removed session-hook',
+      'removed prompt-hook',
     ]);
+  });
+
+  it('keeps the other hooks of UserPromptSubmit, and removes only the hook of antatlas (S68c)', () => {
+    const otherPromptHooks = [{ hooks: [{ type: 'command', command: './voice-prompt.sh' }] }];
+    const original = `${JSON.stringify({ hooks: { UserPromptSubmit: otherPromptHooks } }, null, 2)}\n`;
+    const { text } = add(original);
+    expect(JSON.parse(text ?? '').hooks.UserPromptSubmit).toEqual([
+      ...otherPromptHooks,
+      makeAgentHookGroup('prompt-hook', TOOL_PATH),
+    ]);
+    expect(removeAgentHooks(text ?? '', NAME).text).toBe(original);
   });
 
   it('keeps the other hooks of SessionStart, and removes only the hook of antatlas (S67a)', () => {
@@ -122,7 +148,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
     const { text } = add(original);
     const settings = JSON.parse(text ?? '');
     expect(Object.keys(settings)).toEqual(['permissions', 'hooks', 'model']);
-    expect(Object.keys(settings.hooks)).toEqual(['PreToolUse', 'PostToolUse', 'SessionStart']);
+    expect(Object.keys(settings.hooks)).toEqual(['PreToolUse', 'PostToolUse', 'SessionStart', 'UserPromptSubmit']);
     expect(settings.hooks.PostToolUse).toEqual([
       OTHER_SETTINGS.hooks.PostToolUse[0],
       makeAgentHookGroup('edit-hook', TOOL_PATH),
@@ -151,6 +177,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
       'replaced edit-hook',
       'replaced search-hook',
       'replaced session-hook',
+      'replaced prompt-hook',
     ]);
     expect(JSON.parse(moved.text ?? '').hooks.PostToolUse).toEqual([
       makeAgentHookGroup('edit-hook', '/new/bin/antatlas-viz.ts'),
@@ -192,6 +219,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
       { action: 'in-shared-settings', kind: 'edit-hook' },
       { action: 'in-shared-settings', kind: 'search-hook' },
       { action: 'in-shared-settings', kind: 'session-hook' },
+      { action: 'in-shared-settings', kind: 'prompt-hook' },
     ]);
     const onlyEdit = JSON.stringify({
       hooks: { PostToolUse: [makeAgentHookGroup('edit-hook', '/x/antatlas-viz.ts')] },
@@ -199,6 +227,7 @@ describe('addAgentHooks and removeAgentHooks (S66)', () => {
     expect(JSON.parse(add(undefined, onlyEdit).text ?? '').hooks).toEqual({
       PostToolUse: [makeAgentHookGroup('search-hook', TOOL_PATH)],
       SessionStart: [makeAgentHookGroup('session-hook', TOOL_PATH)],
+      UserPromptSubmit: [makeAgentHookGroup('prompt-hook', TOOL_PATH)],
     });
   });
 

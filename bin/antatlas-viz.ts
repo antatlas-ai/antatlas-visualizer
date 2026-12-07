@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, lstatSync, realpathSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +18,7 @@ import {
   uninstallAgentHooks,
 } from '../src/install-agent-hooks/index.ts';
 import { ClaudeCodeLanguageModel } from '../src/language-model/claude-code-language-model.ts';
+import type { LanguageModel, LanguageModelRequest } from '../src/language-model/language-model.ts';
 import {
   type FeatureCardReaders,
   type FoundFeature,
@@ -26,7 +27,15 @@ import {
   makeShownFeatureCard,
 } from '../src/make-feature-card/index.ts';
 import { makeRepoCard, readClaudeCodeSessionStart, writeSessionStartOutput } from '../src/make-repo-card/index.ts';
-import { makeTaskCard, selectTaskFeatures } from '../src/make-task-card/index.ts';
+import {
+  makeTaskCard,
+  makeTaskCardRecord,
+  readClaudeCodePromptSubmit,
+  readEarlierPromptContexts,
+  selectTaskFeatures,
+  type TaskCardRecord,
+  writePromptSubmitOutput,
+} from '../src/make-task-card/index.ts';
 import {
   countRepoCardWork,
   countTaskWork,
@@ -59,6 +68,7 @@ import {
   hasStoredMap,
   readCommitDate,
   readFileChangesBetween,
+  readGitFolder,
   readLastCommits,
   readLastFileChanges,
   readUncommittedFiles,
@@ -79,6 +89,7 @@ const USAGE = [
   '       antatlas-viz edit-hook [--repo <path>]',
   '       antatlas-viz search-hook [--repo <path>]',
   '       antatlas-viz session-hook [--repo <path>]',
+  '       antatlas-viz prompt-hook [--repo <path>]',
   '       antatlas-viz meter [--repo <path>] [--since <date>] [--until <date>] [--compare <date>]',
   '       antatlas-viz card [--repo <path>] --feature <name or id>',
   '       antatlas-viz context [--repo <path>] --task <text>',
@@ -113,6 +124,11 @@ const USAGE = [
   '         source startup, clear or compact, print the JSON of the hook with the card of the repo: the',
   '         stored map, its top features, the uncommitted files on the map and the command of the card',
   '         of one feature, at most 4096 bytes; else print nothing; the exit code is always 0',
+  '  prompt-hook  the hook UserPromptSubmit of Claude Code: read the input of the hook on stdin; print',
+  '         the JSON of the hook with the card of the task of the prompt, as `context` gives it; a card',
+  '         of a feature that the context of the agent has after its last compaction becomes one line;',
+  '         write each decision into <git dir>/antatlas/task-cards.jsonl; a prompt without a card or an',
+  '         error prints nothing; the exit code is always 0',
   '  meter measure the work of Claude Code in the repo from its session logs, also the logs of the',
   '         subagents: the sessions, the tasks and the API calls, the estimated cost, the share of the',
   '         calls that only search or read the code, the reports of `edit-hook`, and the searches for',
@@ -128,8 +144,9 @@ const USAGE = [
   '         names (a function, a file or a feature of the stored map), else at most 3 features that',
   '         claude-haiku-5-5 selects (`claude -p`, at most 15 s), and the card of each feature, at most',
   '         8192 bytes; else print `No card: <reason>`; the exit code is 0, 2 without a stored map',
-  '  setup  add the hooks `edit-hook` and `search-hook` (PostToolUse) and `session-hook`',
-  '         (SessionStart) of this tool into .claude/settings.local.json of the repo, as hooks of',
+  '  setup  add the hooks `edit-hook` and `search-hook` (PostToolUse), `session-hook`',
+  '         (SessionStart) and `prompt-hook` (UserPromptSubmit, at most 30 s) of this tool into',
+  '         .claude/settings.local.json of the repo, as hooks of',
   '         Claude Code; the other settings stay; a hook that',
   '         .claude/settings.json already has is not added again; --remove removes only these hooks;',
   '         the exit code is 1 when a settings file is not a JSON object',
@@ -193,6 +210,7 @@ const COMMANDS = [
   'edit-hook',
   'search-hook',
   'session-hook',
+  'prompt-hook',
   'meter',
   'card',
   'context',
@@ -204,6 +222,13 @@ if (values.remove && command !== 'setup') exitWithUsage('--remove is an option o
 
 /** The largest input of the hook on stdin: a larger input gives no output (S60a). */
 const MAX_HOOK_INPUT_BYTES = 10 * 1024 * 1024;
+
+/** The model that selects the features of a task, and its time limit (S68b). */
+const TASK_MODEL = 'claude-haiku-5-5';
+const TASK_MODEL_TIMEOUT_MILLISECONDS = 15_000;
+
+/** The records of the hook before a prompt (S68c), in the git folder: not in the working tree. */
+const TASK_CARD_RECORD_PATH = join('antatlas', 'task-cards.jsonl');
 
 /**
  * The package file of the repo for the line `run:` of a report (S65). This is the edge of the reports: a package
@@ -327,11 +352,76 @@ function readRepoCard(realRepoPath: string): string | undefined {
   });
 }
 
+/**
+ * `antatlas-viz prompt-hook` (S68c): the hook `UserPromptSubmit` of Claude Code. It reads the input of the hook on
+ * stdin. It selects the features of the prompt as `context` does, and returns the JSON of the hook with the card of
+ * the task, or `undefined` (no output): the prompt gets no card, or the input, the repo or the map cannot give it. A
+ * card of a feature that the session log has after its last compaction becomes one line. Each decision with a stored
+ * map goes into `<git dir>/antatlas/task-cards.jsonl`.
+ */
+async function runPromptHook(repoFolder: string): Promise<string | undefined> {
+  const input = await readStandardInput(MAX_HOOK_INPUT_BYTES);
+  const promptSubmit = input === undefined ? undefined : readClaudeCodePromptSubmit(JSON.parse(input));
+  if (promptSubmit === undefined || !statSync(repoFolder, { throwIfNoEntry: false })?.isDirectory()) return undefined;
+  const realRepoPath = realpathSync(repoFolder);
+  const map = readMapFile(realRepoPath);
+  if (map === undefined) return undefined;
+  const model = new ClaudeCodeLanguageModel({ model: TASK_MODEL, timeoutMs: TASK_MODEL_TIMEOUT_MILLISECONDS });
+  let modelMilliseconds: number | undefined;
+  const timedModel: LanguageModel = {
+    modelName: model.modelName,
+    ask: async <T>(request: LanguageModelRequest<T>): Promise<T> => {
+      const start = performance.now();
+      try {
+        return await model.ask(request);
+      } finally {
+        modelMilliseconds = Math.round(performance.now() - start);
+      }
+    },
+  };
+  const selection = await selectTaskFeatures({ map, prompt: promptSubmit.prompt, model: timedModel });
+  const recordHead = {
+    time: new Date(),
+    sessionId: promptSubmit.sessionId,
+    prompt: promptSubmit.prompt,
+    modelMilliseconds,
+  };
+  if ('reason' in selection) {
+    writeTaskCardRecord(realRepoPath, makeTaskCardRecord({ ...recordHead, decision: { reason: selection.reason } }));
+    return undefined;
+  }
+  const transcriptPath = promptSubmit.transcriptPath;
+  const text = makeTaskCard({
+    map,
+    selection,
+    readers: makeFeatureCardReaders(realRepoPath),
+    // The first prompt of a session can come before the session log exists.
+    earlierContexts: existsSync(transcriptPath) ? readEarlierPromptContexts(readFileSync(transcriptPath, 'utf8')) : [],
+  });
+  const names = new Map(map.features.map(({ id, name }) => [id, name]));
+  const features = selection.featureIds.map((id) => ({ id, name: names.get(id) ?? id }));
+  writeTaskCardRecord(
+    realRepoPath,
+    makeTaskCardRecord({ ...recordHead, decision: { features, way: selection.way, text } }),
+  );
+  return writePromptSubmitOutput(text);
+}
+
+/** Appends the record to `<git dir>/antatlas/task-cards.jsonl`. A repo without git gets no record. */
+function writeTaskCardRecord(realRepoPath: string, record: TaskCardRecord): void {
+  const gitFolder = readGitFolder(realRepoPath);
+  if (gitFolder === undefined) return;
+  const recordFile = join(gitFolder, TASK_CARD_RECORD_PATH);
+  mkdirSync(dirname(recordFile), { recursive: true });
+  appendFileSync(recordFile, `${JSON.stringify(record)}\n`);
+}
+
 /** The commands of the hooks of Claude Code: they read the input of the hook on stdin. */
 const HOOK_COMMANDS: Readonly<Record<string, (repoFolder: string) => Promise<string | undefined>>> = {
   'edit-hook': runEditHook,
   'search-hook': runSearchHook,
   'session-hook': runSessionHook,
+  'prompt-hook': runPromptHook,
 };
 
 // A hook runs before the check of the repo and before `findTarget`: these stop with the exit code 2, and Claude
@@ -542,10 +632,6 @@ if (command === 'card') {
   }
   await exitAfterOutput(exitCode);
 }
-
-/** The model that selects the features of a task, and its time limit (S68b). */
-const TASK_MODEL = 'claude-haiku-5-5';
-const TASK_MODEL_TIMEOUT_MILLISECONDS = 15_000;
 
 /**
  * `antatlas-viz context` (S68b): the card of a task for a coding agent, on stdout. The features come from a name of

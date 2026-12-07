@@ -17,6 +17,7 @@ export {
   type LastCommit,
   readCommitDate,
   readFileChangesBetween,
+  readGitFolder,
   readLastCommits,
   readLastFileChanges,
   readUncommittedFiles,

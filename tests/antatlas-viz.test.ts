@@ -23,6 +23,7 @@ import type { MapUpdateStatus } from '../src/code-map-contract/map-update-status
 import { runFunctionCheck, updateMap } from '../src/update-code-map/index.ts';
 import {
   claudeCodeAnswer,
+  claudeCodeCompactBoundary,
   claudeCodeHookContext,
   claudeCodePrompt,
   claudeCodeToolUse,
@@ -33,6 +34,7 @@ import {
   BASH_GREP_SEARCH_PAYLOAD,
   EDIT_PAYLOAD,
   GREP_TOOL_SEARCH_PAYLOAD,
+  PROMPT_SUBMIT_PAYLOAD,
   SESSION_START_PAYLOAD,
   UPDATE_WRITE_PAYLOAD,
 } from './support/claude-code-hook-payloads.ts';
@@ -684,6 +686,99 @@ describe('antatlas-viz session-hook (S67a)', () => {
   );
 });
 
+describe('antatlas-viz prompt-hook (S68c)', () => {
+  /** Runs the hook `UserPromptSubmit` of Claude Code with the input on stdin. */
+  function runPromptHook(repo: string, input: string): { exitCode: number | null; stdout: string; stderr: string } {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [CLI, 'prompt-hook', '--repo', repo], {
+      encoding: 'utf8',
+      env: ENVIRONMENT_WITHOUT_GIT,
+      input,
+    });
+    return { exitCode: status, stdout, stderr };
+  }
+
+  /** The records of the decisions in the git folder of the repo. */
+  function readRecords(repo: string): Record<string, unknown>[] {
+    const recordFile = join(repo, '.git/antatlas/task-cards.jsonl');
+    if (!existsSync(recordFile)) return [];
+    return readFileSync(recordFile, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+  }
+
+  const noOutput = { exitCode: 0, stdout: '', stderr: '' };
+
+  it(
+    'gives no card for «go» and records the reason; gives the full card one time in a context, then one line',
+    async () => {
+      const repo = makeGitRepo();
+      const transcriptPath = join(repo, '.git/session.jsonl');
+      const makeInput = (prompt: string) =>
+        JSON.stringify({ ...PROMPT_SUBMIT_PAYLOAD, cwd: repo, transcript_path: transcriptPath, prompt });
+      // Without a stored map: no output and no record.
+      expect(runPromptHook(repo, makeInput('go'))).toEqual(noOutput);
+      expect(readRecords(repo)).toEqual([]);
+
+      mkdirSync(join(repo, '.antatlas'), { recursive: true });
+      writeFileSync(
+        join(repo, FEATURE_FILE_PATH),
+        JSON.stringify({ features: [{ name: 'Load config', file: 'src/config.ts', function: 'loadConfig' }] }),
+      );
+      await updateMap(findTarget(repo), 'main');
+      expect(runPromptHook(repo, makeInput('go'))).toEqual(noOutput);
+      expect(readRecords(repo)).toEqual([
+        {
+          time: expect.any(String),
+          sessionId: PROMPT_SUBMIT_PAYLOAD.session_id,
+          prompt: 'go',
+          reason: 'the text has fewer than 3 words',
+        },
+      ]);
+
+      // A function of the map in the prompt: the card comes without the model.
+      const task = 'change the default name in loadConfig';
+      const first = runPromptHook(repo, makeInput(task));
+      expect(first).toMatchObject({ exitCode: 0, stderr: '' });
+      const card = (JSON.parse(first.stdout) as { hookSpecificOutput: { additionalContext: string } })
+        .hookSpecificOutput.additionalContext;
+      expect(card).toMatch(/^AntAtlas card of the task\n/);
+      expect(card).toContain('(a name in the prompt)');
+      expect(card).toContain('\nAntAtlas card of the feature «');
+      expect(card).not.toContain(task);
+      const cardRecord = readRecords(repo)[1];
+      expect(cardRecord).toMatchObject({ prompt: task, way: 'name', text: card, bytes: Buffer.byteLength(card) });
+      expect(cardRecord).not.toHaveProperty('modelMilliseconds');
+
+      // The session log has the card: the same task gives one line for each feature.
+      const hookLine = claudeCodeHookContext({
+        toolUseId: 'hook-1',
+        text: card,
+        at: '2026-12-07T10:00:00Z',
+        hookName: 'UserPromptSubmit',
+      });
+      writeFileSync(transcriptPath, `${hookLine}\n`);
+      const second = runPromptHook(repo, makeInput(task));
+      const shortCard = (JSON.parse(second.stdout) as { hookSpecificOutput: { additionalContext: string } })
+        .hookSpecificOutput.additionalContext;
+      expect(shortCard).toMatch(/\n\n.+: the card is above, with no change$/);
+      expect(shortCard).not.toContain('AntAtlas card of the feature');
+
+      // After a compaction, the full card goes again.
+      writeFileSync(transcriptPath, `${hookLine}\n${claudeCodeCompactBoundary('2026-12-07T11:00:00Z')}\n`);
+      const third = runPromptHook(repo, makeInput(task));
+      expect(JSON.parse(third.stdout).hookSpecificOutput.additionalContext).toBe(card);
+      expect(readRecords(repo)).toHaveLength(4);
+
+      expect(runPromptHook(repo, JSON.stringify(SESSION_START_PAYLOAD))).toEqual(noOutput);
+      expect(runPromptHook(repo, '{ "hook_event_name": ')).toEqual(noOutput);
+      writeFileSync(join(repo, MAP_FILE_PATH), '{ "root": ');
+      expect(runPromptHook(repo, makeInput(task))).toEqual(noOutput);
+    },
+    START_TIMEOUT,
+  );
+});
+
 describe('antatlas-viz meter (S61c)', () => {
   /** A temporary folder with a real path: Claude Code names the log folder of a project by its real path. */
   function makeTemporaryFolder(prefix: string): string {
@@ -975,7 +1070,7 @@ describe('antatlas-viz card (S62c)', () => {
 
 describe('antatlas-viz setup (S66)', () => {
   it(
-    'adds the three hooks with the path of the CLI, changes nothing in a second run, and removes them',
+    'adds the four hooks with the path of the CLI, changes nothing in a second run, and removes them',
     () => {
       const repo = makeGitRepo();
       const settingsFile = join(repo, '.claude/settings.local.json');
@@ -985,6 +1080,9 @@ describe('antatlas-viz setup (S66)', () => {
       expect(added.stdout).toContain('  added search-hook (PostToolUse, matcher Bash|Grep)');
       expect(added.stdout).toContain(
         `  added session-hook (SessionStart, matcher startup|clear|compact): node '${CLI}' session-hook --repo`,
+      );
+      expect(added.stdout).toContain(
+        `  added prompt-hook (UserPromptSubmit, matcher (none)): node '${CLI}' prompt-hook --repo`,
       );
       expect(added.stdout).toContain('Warning: git does not ignore .claude/settings.local.json: add it to .gitignore.');
       const text = readFileSync(settingsFile, 'utf8');
@@ -1001,6 +1099,7 @@ describe('antatlas-viz setup (S66)', () => {
       const removed = runCommand('setup', '--repo', repo, '--remove');
       expect(removed).toMatchObject({ exitCode: 0, stdout: expect.stringContaining('  removed search-hook') });
       expect(removed.stdout).toContain('  removed session-hook (SessionStart, matcher startup|clear|compact)');
+      expect(removed.stdout).toContain('  removed prompt-hook (UserPromptSubmit, matcher (none))');
       expect(existsSync(join(repo, '.claude'))).toBe(false);
     },
     START_TIMEOUT,

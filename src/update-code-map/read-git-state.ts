@@ -357,6 +357,14 @@ export function canGitKeepFile(repoPath: string, file: string): boolean {
   return runGit(repoPath, ['check-ignore', '--quiet', '--', file]).output === undefined;
 }
 
+/**
+ * The absolute path of the git folder of the working tree, for the records of the hook before a prompt (S68c): git
+ * does not keep a file in it. `undefined`: the folder is not in a git repo.
+ */
+export function readGitFolder(repoPath: string): string | undefined {
+  return runGit(repoPath, ['rev-parse', '--absolute-git-dir']).output?.trim() || undefined;
+}
+
 function runGit(repoPath: string, args: readonly string[]): { output?: string; problem?: string } {
   try {
     const output = execFileSync('git', args, {

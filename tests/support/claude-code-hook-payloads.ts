@@ -294,3 +294,17 @@ export const SESSION_START_PAYLOAD = {
   hook_event_name: 'SessionStart',
   source: 'startup',
 };
+
+/**
+ * The real input of the hook `UserPromptSubmit` of Claude Code 2.1.332 for a task in Russian in `claude -p --model haiku`
+ * (S68c). The hook wrote its stdin into a file. The folder of the project and the session are neutral values.
+ */
+export const PROMPT_SUBMIT_PAYLOAD = {
+  session_id: '00000000-0000-4000-8000-000000000006',
+  transcript_path: '/home/user/.claude/projects/-work-project/00000000-0000-4000-8000-000000000006.jsonl',
+  cwd: '/work/project',
+  prompt_id: '00000000-0000-4000-8000-000000000007',
+  permission_mode: 'default',
+  hook_event_name: 'UserPromptSubmit',
+  prompt: 'Измени отображение карточки функции на странице карты: покажи файлы функции. Ответь только словом OK.',
+};

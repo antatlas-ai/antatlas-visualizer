@@ -414,3 +414,25 @@ export function claudeCodeCompactSummary(at: string): string {
   const text = 'This session is being continued from a previous conversation that ran out of context. The summary…';
   return claudeCodeUserText({ text, at, isCompactSummary: true });
 }
+
+/** The mark of a compaction of the context in the session log of Claude Code 2.1.332 (S68c). */
+export function claudeCodeCompactBoundary(at: string): string {
+  return JSON.stringify({
+    parentUuid: null,
+    logicalParentUuid: 'record-before-compaction',
+    isSidechain: false,
+    type: 'system',
+    subtype: 'compact_boundary',
+    content: 'Conversation compacted',
+    isMeta: false,
+    timestamp: at,
+    uuid: 'record-compact-boundary',
+    level: 'info',
+    compactMetadata: { trigger: 'auto', preTokens: 207492 },
+    userType: 'external',
+    entrypoint: 'cli',
+    cwd: '/work/repo',
+    sessionId: 'session-1',
+    version: '2.1.332',
+  });
+}

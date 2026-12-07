@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-// The part of the settings of Claude Code that `setup` changes (S66, S67a): `hooks.PostToolUse` and
-// `hooks.SessionStart`. The other keys and the other events stay as they are, and the schema does not check them. The
+// The part of the settings of Claude Code that `setup` changes (S66, S67a, S68c): `hooks.PostToolUse`,
+// `hooks.SessionStart` and `hooks.UserPromptSubmit`. The other keys and the other events stay as they are, and the schema does not check them. The
 // schema only checks the value: the code changes the value of `JSON.parse`, so the keys keep their order.
 
 const HookSchema = z.looseObject({ command: z.string().optional() });
@@ -13,6 +13,7 @@ const AgentHookSettingsSchema = z.looseObject({
     .looseObject({
       PostToolUse: z.array(HookGroupSchema).optional(),
       SessionStart: z.array(HookGroupSchema).optional(),
+      UserPromptSubmit: z.array(HookGroupSchema).optional(),
     })
     .optional(),
 });
@@ -43,7 +44,8 @@ export function parseSettingsText(text: string, name: string): AgentHookSettings
   const result = AgentHookSettingsSchema.safeParse(value);
   if (!result.success) {
     const [, event] = result.error.issues[0]?.path ?? [];
-    const part = event === 'PostToolUse' || event === 'SessionStart' ? `hooks.${event}` : 'hooks';
+    const part =
+      event === 'PostToolUse' || event === 'SessionStart' || event === 'UserPromptSubmit' ? `hooks.${event}` : 'hooks';
     throw new Error(`${name} has a wrong shape of ${part}`);
   }
   return value as AgentHookSettings;
