@@ -90,6 +90,8 @@ const RULES: Readonly<Record<string, ModuleRule>> = {
     imports: ['agent-tool-calls'],
     isPackageAllowed: (name) => isBuiltin(name) || name === 'zod',
   },
+  // ◆ Make the card of a feature (S62a): what a coding agent must know about one feature. It reads only the map.
+  'make-feature-card': { imports: ['code-map-contract'], isPackageAllowed: () => false },
   // The page of `show-code-map`. A module of Node (`node:fs` or `fs`) does not work in the browser.
   'web-page': { imports: ['code-map-contract'], isPackageAllowed: (name) => !isBuiltin(name) },
 };
@@ -238,6 +240,9 @@ describe('the module boundaries of src/', () => {
     ['src/measure-agent-work/read-claude-code-session.ts', 'typescript'],
     ['src/watch-agent-searches/index.ts', '../measure-agent-work/index.ts'],
     ['src/show-code-map/index.ts', '../measure-agent-work/index.ts'],
+    ['src/make-feature-card/collect-feature-card.ts', '../report-function-impact/index.ts'],
+    ['src/make-feature-card/collect-feature-card.ts', 'zod'],
+    ['src/make-feature-card/collect-feature-card.ts', 'node:fs'],
   ])('refuses %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeDefined();
   });
@@ -278,6 +283,8 @@ describe('the module boundaries of src/', () => {
     ['src/measure-agent-work/index.ts', './read-claude-code-session.ts'],
     ['src/measure-agent-work/read-claude-code-session.ts', 'zod'],
     ['src/measure-agent-work/list-claude-code-session-files.ts', 'node:fs'],
+    ['src/make-feature-card/collect-feature-card.ts', '../code-map-contract/find-function-callers.ts'],
+    ['src/make-feature-card/index.ts', './collect-feature-card.ts'],
   ])('permits %s → %s', (from, specifier) => {
     expect(findBrokenRule(from, specifier)).toBeUndefined();
   });

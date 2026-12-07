@@ -267,7 +267,7 @@ The owner's plan. The owner gives the details of each stage when it starts.
 | S61b | The meter: the session logs of a repo as tasks | — | done |
 | S61c | The meter: the numbers of each task, and the command `meter` | — | done |
 | S61d | The meter: the reports of the hook, and the searches after them | — | done |
-| S62a | The card of a feature: its contents (the new feature `make-feature-card`) | — | todo |
+| S62a | The card of a feature: its contents (the new feature `make-feature-card`) | — | done |
 | S62b | The card of a feature: the short text | — | todo |
 | S62c | The command `card`: the card of a feature in the terminal | — | todo |
 | S62d | The page: the button «Copy for the agent» in the panel of a feature | — | todo |
@@ -3896,19 +3896,51 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 ### S62a — The card of a feature: its contents (the new feature `make-feature-card`)
 
 - Plan:
-  - A new feature folder `src/make-feature-card/` ◆. It makes the card of one feature for a coding agent: what the
-    agent must know before a task. The name is a verb: what the feature does.
-  - `collect-feature-card.ts`: `collectFeatureCard(map, featureId)` → `FeatureCard`: the path of the feature in the
-    tree; its description; its own functions (the name, the file, the lines); the features below it, by name only; the
-    callers of its functions from other features; the shared code that it calls; the test files that call its
-    functions; the changes that a person did not review (`changedFunctions`). It uses the shared queries of
-    S56a–S56b.
-  - `index.ts`: the only entrance of the feature. The rule of `make-feature-card` in `tests/architecture.test.ts`:
-    only `code-map-contract`.
-  - `tests/collect-feature-card.test.ts`, with a feature tree.
+  - A new feature folder `src/make-feature-card/` ◆: it collects what a coding agent must know about one feature
+    before a task. The name is a verb: what the feature does.
+  - `src/make-feature-card/collect-feature-card.ts`: `collectFeatureCard(map, featureId)` → `FeatureCard`, or
+    `undefined` for an unknown feature id. It uses only the shared queries of `code-map-contract` (no new query there):
+    - `path`: the names of the features from the top feature down to this feature (through `parent`); `name`,
+      `description`, `isStale`.
+    - `ownFunctions`: the functions with code of the feature itself, without the branches of the features below it
+      (`findOwnFeatureNodes` + `isFunctionWithCode`), one for each key of `toFunctionKey`, in the order of the tree:
+      the name, the file, `line`, `endLine`.
+    - `subFeatures`: the names of the features just below it (their `parent` is this feature).
+    - `callers`: the calls of the own functions (`findFunctionCallers`) whose caller is in another feature
+      (`findCallFeature`), not in this feature and not in a feature below it: the called function, the caller (its
+      name, file and line; the top-level code of a file is the file) and the name of the feature of the caller. Each
+      pair of a caller and a called function one time.
+    - `sharedCode`: the functions with code of `sharedNodes` of `findFeatureBranch` (code that the feature runs, which
+      another branch expands), with the nodes of the features below it as `excludedNodes`: the shared code of a
+      sub-feature is not in the card. One for each key: the name, the file, the line.
+    - `tests`: the test files that call the own functions (`findFunctionTests`): the file and the type.
+    - `change`, `changedFunctions`: the changes that a person did not review.
+  - `src/make-feature-card/index.ts`: the only entrance (`collectFeatureCard`, the type `FeatureCard`).
+  - `tests/architecture.test.ts`: the rule of `make-feature-card`: it imports only `code-map-contract`, and no package.
+  - `tests/collect-feature-card.test.ts`, with a feature tree of `tests/support/feature-tree.ts`: a feature with
+    callers from another feature, a feature with sub-features (their functions are not its own functions), a feature
+    without tests, an unknown feature id.
+  - `CLAUDE.md` → Structure: the new folder.
 - Done when:
   - The tests pass: a feature with callers from another feature, a feature with sub-features, a feature without tests.
+  - On the stored map of this repo, a one-time `node -e` script prints the counts of the card of the feature «Build and
+    keep a new map»: its own functions, the callers from other features and the test files, each more than 0.
   - `scripts/gate.sh` passes.
+- Review: Codex: 4 findings — 1 in the card (`sharedCode` without the shared code of the sub-features: `excludedNodes`
+  of `findFeatureBranch`), 2 in Later, 1 dropped (`endLine` must be optional: `TreeNode.endLine` is optional, and the
+  type of the card keeps it).
+- Result: `src/make-feature-card/` with `collect-feature-card.ts` (`collectFeatureCard`, the types `FeatureCard`,
+  `OwnFunction`, `OutsideCaller`, `CardFunction`) and `index.ts`; the rule of the folder in
+  `tests/architecture.test.ts`; `CLAUDE.md` → Structure. `path` ends with the name of the feature itself. One call of
+  `findFeatureBranch` with the nodes of the features below it gives the own nodes (the rule of `findOwnFeatureNodes`)
+  and `sharedCode`. `ownFunctions` and `sharedCode` go through the index of the nodes: the order of the tree. Thus the
+  first item of S62a in Later (the order of a part) is done. The test tree has test files, shared code and a mark
+  that a person did not review: the second item of S62a in Later is done too. Tests: 6 cases in the new
+  `tests/collect-feature-card.test.ts` (the full card of a feature with callers from 3 other features, also the
+  top-level code of a file; a sub-feature; a feature without tests; a call from code in no feature; an unknown id).
+  The real run on the stored map at 60b234c: the card of «Build and keep a new map» (`n492`, path «Map build command
+  > Build and keep a new map») has 4 own functions, 2 callers from other features, 3 test files, 10 sub-features and
+  53 functions of shared code, in 0.2 s.
 
 ### S62b — The card of a feature: the short text
 
@@ -4805,3 +4837,8 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (qa of S61d) A `meter` output into a pipe that closes early (`meter … | head -3`) can stop with an `EPIPE` stack
   trace from `exitAfterOutput` of `bin/antatlas-viz.ts`. 3 runs of the QA did not show it again: it depends on the
   time. — Ignore the error `EPIPE` of `stdout` in `exitAfterOutput`, and exit with the code of the command.
+- (review of S62a) `findOwnFeatureNodes` gives the feature node before its parts: a part that is higher in the tree can
+  come later in `ownFunctions` of the card. — Go through the index of the nodes in the order of the tree, and keep only
+  the nodes of the set.
+- (review of S62a) The tests of `collectFeatureCard` can pass with an empty `tests`, `sharedCode` or
+  `changedFunctions`. — Add a feature tree with a test file, a shared function and a mark that a person did not review.

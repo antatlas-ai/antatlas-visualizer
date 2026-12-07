@@ -317,6 +317,19 @@ feature imports only the `index.ts` of a feature.
   The format of the log is not a contract of Claude Code: the
   tests use the builders of `tests/support/agent-log-lines.ts`. It imports only `agent-tool-calls`, `zod` and the
   modules of Node.
+- `src/make-feature-card/` — ◆ makes the card of a feature: what a coding agent must know about one feature before a
+  task (S62a). `index.ts` is the only entrance. `collect-feature-card.ts` (`collectFeatureCard(map, featureId)` →
+  `FeatureCard`, or `undefined` for an unknown feature id; it reads only the map: `path` (the names of the features
+  from the top feature down to the feature, through `parent`; the last name is the feature), `description`, `isStale`;
+  `ownFunctions`: the functions with code of the feature itself, without the features below it, one for each key of
+  `toFunctionKey`, in the order of the tree, with `endLine`; `subFeatures`: the names of the features just below it;
+  `callers` (`OutsideCaller`): the calls of the own functions (`findFunctionCallers`) whose feature (`findCallFeature`)
+  is another feature, not the feature and not a feature below it; a call from code in no feature is not in the list;
+  each pair of a caller and a called function one time; the top-level code of a file has `isTopLevelCode`;
+  `sharedCode`: the functions with code of `sharedNodes` of `findFeatureBranch` with the nodes of the features below
+  it as `excludedNodes`, in the order of the tree; `tests`: the test files that call the own functions
+  (`findFunctionTests`); `change` and `changedFunctions` of the feature). No code calls it yet: the command `card`
+  (S62c) will. It imports only `code-map-contract`, and no package.
 - `src/show-code-map/` — ◆ shows the map in the browser. `index.ts` (`startServer`: binds
   127.0.0.1, gives the stored map; without one, it builds the map of the working tree in memory;
   it starts the observers that the entry point gives, and its `close` stops the observers and the
