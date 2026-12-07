@@ -97,6 +97,16 @@ export function findHookStatus(context: AgentContext, kind: AgentHookKind): Hook
   return { state: 'off' };
 }
 
+/**
+ * Whether a new session gets the card of the repo now (qa of S67b): only the hook `session-hook` sends it. With the
+ * hook off, or with a settings file that the server cannot read, the panel shows the text as a preview.
+ */
+export function describeRepoCardDelivery(state: HookStatus['state']): string {
+  if (state === 'on') return 'A new session gets this text now. A running session keeps the card of its start.';
+  if (state === 'off') return 'A preview: the hook is off, so a new session does not get this text.';
+  return 'A preview: AntAtlas does not know if the hook is on, so it does not know if a new session gets this text.';
+}
+
 /** The number of the kinds with a hook that is on. */
 export function countHooksOn(context: AgentContext): number {
   return AGENT_HOOK_KINDS.filter((kind) => findHookStatus(context, kind).state === 'on').length;

@@ -4552,6 +4552,10 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
   horizontal scroll; Escape closes it, the focus returns to «Agent context», and the feature panel stays; a copy of
   `cc_api` shows «Hooks on in this repo: 0 of 3», «Off» three times and the command `setup`. The file of the search is
   `find-hooks-in-settings-files.ts` (`findHooksInSettingsFiles`); `index.ts` gives `findInstalledAgentHooks`.
+- QA: Codex: 9 findings — 1 fixed, 7 in Later, 1 dropped. Fixed: the note of the repo card told «A new session gets
+  this text now» also when `session-hook` is off; now `describeRepoCardDelivery` tells «A preview: the hook is off, so
+  a new session does not get this text.», or that AntAtlas does not know. Dropped as «in Later» (qa of S67a): a
+  control character in a real path becomes a space in the commands `setup` and `build` (the same `quoteShellWord`).
 
 ### S67c — The card of the repo at the start of a session: the meter
 
@@ -5473,3 +5477,20 @@ New folders: `src/report-function-impact/` ◆ (S57a), `src/agent-tool-calls/` (
 - (qa of S67a) The last line of the card puts a control character of the real path of the tool or of the repo as a
   space: the command can open another path. — Quote such a path with `$'…'` and escapes, and keep the command on one
   line.
+- (qa of S67b) `findHooksInSettingsFiles` counts a hook of antatlas under another event than its own (a
+  `session-hook` under `PostToolUse`) as on, but the hook refuses that event. — Count a hook only when its event is
+  the event of its kind (`HOOK_EVENTS`).
+- (qa of S67b) When the shared and the local settings both have a hook of one kind, the panel «Agent context» tells
+  «When» only from the first matcher. — Show each matcher with its settings file.
+- (qa of S67b) A `session-hook` with the matcher `*`, empty or with `resume` makes the panel say that the agent gets
+  the card on resume, but `readClaudeCodeSessionStart` refuses `resume`. — Describe only the sources that the matcher
+  and the hook both accept (`startup`, `clear`, `compact`).
+- (qa of S67b) The command `build` of the panel has no `--branch`: a server that started with `--branch` suggests the
+  wrong branch. — Give the branch of the server start to `readAgentContext` and add `--branch` when it is not `main`.
+- (qa of S67b) A failed live request of the feature card removes the last card of the same feature, against the plan
+  («a failed live update keeps the old texts»). — Keep the loaded text of the same `cardKey` and show «Not current:
+  the last update failed.».
+- (qa of S67b) The panel does not load the context again when the event stream connects again, so it can miss the
+  changes during the break. — Call `setVersion` in `onConnect` after the first connection.
+- (qa of S67b) A settings file that is a symbolic link to a file outside the repo looks absent, so the panel tells
+  «Off». — Give a problem «the file is outside the repo» for a path that exists but that `isFileInRepo` refuses.

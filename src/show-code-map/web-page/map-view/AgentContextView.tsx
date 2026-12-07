@@ -3,6 +3,7 @@ import type { AgentContext, AgentHookKind } from '../../../code-map-contract/age
 import {
   countHooksOn,
   describeHookTime,
+  describeRepoCardDelivery,
   describeSettingsFile,
   describeTextLimit,
   describeTextSize,
@@ -179,7 +180,7 @@ function LoadedContext({ context, updatedAt, isLastUpdateFailed, featureCardSour
           <>
             <CardText label="Text of the repo card" text={repoCard.text} />
             <p className="feature-changes-view__note">
-              A new session gets this text now. A running session keeps the card of its start.
+              {describeRepoCardDelivery(findHookStatus(context, 'session-hook').state)}
             </p>
           </>
         ) : repoCard.problem === 'no-map' ? (

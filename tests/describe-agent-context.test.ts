@@ -5,6 +5,7 @@ import {
   AGENT_HOOK_KINDS,
   countHooksOn,
   describeHookTime,
+  describeRepoCardDelivery,
   describeSettingsFile,
   describeTextLimit,
   describeTextSize,
@@ -85,5 +86,17 @@ describe('findHookStatus (S67b)', () => {
     expect(describeSettingsFile('.claude/settings.local.json')).toBe(
       '.claude/settings.local.json (only on this computer)',
     );
+  });
+});
+
+describe('describeRepoCardDelivery (qa of S67b)', () => {
+  it('tells that a new session gets the card only when the session hook is on', () => {
+    expect(describeRepoCardDelivery('on')).toBe(
+      'A new session gets this text now. A running session keeps the card of its start.',
+    );
+    expect(describeRepoCardDelivery('off')).toBe(
+      'A preview: the hook is off, so a new session does not get this text.',
+    );
+    expect(describeRepoCardDelivery('unknown')).toMatch(/^A preview: AntAtlas does not know if the hook is on/);
   });
 });
