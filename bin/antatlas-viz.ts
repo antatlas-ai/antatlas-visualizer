@@ -24,6 +24,7 @@ import { MAP_FILE_PATH, readMapFile, type StoredCodeMap } from '../src/analysed-
 import { type PackageFile, readPackageFile } from '../src/analysed-repo/package-file.ts';
 import { readRepoFile } from '../src/analysed-repo/repo-files.ts';
 import { EngineError, findTarget, type Target } from '../src/build-code-map/index.ts';
+import { TaskCardRecordSchema } from '../src/code-map-contract/task-card-record-schema.ts';
 import { toOneLineValue } from '../src/code-map-contract/to-one-line-value.ts';
 import {
   formatHookChanges,
@@ -57,7 +58,9 @@ import {
   countRepoCardWork,
   countTaskWork,
   formatWorkReport,
+  type PromptHookDecision,
   readClaudeCodeSessions,
+  selectPromptHookDecisions,
   type WorkPeriod,
 } from '../src/measure-agent-work/index.ts';
 import { countWaitingSplits, runNamer, runSubFeatureCheck } from '../src/name-and-describe-features/index.ts';
@@ -785,7 +788,9 @@ function runWorkMeter(): void {
   const compareTime = parseDateOption('compare', values.compare);
   const logFolder = findAgentLogFolders(process.env, homedir()).find((folder) => folder.agent === 'claude-code');
   if (logFolder === undefined) throw new Error('no log folder of Claude Code');
-  const sessions = readClaudeCodeSessions(logFolder.folder, realpathSync(repoPath));
+  const realRepoPath = realpathSync(repoPath);
+  const sessions = readClaudeCodeSessions(logFolder.folder, realRepoPath);
+  const promptHookDecisions = readPromptHookDecisions(realRepoPath);
   const formatPeriodReport = (reportPeriod: WorkPeriod) =>
     formatWorkReport(
       sessions.map((session) => ({
@@ -794,6 +799,7 @@ function runWorkMeter(): void {
         tasks: session.tasks.map((task) => countTaskWork(task, reportPeriod)),
         repoCards: countRepoCardWork(session, reportPeriod),
       })),
+      selectPromptHookDecisions(promptHookDecisions, reportPeriod),
     );
   if (compareTime === undefined) {
     console.log(formatPeriodReport(period));
@@ -807,6 +813,42 @@ function runWorkMeter(): void {
       '\n',
     ),
   );
+}
+
+/**
+ * The decisions of `prompt-hook` for the meter (S68e): the records of `<git dir>/antatlas/task-cards.jsonl`, as plain
+ * values. A repo without git, or without the file, has no decision. A line that is not JSON or does not fit the
+ * schema is skipped.
+ */
+function readPromptHookDecisions(realRepoPath: string): PromptHookDecision[] {
+  const gitFolder = readGitFolder(realRepoPath);
+  if (gitFolder === undefined) return [];
+  const recordFile = join(gitFolder, TASK_CARD_RECORD_PATH);
+  if (!existsSync(recordFile)) return [];
+  return readFileSync(recordFile, 'utf8')
+    .split('\n')
+    .flatMap((line): PromptHookDecision[] => {
+      if (line.trim() === '') return [];
+      let value: unknown;
+      // The handler of one line: the hook can write the last line while the meter reads it.
+      try {
+        value = JSON.parse(line);
+      } catch {
+        return [];
+      }
+      const record = TaskCardRecordSchema.safeParse(value);
+      if (!record.success) return [];
+      const at = Date.parse(record.data.time);
+      if (Number.isNaN(at)) return [];
+      const { modelMilliseconds } = record.data;
+      return [
+        {
+          at,
+          ...(modelMilliseconds === undefined ? {} : { modelMilliseconds }),
+          ...('reason' in record.data ? { reason: record.data.reason } : {}),
+        },
+      ];
+    });
 }
 
 if (command === 'meter') {

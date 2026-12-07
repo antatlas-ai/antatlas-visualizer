@@ -13,6 +13,7 @@ function makeTaskWork(options: {
   reportedNameSearches?: number;
   fullTestRunsAfterReport?: number;
   hasCard?: boolean;
+  taskCard?: TaskWork['taskCard'];
 }): TaskWork {
   const group = (callCount: number) => ({ callCount, cost: callCount * 10 });
   return {
@@ -27,6 +28,7 @@ function makeTaskWork(options: {
     reportedNameSearches: options.reportedNameSearches ?? 0,
     fullTestRunsAfterReport: options.fullTestRunsAfterReport ?? 0,
     hasCard: options.hasCard ?? false,
+    ...(options.taskCard === undefined ? {} : { taskCard: options.taskCard }),
   };
 }
 
@@ -72,6 +74,9 @@ describe('formatWorkReport', () => {
         'Search hook reports: 3 (tasks with a report: 1)',
         'Repo cards: 0',
         'Tasks with a card: 0',
+        'Task cards: 0',
+        'The selection by the model: 0',
+        'Prompts without a task card: 0',
       ].join('\n'),
     );
   });
@@ -144,10 +149,13 @@ describe('formatWorkReport', () => {
   });
 
   describe('the tasks with a card (S62e)', () => {
-    /** The lines of the last block: from the line that starts with `Tasks with a card`. */
+    /** The lines of the comparison: from the line that starts with `Tasks with a card` to the task cards. */
     const cardBlockOf = (tasks: TaskWork[]) => {
       const lines = formatWorkReport([{ id: 'session-a', tasks }]).split('\n');
-      return lines.slice(lines.findIndex((line) => line.startsWith('Tasks with a card')));
+      return lines.slice(
+        lines.findIndex((line) => line.startsWith('Tasks with a card')),
+        lines.findIndex((line) => line.startsWith('Task cards:')),
+      );
     };
 
     it('shows the two groups side by side: the count, the searches before the edit, the API calls and the cost', () => {
@@ -181,6 +189,52 @@ describe('formatWorkReport', () => {
       expect(
         cardBlockOf([makeTaskWork({ callCount: 0, hasCard: true }), makeTaskWork({ callCount: 2, editCount: 1 })]),
       ).toEqual(['Tasks with a card: 0']);
+    });
+  });
+
+  describe('the task cards of `prompt-hook` (S68e)', () => {
+    /** The lines from the line that starts with `Task cards:` to the end. */
+    const taskCardBlockOf = (tasks: TaskWork[], decisions: Parameters<typeof formatWorkReport>[1] = []) => {
+      const lines = formatWorkReport([{ id: 'session-a', tasks }], decisions).split('\n');
+      return lines.slice(lines.findIndex((line) => line.startsWith('Task cards:')));
+    };
+
+    it('tells the number, the median and the largest size, the cost, the model and the reasons without a card', () => {
+      const at = Date.parse('2026-12-07T17:30:00Z');
+      expect(
+        taskCardBlockOf(
+          [
+            makeTaskWork({ callCount: 4, hasCard: true, taskCard: { byteCount: 7351, cost: 23.89 } }),
+            makeTaskWork({ callCount: 6, hasCard: true, taskCard: { byteCount: 296, cost: 9.6 } }),
+            makeTaskWork({ callCount: 1, hasCard: true, taskCard: { byteCount: 2708, cost: 8.8 } }),
+            // A task without an API call in the period does not count, also with a card.
+            makeTaskWork({ callCount: 0, hasCard: true, taskCard: { byteCount: 9000, cost: 1 } }),
+            makeTaskWork({ callCount: 10 }),
+          ],
+          [
+            { at, modelMilliseconds: 4201 },
+            { at, modelMilliseconds: 3878 },
+            { at, modelMilliseconds: 2875, reason: 'the model selected no feature of the map' },
+            { at },
+            { at, reason: 'the text has fewer than 3 words' },
+            { at, reason: 'a message of an agent, not of the user' },
+            { at, reason: 'the text has fewer than 3 words' },
+          ],
+        ),
+      ).toEqual([
+        'Task cards: 3 (median 2,708 bytes · largest 7,351 bytes)',
+        'The estimated cost of the task cards: 42 (38.4% of the cost of these tasks)',
+        'The selection by the model: 3 · median 3.9 s',
+        'Prompts without a task card: 4 (the text has fewer than 3 words: 2 · a message of an agent, not of the user: 1 · the model selected no feature of the map: 1)',
+      ]);
+    });
+
+    it('has one line for each part without a card and without a decision', () => {
+      expect(taskCardBlockOf([makeTaskWork({ callCount: 2 })])).toEqual([
+        'Task cards: 0',
+        'The selection by the model: 0',
+        'Prompts without a task card: 0',
+      ]);
     });
   });
 });

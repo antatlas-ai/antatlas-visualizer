@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { type AgentTask, countRepoCardWork, countTaskWork } from '../src/measure-agent-work/index.ts';
+import {
+  type AgentTask,
+  countRepoCardWork,
+  countTaskWork,
+  selectPromptHookDecisions,
+} from '../src/measure-agent-work/index.ts';
 import { readClaudeCodeSession } from '../src/measure-agent-work/read-claude-code-session.ts';
 import {
   type ClaudeCodeUsage,
   claudeCodeAnswer,
   claudeCodeHookContext,
   claudeCodePrompt,
+  claudeCodeTaskCardRecord,
   claudeCodeToolUse,
   EDIT_HOOK_REPORTS,
   REPO_CARD_RECORD,
@@ -319,5 +325,37 @@ describe('countTaskWork', () => {
       claudeCodeAnswer({ messageId: 'message-3', at: atSecond(5), usage: { input: 100 }, parts: [] }),
     ]);
     expect(tasks.map((task) => countTaskWork(task, {}).hasCard)).toEqual([true, false, false]);
+  });
+
+  it('gives the card of `prompt-hook` with its estimated cost, and hasCard, to the task of its prompt (S68e)', () => {
+    const cardText = `AntAtlas card of the task\n${'x'.repeat(374)}`;
+    const answer = (second: number) =>
+      claudeCodeAnswer({ messageId: `message-${second}`, at: atSecond(second), usage: { input: 100 }, parts: [] });
+    const { tasks } = readClaudeCodeSession([
+      claudeCodePrompt({ text: 'Fix the report of the meter', at: atSecond(0) }),
+      claudeCodeTaskCardRecord(cardText, atSecond(1)),
+      answer(2),
+      answer(3),
+      answer(4),
+      claudeCodePrompt({ text: 'Now add a test.', at: atSecond(5) }),
+      answer(6),
+    ]);
+    const [withCard, withoutCard] = tasks.map((task) => countTaskWork(task, {}));
+    // 400 bytes → 100 tokens × (1.25 + 0.1 × 3).
+    expect(withCard?.taskCard?.byteCount).toBe(400);
+    expect(withCard?.taskCard?.cost).toBeCloseTo(100 * 1.55);
+    expect(withCard?.hasCard).toBe(true);
+    expect(withoutCard?.taskCard).toBeUndefined();
+    expect(withoutCard?.hasCard).toBe(false);
+    // Only the API calls in the period count.
+    const [partOfPeriod] = tasks.map((task) => countTaskWork(task, { since: Date.parse(atSecond(4)) }));
+    expect(partOfPeriod?.taskCard?.cost).toBeCloseTo(100 * 1.35);
+  });
+
+  it('selects the decisions of `prompt-hook` in the period (S68e)', () => {
+    const decisions = [0, 1, 2].map((second) => ({ at: Date.parse(atSecond(second)), reason: `reason ${second}` }));
+    expect(
+      selectPromptHookDecisions(decisions, { since: Date.parse(atSecond(1)), until: Date.parse(atSecond(2)) }),
+    ).toEqual([decisions[1]]);
   });
 });

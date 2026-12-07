@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { makeTaskCard } from '../src/make-task-card/index.ts';
 import { readClaudeCodeSession } from '../src/measure-agent-work/read-claude-code-session.ts';
 import {
   claudeCodeAnswer,
@@ -8,6 +9,7 @@ import {
   claudeCodePrompt,
   claudeCodeResult,
   claudeCodeSlashCommand,
+  claudeCodeTaskCardRecord,
   claudeCodeTaskNotification,
   claudeCodeToolUse,
   claudeCodeUserText,
@@ -16,6 +18,7 @@ import {
   REPO_CARD_TEXT,
   SEARCH_HOOK_REPORT,
 } from './support/agent-log-lines.ts';
+import { findFeatureId, makeTaskCardReaders, makeTaskMap } from './support/task-card-map.ts';
 
 const CWD = '/work/repo';
 
@@ -285,6 +288,45 @@ describe('readClaudeCodeSession', () => {
       { at: Date.parse('2026-12-07T14:00:00.000Z'), byteCount: 46 },
     ]);
     expect(session.tasks.map((task) => task.prompt)).toEqual(['Fix the report']);
+  });
+
+  it('gives the card of `prompt-hook` to the task of its prompt, with the real output of makeTaskCard (S68e)', () => {
+    const map = makeTaskMap();
+    const cardText = makeTaskCard({
+      map,
+      selection: { featureIds: [findFeatureId(map, 'Build the map')], way: 'name' },
+      readers: makeTaskCardReaders(),
+    });
+    const session = readClaudeCodeSession([
+      claudeCodePrompt({ text: 'Fix the build of the map', at: '2026-12-07T18:25:14.798Z' }),
+      // The voice prompt of another hook before the prompt: not a card of the task.
+      claudeCodeHookContext({
+        toolUseId: 'hook-1',
+        text: '\n# Voice prompt\n',
+        at: atSecond(1),
+        hookName: 'UserPromptSubmit',
+      }),
+      claudeCodeTaskCardRecord(cardText, '2026-12-07T18:25:15.296Z'),
+      claudeCodeAnswer({ messageId: 'message-1', at: '2026-12-07T18:25:18.000Z' }),
+      claudeCodePrompt({ text: 'Now the page', at: '2026-12-07T18:30:00.000Z' }),
+      // The mark without the next line, and the card of the task from another hook: no card.
+      claudeCodeTaskCardRecord('AntAtlas card of the task', '2026-12-07T18:30:00.100Z'),
+      claudeCodeHookContext({ toolUseId: 'call-1', text: cardText, at: atSecond(2) }),
+      claudeCodeAnswer({ messageId: 'message-2', at: '2026-12-07T18:30:03.000Z' }),
+    ]);
+    expect(session.tasks.map((task) => task.taskCard)).toEqual([
+      { byteCount: Buffer.byteLength(cardText, 'utf8') },
+      undefined,
+    ]);
+  });
+
+  it('gives no card of a task before the first prompt (S68e)', () => {
+    const session = readClaudeCodeSession([
+      claudeCodeTaskCardRecord('AntAtlas card of the task\nMap: abcdef0 of main', atSecond(0)),
+      claudeCodePrompt({ text: 'Fix the tooltip', at: atSecond(1) }),
+      claudeCodeAnswer({ messageId: 'message-1', at: atSecond(2) }),
+    ]);
+    expect(session.tasks[0]?.taskCard).toBeUndefined();
   });
 
   it('gives a session without a task for a log without a prompt', () => {

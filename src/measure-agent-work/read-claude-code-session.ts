@@ -71,6 +71,15 @@ const SESSION_START_HOOK_NAME = 'SessionStart';
 /** The start of a repo card: `REPO_CARD_MARK` of `make-repo-card` (S67a). The meter keeps its own copy of the mark. */
 const REPO_CARD_START = 'AntAtlas card of the repo\n';
 
+/** The name of the hook before a prompt of the user (S68e): it gives the card of the task after the prompt record. */
+const PROMPT_HOOK_NAME = 'UserPromptSubmit';
+
+/**
+ * The start of a task card: the first line of `makeTaskCard` of `make-task-card` (S68b). The meter keeps its own copy
+ * of the mark, as for the card of a feature (S62e).
+ */
+const TASK_CARD_START = 'AntAtlas card of the task\n';
+
 const ToolUseSchema = z.object({
   type: z.literal('tool_use'),
   id: z.string(),
@@ -96,7 +105,7 @@ const HARNESS_TEXT_STARTS = [
  * The tasks of one session log, in the order of the lines. A task starts at a prompt, and has the API calls up to the
  * next prompt. A prompt without an API call (for example `/clear`) gives no task. An API call before the first prompt
  * is in no task. The id of the session is the `sessionId` of its records. A report of the hook `edit-hook` belongs
- * to the API call with its tool call (S61d).
+ * to the API call with its tool call (S61d). A card of the hook `prompt-hook` belongs to the task of its prompt (S68e).
  */
 export function readClaudeCodeSession(lines: Iterable<string>): AgentSession {
   let id = '';
@@ -119,6 +128,7 @@ export function readClaudeCodeSession(lines: Iterable<string>): AgentSession {
     if (record.data.type === 'attachment') {
       addHookReports(record.data.attachment, apiCallsByToolCall);
       repoCards.push(...readRepoCards(record.data));
+      if (currentTask !== undefined) addTaskCard(record.data.attachment, currentTask);
       continue;
     }
     id ||= record.data.sessionId;
@@ -164,6 +174,19 @@ function readRepoCards(record: z.infer<typeof HookContextRecordSchema>): RepoCar
   return content
     .filter((text) => text.startsWith(REPO_CARD_START))
     .map((text) => ({ at, byteCount: Buffer.byteLength(text, 'utf8') }));
+}
+
+/**
+ * Adds the card of the task in the additional context of the hook before a prompt (S68e) to the task of the prompt:
+ * Claude Code writes the record after the prompt, before the first API call. Each text that starts with the mark of a
+ * task card counts. Another hook, and another text of the same hook, give no card.
+ */
+function addTaskCard(context: z.infer<typeof HookContextRecordSchema>['attachment'], task: AgentTask): void {
+  if (context.hookName !== PROMPT_HOOK_NAME && !context.hookName.startsWith(`${PROMPT_HOOK_NAME}:`)) return;
+  for (const text of context.content) {
+    if (!text.startsWith(TASK_CARD_START)) continue;
+    task.taskCard = { byteCount: (task.taskCard?.byteCount ?? 0) + Buffer.byteLength(text, 'utf8') };
+  }
 }
 
 /**

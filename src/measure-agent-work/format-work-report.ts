@@ -1,10 +1,11 @@
-import type { CallGroupWork, RepoCardWork, TaskWork } from './count-task-work.ts';
+import type { CallGroupWork, PromptHookDecision, RepoCardWork, TaskWork } from './count-task-work.ts';
 
 // The text of the meter (S61c): the numbers of the work of the agent in a period, as the baseline table of the agent
 // context plan (§1). The costs are estimates: their unit is the price of one input token. The last lines tell the
 // reports of the hook `edit-hook` and the misses after them (S61d), the reports of `search-hook` (S63b), and the repo
-// cards of `session-hook` (S67c). The last block compares the tasks with the card of a feature in their prompt and the
-// other tasks (S62e).
+// cards of `session-hook` (S67c). The last block compares the tasks with a card (the card of a feature in their prompt,
+// S62e, or the card of the task of `prompt-hook`, S68e) and the other tasks, then tells the task cards and the
+// decisions of `prompt-hook` (S68e).
 
 /** One session and the work of each of its tasks: the report counts the sessions, and the subagents in them. */
 export interface SessionWork {
@@ -24,7 +25,10 @@ const P90_SHARE = 0.9;
  * session only when it has such a task. The shares of the cost are the parts of the estimated cost of all of the API
  * calls.
  */
-export function formatWorkReport(sessionWorks: readonly SessionWork[]): string {
+export function formatWorkReport(
+  sessionWorks: readonly SessionWork[],
+  promptHookDecisions: readonly PromptHookDecision[] = [],
+): string {
   const sessions = sessionWorks
     .map((session) => ({ ...session, tasks: session.tasks.filter((task) => task.apiCalls.callCount > 0) }))
     .filter((session) => session.tasks.length > 0);
@@ -59,7 +63,62 @@ export function formatWorkReport(sessionWorks: readonly SessionWork[]): string {
     `Search hook reports: ${formatCount(sumTasks((task) => task.searchHookReports))} (tasks with a report: ${formatCount(tasksWithSearchReport)})`,
     ...formatRepoCards(sessions),
     ...formatCardComparison(tasks),
+    ...formatTaskCards(tasks),
+    ...formatPromptHookDecisions(promptHookDecisions),
   ].join('\n');
+}
+
+/**
+ * The task cards of the hook `prompt-hook` (S68e): their number, the median and the largest size, and their estimated
+ * cost as a part of the cost of the tasks with a task card. Without a task card, the block has one line.
+ */
+function formatTaskCards(tasks: readonly TaskWork[]): string[] {
+  const tasksWithCard = tasks.flatMap((task) => (task.taskCard === undefined ? [] : [task]));
+  if (tasksWithCard.length === 0) return ['Task cards: 0'];
+  const cards = tasksWithCard.flatMap((task) => (task.taskCard === undefined ? [] : [task.taskCard]));
+  const sizes = sortNumbers(cards.map((card) => card.byteCount));
+  const cardCost = cards.reduce((sum, card) => sum + card.cost, 0);
+  const taskCost = sumGroups(tasksWithCard.map((task) => task.apiCalls)).cost;
+  return [
+    `Task cards: ${formatCount(cards.length)} (median ${formatCount(findMedian(sizes))} bytes · largest ${formatCount(sizes.at(-1) ?? 0)} bytes)`,
+    `The estimated cost of the task cards: ${formatCount(Math.round(cardCost))} (${formatShare(cardCost, taskCost)} of the cost of these tasks)`,
+  ];
+}
+
+/**
+ * The decisions of the hook `prompt-hook` in the period (S68e): the runs of the model and their median time, and the
+ * prompts without a task card by reason, the most frequent reason first.
+ */
+function formatPromptHookDecisions(decisions: readonly PromptHookDecision[]): string[] {
+  const modelTimes = sortNumbers(
+    decisions.flatMap((decision) => (decision.modelMilliseconds === undefined ? [] : [decision.modelMilliseconds])),
+  );
+  const modelLine =
+    modelTimes.length === 0
+      ? 'The selection by the model: 0'
+      : `The selection by the model: ${formatCount(modelTimes.length)} · median ${formatSeconds(findMedian(modelTimes))} s`;
+  const reasonCounts = new Map<string, number>();
+  for (const { reason } of decisions) {
+    if (reason !== undefined) reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1);
+  }
+  const withoutCardCount = [...reasonCounts.values()].reduce((sum, count) => sum + count, 0);
+  const reasons = [...reasonCounts]
+    .sort(([firstReason, firstCount], [secondReason, secondCount]) =>
+      secondCount === firstCount ? firstReason.localeCompare(secondReason) : secondCount - firstCount,
+    )
+    .map(([reason, count]) => `${reason}: ${formatCount(count)}`)
+    .join(' · ');
+  return [
+    modelLine,
+    withoutCardCount === 0
+      ? 'Prompts without a task card: 0'
+      : `Prompts without a task card: ${formatCount(withoutCardCount)} (${reasons})`,
+  ];
+}
+
+/** Milliseconds as seconds with one decimal: `3.9`. */
+function formatSeconds(milliseconds: number): string {
+  return (milliseconds / 1000).toFixed(1);
 }
 
 /**

@@ -32,7 +32,7 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Divide the engine into the necessary stages, in their order.
 >   2. Start the development.
 
-Progress (2026-12-07): 100 of 102 stages are done, 2 are open.
+Progress (2026-12-07): 101 of 102 stages are done, 1 is open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -135,7 +135,7 @@ Progress (2026-12-07): 100 of 102 stages are done, 2 are open.
 | S68c | The hook before each prompt of the user: `prompt-hook` | — | done |
 | S68g | The adjacent features in the card of the task: the parent feature, the callers and the called features | — | done |
 | S68d | The board: the panel «Task cards» with «Sent» and «Preview» | — | done |
-| S68e | The meter: the tasks with the card of the task | — | todo |
+| S68e | The meter: the tasks with the card of the task | — | done |
 | S68f | The card of the task for a subagent | — | todo |
 | S69 | Cut the start context: `CLAUDE.md` with only the commands and the rules, and the plugin `sdd` off in this repo | — | done |
 
@@ -1153,3 +1153,5 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   panel. — Add the arrow keys, `aria-controls` and `aria-labelledby`.
 - (qa of S68d) The reader and the follower of `task-cards.jsonl` are in `bin/antatlas-viz.ts`, not in the task-card
   feature. — Move them into `src/make-task-card/`, and let the CLI give them to the server.
+- (S68e) The meter shows only the time of the selection by the model, not its cost: the record in `task-cards.jsonl`
+  has no tokens of the model. — Write the tokens of `claude-haiku-5-5` into the record, and add the cost to the meter.

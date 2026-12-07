@@ -54,8 +54,33 @@ export interface TaskWork {
   reportedNameSearches: number;
   /** The full test runs after a report that named the test files: `npm test` or `vitest run` without a path. */
   fullTestRunsAfterReport: number;
-  /** The prompt of the task holds the card of a feature (S62e). The next prompts of the session do not count. */
+  /**
+   * The prompt of the task holds the card of a feature (S62e), or the hook `prompt-hook` gave the card of the task
+   * (S68e). The next prompts of the session do not count.
+   */
   hasCard: boolean;
+  /** The card of the task from the hook `prompt-hook` (S68e). Absent: no card of the task. */
+  taskCard?: TaskCardWork;
+}
+
+/** The card of a task (S68e): its size and its estimated cost. */
+export interface TaskCardWork {
+  byteCount: number;
+  /**
+   * The estimated cost: the tokens of the card (bytes / 4) × (the price of one cache write for 5 minutes + the price
+   * of one cache read for each later API call of the task in the period), as for a repo card (S67c).
+   */
+  cost: number;
+}
+
+/** One decision of the hook `prompt-hook` (S68e): a line of `<git dir>/antatlas/task-cards.jsonl`, as plain values. */
+export interface PromptHookDecision {
+  /** The time of the decision, in milliseconds. */
+  at: number;
+  /** The time of the language model. Absent: the model did not run. */
+  modelMilliseconds?: number;
+  /** Why the prompt got no card. Absent: the prompt got the card of its task. */
+  reason?: string;
 }
 
 /** One repo card of a session in a period (S67c): its size and its estimated cost. */
@@ -130,12 +155,18 @@ export function countTaskWork(task: AgentTask, period: WorkPeriod): TaskWork {
     searchHookReports: 0,
     reportedNameSearches: 0,
     fullTestRunsAfterReport: 0,
-    hasCard: hasFeatureCard(task.prompt),
+    hasCard: hasFeatureCard(task.prompt) || task.taskCard !== undefined,
   };
   let searchOnlyCallCount = 0;
   const reportedNames = new Set<string>();
   let hasReportedTests = false;
-  for (const apiCall of task.apiCalls.filter((call) => isInPeriod(call.at, period))) {
+  const apiCallsInPeriod = task.apiCalls.filter((call) => isInPeriod(call.at, period));
+  if (task.taskCard !== undefined) {
+    // Each API call of the task comes after the card: the hook gives it before the first call.
+    const { byteCount } = task.taskCard;
+    work.taskCard = { byteCount, cost: estimateCardCost(byteCount, apiCallsInPeriod.length) };
+  }
+  for (const apiCall of apiCallsInPeriod) {
     const tokenCosts = estimateTokenCosts(apiCall.usage);
     const cost = tokenCosts.input + tokenCosts.cacheRead + tokenCosts.cacheWrite + tokenCosts.output;
     addTokenCosts(work.tokenCosts, tokenCosts);
@@ -181,10 +212,27 @@ export function countRepoCardWork(session: AgentSession, period: WorkPeriod): Re
     if (!isInPeriod(card.at, period)) return [];
     const nextCardAt = cards[index + 1]?.at ?? Number.POSITIVE_INFINITY;
     const laterApiCallCount = callTimes.filter((at) => at > card.at && at < nextCardAt).length;
-    const tokens = card.byteCount / BYTES_PER_TOKEN;
-    const cost = tokens * (PRICE_RATIOS.cacheWrite5m + PRICE_RATIOS.cacheRead * laterApiCallCount);
-    return [{ byteCount: card.byteCount, laterApiCallCount, cost }];
+    return [
+      { byteCount: card.byteCount, laterApiCallCount, cost: estimateCardCost(card.byteCount, laterApiCallCount) },
+    ];
   });
+}
+
+/** The decisions of the hook `prompt-hook` in the period (S68e), in the order of the list. */
+export function selectPromptHookDecisions(
+  decisions: readonly PromptHookDecision[],
+  period: WorkPeriod,
+): PromptHookDecision[] {
+  return decisions.filter((decision) => isInPeriod(decision.at, period));
+}
+
+/**
+ * The estimated cost of a card in the context (S67c, S68e): the tokens of the card (bytes / 4) × (the price of one
+ * cache write for 5 minutes + the price of one cache read for each later API call).
+ */
+function estimateCardCost(byteCount: number, laterApiCallCount: number): number {
+  const tokens = byteCount / BYTES_PER_TOKEN;
+  return tokens * (PRICE_RATIOS.cacheWrite5m + PRICE_RATIOS.cacheRead * laterApiCallCount);
 }
 
 function isInPeriod(at: number, period: WorkPeriod): boolean {

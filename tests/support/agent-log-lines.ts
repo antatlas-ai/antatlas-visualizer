@@ -377,6 +377,38 @@ export const REPO_CARD_RECORD = JSON.stringify({
 });
 
 /**
+ * The record of the card of a task of `prompt-hook` (S68e), in the shape of a real record of a session of this repo
+ * (Claude Code 2.1.332): the session of the check of S68g. The path of the repo is `/work/repo`, and the field
+ * `rendered` (the same text in a system reminder) is not in it. Claude Code writes it after the prompt record, before
+ * the first API call of the task.
+ */
+export function claudeCodeTaskCardRecord(text: string, at: string): string {
+  return JSON.stringify({
+    parentUuid: '4bbf8636-4f04-493e-8434-a4659596e880',
+    isSidechain: false,
+    attachment: {
+      type: 'hook_additional_context',
+      content: [text],
+      hookName: 'UserPromptSubmit',
+      toolUseID: 'hook-b77e7b09-7191-4c14-bde0-96c919c5c4f4',
+      hookEvent: 'UserPromptSubmit',
+      hookKinds: ['ProjectHookText'],
+    },
+    type: 'attachment',
+    uuid: '4d13f221-cfbd-48cd-8a81-8cfd54a8ad57',
+    timestamp: at,
+    renderedRole: 'system',
+    userType: 'external',
+    entrypoint: 'sdk-cli',
+    cwd: '/work/repo',
+    sessionId: 'session-1',
+    version: '2.1.332',
+    gitBranch: 'main',
+    dataFlowOn: true,
+  });
+}
+
+/**
  * A real report of `search-hook` on this repo (S63b), at the commit 47364da of the map: the additional context of the
  * hook after a `Grep` for `readImpactReport`.
  */
