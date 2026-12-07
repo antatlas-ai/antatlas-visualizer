@@ -70,9 +70,9 @@ describe('the line of the mark in the panel of the feature', () => {
     );
   });
 
-  it('gives the button «Show the changes» only to a feature with its own mark «changed» (S54)', () => {
+  it('gives the panel «Changes» to a feature with its own mark «changed» or «new» (S54, fix)', () => {
     expect(canShowChanges({ change: 'changed' })).toBe(true);
-    expect(canShowChanges({ change: 'new' })).toBe(false);
+    expect(canShowChanges({ change: 'new' })).toBe(true);
     expect(canShowChanges({})).toBe(false);
   });
 });

@@ -489,7 +489,9 @@ export function App() {
   const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
     setSelected(feature);
     setReviewError(undefined);
-    setOpenChangesId(undefined);
+    // A new or changed feature opens the panel «Changes» at once: the user sees the code without a click (fix). An
+    // open tool panel stays open: a link in it selects the feature, and the panel «Changes» waits for its button.
+    setOpenChangesId(feature && openToolPanel === undefined && canShowChanges(feature) ? feature.id : undefined);
     if (!feature) return;
     if (theme !== 'classic') {
       revealInMetroMap(feature);
@@ -512,7 +514,7 @@ export function App() {
     if (!feature || !features || theme === 'classic') return;
     setSelected(feature);
     setReviewError(undefined);
-    setOpenChangesId(undefined);
+    setOpenChangesId(openToolPanel === undefined && canShowChanges(feature) ? feature.id : undefined);
     const isGroup = features.some((item) => item.parent === featureId);
     setMetroView(({ expandedIds }) => ({
       expandedIds: isGroup ? toggleId(expandedIds, featureId) : expandedIds,

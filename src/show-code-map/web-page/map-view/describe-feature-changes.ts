@@ -22,11 +22,12 @@ export const FILE_STATE_TAGS: Readonly<Record<Exclude<FileChangeState, 'unchange
 };
 
 /**
- * The feature has the button «Show the changes» and the panel «Changes» (S54): only a feature with its own mark
- * `changed`. A new feature and a feature without its own mark have none.
+ * The feature has the button «Show the changes» and the panel «Changes» (S54): a feature with its own mark
+ * `changed` or `new`. A new feature shows the full code of its new files (fix). A feature without its own mark has
+ * none. The panel opens when the user selects the feature (fix).
  */
 export function canShowChanges(feature: Pick<Feature, 'change'>): boolean {
-  return feature.change === 'changed';
+  return feature.change === 'changed' || feature.change === 'new';
 }
 
 /**

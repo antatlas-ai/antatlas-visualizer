@@ -41,8 +41,8 @@ interface Props {
 // its name, what it does, the number of the files (the modules) that only this feature includes, the
 // number of the other files that it uses (S47), with the number of the tests of each file (S49), and the node at its top. A feature without a
 // description tells the command that writes one, and an old description tells it too. A click on a number shows the list of the files. A new or changed feature has the
-// «Mark as viewed» button: the user reviewed it. A changed feature has the «Show the changes» button: it opens the panel
-// «Changes» with the changed code (S53, S54). A feature whose modules have uncommitted changes
+// «Mark as viewed» button: the user reviewed it. A new or changed feature has the «Hide the changes» button: the panel
+// «Changes» with the changed code opens when the user selects the feature (S53, S54, fix). A feature whose modules have uncommitted changes
 // lists the edited files, and tells the files that are in no feature (S39a): the map does not show these
 // changes before the commit. «Copy for the agent» copies the card of the feature: the user pastes it into the prompt
 // of a coding agent, with the task (S62d). «Close» and
