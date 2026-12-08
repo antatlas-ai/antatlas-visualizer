@@ -834,8 +834,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   root). `listModuleConnections` and `listFileConnections` give the same shape `{ parts, connections }`: a part
   is a module or a file. Each edge of the tree and of `unreached` is one call; a `repeat` or a `recursion` node
   counts one time. On this repo: 18 modules, 42 connections, `bin` → `src/show-code-map` with 2 calls.
+  QA: Codex: 2 findings — 0 fixed, 2 in Later, 0 dropped.
 
 ## Later
+
+- (qa of S74a) An edge of the tree is also a function that the code gives as an argument, or a file that the code
+  loads: `callCount` of «Code connections» counts these edges as calls. — Label the counts as connections of the
+  tree, or record the kind of each edge in the engine and count only the calls.
+- (qa of S74a) The key of a connection joins the two paths with a newline: two paths with a newline in them can
+  share a key and merge their counts. — Keep the connections in a map of maps, with one key for each path.
 
 - (qa of S73) The tooltip of the station of a feature in «Code calls» counts the tests of all of the feature, but
   names only the tests of the function of the station. — Show the count of the station with its names, or name the
