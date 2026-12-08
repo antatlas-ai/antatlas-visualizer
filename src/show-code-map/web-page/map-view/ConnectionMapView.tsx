@@ -132,14 +132,15 @@ function ConnectionMapCanvas({
   const [keyboardPath, setKeyboardPath] = useState<string | undefined>();
   const [clickedPath, setClickedPath] = useState<string | undefined>();
   const focusedPath = hovered?.station.part.path ?? keyboardPath ?? clickedPath;
+  // All calls, not only the drawn pipes: the map does not draw the pipes from the entry, but its modules are near it.
   const nearPaths = useMemo(() => {
     const paths = new Set<string>();
-    for (const { from, to } of layout.pipes) {
+    for (const { from, to } of connections.connections) {
       if (from === focusedPath) paths.add(to);
       if (to === focusedPath) paths.add(from);
     }
     return paths;
-  }, [layout, focusedPath]);
+  }, [connections, focusedPath]);
   const nodes = useMemo(
     (): StationNode[] =>
       layout.stations.map((station) => {

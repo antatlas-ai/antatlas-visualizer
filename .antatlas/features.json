@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This page shows the stored code map in the browser as a metro map of the features, a metro map of the code calls, or a map of the calls between modules. It loads the map from the local server and shows a new map after code changes. The user selects features, sees their panels, and marks changes as viewed. It also shows live edits and agent searches.",
+      "description": "This web page shows the stored code map in three themes: a metro map of the features, a metro map of the code calls, and a map of the calls between modules. It reads the map from the local server and shows each new map. It marks new, changed and edited code and agent searches. The user can find features, mark them as viewed and copy a feature card for an agent.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -178,7 +178,7 @@
     },
     {
       "name": "Change the map theme",
-      "description": "The user chooses a new theme. This feature shows the new theme and keeps the choice in the browser storage. When a feature is selected, it opens the branches above that feature in the new map and moves the view to it. An old move request does not move the new view.",
+      "description": "The user selects one of the three map themes. The page shows the new theme and keeps the choice in the browser storage. If a feature is selected, the new theme opens the branches above it and moves the view to it. In the code calls theme, it also opens the paths to the shared code that the feature uses.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onThemeChange"
     },
@@ -202,7 +202,7 @@
     },
     {
       "name": "Mark a feature as viewed",
-      "description": "The user clicks \"Mark as viewed\" in the panel of a feature. This feature sends the feature id with the commit and the entry files of the map. The server removes the marks of the feature and of the features below it, and the page removes them too. A failure shows \"The mark stays\" with the message. It uses Feature change review.",
+      "description": "The user clicks \"Mark as viewed\" in the panel of a feature. The page sends the feature id, with the commit and the entry files of the shown map, to the server. If the map stays the same after success, the page removes the marks of the feature and of the features below it. A failure shows an error in the panel. It uses Feature change review.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureReview"
     },
@@ -423,13 +423,13 @@
     },
     {
       "name": "Mark all features as viewed",
-      "description": "The user clicks \"Mark all as viewed\" in the header. This feature sends the ids of the shown features with a new or changed mark, with the commit and the entry files of the map. After the server removes the marks, the page removes them too when the map did not change. A failure shows \"The marks stay\" with the message. It uses Feature change review.",
+      "description": "The user clicks one header button to remove all new and changed marks. The page sends the ids of the marked features, with the commit and the entry files of the shown map, to the server. If the map stays the same after success, the page removes the marks. A failure shows an error below the header. It uses Feature change review.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onAllFeaturesReview"
     },
     {
       "name": "Turn live changes on or off",
-      "description": "The user turns the live changes switch on or off. This feature keeps the choice in the browser storage. When the switch is on, the features with uncommitted files pulse in amber, and the searches of the agents light the map. When it is off, the page shows none of these.",
+      "description": "The user turns the live changes switch on or off. The page keeps the choice in the browser storage for the next visit. When the switch is on, the features with uncommitted files show an edit mark, and the page shows the searches of the agents. When it is off, the page shows none of these marks.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLiveChangesToggle"
     },
@@ -441,13 +441,13 @@
     },
     {
       "name": "Show the map legend",
-      "description": "This feature shows the legend of the map. The legend tells what the colors, the symbols and the marks of the current theme mean. It also tells the marks of the live changes when the switch is on.",
+      "description": "This feature shows a legend for the current map theme. It tells what the stations, the lines, the signs and the colors on the map mean. When the live changes switch is on, the legend also tells the meaning of the marks for uncommitted edits and agent searches.",
       "file": "src/show-code-map/web-page/map-view/MapLegend.tsx",
       "function": "MapLegend"
     },
     {
       "name": "Open the code of a feature",
-      "description": "The user clicks \"Show the code\" in the panel of a feature. This feature changes the theme to the code calls map and keeps this choice in the browser storage. It opens the path to the station of the feature and its branch. Then the station gets the keyboard focus.",
+      "description": "The user clicks \"Show the code\" in the panel of a feature. The page changes the theme to the code calls map and keeps this theme in the browser storage. It opens the path to the station of the feature and the paths to the shared code that the feature uses. Then it gives that station the focus.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onShowCode"
     },
@@ -651,19 +651,19 @@
     },
     {
       "name": "Expand all branches",
-      "description": "The user clicks \"Expand all\". In the feature tree, this feature opens each group of features. In the code calls map, it opens each station with calls. The hub stays at its place on the screen. In the code connections map, the button does nothing.",
+      "description": "The user clicks \"Expand all\" to open all branches of the current theme. In the feature tree, it opens each feature group. In the code calls map, it opens each station with calls. The hub stays at the same place on the screen. In the code connections theme, this button does nothing.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onExpandAll"
     },
     {
       "name": "Collapse all branches",
-      "description": "The user clicks \"Collapse all\". In the two metro maps, this feature closes all of the branches and moves the view to the lines from the hub. In the code connections map, it shows the modules again in place of the files of an opened module.",
+      "description": "The user clicks \"Collapse all\" to close all branches of the current theme. The view then moves back to the start of the map. In the code connections theme, the button closes the opened module and shows the list of all modules again.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onCollapseAll"
     },
     {
       "name": "Go to a selected feature",
-      "description": "The user selects a feature in the search or with a link. This feature selects it and opens the changes panel for a new or changed feature when no tool panel is open. In the code calls map, it opens the path to the station of the feature. In the feature tree, it opens the branches above it. Then the view moves to the feature.",
+      "description": "The user selects a feature in the search list or with a link. The page selects the feature and removes an old review error. When the feature has a new or changed mark and no tool panel is open, the changes panel opens. The page opens the path to the feature in the current theme and moves the view to it.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureSelect"
     },
@@ -687,7 +687,7 @@
     },
     {
       "name": "Make the map title",
-      "description": "This feature makes the title of the page header from the map. The title has the name of the repository. A small line shows the tool name, the entry files, and the branch with a short commit, or \"not stored\". It also shows a warning with the count of old descriptions when the map has them.",
+      "description": "This feature makes the title of the page header from the map. The title has the name of the repository and a small line with the entry files and the branch with a short commit. A map without a commit shows \"not stored\". When features have old descriptions, the title also shows a warning with their count.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "formatMapTitle"
     },
@@ -711,7 +711,7 @@
     },
     {
       "name": "Close the panel with Escape",
-      "description": "The user presses Escape to close the top panel. This feature first closes an open tool panel and moves the focus back to its button. Else it closes the panel of the selected feature. It does nothing when a dialog or the feature search already used the key.",
+      "description": "The user pushes Escape to close the top panel. First, it closes an open tool panel and moves the focus back to the button of that panel. If no tool panel is open, it closes the panel of the selected feature. It does nothing in a dialog or after another part of the page used the key.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onKeyDown"
     },
@@ -825,7 +825,7 @@
     },
     {
       "name": "Select a clicked feature",
-      "description": "The user clicks a station of the feature tree. This feature selects the feature and opens the changes panel for a new or changed feature when no tool panel is open. When the feature has features below it, the click opens or closes its branch. The clicked station stays at its place on the screen.",
+      "description": "The user clicks a station on the feature tree map. The page selects that feature and removes an old review error. If the feature has a new or changed mark and no tool panel is open, the changes panel opens. If the feature has actions, its branch opens or closes. The clicked station stays at its place on the screen.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onFeatureClick"
     },
@@ -1058,7 +1058,7 @@
     },
     {
       "name": "Show a map load error",
-      "description": "When the first map does not load and the page shows no map, this feature shows an error. The error tells the user to check that the tool runs and to reload the page. It shows a reload button and the message of the problem.",
+      "description": "When the first map does not load and the page shows no map, the page shows an error message. The message tells the user to check that the tool runs and to reload the page. It gives a reload button and the details of the problem. If a map is already on the page, that map stays.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onLoadError"
     },
@@ -1292,7 +1292,7 @@
     },
     {
       "name": "Open the unreached code",
-      "description": "The user clicks the card of the code that no code reaches in the feature tree. This feature clears the selected feature and changes the theme to the code calls map. It keeps this theme in the browser storage. Then it moves the view and the keyboard focus to the same card in the code calls map.",
+      "description": "The user clicks the card on the feature tree that counts the code that the app does not call. The page clears the selected feature and changes the theme to the code calls map. It keeps this theme in the browser storage. Then it moves the view to the matching card and gives that card the focus.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onUnreachedSelect"
     },
@@ -2729,13 +2729,13 @@
     },
     {
       "name": "Check if a feature is on the map",
-      "description": "This feature checks if a feature id is in the features of the map on the page. A tool panel uses the result: a feature of the map shows as a link that selects it.",
+      "description": "This feature checks if a feature id is on the map that the page shows. A tool panel uses the result to show the name of the feature as a link only when the map has that feature.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "isFeatureOnPage"
     },
     {
       "name": "Select a feature from a tool panel",
-      "description": "The user clicks the name of a feature in a tool panel, for example the agent context panel. This feature finds the feature of the page with that id. Then it selects the feature and moves the map to it, as a selection in the search does.",
+      "description": "The user clicks the name of a feature in a tool panel, for example the agent context panel. The page finds the feature with that id on the shown map. Then it selects the feature and moves the view to it in the same way as the feature search.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "onPageFeatureSelect"
     },
@@ -2777,7 +2777,7 @@
     },
     {
       "name": "Find new and changed code",
-      "description": "This feature finds the code steps of the new code and of the changed code of the marked features. It compares the tree of the map with the tree of the page and gives the ids of these steps. The page then opens the branches above them in the code calls map. It uses the feature branch search of the agent card and of the edit impact report.",
+      "description": "This feature finds the code steps of new and changed code for a list of marked features. It compares the tree of the map with the tree of the page and gives the ids of these steps. The page uses the ids to open the branches of the code calls map above the new and changed code.",
       "file": "src/show-code-map/web-page/App.tsx",
       "function": "findMarkedCodeIds"
     },
@@ -2855,13 +2855,13 @@
     },
     {
       "name": "Show a module station",
-      "description": "This box shows one module or file on the connections map, with its name and its file count. It uses the line color of the module, or grey for a module outside the opened module. It has a mark when it holds code of the selected feature.",
+      "description": "This feature draws the box of one module or file on the code connections map. The box shows the short name, an entry sign when the entry calls it, and the counts of files and features. Its color tells the band, an outside module, a mark of the selected feature, and its place in the current focus.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "ConnectionStationBox"
     },
     {
       "name": "Draw a call pipe with its count",
-      "description": "This curve joins two stations in the color of the caller, and it shows the number of calls in its middle. A pipe of a call cycle is dashed. A pipe between two stations of the selected feature has a bright casing.",
+      "description": "This feature draws a curve from the box of a caller module to the box of the called module. The width of the curve grows with the number of calls. A main pipe between two feature modules always shows its call count. Another pipe shows the count only on focus. A pipe in a cycle is dashed, and a pipe of the selected feature has a casing.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "ConnectionPipeCurve"
     },
@@ -2879,37 +2879,37 @@
     },
     {
       "name": "Show the code connections map",
-      "description": "This view shows the modules of the code as a metro map, with the calls between them. A click or the Enter key on a module shows its files. A tooltip gives the path, the file count, the calls in and out, and the features of the station. On a narrow screen, the view shows a list.",
+      "description": "This feature shows the modules of the code and the calls between them in three bands: entry, features and shared code. A click on a module shows its files and the outside modules that connect to them. A \"Modules\" button goes back to all modules. The stations of the selected feature have a mark. On narrow screens, the map is a list.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "ConnectionMapView"
     },
     {
       "name": "List modules on narrow screens",
-      "description": "On a screen of 640 pixels or less, this feature shows the modules or files as a list in the order of the map columns. Each row shows the file count, the calls in and out, and the stations that it calls with call counts. A click on a module shows its files.",
+      "description": "On a screen of 640 pixels or less, this feature shows the code connections map as a list. It uses the same layout as the wide map: the bands, the modules or files, their counts, and the calls between them.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapList.tsx",
       "function": "ConnectionMapList"
     },
     {
       "name": "Describe a station for screen readers",
-      "description": "This feature makes one line of text for each station. The text gives the path, the file count, the calls in and out, and the names of the features that use the station.",
+      "description": "This feature makes one line of text for each station of the code connections map, for screen readers. The text tells the path, the band, the file count and the calls in and out. It also tells the calls from the entry and at most five feature names. An openable station also tells that Enter shows its files.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "describeStation"
     },
     {
       "name": "Place the hover box near a station",
-      "description": "This feature finds the position of the station under the pointer on the screen. It keeps the position and the station, so that the hover box shows at the right side of the station.",
+      "description": "When the pointer moves onto a station of the code connections map, this feature measures the station box. It then puts the details box to the right of the station, at the same height. When the pointer leaves the station or the map moves, the details box closes.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "onStationEnter"
     },
     {
       "name": "Open a module with the keyboard",
-      "description": "When a station has the focus, the user can push Enter or Space. This feature finds the station and opens its module, so that the map shows the files of that module. Stations that cannot open do nothing.",
+      "description": "The user pushes Enter or Space on a focused station of the code connections map. If the station is an openable module, the map shows the files of that module. Other stations get the focus, or lose it on a second key push. The focus highlights the station and its near connections.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "onKeyDown"
     },
     {
       "name": "Show station details on hover",
-      "description": "When the user moves the pointer onto a station, this feature shows a small box. The box shows the path, the file count, the calls in and out, and at most five names of the features that use the station.",
+      "description": "When the pointer is on a station of the code connections map, this feature shows a details box. The box shows the path, the file count, the band, and the calls in and out. It also shows the calls from the entry and at most five feature names, with the count of the other names.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "StationTooltip"
     },
@@ -2933,21 +2933,57 @@
     },
     {
       "name": "Size connections by call count",
-      "description": "This step gives the width of a connection line from its number of calls. The width grows with each doubling of the calls. The smallest width is 3 pixels and the largest width is 12 pixels.",
+      "description": "This feature calculates the width of a connection line from its call count. The width of a main line grows by 1.5 pixels each time the call count doubles, and it is at most 12 pixels. Other lines are thinner, at least 1.5 pixels wide, and they also grow with the call count.",
       "file": "src/show-code-map/web-page/map-view/layout-connection-map.ts",
       "function": "findPipeWidth"
     },
     {
       "name": "Find call cycles between modules",
-      "description": "This step checks if the called module can also reach the calling module along the calls. When it can, the connection is part of a cycle. The map then shows this connection with a dashed line.",
+      "description": "This feature checks if a called module reaches its caller again through the calls between modules. When it does, the connection is in a cycle, and the map shows its line as dashed.",
       "file": "src/show-code-map/web-page/map-view/layout-connection-map.ts",
       "function": "canReach"
     },
     {
       "name": "Make short station names",
-      "description": "This step makes the name that the list shows for a module or a file. When the user opens a module, it removes the folder of that module from the start of each file path.",
+      "description": "This feature makes a short name for each station of the code connections map. A file of the opened module loses the folder of the module. The path of a module loses the \"src/\" prefix.",
       "file": "src/show-code-map/web-page/map-view/layout-connection-map.ts",
       "function": "formatStationName"
+    },
+    {
+      "name": "Open branches above edited features",
+      "description": "This feature finds the features that have files with uncommitted changes. When the first status of a new map comes, the page opens the branches above these features. It does this in the feature tree and in the code calls map. Then the user sees the edited features without a click.",
+      "file": "src/show-code-map/web-page/App.tsx",
+      "function": "isEdited"
+    },
+    {
+      "name": "Sort modules into entry, feature and shared bands",
+      "description": "This feature gives each module of the code connections map a role from its calls. A module is an entry when it holds an entry file and no other module calls it. A module is shared code when two or more modules call it and it calls only shared code. All other modules are features. The modules outside an opened module keep their roles.",
+      "file": "src/show-code-map/web-page/map-view/layout-connection-map.ts",
+      "function": "findStationRoles"
+    },
+    {
+      "name": "Order shared code by call depth",
+      "description": "This step puts the modules of the shared code band in order of call depth. A module that calls another shared module goes to the left of it, so the connection goes to the right. Modules with the same depth keep the order of their paths.",
+      "file": "src/show-code-map/web-page/map-view/layout-connection-map.ts",
+      "function": "orderSharedParts"
+    },
+    {
+      "name": "Wrap a band into rows",
+      "description": "This step divides the modules of one band into rows of six modules or fewer. The map uses these rows to give each module its place. Each next row of a band moves by half a column.",
+      "file": "src/show-code-map/web-page/map-view/layout-connection-map.ts",
+      "function": "splitIntoRows"
+    },
+    {
+      "name": "Draw curved connection lines",
+      "description": "This step makes the curve of a connection from the edge of the caller box to the edge of the called box. A connection to a different row goes straight and then bends. A connection in the same row is an arc below the row. It also gives the middle point of the curve for the call count label.",
+      "file": "src/show-code-map/web-page/map-view/layout-connection-map.ts",
+      "function": "drawPipe"
+    },
+    {
+      "name": "Make thin lines for minor connections",
+      "description": "This step gives the width of a connection that is not between two feature modules. The width is 1.5 pixels or more and grows with the call count. It uses the main width rule of Size connections by call count and makes the result smaller.",
+      "file": "src/show-code-map/web-page/map-view/layout-connection-map.ts",
+      "function": "findQuietPipeWidth"
     }
   ]
 }

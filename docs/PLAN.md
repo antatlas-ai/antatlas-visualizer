@@ -866,10 +866,19 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   half a column. On this repo: «Entry» `bin`; «Features» 12 modules; «Shared code» `build-code-map`,
   `analysed-repo`, `agent-tool-calls`, `code-map-contract`, `language-model`. Without a focus, the only accent
   pipe is `make-task-card → make-feature-card` with 8; a hover colors only the pipes of the station.
-  QA: pending.
+  QA: Codex: 5 findings — 1 fixed, 4 in Later, 0 dropped.
 
 ## Later
 
+- (qa of S74c) A pipe that crosses three or more rows goes straight down from its station: it can go behind a box
+  of a row between them, when that row has no half-column shift. — Route the pipe through the gaps between the
+  boxes of each row that it crosses.
+- (qa of S74c) A map update can remove the station that the user clicked: the saved focus then fades all of the
+  stations and hides each call count. — Clear the focus when the layout has no station with its path.
+- (qa of S74c) Two stations in one row that call each other get the same arc, so one focus color covers the other.
+  — Draw the two pipes on two different arcs, for example one below and one above the row.
+- (qa of S74c) The legend of «Shared code» says «two or more modules call it», but the rule does not count the
+  calls from the entry. — Say «two or more modules out of the band Entry call it».
 - (S74c) In an opened large module (`src/show-code-map`, 78 files), most files are in «Features», so the map has
   many accent pipes, and the names of the boxes are cut (`web-page/map-view/…`). — Show the file name first, and
   group the files by their folder.
