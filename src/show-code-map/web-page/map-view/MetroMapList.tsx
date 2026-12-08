@@ -4,29 +4,31 @@ import type { UnreachedItem } from './add-unreached-branch.ts';
 import { FeatureTags } from './FeatureTags.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
-import { formatLineClass } from './layout-metro-map.ts';
+import { formatHubCount, formatLineClass, type MetroStationNode, type MetroWords } from './layout-metro-map.ts';
 import { formatActionCount, listFeatureTags } from './list-feature-tags.ts';
-import type { FeatureListItem } from './list-features.ts';
 import { findColumnWidth, findRowLevel, listMetroRows, type MetroLineRows, type MetroRow } from './list-metro-rows.ts';
-import type { FitRequest } from './MapView.tsx';
 import { StationSymbol } from './StationSymbol.tsx';
+import type { FitRequest } from './use-feature-view.ts';
 import { useListScroll } from './use-list-scroll.ts';
 
 interface Props {
-  features: readonly FeatureListItem[];
-  repoName: string;
+  /** The tree of the stations: the features, or the functions of «Code calls» (S71b). */
+  stations: readonly MetroStationNode[];
+  hubName: string;
+  /** The words of the counts: features and actions, or calls. */
+  words: MetroWords;
   expandedIds: ReadonlySet<string>;
   selectedId: string | undefined;
-  /** The violet light of the searches of the agents, by the id of a feature (S31b). */
+  /** The violet light of the searches of the agents, by the id of a station (S31b). */
   searchLights: ReadonlyMap<string, SearchLight>;
-  /** Scroll to the row of this feature. */
+  /** Scroll to the row of this station. */
   fit?: FitRequest | undefined;
   /** The functions that no code reaches: their card is the last row (S40c). Absent: no card. */
   unreachedItem: UnreachedItem | undefined;
-  /** A click on a row: select the feature, and open or close its actions. */
-  onStationSelect: (featureId: string) => void;
-  /** A click on the last row: «Code calls» shows the functions that no code reaches. */
-  onUnreachedSelect: () => void;
+  /** A click on a row: select the station, and open or close its actions. */
+  onStationSelect: (stationId: string) => void;
+  /** A click on the last row: «Code calls» shows the functions that no code reaches. Absent: it is not a button. */
+  onUnreachedSelect?: (() => void) | undefined;
 }
 
 /** The x of the pipe of column 0. */
@@ -35,12 +37,13 @@ const FIRST_COLUMN_X = 20;
 const LABEL_SPACE = 24;
 const INTERCHANGE_LABEL_SPACE = 34;
 
-// The theme «Feature tree» on a narrow screen (S37b, S55): the metro map as a list, with the pipes and the
-// symbols of the stations at the left. Each row is a button: a click selects the feature, and opens
+// The themes «Feature tree» and «Code calls» on a narrow screen (S37b, S55, S71b): the metro map as a list, with the
+// pipes and the symbols of the stations at the left. Each row is a button: a click selects the station, and opens
 // or closes its actions.
 export function MetroMapList({
-  features,
-  repoName,
+  stations,
+  hubName,
+  words,
   expandedIds,
   selectedId,
   searchLights,
@@ -49,67 +52,73 @@ export function MetroMapList({
   onStationSelect,
   onUnreachedSelect,
 }: Props) {
-  const lines = useMemo(() => listMetroRows(features, expandedIds), [features, expandedIds]);
+  const lines = useMemo(() => listMetroRows(stations, expandedIds), [stations, expandedIds]);
   const listElement = useListScroll(fit);
-  const topCount = useMemo(() => countTopFeatures(lines), [lines]);
+  const topCount = useMemo(() => countTopStations(lines), [lines]);
   const columnWidth = useMemo(() => findColumnWidth(lines), [lines]);
+  const unreachedClassName = `metro-unreached metro-unreached--row${unreachedItem?.editedFiles ? ' metro-unreached--edited' : ''}`;
+  const unreachedContent = unreachedItem && (
+    <>
+      <span className="metro-unreached__name">{unreachedItem.name}</span>
+      <span className="metro-unreached__summary">{unreachedItem.summary}</span>
+      {unreachedItem.editedFiles && (
+        <span className="metro-station__meta">
+          <FeatureTags tags={listFeatureTags(unreachedItem)} />
+        </span>
+      )}
+    </>
+  );
   return (
     <div className="metro-list" ref={listElement}>
       <p className="metro-list__hub">
-        <span className="metro-hub__name">{repoName}</span>
-        <span className="metro-hub__count">
-          {topCount} {topCount === 1 ? 'feature' : 'features'}
-        </span>
+        <span className="metro-hub__name">{hubName}</span>
+        <span className="metro-hub__count">{formatHubCount(topCount, words)}</span>
       </p>
       {lines.map(({ line, rows }) => (
         <ul
           key={line}
           className={`metro-list__line ${formatLineClass(line)}`}
-          aria-label={line === 'app' ? 'The features without actions' : `Line ${line}`}
+          aria-label={line === 'app' ? `The stations without ${words.action}s` : `Line ${line}`}
         >
           {rows.map((row) => (
-            <li key={row.feature.id} data-feature-id={row.feature.id}>
+            <li key={row.station.id} data-feature-id={row.station.id}>
               <MetroListRow
                 row={row}
+                words={words}
                 columnWidth={columnWidth}
-                isSelected={row.feature.id === selectedId}
-                searchLight={searchLights.get(row.feature.id)}
+                isSelected={row.station.id === selectedId}
+                searchLight={searchLights.get(row.station.id)}
                 onStationSelect={onStationSelect}
               />
             </li>
           ))}
         </ul>
       ))}
-      {unreachedItem && (
-        <button
-          type="button"
-          className={`metro-unreached metro-unreached--row${unreachedItem.editedFiles ? ' metro-unreached--edited' : ''}`}
-          onClick={onUnreachedSelect}
-        >
-          <span className="metro-unreached__name">{unreachedItem.name}</span>
-          <span className="metro-unreached__summary">{unreachedItem.summary}</span>
-          {unreachedItem.editedFiles && (
-            <span className="metro-station__meta">
-              <FeatureTags tags={listFeatureTags(unreachedItem)} />
-            </span>
-          )}
-        </button>
-      )}
+      {unreachedContent &&
+        (onUnreachedSelect ? (
+          <button type="button" className={unreachedClassName} onClick={onUnreachedSelect}>
+            {unreachedContent}
+          </button>
+        ) : (
+          <p className={unreachedClassName}>{unreachedContent}</p>
+        ))}
     </div>
   );
 }
 
 interface RowProps {
   row: MetroRow;
+  words: MetroWords;
   /** The space between two columns. */
   columnWidth: number;
   isSelected: boolean;
   searchLight: SearchLight | undefined;
-  onStationSelect: (featureId: string) => void;
+  onStationSelect: (stationId: string) => void;
 }
 
-function MetroListRow({ row, columnWidth, isSelected, searchLight, onStationSelect }: RowProps) {
-  const { feature, data } = row;
+function MetroListRow({ row, words, columnWidth, isSelected, searchLight, onStationSelect }: RowProps) {
+  const { station, data } = row;
+  const { item } = station;
   const symbolX = findColumnX(row.column, columnWidth);
   const labelLeft = symbolX + (data.kind === 'interchange' ? INTERCHANGE_LABEL_SPACE : LABEL_SPACE);
   return (
@@ -119,24 +128,24 @@ function MetroListRow({ row, columnWidth, isSelected, searchLight, onStationSele
       style={{ '--symbol-x': `${symbolX}px`, paddingLeft: labelLeft } as CSSProperties}
       aria-expanded={data.actionCount > 0 ? data.isExpanded : undefined}
       aria-current={isSelected ? 'true' : undefined}
-      onClick={() => onStationSelect(feature.id)}
+      onClick={() => onStationSelect(station.id)}
     >
       <RowPipes row={row} columnWidth={columnWidth} />
       <StationSymbol data={data} x={symbolX} />
       <span className="metro-row__name">
-        {feature.name}
+        {item.name}
         {/* The indent tells the depth of a branch; a deep branch has less of it. */}
         {row.column > 0 && <span className="visually-hidden">, level {findRowLevel(row)}</span>}
       </span>
       <span className="metro-row__summary">
-        {feature.description ? findFirstSentence(feature.description) : 'No description yet.'}
+        {item.description ? findFirstSentence(item.description) : 'No description yet.'}
       </span>
       {(data.tags.length > 0 || data.actionCount > 0) && (
         <span className="metro-station__meta">
           <FeatureTags tags={data.tags} />
           {data.actionCount > 0 && (
             <span className="metro-station__actions">
-              {formatActionCount(data.actionCount)} {data.isExpanded ? '▾' : '▸'}
+              {formatActionCount(data.actionCount, words.action)} {data.isExpanded ? '▾' : '▸'}
             </span>
           )}
         </span>
@@ -190,6 +199,6 @@ function findColumnX(column: number, columnWidth: number): number {
   return FIRST_COLUMN_X + column * columnWidth;
 }
 
-function countTopFeatures(lines: readonly MetroLineRows[]): number {
+function countTopStations(lines: readonly MetroLineRows[]): number {
   return lines.reduce((count, { line, rows }) => count + (line === 'app' ? rows.length : 1), 0);
 }

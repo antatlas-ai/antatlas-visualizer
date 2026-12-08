@@ -41,7 +41,7 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Give the button «Classic» a more relevant name, for example «Code view». Claude can propose the name.
 >   2. Show the relations in the code as the stations of a metro map, in the same style as «Feature tree».
 
-Progress (2026-12-07): 104 of 105 stages are done, 1 is open.
+Progress (2026-12-08): 105 of 105 stages are done, 0 are open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -149,7 +149,7 @@ Progress (2026-12-07): 104 of 105 stages are done, 1 is open.
 | S69 | Cut the start context: `CLAUDE.md` with only the commands and the rules, and the plugin `sdd` off in this repo | — | done |
 | S70 | A more relevant name for the theme «Classic» | Claude proposes | done |
 | S71a | The code theme as a metro map: the layout of the tree of the code calls | — | done |
-| S71b | The code theme as a metro map: the page «Code calls» shows the metro map of the code | — | todo |
+| S71b | The code theme as a metro map: the page «Code calls» shows the metro map of the code | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -788,14 +788,27 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   «Feature tree» the same. Revisit if: the code needs a station kind that a feature does not have.
   QA: Codex: 2 findings — 0 fixed, 2 in Later, 0 dropped.
 
+- **S71b** — «Code calls» draws `MetroMapView` with `listCodeStations` + `layoutMetroMap`. The boxes of ELK
+  (`MapView.tsx`, `layout-tree.ts`) and `elkjs` are gone: the bundle is 743 kB, not 2.2 MB. A new map opens each
+  line and the branches above the new, changed and edited code; a click on an interchange opens its branch. The
+  hub has the id of the entry node, and a station with a `ref` is always a `station`. A click on a `repeat` or a
+  `recursion` moves the view and the focus to the station of its `ref`. The station of a feature starts with `◆`, and
+  a click on it selects the feature. The counts say «calls» (`CODE_WORDS`). The list of a narrow screen takes the
+  tree of the stations of each theme. The id `classic` in the browser storage stays. The functions of «Not reached»
+  have no stations: the card counts them, and the card of «Feature tree» moves the view to the card of «Code calls».
+  Run: this repo — 374 stations at first, 1783 after «Expand all»; `cc_api` — 15 stations, 4 lines; 1440 px and
+  390 px, no console errors. Revisit if: a user needs the list of the functions of «Not reached».
+
 ## Later
 
-- (qa of S71a) In «Code calls», a `recursion` or a `repeat` to the entry keeps the id of the entry node as `ref`,
-  but the hub has the id `APP_CARD_ID`, so the `ref` has no station on the map. — In S71b, give the hub the id of
-  the entry node (a `hubId` input of `layoutMetroMap`), or resolve this `ref` to the hub.
-- (qa of S71a) A top station without children that has a `ref` gets the kind `app-station`, but the decision of
-  S71a gives it the kind `station`. — In S71b, give a node with a `ref` the kind `station` on each line, or change
-  the decision.
+- (S71b) The functions of «Not reached» have no view after S71b: «Code calls» shows only their number on the card.
+  — Stage 1 of the item «After S55» below: a panel of the card with the folders, the files and the functions.
+- (S71b) The collapse functions of the boxes have no caller in the page now: `buildVisibleTree`,
+  `findBranchesBelowRoot`, `findCollapsibleFeatures`, `findPathsTo` (`collapse-branches.ts`), `findUnreachedGroups`,
+  `openUnreachedBranch`, `updateUnreachedCollapse`, `listUnreachedNodeIds` (`add-unreached-branch.ts`), and the
+  styles `.tree-node*` and the old signs of the legend in `styles.css`. — Remove them and their tests.
+- (S71b) A long name of a code station that starts with `◆` puts the sign alone on the first line
+  (`routes/conversationRouter.js` of `cc_api`). — Keep the sign on the line of the first word.
 
 - (review of S60b) S66: when an agent enters a worktree, `CLAUDE_PROJECT_DIR` stays at the main checkout, and the
   hook gives no output for the files of the worktree. — The hook finds the repo from `cwd` of its input.

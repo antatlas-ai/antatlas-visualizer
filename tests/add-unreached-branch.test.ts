@@ -11,7 +11,6 @@ import {
   updateUnreachedCollapse,
 } from '../src/show-code-map/web-page/map-view/add-unreached-branch.ts';
 import { buildVisibleTree, findBranchesBelowRoot } from '../src/show-code-map/web-page/map-view/collapse-branches.ts';
-import { hideEditedMarks, layoutTree } from '../src/show-code-map/web-page/map-view/layout-tree.ts';
 
 const node = (id: string, extra: Partial<TreeNode> = {}): TreeNode => ({
   id,
@@ -123,37 +122,11 @@ describe('the branch of the functions that no code reaches', () => {
     );
   });
 
-  it('has dashed lines, which are not calls, and one number on its closed box', async () => {
-    const { root, hiddenCounts } = buildVisibleTree(
-      addUnreachedBranch(ROOT, UNREACHED),
-      new Set(['unreached:tests/', 'unreached:scripts.ts']),
-    );
-    const { nodes, edges } = await layoutTree(root, [], hiddenCounts);
-    const dashedTargets = edges.filter((edge) => edge.className === 'tree-edge--group').map((edge) => edge.target);
-    expect(dashedTargets).toEqual(['unreached', 'unreached:tests/', 'unreached:scripts.ts']);
-    expect(nodes.find((item) => item.id === 'unreached:tests/')?.data.label).toBe('tests/\n▸ +10');
-    const closed = buildVisibleTree(addUnreachedBranch(ROOT, UNREACHED), new Set(['unreached']));
-    const closedLayout = await layoutTree(closed.root, [], closed.hiddenCounts);
-    const branch = closedLayout.nodes.find((item) => item.id === 'unreached');
-    expect(branch?.data.label).toBe('Not reached · 4 functions\n▸');
-    expect(branch?.domAttributes).toEqual({ 'aria-expanded': false });
-  });
-
-  it('has a dashed line to each function of a file, and a normal line from a function to its calls', async () => {
-    const { edges } = await layoutTree(addUnreachedBranch(ROOT, UNREACHED), []);
-    const findClass = (target: string) => edges.find((edge) => edge.target === target)?.className;
-    expect(findClass('n3')).toBe('tree-edge--group');
-    expect(findClass('n4')).toBeUndefined();
-    expect(findClass('n1')).toBeUndefined();
-  });
-
-  it('shows a changed file that is in no feature: the mark of its box and of its card (S39a)', async () => {
-    const { nodes } = await layoutTree(addUnreachedBranch(ROOT, UNREACHED, true), []);
-    const branch = nodes.find((item) => item.id === 'unreached');
-    expect(branch?.data).toMatchObject({ label: 'Not reached · 4 functions ✎ edited', isEdited: true });
-    expect(branch?.className).toContain('tree-node--edited');
-    const hidden = hideEditedMarks({ nodes, edges: [], width: 0, height: 0 }).nodes;
-    expect(hidden.find((item) => item.id === 'unreached')?.data.label).toBe('Not reached · 4 functions');
+  it('shows a changed file that is in no feature: the mark of its branch and of its card (S39a)', () => {
+    expect(addUnreachedBranch(ROOT, UNREACHED, true).children.at(-1)).toMatchObject({
+      id: 'unreached',
+      isEdited: true,
+    });
     const item = createUnreachedItem(4, ['tests/new.test.ts']);
     expect(item).toMatchObject({ editedFiles: ['tests/new.test.ts'], outsideFiles: ['tests/new.test.ts'] });
     expect(formatUnreachedLabel(item?.summary ?? '', ['Edited'])).toBe(

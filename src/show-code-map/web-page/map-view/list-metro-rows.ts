@@ -1,6 +1,10 @@
-import { groupChildren } from './group-features.ts';
-import { createStationData, type MetroLine, type MetroStationData } from './layout-metro-map.ts';
-import type { FeatureListItem } from './list-features.ts';
+import {
+  createStationData,
+  findStationKind,
+  type MetroLine,
+  type MetroStationData,
+  type MetroStationNode,
+} from './layout-metro-map.ts';
 
 /** A part of a pipe at the left of a row: from the top to the symbol, and from the symbol to the bottom. */
 export interface RowPipe {
@@ -12,7 +16,8 @@ export interface RowPipe {
 
 /** A row of the list of a narrow screen: a station, and the pipes at its left. */
 export interface MetroRow {
-  feature: FeatureListItem;
+  /** A feature of «Feature tree», or a function of «Code calls» (S71b). */
+  station: MetroStationNode;
   data: MetroStationData;
   /** The column of the symbol. */
   column: number;
@@ -44,34 +49,35 @@ export function findRowLevel({ data, column }: MetroRow): number {
 
 /**
  * The metro map as a list, for a narrow screen (S37b): the lines in the order of the map, then the
- * line of the top features without actions. The actions of a feature are visible when `expandedIds`
+ * line of the top stations without actions. The actions of a station are visible when `expandedIds`
  * has it. The stations of a line are in column 0, and each branch is one column more to the right.
+ * The stations are the features of «Feature tree» or the functions of «Code calls» (S71b).
  */
-export function listMetroRows(features: readonly FeatureListItem[], expandedIds: ReadonlySet<string>): MetroLineRows[] {
-  const childrenById = groupChildren(features);
-  const childrenOf = (feature: FeatureListItem): FeatureListItem[] => childrenById.get(feature.id) ?? [];
-  const topFeatures = childrenById.get(undefined) ?? [];
-  const isLineFeature = (feature: FeatureListItem): boolean => childrenOf(feature).length > 0;
+export function listMetroRows(
+  topStations: readonly MetroStationNode[],
+  expandedIds: ReadonlySet<string>,
+): MetroLineRows[] {
+  const isLineStation = (station: MetroStationNode): boolean => station.children.length > 0;
 
   // The rows of the stations of a line or a branch. `continuedColumns` are the columns at the left
   // whose pipe goes on below these rows.
   const listStationRows = (
-    stations: readonly FeatureListItem[],
+    stations: readonly MetroStationNode[],
     line: MetroLine,
     column: number,
     continuedColumns: readonly number[],
   ): MetroRow[] =>
-    stations.flatMap((feature, index) => {
-      const actions = childrenOf(feature);
-      const isExpanded = actions.length > 0 && expandedIds.has(feature.id);
-      const kind = line === 'app' ? 'app-station' : actions.length > 0 ? 'interchange' : 'station';
+    stations.flatMap((station, index) => {
+      const actions = station.children;
+      const isExpanded = actions.length > 0 && expandedIds.has(station.id);
+      const kind = findStationKind(station, line);
       const isLast = index === stations.length - 1;
       const isBranchStart = column > 0 && index === 0;
       // The app line starts at its first station. A line starts at its head: a pipe comes to its first station.
       const isLineStart = line === 'app' && index === 0;
       const row: MetroRow = {
-        feature,
-        data: createStationData(kind, feature, actions.length, isExpanded, line),
+        station,
+        data: createStationData(kind, station.item, actions.length, isExpanded, line, station.ref),
         column,
         pipes: [
           ...continuedColumns.map((continued) => ({ column: continued, hasTop: true, hasBottom: true })),
@@ -85,20 +91,20 @@ export function listMetroRows(features: readonly FeatureListItem[], expandedIds:
       return [row, ...listStationRows(actions, line, column + 1, columnsBelow)];
     });
 
-  const lines = topFeatures.filter(isLineFeature).map((feature, index): MetroLineRows => {
+  const lines = topStations.filter(isLineStation).map((station, index): MetroLineRows => {
     const line = index + 1;
-    const actions = childrenOf(feature);
-    const isExpanded = expandedIds.has(feature.id);
+    const actions = station.children;
+    const isExpanded = expandedIds.has(station.id);
     const head: MetroRow = {
-      feature,
-      data: createStationData('head', feature, actions.length, isExpanded, line),
+      station,
+      data: createStationData('head', station.item, actions.length, isExpanded, line),
       column: 0,
       pipes: [{ column: 0, hasTop: false, hasBottom: isExpanded }],
       isBranchStart: false,
     };
     return { line, rows: isExpanded ? [head, ...listStationRows(actions, line, 0, [])] : [head] };
   });
-  const appFeatures = topFeatures.filter((feature) => !isLineFeature(feature));
-  if (appFeatures.length === 0) return lines;
-  return [...lines, { line: 'app', rows: listStationRows(appFeatures, 'app', 0, []) }];
+  const appStations = topStations.filter((station) => !isLineStation(station));
+  if (appStations.length === 0) return lines;
+  return [...lines, { line: 'app', rows: listStationRows(appStations, 'app', 0, []) }];
 }

@@ -120,8 +120,25 @@ export interface MetroStationData extends Record<string, unknown> {
   ref?: string;
 }
 
-/** The name and the marks of a station: a feature, or a function of the code. */
-export type StationItem = MarkedItem & { name: string };
+/**
+ * The name and the marks of a station: a feature, or a function of the code. `description` is the description of a
+ * feature, or the file and the line of a function: the list of a narrow screen shows it.
+ */
+export type StationItem = MarkedItem & { name: string; description?: string | undefined };
+
+/**
+ * The words of the counts of a map (S71b): «Feature tree» counts the features of the app and the actions of a
+ * feature, «Code calls» counts the calls. Each word is singular: the plural adds `s`.
+ */
+export interface MetroWords {
+  /** The word of the count of the hub. */
+  hubItem: string;
+  /** The word of the count below a station. */
+  action: string;
+}
+
+export const FEATURE_WORDS: MetroWords = { hubItem: 'feature', action: 'action' };
+export const CODE_WORDS: MetroWords = { hubItem: 'call', action: 'call' };
 
 /**
  * A station of the metro map before the layout (S71a): a feature, or a function of «Code calls». Its
@@ -202,7 +219,8 @@ export function listFeatureStations(features: readonly FeatureListItem[]): Metro
 }
 
 /**
- * The positions of the metro map (S37a, S71a). The hub is the app or the entry of the code. Each top
+ * The positions of the metro map (S37a, S71a). The hub is the app or the entry of the code: `hubId` is the
+ * id of the entry node, thus a `ref` to the entry finds the hub (S71b). Each top
  * station with children is a line: a head station, then its children from the top to the bottom. The
  * top stations without children are the stations of one line without a number, in the last column. A
  * station below a head that has children is an interchange: its branch is visible when `expandedIds`
@@ -216,6 +234,7 @@ export function layoutMetroMap(
   expandedIds: ReadonlySet<string>,
   measureText: MeasureText,
   unreachedItem?: UnreachedItem,
+  hubId: string = APP_CARD_ID,
 ): MetroMapLayout {
   const tree: PlacementTree = { expandedIds, measureText };
   const lineStations = topStations.filter(({ children }) => children.length > 0);
@@ -231,7 +250,7 @@ export function layoutMetroMap(
   // The heads are below the turns of the pipes, also a head with a high label.
   const highestLabel = Math.max(0, ...heads.map(({ height }) => height), ...appHeights.slice(0, 1));
   const headY = bundleCount * PIPE_PITCH + Math.max(HEAD_SPACE, LINE_TURN + LABEL_SPACE + highestLabel / 2);
-  const hub = createHub(hubName, topStations.length, bundleCount);
+  const hub = createHub(hubId, hubName, topStations.length, bundleCount);
   const nodes: MetroStation[] = [hub];
   const unreachedCard = unreachedItem && createUnreachedCard(hub, unreachedItem);
   if (unreachedCard) nodes.push(unreachedCard);
@@ -278,7 +297,7 @@ export function layoutMetroMap(
       [x, pipeY + LINE_TURN],
       [x, headY],
     ];
-    return createPipe(APP_CARD_ID, target, points, line, false);
+    return createPipe(hubId, target, points, line, false);
   };
 
   let x = unreachedCard
@@ -330,7 +349,7 @@ function placeLine(
   const stations: PlacedStation[] = [];
   for (const station of lineStations) {
     const hasChildren = station.children.length > 0;
-    const kind = line === 'app' ? 'app-station' : hasChildren ? 'interchange' : 'station';
+    const kind = findStationKind(station, line);
     const data = createNodeData(kind, station, hasChildren && expandedIds.has(station.id), line);
     const height = computeLabelHeight(data, measureText);
     const previous = stations[stations.length - 1];
@@ -370,13 +389,26 @@ function placeLine(
   return { stations, takenSpaces: [...takenSpaces, ...branchSpaces] };
 }
 
+/**
+ * The kind of a station below the hub that is not a head. A station with a `ref` is always a `station`: it is
+ * an end station of the code on each line (qa of S71a).
+ */
+export function findStationKind(
+  { children, ref }: Pick<MetroStationNode, 'children' | 'ref'>,
+  line: MetroLine,
+): Exclude<StationKind, 'hub' | 'head' | 'unreached'> {
+  if (ref !== undefined) return 'station';
+  if (line === 'app') return 'app-station';
+  return children.length > 0 ? 'interchange' : 'station';
+}
+
 function hasOverlap(spaces: readonly TakenSpace[], takenSpaces: readonly TakenSpace[]): boolean {
   return spaces.some((space) =>
     takenSpaces.some((taken) => space.column === taken.column && space.top < taken.bottom && taken.top < space.bottom),
   );
 }
 
-function createHub(name: string, stationCount: number, bundleCount: number): MetroStation {
+function createHub(id: string, name: string, stationCount: number, bundleCount: number): MetroStation {
   const data: MetroStationData = {
     kind: 'hub',
     name,
@@ -387,7 +419,7 @@ function createHub(name: string, stationCount: number, bundleCount: number): Met
     tags: [],
   };
   return {
-    id: APP_CARD_ID,
+    id,
     type: 'hub',
     position: { x: -HUB_WIDTH / 2, y: -HUB_PADDING },
     data,
@@ -589,15 +621,22 @@ export function findFirstOpenStations(features: readonly FeatureListItem[]): Set
   return new Set([...lineIds, ...groupsAbove]);
 }
 
+/** The count of the hub: «12 features», or «3 calls». */
+export function formatHubCount(count: number, words: MetroWords): string {
+  return `${count} ${words.hubItem}${count === 1 ? '' : 's'}`;
+}
+
 /** The text of a station for a screen reader: its name, its marks, its line and the state of its actions. */
-export function formatStationLabel(data: MetroStationData): string {
+export function formatStationLabel(data: MetroStationData, words: MetroWords = FEATURE_WORDS): string {
   const { kind, name, line, actionCount, isExpanded, tags, summary } = data;
-  if (kind === 'hub') return `${name}, ${actionCount} ${actionCount === 1 ? 'feature' : 'features'}`;
+  if (kind === 'hub') return `${name}, ${formatHubCount(actionCount, words)}`;
   const marks = tags.map((tag) => tag.word);
   if (kind === 'unreached') return formatUnreachedLabel(summary ?? '', marks);
   const lineText = line === undefined || line === 'app' ? [] : [`line ${line}`];
   const actions =
-    actionCount === 0 ? 'no actions' : `${formatActionCount(actionCount)}, ${isExpanded ? 'open' : 'closed'}`;
+    actionCount === 0
+      ? `no ${words.action}s`
+      : `${formatActionCount(actionCount, words.action)}, ${isExpanded ? 'open' : 'closed'}`;
   return [name, ...marks, ...lineText, actions].join(', ');
 }
 

@@ -22,7 +22,6 @@
   "dependencies": {
     "@hono/node-server": "2.1.11",
     "@xyflow/react": "13.0.3",
-    "elkjs": "0.12.2",
     "hono": "4.13.22",
     "prism-react-renderer": "2.4.1",
     "react": "19.3.1",

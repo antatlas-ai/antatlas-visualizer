@@ -18,20 +18,9 @@ import {
   addUnreachedBranch,
   countUnreachedFunctions,
   createUnreachedItem,
-  findUnreachedGroups,
-  listUnreachedNodeIds,
-  openUnreachedBranch,
   UNREACHED_ID,
-  updateUnreachedCollapse,
 } from './map-view/add-unreached-branch.ts';
-import {
-  buildVisibleTree,
-  findBranchesBelowRoot,
-  findCollapsibleFeatures,
-  findPathsTo,
-  removeIds,
-  toggleId,
-} from './map-view/collapse-branches.ts';
+import { toggleId } from './map-view/collapse-branches.ts';
 import { countTestCoverage } from './map-view/count-covered-functions.ts';
 import { countFileTests } from './map-view/count-file-tests.ts';
 import { canShowChanges } from './map-view/describe-feature-changes.ts';
@@ -49,26 +38,28 @@ import { findAncestorIds, findGroupsAbove, listFeatureGroups } from './map-view/
 import { LiveChangesSwitch } from './map-view/LiveChangesSwitch.tsx';
 import {
   APP_CARD_ID,
+  CODE_WORDS,
+  FEATURE_WORDS,
   findFirstOpenStations,
   layoutMetroMap,
   listFeatureStations,
 } from './map-view/layout-metro-map.ts';
 import {
-  computeFitZoom,
-  flattenTree,
-  hideEditedMarks,
-  layoutTree,
-  MIN_READABLE_ZOOM,
-  type TreeLayout,
-} from './map-view/layout-tree.ts';
-import { type FeatureListItem, listFeatures } from './map-view/list-features.ts';
+  findFirstOpenCodeStations,
+  findStationsAbove,
+  indexStations,
+  listBranchStations,
+  listCodeStations,
+  listMarkedCodeIds,
+  listPageNodes,
+} from './map-view/list-code-stations.ts';
+import { type FeatureListItem, listFeatures, type TooltipItem } from './map-view/list-features.ts';
 import { MapLegend } from './map-view/MapLegend.tsx';
 import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
-import { type FitRequest, MapView } from './map-view/MapView.tsx';
 import { MeterView } from './map-view/MeterView.tsx';
 import { MetroMapView } from './map-view/MetroMapView.tsx';
 import { measureTextWidth } from './map-view/measure-text-width.ts';
-import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
+import { nestFeatureParts } from './map-view/nest-feature-parts.ts';
 import { requestFeatureCard } from './map-view/request-feature-card.ts';
 import {
   type ReviewRequest,
@@ -81,6 +72,7 @@ import { findBrowserStorage, type MapTheme, readThemeChoice, storeThemeChoice } 
 import { TestCoverageDialog } from './map-view/TestCoverageDialog.tsx';
 import { ThemeSwitch } from './map-view/ThemeSwitch.tsx';
 import { useAgentSearches } from './map-view/use-agent-searches.ts';
+import type { FitRequest } from './map-view/use-feature-view.ts';
 import { useStoredMap } from './map-view/use-stored-map.ts';
 
 /**
@@ -104,44 +96,25 @@ type PageState =
     };
 
 /**
- * The collapsed nodes of «Code calls», and what the view does after the next layout: keep the anchor
- * node at the same place on the screen, or move to the nodes of a fit request.
+ * The open lines and branches of a metro map («Feature tree», or «Code calls» since S71b), and what its view does
+ * after the next layout: keep the anchor station at the same place on the screen, or move to the station of a fit
+ * request.
  */
-interface CollapseState {
-  collapsed: ReadonlySet<string>;
-  anchor?: string | undefined;
-  fit?: FitRequest | undefined;
-  /**
-   * The collapsed nodes of a new map when its full tree is too large to read. «Code calls» measures
-   * the full tree when it shows this map the first time (S29b): «Feature tree» does not
-   * wait for this layout.
-   */
-  pendingCollapse?: ReadonlySet<string> | undefined;
-}
-
-/** The open lines and branches of «Feature tree», and what its view does after the next layout. */
 interface MetroViewState {
   expandedIds: ReadonlySet<string>;
   anchor?: string | undefined;
   fit?: FitRequest | undefined;
 }
 
-/** What «Code calls» opens for a feature, and where its view moves. */
-interface CodeCallsReveal {
-  openedIds: string[];
-  fit: FitRequest;
-}
-
 export function App() {
-  const mapArea = useRef<HTMLElement>(null);
   const [state, setState] = useState<PageState>({ kind: 'loading' });
   const [theme, setTheme] = useState<MapTheme>(() => readThemeChoice(findBrowserStorage()));
   // The switch «Live changes» (S30): the features with uncommitted files pulse in amber.
   const [isLiveChangesOn, setIsLiveChangesOn] = useState(() => readLiveChangesChoice(findBrowserStorage()));
-  const [collapse, setCollapse] = useState<CollapseState>({ collapsed: new Set() });
-  const [layout, setLayout] = useState<(TreeLayout & Omit<CollapseState, 'collapsed'>) | undefined>();
   // The open lines and branches of «Feature tree»: the metro map (S37a, S55).
   const [metroView, setMetroView] = useState<MetroViewState>({ expandedIds: new Set() });
+  // The open lines and branches of «Code calls»: the metro map of the code (S71b).
+  const [codeView, setCodeView] = useState<MetroViewState>({ expandedIds: new Set() });
   const [selected, setSelected] = useState<FeatureListItem | undefined>();
   // The changed feature whose panel «Changes» the user opened with «Show the changes» (S54). Each new selection of a
   // feature, a review of the feature and a map without its mark `changed` close it.
@@ -155,9 +128,6 @@ export function App() {
     setOpenToolPanel((previous) => (previous === panel ? undefined : previous));
     toolPanelButtons.current[panel]?.focus();
   }, []);
-  // The selected feature for the work that ends later: the first layout of «Code calls» shows it.
-  const selectedRef = useRef<FeatureListItem | undefined>(undefined);
-  selectedRef.current = selected;
   const fitRequestCount = useRef(0);
 
   // The map on the page, as the server gave it. Absent until the page shows a map.
@@ -170,9 +140,8 @@ export function App() {
   const [markRequest, setMarkRequest] = useState<MarkRequest | undefined>();
 
   // A new map clears the selected feature: the ids of the nodes change from one build to the next.
-  // «Code calls» opens with the features collapsed when the full tree is too large to read: the user
-  // sees the parts of the app first. The branches of the new and the changed features stay open
-  // (S24). «Feature tree» opens each line, and the branches above a mark (S37a).
+  // «Feature tree» opens each line, and the branches above a mark (S37a). «Code calls» opens each line, and the
+  // branches above the new and the changed code (S71b): its tree is too large to open all of it.
   const showMap = useCallback(async (map: CodeMap) => {
     // One box for each feature: the parts of a feature are below its box.
     const root = nestFeatureParts(map.root, map.features);
@@ -180,15 +149,10 @@ export function App() {
     const unreached = map.unreached ?? [];
     setSelected(undefined);
     setReviewError(undefined);
-    setLayout(undefined);
-    setCollapse({
-      collapsed: new Set(),
-      pendingCollapse: new Set([
-        ...removeIds(findCollapsibleFeatures(root, map.features), findOpenedNodes(map, root)),
-        ...findUnreachedGroups(unreached),
-      ]),
-    });
     setMetroView({ expandedIds: findFirstOpenStations(features) });
+    const { stations } = listCodeStations(root);
+    const markedIds = findMarkedCodeIds(map, root, map.features);
+    setCodeView({ expandedIds: findFirstOpenCodeStations(stations, indexStations(stations), markedIds) });
     shownMap.current = map;
     setState({
       kind: 'ready',
@@ -218,30 +182,16 @@ export function App() {
       const root = nestFeatureParts(map.root, map.features);
       const features = listPageFeatures(map, root);
       // The functions that no code reaches can change without a change of the tree (S40c): a commit of the
-      // migrations. An anchor on one of them is for other code now.
+      // migrations. The card «Not reached» counts them again.
       const unreached = map.unreached ?? [];
-      const previousUnreached = previousMap?.unreached ?? [];
-      if (JSON.stringify(previousUnreached) !== JSON.stringify(unreached)) {
-        const previousIds = listUnreachedNodeIds(previousUnreached);
-        const update = (ids: ReadonlySet<string>) => updateUnreachedCollapse(ids, previousUnreached, unreached);
-        setCollapse((previous) => ({
-          ...previous,
-          anchor: previous.anchor !== undefined && previousIds.has(previous.anchor) ? undefined : previous.anchor,
-          collapsed: update(previous.collapsed),
-          pendingCollapse: previous.pendingCollapse && update(previous.pendingCollapse),
-        }));
-      }
-      // The full branch of each new mark opens, also a path that the user collapsed after an earlier
-      // mark. The user collapsed the other branches: they stay. «Code calls» did not measure the map
-      // yet: its first collapse keeps the branch open too (qa of S29b).
+      // The branches above the code of each new mark open, also a branch that the user closed after an earlier
+      // mark. The user closed the other branches: they stay closed.
       const newlyMarkedFeatures = findNewlyMarkedFeatures(previousMap?.features ?? [], map.features);
       if (newlyMarkedFeatures.length > 0) {
-        const { openedNodes } = findChangedBranches(indexNodes(map.root), indexNodes(root), newlyMarkedFeatures);
-        setCollapse((previous) => ({
-          ...previous,
-          collapsed: removeIds(previous.collapsed, openedNodes),
-          pendingCollapse: previous.pendingCollapse && removeIds(previous.pendingCollapse, openedNodes),
-        }));
+        const { stations } = listCodeStations(root);
+        const markedIds = findMarkedCodeIds(map, root, newlyMarkedFeatures);
+        const openedIds = findStationsAbove(indexStations(stations), markedIds);
+        setCodeView((view) => ({ expandedIds: new Set([...view.expandedIds, ...openedIds]) }));
         const newlyMarkedIds = new Set(newlyMarkedFeatures.map((feature) => feature.id));
         const groupsAbove = findGroupsAbove(features, (feature) => newlyMarkedIds.has(feature.id));
         setMetroView((view) => ({ expandedIds: new Set([...view.expandedIds, ...groupsAbove]) }));
@@ -275,12 +225,13 @@ export function App() {
   const mapFeatures = state.kind === 'ready' ? state.features : undefined;
   const tests = state.kind === 'ready' ? state.tests : undefined;
   const repoName = state.kind === 'ready' ? state.title.name : undefined;
+  const mapIndex = useMemo(() => (mapRoot ? indexNodes(mapRoot) : undefined), [mapRoot]);
   const mapFiles = useMemo(
     () =>
-      mapRoot && unreached
-        ? new Set([...flattenTree(mapRoot).nodes, ...unreached].map(({ file }) => file))
+      mapIndex && unreached
+        ? new Set([...mapIndex.nodeById.values(), ...unreached].map(({ file }) => file))
         : new Set<string>(),
-    [mapRoot, unreached],
+    [mapIndex, unreached],
   );
   // The changed files that are in no feature: the features of their folder show them, or «Not reached» (S39a).
   const outsideEdits = useMemo(
@@ -294,18 +245,25 @@ export function App() {
     [mapFeatures, changedFiles, isLiveChangesOn, outsideEdits],
   );
   // The status of the map comes after the map: the first status of a map opens the branches above the
-  // edited features in «Feature tree» (S24, qa of S37).
+  // edited features in «Feature tree» and in «Code calls» (S24, qa of S37, S71b).
   const rootWithOpenEdits = useRef<TreeNode | undefined>(undefined);
   useEffect(() => {
     if (!root || !features || changedFiles === undefined || rootWithOpenEdits.current === root) return;
     rootWithOpenEdits.current = root;
-    const groupsAbove = findGroupsAbove(features, (feature) => feature.editedFiles !== undefined);
-    if (groupsAbove.size === 0) return;
-    setMetroView((view) => ({ ...view, expandedIds: new Set([...view.expandedIds, ...groupsAbove]) }));
+    const isEdited = (feature: FeatureListItem): boolean => feature.editedFiles !== undefined;
+    const groupsAbove = findGroupsAbove(features, isEdited);
+    if (groupsAbove.size > 0) {
+      setMetroView((view) => ({ ...view, expandedIds: new Set([...view.expandedIds, ...groupsAbove]) }));
+    }
+    const { stations } = listCodeStations(root);
+    const editedIds = features.filter(isEdited).map(({ id }) => id);
+    const codeAbove = findStationsAbove(indexStations(stations), editedIds);
+    if (codeAbove.size > 0) {
+      setCodeView((view) => ({ ...view, expandedIds: new Set([...view.expandedIds, ...codeAbove]) }));
+    }
   }, [root, features, changedFiles]);
   const shownSelected = selected && (features?.find((feature) => feature.id === selected.id) ?? selected);
 
-  const mapIndex = useMemo(() => (mapRoot ? indexNodes(mapRoot) : undefined), [mapRoot]);
   // Why each module is in the selected feature (S51): the panel and the dialog of the changes tell it.
   const moduleReasons = useMemo(
     () =>
@@ -336,9 +294,9 @@ export function App() {
     () => root && unreached && addUnreachedBranch(root, unreached, isUnreachedEdited),
     [root, unreached, isUnreachedEdited],
   );
-  // The test files that call a function: the boxes of «Code calls» name them (S43a).
+  // The test files that call a function: the stations of «Code calls» count them (S43a, S71b).
   const testNames = useMemo(() => findTestNames(tests ?? []), [tests]);
-  const classicNodes = useMemo(() => (classicRoot ? flattenTree(classicRoot).nodes : []), [classicRoot]);
+  const classicNodes = useMemo(() => (classicRoot ? listPageNodes(classicRoot) : []), [classicRoot]);
   // The test coverage of the header (S44, S45): all of the code that the tests run, not only their own calls.
   const testCoverage = useMemo(
     () => (mapRoot && unreached && tests ? countTestCoverage(mapRoot, unreached, tests) : undefined),
@@ -359,7 +317,7 @@ export function App() {
     [features, unreachedItem],
   );
   // The violet light of the searches of the agents, only while «Live changes» is on (S31b). It adds
-  // a class to the boxes and the stations: ELK does not compute the layout again for each search.
+  // a class to the stations: the page does not compute the layout again for each search.
   const searchLights = useAgentSearches(isLiveChangesOn);
   const featureSearchLights = useMemo(
     () => findSearchedFeatures(mapFeatures ?? [], searchLights),
@@ -374,116 +332,47 @@ export function App() {
     if (!mapIndex || !nestedIndex || !mapFeatures) return undefined;
     return findChangedBranches(mapIndex, nestedIndex, mapFeatures);
   }, [mapIndex, nestedIndex, mapFeatures]);
-  const findBranch = useCallback(
-    (feature: FeatureListItem) =>
-      mapIndex && nestedIndex ? findNestedFeatureBranch(mapIndex, nestedIndex, feature) : undefined,
-    [mapIndex, nestedIndex],
-  );
-  const featureBranch = useMemo(() => (selected ? findBranch(selected) : undefined), [findBranch, selected]);
 
-  // A selected feature expands in «Code calls»: the path to it, all of the nodes below it, and the paths
-  // to the code that it shares with other branches. Then the view moves to the feature. After «Show
-  // the code», the box of the feature gets the keyboard focus.
-  const findCodeCallsReveal = useCallback(
-    (feature: FeatureListItem, isFocusMoved = false): CodeCallsReveal | undefined => {
-      const branch = findBranch(feature);
-      if (!root || !branch) return undefined;
-      return {
-        openedIds: [...branch.highlighted, ...findPathsTo(root, branch.sharedNodes)],
-        fit: {
-          key: ++fitRequestCount.current,
-          nodes: [...branch.featureNodes],
-          focusId: isFocusMoved ? feature.id : undefined,
-        },
-      };
-    },
-    [findBranch, root],
+  // The stations of «Code calls» with the marks of the code (S71b): new and changed code, the edits and the old
+  // descriptions of the features, and the number of the test files of each function.
+  const featureById = useMemo(() => new Map((features ?? []).map((feature) => [feature.id, feature])), [features]);
+  const codeStations = useMemo(
+    () =>
+      classicRoot &&
+      listCodeStations(classicRoot, outsideEdits.unreachedFiles, { changedCode, featureById, testNames }),
+    [classicRoot, outsideEdits, changedCode, featureById, testNames],
   );
-  // The card «Not reached» opens the branch of the functions that no code reaches by one level (S40c).
-  const createUnreachedFit = useCallback(
-    (): FitRequest => ({ key: ++fitRequestCount.current, nodes: [UNREACHED_ID], focusId: UNREACHED_ID }),
-    [],
-  );
-  // «Show the code» or the card «Not reached» on a map that «Code calls» did not measure yet: the first
-  // measure moves the view and the focus.
-  const requestedReveal = useRef<'feature' | 'unreached' | undefined>(undefined);
-
-  // «Code calls» shows a new map the first time: it measures the full tree, and collapses the features
-  // when the tree is too large to read. A feature that the user selected before opens. The functions that
-  // no code reaches are closed, and the measure does not count them (S40c).
-  const pendingCollapse = collapse.pendingCollapse;
-  useEffect(() => {
-    if (theme !== 'classic' || !root || !mapFeatures || !unreached || !pendingCollapse) return;
-    let isCurrent = true;
-    layoutTree(root, mapFeatures, undefined, undefined, testNames)
-      .then((fullLayout) => {
-        if (!isCurrent) return;
-        const viewSize = {
-          width: mapArea.current?.clientWidth ?? 1200,
-          height: mapArea.current?.clientHeight ?? 800,
-        };
-        const isTooLarge = computeFitZoom(fullLayout, viewSize) < MIN_READABLE_ZOOM;
-        const collapsed = isTooLarge ? pendingCollapse : findUnreachedGroups(unreached);
-        const request = requestedReveal.current;
-        requestedReveal.current = undefined;
-        // A feature that the user selected after the click on the card wins: the click clears the selection.
-        if (request === 'unreached' && !selectedRef.current) {
-          setCollapse({ collapsed: openUnreachedBranch(collapsed, root.id, unreached), fit: createUnreachedFit() });
-          return;
-        }
-        const reveal = selectedRef.current && findCodeCallsReveal(selectedRef.current, request === 'feature');
-        setCollapse(reveal ? { collapsed: removeIds(collapsed, reveal.openedIds), fit: reveal.fit } : { collapsed });
-      })
-      .catch((error: unknown) => {
-        if (isCurrent) setState({ kind: 'error', message: String(error) });
+  const codeStationIndex = useMemo(() => codeStations && indexStations(codeStations.stations), [codeStations]);
+  // The tooltip of a station of «Code calls»: the station of a feature shows the feature. Another function shows its
+  // file and its line, below the path of the feature that runs it.
+  const codeTooltipItems = useMemo((): readonly TooltipItem[] => {
+    if (!codeStationIndex) return tooltipItems;
+    const functionItems = [...codeStationIndex.stationById.values()]
+      .filter(({ id }) => !featureById.has(id))
+      .map(({ id, item }): TooltipItem => {
+        const ownerId = featureByNode?.get(id);
+        const featurePath = (ownerId === undefined ? undefined : featureById.get(ownerId)?.namePath) ?? [];
+        return { ...item, id, namePath: [...featurePath, item.name] };
       });
-    return () => {
-      isCurrent = false;
-    };
-  }, [theme, root, mapFeatures, unreached, pendingCollapse, testNames, findCodeCallsReveal, createUnreachedFit]);
-
-  // ELK computes the layout of the visible tree of «Code calls» again after each change of the collapsed
-  // nodes. The words of the new and the changed code change the height of a node: a review computes
-  // it again.
-  useEffect(() => {
-    if (theme !== 'classic' || !classicRoot || !features || collapse.pendingCollapse) return;
-    let isCurrent = true;
-    const { root: visibleRoot, hiddenCounts } = buildVisibleTree(classicRoot, collapse.collapsed);
-    layoutTree(visibleRoot, features, hiddenCounts, changedCode, testNames)
-      .then((nextLayout) => {
-        if (isCurrent) setLayout({ ...nextLayout, anchor: collapse.anchor, fit: collapse.fit });
-      })
-      // The error of an old request does not replace a newer map.
-      .catch((error: unknown) => {
-        if (isCurrent) setState({ kind: 'error', message: String(error) });
-      });
-    return () => {
-      isCurrent = false;
-    };
-  }, [theme, classicRoot, features, collapse, changedCode, testNames]);
-  // «Live changes» off removes the marks from the boxes of «Code calls» at once: the layout without them
-  // comes from ELK later (qa of S30).
-  const shownLayout = useMemo(
-    () => layout && (isLiveChangesOn ? layout : hideEditedMarks(layout)),
-    [layout, isLiveChangesOn],
-  );
+    return [...tooltipItems, ...functionItems];
+  }, [codeStationIndex, tooltipItems, featureById, featureByNode]);
+  // The layout of «Code calls» is the metro map of the code (S71b): the entry is the hub.
+  const codeLayout = useMemo(() => {
+    if (theme !== 'classic' || !codeStations) return undefined;
+    const { stations, hubName, unreachedItem: codeUnreachedItem, hubId } = codeStations;
+    return layoutMetroMap(stations, hubName, codeView.expandedIds, measureTextWidth, codeUnreachedItem, hubId);
+  }, [theme, codeStations, codeView.expandedIds]);
 
   // The layout of «Feature tree» comes from the features of the map: it needs no layout of the code (S37a).
+  const featureStations = useMemo(() => features && listFeatureStations(features), [features]);
   const metroLayout = useMemo(() => {
-    if (theme !== 'feature-tree' || !features || repoName === undefined) return undefined;
-    return layoutMetroMap(
-      listFeatureStations(features),
-      repoName,
-      metroView.expandedIds,
-      measureTextWidth,
-      unreachedItem,
-    );
-  }, [theme, features, repoName, metroView.expandedIds, unreachedItem]);
+    if (theme !== 'feature-tree' || !featureStations || repoName === undefined) return undefined;
+    return layoutMetroMap(featureStations, repoName, metroView.expandedIds, measureTextWidth, unreachedItem);
+  }, [theme, featureStations, repoName, metroView.expandedIds, unreachedItem]);
 
-  // «Feature tree» changes the colors of the page through `data-theme` on `<html>`.
+  // The two themes are metro maps (S71b): `data-theme` on `<html>` gives them the colors of the metro map.
   useEffect(() => {
-    if (theme === 'classic') delete document.documentElement.dataset.theme;
-    else document.documentElement.dataset.theme = theme;
+    document.documentElement.dataset.theme = theme;
   }, [theme]);
 
   // «Feature tree» opens the branches above a feature and moves the view to it.
@@ -494,8 +383,18 @@ export function App() {
     setMetroView((previous) => ({ expandedIds: new Set([...previous.expandedIds, ...ancestorIds]), fit }));
   };
 
-  // A feature from the search: «Code calls» opens its branch, «Feature tree» opens the branches above it.
-  // Then the view moves to the feature, also when the user selects the same feature again.
+  // «Code calls» opens the branches above a station and the branch of the station, and moves the view to it (S71b).
+  // With `isFocusMoved`, the station gets the keyboard focus: «Show the code», and a click on a `ref`. The id of the
+  // entry is the hub.
+  const revealInCodeMap = (stationId: string, isFocusMoved = false): void => {
+    if (!codeStationIndex) return;
+    const openedIds = [...findStationsAbove(codeStationIndex, [stationId]), stationId];
+    const fit = { key: ++fitRequestCount.current, nodes: [stationId], focusId: isFocusMoved ? stationId : undefined };
+    setCodeView((previous) => ({ expandedIds: new Set([...previous.expandedIds, ...openedIds]), fit }));
+  };
+
+  // A feature from the search: «Code calls» opens the path to its station, «Feature tree» opens the branches above
+  // it. Then the view moves to the feature, also when the user selects the same feature again.
   const onFeatureSelect = (feature: FeatureListItem | undefined): void => {
     setSelected(feature);
     setReviewError(undefined);
@@ -503,18 +402,8 @@ export function App() {
     // open tool panel stays open: a link in it selects the feature, and the panel «Changes» waits for its button.
     setOpenChangesId(feature && openToolPanel === undefined && canShowChanges(feature) ? feature.id : undefined);
     if (!feature) return;
-    if (theme !== 'classic') {
-      revealInMetroMap(feature);
-      return;
-    }
-    const reveal = findCodeCallsReveal(feature);
-    if (!reveal) return;
-    setCollapse((previous) => ({
-      ...previous,
-      anchor: undefined,
-      collapsed: removeIds(previous.collapsed, reveal.openedIds),
-      fit: reveal.fit,
-    }));
+    if (theme === 'classic') revealInCodeMap(feature.id);
+    else revealInMetroMap(feature);
   };
 
   // A click on a station of «Feature tree»: the feature is selected, and its branch opens or closes. The clicked
@@ -532,15 +421,37 @@ export function App() {
     }));
   };
 
+  // A click on a station of «Code calls» (S71b): a `repeat` or a `recursion` moves the view to the station of its
+  // `ref`. Another station opens or closes its branch, and stays at its place on the screen. The station of a
+  // feature also selects the feature, as in «Feature tree».
+  const onCodeStationClick = (stationId: string): void => {
+    const station = codeStationIndex?.stationById.get(stationId);
+    if (!station) return;
+    if (station.ref !== undefined) {
+      revealInCodeMap(station.ref, true);
+      return;
+    }
+    const feature = featureById.get(stationId);
+    if (feature) {
+      setSelected(feature);
+      setReviewError(undefined);
+      setOpenChangesId(openToolPanel === undefined && canShowChanges(feature) ? feature.id : undefined);
+    }
+    setCodeView(({ expandedIds }) => ({
+      expandedIds: station.children.length > 0 ? toggleId(expandedIds, stationId) : expandedIds,
+      anchor: stationId,
+    }));
+  };
+
+  // A new theme shows the selected feature. An old fit request does not move the new view (qa of S29b).
   const onThemeChange = (nextTheme: MapTheme): void => {
     setTheme(nextTheme);
     storeThemeChoice(findBrowserStorage(), nextTheme);
-    requestedReveal.current = undefined;
-    // An old fit request of «Code calls» does not move its new view: «Code calls» opens again only with a
-    // new layout (qa of S29b).
-    if (nextTheme === 'classic') setCollapse((previous) => ({ ...previous, anchor: undefined, fit: undefined }));
-    if (nextTheme !== 'classic') {
-      setLayout(undefined);
+    if (nextTheme === 'classic') {
+      setCodeView(({ expandedIds }) => ({ expandedIds }));
+      if (selected) revealInCodeMap(selected.id);
+    } else {
+      setMetroView(({ expandedIds }) => ({ expandedIds }));
       if (selected) revealInMetroMap(selected);
     }
   };
@@ -550,38 +461,23 @@ export function App() {
     storeLiveChangesChoice(findBrowserStorage(), isOn);
   };
 
-  // «Show the code» of the panel: «Code calls» opens the branch of the same feature, and the box of the
-  // feature gets the keyboard focus: the button of the panel is not in «Code calls». A new map opens it
-  // after the first measure of the full tree.
+  // «Show the code» of the panel: «Code calls» opens the path to the station of the same feature and its branch, and
+  // the station gets the keyboard focus: the button of the panel is not in «Code calls».
   const onShowCode = (feature: FeatureListItem): void => {
     setTheme('classic');
     storeThemeChoice(findBrowserStorage(), 'classic');
-    if (collapse.pendingCollapse) {
-      requestedReveal.current = 'feature';
-      return;
-    }
-    const reveal = findCodeCallsReveal(feature, true);
-    setCollapse((previous) =>
-      reveal
-        ? { collapsed: removeIds(previous.collapsed, reveal.openedIds), fit: reveal.fit }
-        : { collapsed: previous.collapsed },
-    );
+    revealInCodeMap(feature.id, true);
   };
 
-  // A click on the card «Not reached»: «Code calls» opens the branch of the functions that no code reaches,
-  // without a selected feature (S40c).
+  // A click on the card «Not reached» of «Feature tree»: «Code calls» moves the view to its own card, without a
+  // selected feature (S40c, S71b). The metro map of the code has no stations for these functions.
   const onUnreachedSelect = (): void => {
-    if (!root || !unreached) return;
     setSelected(undefined);
     setReviewError(undefined);
     setTheme('classic');
     storeThemeChoice(findBrowserStorage(), 'classic');
-    if (collapse.pendingCollapse) {
-      requestedReveal.current = 'unreached';
-      return;
-    }
-    const fit = createUnreachedFit();
-    setCollapse((previous) => ({ collapsed: openUnreachedBranch(previous.collapsed, root.id, unreached), fit }));
+    const fit = { key: ++fitRequestCount.current, nodes: [UNREACHED_ID], focusId: UNREACHED_ID };
+    setCodeView(({ expandedIds }) => ({ expandedIds, fit }));
   };
 
   // Escape closes the top panel: first an open tool panel of the header, then the panel of the selected feature. The
@@ -626,7 +522,7 @@ export function App() {
         );
         setSelected((previous) => previous && removeChangeMark(previous, reviewedIds));
         setOpenChangesId((previous) => (previous !== undefined && reviewedIds.has(previous) ? undefined : previous));
-        setCollapse((previous) => ({ ...previous, anchor: anchorId ?? previous.anchor, fit: undefined }));
+        setCodeView(({ expandedIds, anchor }) => ({ expandedIds, anchor: anchorId ?? anchor }));
         setMetroView(({ expandedIds, anchor }) => ({ expandedIds, anchor: anchorId ?? anchor }));
       })
       .catch((error: unknown) => onReviewError(error instanceof Error ? error.message : String(error)))
@@ -670,20 +566,22 @@ export function App() {
     });
   };
 
-  // «Expand all» and «Collapse all» act on the boxes of «Code calls» or on the branches of «Feature tree».
+  // «Expand all» and «Collapse all» act on the branches of the theme: the hub stays at its place, or the view shows
+  // the lines from the hub.
   const onExpandAll = (): void => {
     if (state.kind !== 'ready') return;
     if (theme !== 'classic') {
       const expandedIds = listFeatureGroups(state.features);
       setMetroView({ expandedIds, anchor: APP_CARD_ID });
-    } else setCollapse({ collapsed: new Set(), anchor: state.root.id });
+    } else if (codeStations && codeStationIndex) {
+      setCodeView({ expandedIds: listBranchStations(codeStationIndex), anchor: codeStations.hubId });
+    }
   };
   const onCollapseAll = (): void => {
     if (state.kind !== 'ready') return;
     const fit = { key: ++fitRequestCount.current };
     if (theme !== 'classic') setMetroView({ expandedIds: new Set(), fit });
-    // The root can be out of the view. Show all of the short tree that stays.
-    else setCollapse({ collapsed: findBranchesBelowRoot(classicRoot ?? state.root), fit });
+    else setCodeView({ expandedIds: new Set(), fit });
   };
   // The features of a tool panel: a feature of the map of the page is a link that selects it.
   const pageFeatures = features ?? (state.kind === 'ready' ? state.features : []);
@@ -762,7 +660,7 @@ export function App() {
         </p>
       )}
       <MapUpdateBar progress={updateProgress} />
-      <main className="app-body" ref={mapArea}>
+      <main className="app-body">
         {state.kind === 'loading' && <p className="status">Loading the map…</p>}
         {state.kind === 'error' && (
           <div className="status status--error" role="alert">
@@ -775,26 +673,30 @@ export function App() {
         )}
         {state.kind === 'ready' && <MapLegend theme={theme} isLiveChangesOn={isLiveChangesOn} />}
         {state.kind === 'ready' && <AgentSearchStatus search={searchLights.lastSearch} />}
-        {state.kind === 'ready' && theme === 'classic' && shownLayout && (
-          <MapView
-            nodes={shownLayout.nodes}
-            edges={shownLayout.edges}
-            tooltipItems={tooltipItems}
-            anchor={shownLayout.anchor}
-            fit={shownLayout.fit}
-            featureBranch={featureBranch}
+        {state.kind === 'ready' && theme === 'classic' && codeLayout && codeStations && (
+          <MetroMapView
+            key="code-calls"
+            layout={codeLayout}
+            stations={codeStations.stations}
+            hubName={codeStations.hubName}
+            words={CODE_WORDS}
+            expandedIds={codeView.expandedIds}
             selectedId={selected?.id}
             searchLights={nodeSearchLights}
-            onNodeToggle={(id) =>
-              setCollapse((previous) => ({ collapsed: toggleId(previous.collapsed, id), anchor: id }))
-            }
+            anchor={codeView.anchor}
+            fit={codeView.fit}
+            tooltipItems={codeTooltipItems}
+            unreachedItem={codeStations.unreachedItem}
+            onStationSelect={onCodeStationClick}
           />
         )}
-        {state.kind === 'ready' && theme === 'feature-tree' && metroLayout && (
+        {state.kind === 'ready' && theme === 'feature-tree' && metroLayout && featureStations && (
           <MetroMapView
+            key="feature-tree"
             layout={metroLayout}
-            features={features ?? state.features}
-            repoName={state.title.name}
+            stations={featureStations}
+            hubName={state.title.name}
+            words={FEATURE_WORDS}
             expandedIds={metroView.expandedIds}
             selectedId={selected?.id}
             searchLights={featureSearchLights}
@@ -897,9 +799,13 @@ function listPageFeatures(map: CodeMap, root: TreeNode): FeatureListItem[] {
   return addFeatureTests(map.root, features, map.tests ?? []);
 }
 
-/** The nodes that the page opens for the marks of the map: `root` is the tree of the page (S24). */
-function findOpenedNodes(map: CodeMap, root: TreeNode): Set<string> {
-  return findChangedBranches(indexNodes(map.root), indexNodes(root), map.features).openedNodes;
+/** The nodes of the new and the changed code of these features (S24, S71b): `root` is the tree of the page. */
+function findMarkedCodeIds(
+  map: CodeMap,
+  root: TreeNode,
+  markedFeatures: Parameters<typeof findChangedBranches>[2],
+): string[] {
+  return listMarkedCodeIds(findChangedBranches(indexNodes(map.root), indexNodes(root), markedFeatures));
 }
 
 /** A review that the page starts: what it sends, the features that it reviews, and where its problem shows. */

@@ -36,7 +36,7 @@ export function measureTagWidth(tag: FeatureTag, characterWidth: number): number
   return `${tag.sign} ${tag.word}`.length * characterWidth + TAG_EDGE_WIDTH;
 }
 
-/** The words of the actions of a feature: «4 actions». */
-export function formatActionCount(count: number): string {
-  return `${count} ${count === 1 ? 'action' : 'actions'}`;
+/** The words of the actions of a feature: «4 actions». «Code calls» gives the word `call`: «4 calls» (S71b). */
+export function formatActionCount(count: number, word = 'action'): string {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
 }

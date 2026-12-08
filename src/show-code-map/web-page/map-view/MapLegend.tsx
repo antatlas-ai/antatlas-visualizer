@@ -21,12 +21,36 @@ interface LegendSign {
 const CLASSIC: readonly MapTheme[] = ['classic'];
 const FEATURE_TREE: readonly MapTheme[] = ['feature-tree'];
 
+// «Code calls» is a metro map of the code since S71b: its signs have the look of the signs of «Feature tree».
 const LEGEND_SIGNS: readonly LegendSign[] = [
-  { kind: 'feature', sample: '◆ Log in', meaning: 'A feature: a part of the app that does one job.', themes: CLASSIC },
   {
-    kind: 'step',
-    sample: 'login',
-    meaning: 'A step of the code. A line goes from a step to the steps that it starts.',
+    kind: 'metro-line',
+    sample: '1 main',
+    meaning: 'A line: a function that the entry calls, with its calls. Its branches keep its color.',
+    themes: CLASSIC,
+  },
+  {
+    kind: 'metro-station',
+    sample: '○ load',
+    meaning: 'A station: a function that its line or its branch calls.',
+    themes: CLASSIC,
+  },
+  {
+    kind: 'metro-interchange',
+    sample: '3 calls ▸',
+    meaning: 'An interchange: the function makes 3 calls. Click it or press Enter to open or close its branch.',
+    themes: CLASSIC,
+  },
+  {
+    kind: 'metro-app-line',
+    sample: '━ log',
+    meaning: 'The line without a number: the functions that the entry calls, without calls of their own.',
+    themes: CLASSIC,
+  },
+  {
+    kind: 'metro-station',
+    sample: '◆ login',
+    meaning: 'The station of a feature: the function where the feature starts. Point to it to see the feature.',
     themes: CLASSIC,
   },
   {
@@ -54,18 +78,6 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     themes: FEATURE_TREE,
   },
   {
-    kind: 'feature-new',
-    sample: '● new',
-    meaning: 'A new feature. The mark stays until you click «Mark as viewed».',
-    themes: CLASSIC,
-  },
-  {
-    kind: 'feature-changed',
-    sample: '● changed',
-    meaning: 'The code of this feature changed in a commit. The mark stays until you click «Mark as viewed».',
-    themes: CLASSIC,
-  },
-  {
     kind: 'tag-new',
     sample: '● New',
     meaning: 'A new feature. The mark stays until you click «Mark as viewed».',
@@ -78,31 +90,23 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     themes: FEATURE_TREE,
   },
   {
-    kind: 'new-code',
-    sample: 'new code',
-    meaning: 'This step is new since you last viewed its feature.',
+    kind: 'tag-new',
+    sample: '● New',
+    meaning: 'This function is new since you last viewed its feature. The mark stays until you click «Mark as viewed».',
     themes: CLASSIC,
   },
   {
-    kind: 'changed-code',
-    sample: 'changed code',
-    meaning: 'This step changed since you last viewed its feature.',
-    themes: CLASSIC,
-  },
-  {
-    kind: 'edited',
-    sample: '✎ edited',
+    kind: 'tag-changed',
+    sample: '● Changed',
     meaning:
-      'A file of this feature has changes that are not in a commit yet. The box pulses in amber. A file that is in no feature marks the features of its folder, or «Not reached». The switch «Live changes» hides this sign.',
+      'This function changed since you last viewed its feature. The mark stays until you click «Mark as viewed».',
     themes: CLASSIC,
-    isLiveChange: true,
   },
   {
     kind: 'tag-edited',
     sample: '✎ Edited',
     meaning:
       'A file of this feature has changes that are not in a commit yet. The station pulses in amber. A file that is in no feature marks the features of its folder, or «Not reached». The switch «Live changes» hides this sign.',
-    themes: FEATURE_TREE,
     isLiveChange: true,
   },
   {
@@ -120,46 +124,32 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     isLiveChange: true,
   },
   {
-    kind: 'stale',
-    sample: '⚠',
-    meaning: 'The description is older than the code. Run antatlas-viz name to write a new one.',
-    themes: CLASSIC,
-  },
-  {
     kind: 'tag-stale',
     sample: '⚠ Old description',
     meaning: 'The code changed after the description. Run antatlas-viz name to write a new one.',
-    themes: FEATURE_TREE,
   },
   {
     kind: 'tag-tests',
     sample: `${TEST_SIGN} 4 tests`,
     meaning: '4 test files call functions of this feature or of the features below it. Each file counts one time.',
+    themes: FEATURE_TREE,
   },
   {
-    kind: 'tests',
-    sample: `${TEST_SIGN} log-in.test.ts`,
-    meaning: 'This test file calls this function itself.',
+    kind: 'tag-tests',
+    sample: `${TEST_SIGN} 2 tests`,
+    meaning: '2 test files call this function itself.',
     themes: CLASSIC,
   },
   {
-    kind: 'repeat',
-    sample: 'repeat',
-    meaning: 'This step runs here too. Its first place on the map shows its steps.',
-    themes: CLASSIC,
-  },
-  { kind: 'repeat', sample: 'recursion', meaning: 'This step starts itself again.', themes: CLASSIC },
-  {
-    kind: 'collapsed',
-    sample: '▸ +13',
-    meaning: '13 steps below are closed. Click the box or press Enter to open them.',
+    kind: 'metro-station',
+    sample: 'login · repeat',
+    meaning: 'This function runs here too. Click it to go to its first place on the map, with its calls.',
     themes: CLASSIC,
   },
   {
-    kind: 'unreached-branch',
-    sample: 'Not reached',
-    meaning:
-      'Functions that the app does not call: for example migrations or unused code. A dashed line is not a call.',
+    kind: 'metro-station',
+    sample: 'login · recursion',
+    meaning: 'This function starts itself again. Click it to go to its first place on the map.',
     themes: CLASSIC,
   },
   {
@@ -169,13 +159,13 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
       'Functions that the app does not call: for example migrations or unused code. Click the card or press Enter to show them in «Code calls».',
     themes: FEATURE_TREE,
   },
-  { kind: 'selected', sample: 'selected', meaning: 'The selected feature and the path to it from the top.' },
   {
-    kind: 'shared',
-    sample: 'also runs',
-    meaning: 'Code that the selected feature also runs, in another branch.',
+    kind: 'unreached-card',
+    sample: 'Not reached',
+    meaning: 'Functions that the app does not call: for example migrations or unused code.',
     themes: CLASSIC,
   },
+  { kind: 'selected', sample: 'selected', meaning: 'The selected feature and the path to it from the top.' },
 ];
 
 interface Props {

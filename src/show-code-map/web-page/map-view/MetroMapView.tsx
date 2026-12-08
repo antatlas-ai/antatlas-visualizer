@@ -9,57 +9,64 @@ import {
   useReactFlow,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { type KeyboardEvent, useEffect, useMemo, useRef } from 'react';
+import { createContext, type KeyboardEvent, useContext, useEffect, useMemo, useRef } from 'react';
 import { UNREACHED_ID, type UnreachedItem } from './add-unreached-branch.ts';
 import { FeatureTags } from './FeatureTags.tsx';
 import { FeatureTooltip } from './FeatureTooltip.tsx';
 import type { SearchLight } from './find-search-lights.ts';
 import { formatSearchLightClass } from './find-searched-features.ts';
 import {
-  APP_CARD_ID,
+  FEATURE_WORDS,
   findPipeRoute,
+  formatHubCount,
   formatLineClass,
   formatPipePath,
   formatStationLabel,
   type MetroMapLayout,
   type MetroPipe,
   type MetroStation,
+  type MetroStationNode,
+  type MetroWords,
   SYMBOL_X,
 } from './layout-metro-map.ts';
 import { formatActionCount } from './list-feature-tags.ts';
-import type { FeatureListItem, TooltipItem } from './list-features.ts';
-import type { FitRequest } from './MapView.tsx';
+import type { TooltipItem } from './list-features.ts';
 import { MetroMapList } from './MetroMapList.tsx';
 import { measurePanel } from './measure-panel.ts';
 import { moveNextToPanel } from './move-next-to-panel.ts';
 import { SIDES_NEXT_FIRST } from './place-feature-tooltip.ts';
 import { StationSymbol } from './StationSymbol.tsx';
-import { useFeatureView } from './use-feature-view.ts';
+import { type FitRequest, useFeatureView } from './use-feature-view.ts';
 import { useHoveredFeature } from './use-hovered-feature.ts';
 import { NARROW_SCREEN, useMediaQuery } from './use-media-query.ts';
 
 interface Props {
   layout: MetroMapLayout;
-  /** The features of the map, for the list of a narrow screen. */
-  features: readonly FeatureListItem[];
-  repoName: string;
+  /** The tree of the stations, for the list of a narrow screen: the features, or the functions (S71b). */
+  stations: readonly MetroStationNode[];
+  hubName: string;
+  /** The words of the counts: features and actions, or calls (S71b). */
+  words: MetroWords;
   expandedIds: ReadonlySet<string>;
   selectedId: string | undefined;
-  /** The violet light of the searches of the agents, by the id of a feature (S31b). */
+  /** The violet light of the searches of the agents, by the id of a station (S31b). */
   searchLights: ReadonlyMap<string, SearchLight>;
   /** The station that stays at the same place on the screen when the layout changes: the clicked one. */
   anchor?: string | undefined;
   /** Move the view to these stations after this layout. */
   fit?: FitRequest | undefined;
-  /** The features with a tooltip, and «Not reached» with edits. */
+  /** The stations with a tooltip: the features, the functions of the code, and «Not reached» with edits. */
   tooltipItems: readonly TooltipItem[];
   /** The functions that no code reaches: their card (S40c). Absent: no card. */
   unreachedItem: UnreachedItem | undefined;
-  /** A click on a station, or Enter or Space on it: select the feature, and open or close its branch. */
-  onStationSelect: (featureId: string) => void;
-  /** A click on the card of the functions that no code reaches: «Code calls» shows them. */
-  onUnreachedSelect: () => void;
+  /** A click on a station, or Enter or Space on it: select the station, and open or close its branch. */
+  onStationSelect: (stationId: string) => void;
+  /** A click on the card of the functions that no code reaches. Absent: the card is not a button. */
+  onUnreachedSelect?: (() => void) | undefined;
 }
+
+/** The words of the counts for the stations that React Flow draws: a node gets only its data. */
+const WordsContext = createContext<MetroWords>(FEATURE_WORDS);
 
 const ARIA_LABELS = {
   'node.a11yDescription.default': 'Press Enter or Space to select a feature and to open or close its branch.',
@@ -80,9 +87,9 @@ const PIPE_TYPES = { pipe: Pipe };
 const VIEW_MARGIN = 24;
 const HUB_NAME_HEIGHT = 48;
 
-// The theme «Feature tree» (S37a, S55): the features as a metro map. The app is the hub, a top feature is a
-// line, its actions are the stations, and an action with actions is an interchange. The view opens at
-// the zoom 1, and the wheel scrolls it. At 640 px or less, the map is a list (S37b).
+// The themes «Feature tree» (S37a, S55) and «Code calls» (S71b) as a metro map. The app or the entry of the code is
+// the hub, a top feature or function is a line, its actions or calls are the stations, and a station with actions is
+// an interchange. The view opens at the zoom 1, and the wheel scrolls it. At 640 px or less, the map is a list (S37b).
 export function MetroMapView(props: Props) {
   const isNarrow = useMediaQuery(NARROW_SCREEN);
   return isNarrow ? <MetroMapList {...props} /> : <MetroMapCanvas {...props} />;
@@ -90,6 +97,7 @@ export function MetroMapView(props: Props) {
 
 function MetroMapCanvas({
   layout,
+  words,
   tooltipItems,
   selectedId,
   searchLights,
@@ -99,19 +107,25 @@ function MetroMapCanvas({
   onUnreachedSelect,
 }: Props) {
   const { hovered, hoverHandlers, tooltipHandlers } = useHoveredFeature(tooltipItems, layout, selectedId);
+  // The hub has the id of the entry node in «Code calls»: its kind tells it (S71b).
+  const isActive = (id: string): boolean => {
+    const kind = layout.nodes.find((node) => node.id === id)?.data.kind;
+    return kind !== undefined && kind !== 'hub' && (kind !== 'unreached' || onUnreachedSelect !== undefined);
+  };
   const onStationActivate = (id: string): void => {
-    if (id === UNREACHED_ID) onUnreachedSelect();
-    else if (id !== APP_CARD_ID) onStationSelect(id);
+    if (!isActive(id)) return;
+    if (id === UNREACHED_ID) onUnreachedSelect?.();
+    else onStationSelect(id);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const id = (event.target as HTMLElement).closest('.react-flow__node')?.getAttribute('data-id');
-    if (!id || id === APP_CARD_ID) return;
+    if (!id || !isActive(id)) return;
     event.preventDefault();
     onStationActivate(id);
   };
   return (
-    <>
+    <WordsContext.Provider value={words}>
       <ReactFlow
         className="metro-map"
         defaultNodes={layout.nodes}
@@ -131,10 +145,18 @@ function MetroMapCanvas({
         {...hoverHandlers}
       >
         <Controls showInteractive={false} />
-        <MetroMapSync layout={layout} selectedId={selectedId} searchLights={searchLights} anchor={anchor} fit={fit} />
+        <MetroMapSync
+          layout={layout}
+          words={words}
+          selectedId={selectedId}
+          searchLights={searchLights}
+          anchor={anchor}
+          fit={fit}
+          isUnreachedActive={onUnreachedSelect !== undefined}
+        />
       </ReactFlow>
       <FeatureTooltip hovered={hovered} sides={SIDES_NEXT_FIRST} handlers={tooltipHandlers} />
-    </>
+    </WordsContext.Provider>
   );
 }
 
@@ -142,11 +164,15 @@ function MetroMapCanvas({
 // selected one.
 function MetroMapSync({
   layout,
+  words,
   selectedId,
   searchLights,
   anchor,
   fit,
-}: Pick<Props, 'layout' | 'selectedId' | 'searchLights' | 'anchor' | 'fit'>) {
+  isUnreachedActive,
+}: Pick<Props, 'layout' | 'words' | 'selectedId' | 'searchLights' | 'anchor' | 'fit'> & {
+  isUnreachedActive: boolean;
+}) {
   const nodes = useMemo(
     (): MetroStation[] =>
       layout.nodes.map((station) => ({
@@ -154,12 +180,16 @@ function MetroMapSync({
         // The stations are above the lit pipes (`zIndex` 1).
         zIndex: 2,
         className: `${formatStationClassName(station, station.id === selectedId)}${formatSearchLightClass(searchLights.get(station.id))}`,
-        ariaLabel: formatStationLabel(station.data),
+        // The card «Not reached» of «Code calls» does nothing on Enter: its label tells only what it counts.
+        ariaLabel:
+          station.data.kind === 'unreached' && !isUnreachedActive
+            ? `${station.data.name}, ${station.data.summary ?? ''}`
+            : formatStationLabel(station.data, words),
         ...(station.data.actionCount > 0 && station.data.kind !== 'hub'
           ? { domAttributes: { 'aria-expanded': station.data.isExpanded } }
           : {}),
       })),
-    [layout, selectedId, searchLights],
+    [layout, words, selectedId, searchLights, isUnreachedActive],
   );
   const edges = useMemo((): MetroPipe[] => {
     const route = findPipeRoute(layout.edges, selectedId);
@@ -196,13 +226,12 @@ function useStationNextToPanel(
 }
 
 function Hub({ data }: NodeProps<MetroStation>) {
+  const words = useContext(WordsContext);
   return (
     <div className="metro-hub">
       <span className="metro-hub__label">
         <span className="metro-hub__name">{data.name}</span>
-        <span className="metro-hub__count">
-          {data.actionCount} {data.actionCount === 1 ? 'feature' : 'features'}
-        </span>
+        <span className="metro-hub__count">{formatHubCount(data.actionCount, words)}</span>
       </span>
       <Handle type="source" position={Position.Right} isConnectable={false} />
     </div>
@@ -224,6 +253,7 @@ function UnreachedCard({ data }: NodeProps<MetroStation>) {
 }
 
 function Station({ data }: NodeProps<MetroStation>) {
+  const words = useContext(WordsContext);
   return (
     <div className={`metro-station metro-station--${data.kind} ${formatLineClass(data.line)}`}>
       <Handle type="target" position={Position.Left} isConnectable={false} />
@@ -235,7 +265,7 @@ function Station({ data }: NodeProps<MetroStation>) {
             <FeatureTags tags={data.tags} />
             {data.actionCount > 0 && (
               <span className="metro-station__actions">
-                {formatActionCount(data.actionCount)} {data.isExpanded ? '▾' : '▸'}
+                {formatActionCount(data.actionCount, words.action)} {data.isExpanded ? '▾' : '▸'}
               </span>
             )}
           </span>
@@ -274,7 +304,7 @@ function formatStationClassName({ data }: MetroStation, isSelected: boolean): st
 
 /** Shows the map at the zoom 1 from its hub, at the top left: the user scrolls to the other lines. */
 function showMapFromHub(flow: ReactFlowInstance<MetroStation, MetroPipe>, _view: unknown, duration: number): void {
-  const hub = flow.getNode(APP_CARD_ID);
+  const hub = flow.getNodes().find((node) => node.type === 'hub');
   if (!hub) return;
   const x = VIEW_MARGIN - hub.position.x;
   const y = VIEW_MARGIN + HUB_NAME_HEIGHT - hub.position.y;

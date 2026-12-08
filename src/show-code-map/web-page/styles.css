@@ -72,8 +72,9 @@
    each in 2 tones, with the maximum chroma of the OKLCH gamut (no pale tones). Lines 1–18 have 18
    different hues, and lines 19–36 have these hues + 10° in the second tone. Two adjacent lines have
    hues that are 140° apart. Each line has 4.5:1 or more on the background, and the number of a
-   line has 4.5:1 or more on its line. */
-:root[data-theme="feature-tree"] {
+   line has 4.5:1 or more on its line. «Code calls» is a metro map too (S71b): it has the same colors. */
+:root[data-theme="feature-tree"],
+:root[data-theme="classic"] {
   --bg: #fbfbf9;
   --fg: #1d1d1b;
   --muted: #63635e;
@@ -121,7 +122,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root[data-theme="feature-tree"] {
+  :root[data-theme="feature-tree"],
+  :root[data-theme="classic"] {
     --bg: #15181c;
     --fg: #ececea;
     --muted: #a3a7ad;

@@ -8,7 +8,6 @@ import {
   removeIds,
   toggleId,
 } from '../src/show-code-map/web-page/map-view/collapse-branches.ts';
-import { computeFitZoom, layoutTree } from '../src/show-code-map/web-page/map-view/layout-tree.ts';
 import { collectTestFeatures, type FeatureTreeNode } from './support/feature-tree.ts';
 
 const node = (id: string, extra: Partial<FeatureTreeNode> = {}): FeatureTreeNode => ({
@@ -107,44 +106,5 @@ describe('the collapse of branches', () => {
   it('finds the paths from the root to shared code in other branches', () => {
     expect([...findPathsTo(tree(), new Set(['n4', 'n8']))].sort()).toEqual(['n0', 'n1', 'n2', 'n3', 'n4', 'n7', 'n8']);
     expect(findPathsTo(tree(), new Set())).toEqual(new Set());
-  });
-});
-
-describe('the layout of a collapsed tree', () => {
-  it('shows the number of the hidden nodes on a collapsed node', async () => {
-    const { root, hiddenCounts } = buildVisibleTree(tree(), new Set(['n1']));
-    const layout = await layoutTree(root, collectTestFeatures(tree()), hiddenCounts);
-    const user = layout.nodes.find((current) => current.id === 'n1');
-    expect(user?.data.label).toMatch(/▸ \+4$/);
-    expect(user?.data).toMatchObject({ isBranch: true });
-    expect(user?.className).toContain('tree-node--collapsed');
-    expect(user?.domAttributes).toEqual({ 'aria-expanded': false });
-    expect(layout.nodes.find((current) => current.id === 'n7')?.domAttributes).toEqual({ 'aria-expanded': true });
-    const leaf = layout.nodes.find((current) => current.id === 'n6');
-    expect(leaf?.data.isBranch).toBe(false);
-    expect(leaf?.domAttributes).toBeUndefined();
-  });
-
-  it('shows the name of a feature only on the node of the feature, not on its parts', async () => {
-    const layout = await layoutTree(treeWithParts(), collectTestFeatures(treeWithParts()));
-    const feature = layout.nodes.find((current) => current.id === 'n1');
-    expect(feature?.data.label.split('\n')[0]).toBe('◆ namer');
-    expect(feature?.className).toContain('tree-node--feature');
-    const part = layout.nodes.find((current) => current.id === 'n2');
-    expect(part?.data.label).not.toContain('◆');
-    expect(part?.className).not.toContain('tree-node--feature');
-  });
-
-  it('keeps the id of a link when other branches change', async () => {
-    const open = await layoutTree(tree(), collectTestFeatures(tree()));
-    const { root, hiddenCounts } = buildVisibleTree(tree(), new Set(['n1']));
-    const closed = await layoutTree(root, collectTestFeatures(tree()), hiddenCounts);
-    const link = (layout: typeof open) => layout.edges.find((edge) => edge.target === 'n8')?.id;
-    expect(link(closed)).toBe(link(open));
-  });
-
-  it('gives the zoom at which the tree fits into the view, with the padding of React Flow', () => {
-    expect(computeFitZoom({ width: 4000, height: 500 }, { width: 1000, height: 800 })).toBeCloseTo(0.225);
-    expect(computeFitZoom({ width: 0, height: 0 }, { width: 1000, height: 800 })).toBe(1);
   });
 });

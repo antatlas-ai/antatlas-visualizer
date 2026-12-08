@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TreeNode } from '../src/code-map-contract/code-map-schema.ts';
 import { indexNodes } from '../src/code-map-contract/find-feature-branch.ts';
-import { buildVisibleTree, findBranchesBelowRoot } from '../src/show-code-map/web-page/map-view/collapse-branches.ts';
-import { layoutTree } from '../src/show-code-map/web-page/map-view/layout-tree.ts';
 import {
   findNestedFeatureBranch,
   nestFeatureParts,
@@ -69,17 +67,6 @@ describe('one box for each feature on the page', () => {
     const full = treeWithParts();
     nestFeatureParts(full, collectTestFeatures(full));
     expect(formatShape(full)).toBe('n0[n1[n3] n2[n4] n5[n6]]');
-  });
-
-  it('shows each feature one time after «Collapse all»', async () => {
-    const full = treeWithParts();
-    const features = collectTestFeatures(full);
-    const nested = nestFeatureParts(full, features);
-    const { root, hiddenCounts } = buildVisibleTree(nested, findBranchesBelowRoot(nested));
-    const layout = await layoutTree(root, features, hiddenCounts);
-    expect(layout.nodes.map((current) => current.id)).toEqual(['n0', 'n1', 'n5']);
-    expect(layout.nodes.filter((current) => current.data.label.includes('◆ namer'))).toHaveLength(1);
-    expect(layout.nodes.find((current) => current.id === 'n1')?.data.label).toMatch(/▸ \+3$/);
   });
 });
 

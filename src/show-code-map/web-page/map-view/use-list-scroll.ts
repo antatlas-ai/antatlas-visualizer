@@ -1,10 +1,10 @@
 import { type RefObject, useEffect, useRef } from 'react';
-import type { FitRequest } from './MapView.tsx';
+import type { FitRequest } from './use-feature-view.ts';
 import { isMotionReduced } from './use-media-query.ts';
 
 /**
  * The list of a narrow screen scrolls to the line of a new fit request: a search opens the groups
- * above a feature (qa of S29b). A line has `data-feature-id`.
+ * above a feature (qa of S29b). A line has `data-feature-id`: the id of its station.
  */
 export function useListScroll(fit: FitRequest | undefined): RefObject<HTMLDivElement | null> {
   const listElement = useRef<HTMLDivElement>(null);

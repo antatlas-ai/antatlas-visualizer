@@ -7,10 +7,18 @@ import {
   useViewportStore,
 } from '@xyflow/react';
 import { useCallback, useEffect, useRef } from 'react';
-import type { FitRequest } from './MapView.tsx';
 import { measurePanel } from './measure-panel.ts';
 import { moveNextToPanel } from './move-next-to-panel.ts';
 import { isMotionReduced } from './use-media-query.ts';
+
+/** A request to move the view to nodes after the next layout. Each request has a new `key`. */
+export interface FitRequest {
+  key: number;
+  /** The nodes to show. Without them, the view shows all of the map. */
+  nodes?: string[] | undefined;
+  /** The node that gets the keyboard focus after the move. */
+  focusId?: string | undefined;
+}
 
 /** The size of the canvas on the screen. */
 export interface ViewSize {
@@ -62,6 +70,15 @@ export function useFeatureView<NodeType extends Node, EdgeType extends Edge>({
         zoom: 1,
       };
       void flow.setViewport(moveNextToPanel(centered, box, measurePanel()), { duration });
+      // «Show the code» and a `ref` of the code give the focus to the station (S71b): React Flow draws it later.
+      const { focusId } = request;
+      if (focusId !== undefined) {
+        requestAnimationFrame(() =>
+          document
+            .querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(focusId)}"]`)
+            ?.focus({ preventScroll: true }),
+        );
+      }
     },
     [flow, nodes, viewWidth, viewHeight, showAll],
   );

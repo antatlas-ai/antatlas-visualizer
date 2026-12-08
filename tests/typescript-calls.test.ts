@@ -581,6 +581,8 @@ describe('the TypeScript engine on this repo', { timeout: 15_000 }, () => {
     const app = lines.find((line) => line.startsWith('  App function'));
     expect(app).toBeDefined();
     const childNames = lines.filter((line) => /^ {4}\S/.test(line)).map((line) => line.trim().split(' ')[0]);
-    expect(childNames).toEqual(expect.arrayContaining(['FeatureSearch', 'MapUpdateBar', 'MapView', 'FeaturePanel']));
+    expect(childNames).toEqual(
+      expect.arrayContaining(['FeatureSearch', 'MapUpdateBar', 'MetroMapView', 'FeaturePanel']),
+    );
   });
 });
