@@ -1,8 +1,11 @@
 /**
- * A theme of the map: «Feature tree» shows the features as a metro map (S37a, S55), and «Code calls» shows the code.
- * The id `classic` of «Code calls» is the old name (S70): it is the data of the users, thus it does not change.
+ * A theme of the map: «Feature tree» shows the features as a metro map (S37a, S55), «Code calls» shows the code, and
+ * «Code connections» shows the calls between the modules (S74b). The id `classic` of «Code calls» is the old name
+ * (S70): it is the data of the users, thus it does not change.
  */
-export type MapTheme = 'feature-tree' | 'classic';
+export type MapTheme = 'feature-tree' | 'classic' | 'code-connections';
+
+const STORED_THEMES: readonly string[] = ['classic', 'code-connections'] satisfies MapTheme[];
 
 /** The theme without a stored choice (S55). */
 export const DEFAULT_THEME: MapTheme = 'feature-tree';
@@ -14,13 +17,14 @@ export type ThemeStorage = Pick<Storage, 'getItem' | 'setItem'>;
 export const THEME_STORAGE_KEY = 'antatlas-viz.theme';
 
 /**
- * The theme that the user selected last. Without a stored choice, for another value (also `experimental`, the name of
- * the metro map before S55, and `feature-tree`, the cards of S29b before S55), or when the storage fails: «Feature
- * tree».
+ * The theme that the user selected last: «Code calls» or «Code connections». Without a stored choice, for another
+ * value (also `experimental`, the name of the metro map before S55, and `feature-tree`, the cards of S29b before S55),
+ * or when the storage fails: «Feature tree».
  */
 export function readThemeChoice(storage: ThemeStorage | undefined): MapTheme {
   try {
-    return storage?.getItem(THEME_STORAGE_KEY) === 'classic' ? 'classic' : DEFAULT_THEME;
+    const value = storage?.getItem(THEME_STORAGE_KEY);
+    return value && STORED_THEMES.includes(value) ? (value as MapTheme) : DEFAULT_THEME;
   } catch {
     return DEFAULT_THEME;
   }

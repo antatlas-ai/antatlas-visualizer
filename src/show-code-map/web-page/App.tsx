@@ -20,6 +20,7 @@ import {
   createUnreachedItem,
   UNREACHED_ID,
 } from './map-view/add-unreached-branch.ts';
+import { ConnectionMapView } from './map-view/ConnectionMapView.tsx';
 import { toggleId } from './map-view/collapse-branches.ts';
 import { countTestCoverage } from './map-view/count-covered-functions.ts';
 import { countFileTests } from './map-view/count-file-tests.ts';
@@ -54,6 +55,11 @@ import {
   listPageNodes,
 } from './map-view/list-code-stations.ts';
 import { type FeatureListItem, listFeatures, type TooltipItem } from './map-view/list-features.ts';
+import {
+  findModuleFolder,
+  listModuleConnections,
+  listOpenedModuleConnections,
+} from './map-view/list-module-connections.ts';
 import { MapLegend } from './map-view/MapLegend.tsx';
 import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
 import { MeterView } from './map-view/MeterView.tsx';
@@ -116,6 +122,8 @@ export function App() {
   const [metroView, setMetroView] = useState<MetroViewState>({ expandedIds: new Set() });
   // The open lines and branches of «Code calls»: the metro map of the code (S71b).
   const [codeView, setCodeView] = useState<MetroViewState>({ expandedIds: new Set() });
+  // The module whose files «Code connections» shows (S74b). Absent: it shows the modules.
+  const [openedModule, setOpenedModule] = useState<string | undefined>();
   const [selected, setSelected] = useState<FeatureListItem | undefined>();
   // The changed feature whose panel «Changes» the user opened with «Show the changes» (S54). Each new selection of a
   // feature, a review of the feature and a map without its mark `changed` close it.
@@ -150,6 +158,7 @@ export function App() {
     const unreached = map.unreached ?? [];
     setSelected(undefined);
     setReviewError(undefined);
+    setOpenedModule(undefined);
     setMetroView({ expandedIds: findFirstOpenStations(features) });
     const { stations } = listCodeStations(root);
     const markedIds = findMarkedCodeIds(map, root, map.features);
@@ -393,7 +402,30 @@ export function App() {
     return layoutMetroMap(featureStations, repoName, metroView.expandedIds, measureTextWidth, unreachedItem);
   }, [theme, featureStations, repoName, metroView.expandedIds, unreachedItem]);
 
-  // The two themes are metro maps (S71b): `data-theme` on `<html>` gives them the colors of the metro map.
+  // «Code connections» (S74b): the modules and the calls between them, or the files of the opened module. The module
+  // of each entry file starts the map.
+  const codeConnections = useMemo(() => {
+    if (theme !== 'code-connections' || !mapRoot || !mapFeatures) return undefined;
+    const connectedMap = { root: mapRoot, features: mapFeatures, unreached: [...(unreached ?? [])] };
+    return openedModule === undefined
+      ? listModuleConnections(connectedMap)
+      : listOpenedModuleConnections(connectedMap, openedModule);
+  }, [theme, mapRoot, mapFeatures, unreached, openedModule]);
+  const entries = state.kind === 'ready' ? state.entries : undefined;
+  const connectionStartPaths = useMemo(() => (entries ?? []).map(findModuleFolder), [entries]);
+  const featureNames = useMemo(
+    () => new Map((features ?? []).map((feature) => [feature.id, feature.name] as const)),
+    [features],
+  );
+  // The stations that hold code of the selected feature or of the features below it.
+  const connectionMarks = useMemo(() => {
+    if (!codeConnections || !selected || !features) return new Set<string>();
+    const featureIds = new Set([selected.id, ...findFeaturesBelow(features, selected.id)]);
+    const marked = codeConnections.parts.filter((part) => part.featureIds.some((id) => featureIds.has(id)));
+    return new Set(marked.map(({ path }) => path));
+  }, [codeConnections, selected, features]);
+
+  // The themes are metro maps (S71b): `data-theme` on `<html>` gives them the colors of the metro map.
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
@@ -431,7 +463,7 @@ export function App() {
     setOpenChangesId(feature && openToolPanel === undefined && canShowChanges(feature) ? feature.id : undefined);
     if (!feature) return;
     if (theme === 'classic') revealInCodeMap(feature.id);
-    else revealInMetroMap(feature);
+    else if (theme === 'feature-tree') revealInMetroMap(feature);
   };
 
   // A click on a station of «Feature tree»: the feature is selected, and its branch opens or closes. The clicked
@@ -489,7 +521,7 @@ export function App() {
     if (nextTheme === 'classic') {
       setCodeView(({ expandedIds }) => ({ expandedIds }));
       if (selected) revealInCodeMap(selected.id);
-    } else {
+    } else if (nextTheme === 'feature-tree') {
       setMetroView(({ expandedIds }) => ({ expandedIds }));
       if (selected) revealInMetroMap(selected);
     }
@@ -607,9 +639,10 @@ export function App() {
 
   // «Expand all» and «Collapse all» act on the branches of the theme: the hub stays at its place, or the view shows
   // the lines from the hub.
+  // «Code connections» has no branches: «Collapse all» shows the modules again (S74b).
   const onExpandAll = (): void => {
-    if (state.kind !== 'ready') return;
-    if (theme !== 'classic') {
+    if (state.kind !== 'ready' || theme === 'code-connections') return;
+    if (theme === 'feature-tree') {
       const expandedIds = listFeatureGroups(state.features);
       setMetroView({ expandedIds, anchor: APP_CARD_ID });
     } else if (codeStations && codeStationIndex) {
@@ -619,7 +652,8 @@ export function App() {
   const onCollapseAll = (): void => {
     if (state.kind !== 'ready') return;
     const fit = { key: ++fitRequestCount.current };
-    if (theme !== 'classic') setMetroView({ expandedIds: new Set(), fit });
+    if (theme === 'code-connections') setOpenedModule(undefined);
+    else if (theme === 'feature-tree') setMetroView({ expandedIds: new Set(), fit });
     else setCodeView({ expandedIds: new Set(), fit });
   };
   // The features of a tool panel: a feature of the map of the page is a link that selects it.
@@ -746,6 +780,17 @@ export function App() {
             unreachedItem={unreachedItem}
             onStationSelect={onFeatureClick}
             onUnreachedSelect={onUnreachedSelect}
+          />
+        )}
+        {state.kind === 'ready' && theme === 'code-connections' && codeConnections && (
+          <ConnectionMapView
+            connections={codeConnections}
+            startPaths={connectionStartPaths}
+            openedModule={openedModule}
+            markedPaths={connectionMarks}
+            featureNames={featureNames}
+            onModuleOpen={setOpenedModule}
+            onModulesShow={() => setOpenedModule(undefined)}
           />
         )}
         {state.kind === 'ready' && selected && (

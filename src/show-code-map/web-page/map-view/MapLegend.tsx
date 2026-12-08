@@ -20,6 +20,9 @@ interface LegendSign {
 
 const CLASSIC: readonly MapTheme[] = ['classic'];
 const FEATURE_TREE: readonly MapTheme[] = ['feature-tree'];
+const CODE_CONNECTIONS: readonly MapTheme[] = ['code-connections'];
+/** The two themes with the features or the functions as stations: «Code connections» has modules. */
+const FEATURES_AND_CALLS: readonly MapTheme[] = ['feature-tree', 'classic'];
 
 // «Code calls» is a metro map of the code since S71b: its signs have the look of the signs of «Feature tree».
 const LEGEND_SIGNS: readonly LegendSign[] = [
@@ -108,6 +111,7 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     meaning:
       'A file of this feature has changes that are not in a commit yet. The station pulses in amber. A file that is in no feature marks the features of its folder, or «Not reached». The switch «Live changes» hides this sign.',
     isLiveChange: true,
+    themes: FEATURES_AND_CALLS,
   },
   {
     kind: 'searched',
@@ -115,6 +119,7 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     meaning:
       'Claude Code or Codex searches in the files of this feature. The violet light pulses for the real time of the search, then the files with a match fade in 10 s. The switch «Live changes» hides this sign.',
     isLiveChange: true,
+    themes: FEATURES_AND_CALLS,
   },
   {
     kind: 'read',
@@ -122,11 +127,13 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     meaning:
       'Claude Code or Codex reads a file of this feature. The turquoise light pulses for the real time of the read, then it fades in 10 s. The switch «Live changes» hides this sign.',
     isLiveChange: true,
+    themes: FEATURES_AND_CALLS,
   },
   {
     kind: 'tag-stale',
     sample: '⚠ Old description',
     meaning: 'The code changed after the description. Run antatlas-viz name to write a new one.',
+    themes: FEATURES_AND_CALLS,
   },
   {
     kind: 'tag-tests',
@@ -165,7 +172,44 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     meaning: 'Functions that the app does not call: for example migrations or unused code.',
     themes: CLASSIC,
   },
-  { kind: 'selected', sample: 'selected', meaning: 'The selected feature and the path to it from the top.' },
+  {
+    kind: 'selected',
+    sample: 'selected',
+    meaning: 'The selected feature and the path to it from the top.',
+    themes: FEATURES_AND_CALLS,
+  },
+  {
+    kind: 'connection-station',
+    sample: '○ src/orders',
+    meaning:
+      'A station: a module of the code, with its own color. Click it or press Enter to show its files. Point to it to see its features and its calls.',
+    themes: CODE_CONNECTIONS,
+  },
+  {
+    kind: 'connection-pipe',
+    sample: '━ 3 ━',
+    meaning: 'A pipe: the code of one module calls the code of the next module 3 times. More calls make a wider pipe.',
+    themes: CODE_CONNECTIONS,
+  },
+  {
+    kind: 'connection-cycle',
+    sample: '╌ 2 ╌',
+    meaning:
+      'A dashed pipe: a cycle. The called module also calls the caller module, directly or through other modules.',
+    themes: CODE_CONNECTIONS,
+  },
+  {
+    kind: 'connection-outside',
+    sample: '○ src/billing',
+    meaning: 'A grey station: a module outside the opened module. Its pipes go to the files of the opened module.',
+    themes: CODE_CONNECTIONS,
+  },
+  {
+    kind: 'in-feature',
+    sample: 'module',
+    meaning: 'A module of the selected feature: it holds code of the feature.',
+    themes: CODE_CONNECTIONS,
+  },
   {
     kind: 'in-feature',
     sample: 'save',

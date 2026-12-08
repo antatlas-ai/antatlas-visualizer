@@ -41,6 +41,13 @@ describe('the choice of the theme', () => {
     expect(readThemeChoice(storage)).toBe('feature-tree');
   });
 
+  it('keeps the choice «Code connections» for the next visit (S74b)', () => {
+    const storage = createStorage();
+    storeThemeChoice(storage, 'code-connections');
+    expect(storage.values.get(THEME_STORAGE_KEY)).toBe('code-connections');
+    expect(readThemeChoice(storage)).toBe('code-connections');
+  });
+
   it('shows «Feature tree» for a value from before S55 and for a value that is not a theme', () => {
     const storage = createStorage();
     storage.setItem(THEME_STORAGE_KEY, 'experimental');

@@ -59,7 +59,7 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Add a third theme «Code connections»: the connections between the modules.
 >   2. Show it as the third tab of the theme switch.
 
-Progress (2026-12-08): 108 of 109 stages are done, 1 is open.
+Progress (2026-12-08): 109 of 109 stages are done, 0 are open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -171,7 +171,7 @@ Progress (2026-12-08): 108 of 109 stages are done, 1 is open.
 | S72 | «Code calls»: the marks of the branch and the shared code of a selected feature | — | done |
 | S73 | «Code calls»: the names of the test files of a code station | — | done |
 | S74a | «Code connections»: the connections between the modules from the tree of the calls | — | done |
-| S74b | «Code connections»: the third theme on the page | — | todo |
+| S74b | «Code connections»: the third theme on the page | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -835,6 +835,13 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   is a module or a file. Each edge of the tree and of `unreached` is one call; a `repeat` or a `recursion` node
   counts one time. On this repo: 18 modules, 42 connections, `bin` → `src/show-code-map` with 2 calls.
   QA: Codex: 2 findings — 0 fixed, 2 in Later, 0 dropped.
+
+- **S74b** — «Code connections» has its own layout without ELK (`layout-connection-map.ts`): the column of a module
+  is its depth from the modules of the entry files along the shortest path of the calls, the unreached modules are
+  in the last column, and a column keeps the order of the paths. A pipe to the same or an earlier column is an arc;
+  it is dashed only when it is in a cycle. The view opens at the zoom 1 from the top left, as «Feature tree». An
+  opened module shows its files and the modules around them as grey stations (`listOpenedModuleConnections`).
+  The selected feature marks the modules with code of the feature or of the features below it.
 
 ## Later
 

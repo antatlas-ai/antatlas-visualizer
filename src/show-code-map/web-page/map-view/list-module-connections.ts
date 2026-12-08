@@ -14,6 +14,8 @@ export interface CodePart {
   files: string[];
   /** The ids of the features whose code steps are in the files, in the order of the features of the map. */
   featureIds: string[];
+  /** A module outside the opened module: it calls a file of the opened module, or a file calls it (S74b). */
+  isOutside?: true;
 }
 
 /** The calls from one part to another part. */
@@ -48,6 +50,43 @@ export function listModuleConnections(map: ConnectedMap): CodeConnections {
 /** The files of one module and the calls between them: the user opens the module. A call inside one file is not a connection. */
 export function listFileConnections(map: ConnectedMap, folder: string): CodeConnections {
   return connectParts(map, (file) => (findModuleFolder(file) === folder ? file : undefined));
+}
+
+/**
+ * The files of one module, the calls between them, and the calls between them and the other modules (S74b): an
+ * other module is an outside part. A call between two other modules is not in the result.
+ */
+export function listOpenedModuleConnections(map: ConnectedMap, folder: string): CodeConnections {
+  const { parts, connections } = connectParts(map, (file) =>
+    findModuleFolder(file) === folder ? file : `${OUTSIDE_PREFIX}${findModuleFolder(file)}`,
+  );
+  const isOutside = (path: string): boolean => path.startsWith(OUTSIDE_PREFIX);
+  const shownConnections = connections
+    .filter(({ from, to }) => !isOutside(from) || !isOutside(to))
+    .map((connection) => ({
+      ...connection,
+      from: removeOutsidePrefix(connection.from),
+      to: removeOutsidePrefix(connection.to),
+    }));
+  const shownPaths = new Set(shownConnections.flatMap(({ from, to }) => [from, to]));
+  const shownParts = parts.flatMap((part): CodePart[] => {
+    if (!isOutside(part.path)) return [part];
+    const path = removeOutsidePrefix(part.path);
+    return shownPaths.has(path) ? [{ ...part, path, isOutside: true }] : [];
+  });
+  return {
+    parts: shownParts.sort((first, second) => comparePaths(first.path, second.path)),
+    connections: shownConnections.sort(
+      (first, second) => comparePaths(first.from, second.from) || comparePaths(first.to, second.to),
+    ),
+  };
+}
+
+/** The mark of an outside module while `connectParts` runs: a path of a file cannot start with a newline. */
+const OUTSIDE_PREFIX = '\n';
+
+function removeOutsidePrefix(path: string): string {
+  return path.startsWith(OUTSIDE_PREFIX) ? path.slice(OUTSIDE_PREFIX.length) : path;
 }
 
 /**

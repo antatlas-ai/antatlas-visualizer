@@ -72,9 +72,11 @@
    each in 2 tones, with the maximum chroma of the OKLCH gamut (no pale tones). Lines 1–18 have 18
    different hues, and lines 19–36 have these hues + 10° in the second tone. Two adjacent lines have
    hues that are 140° apart. Each line has 4.5:1 or more on the background, and the number of a
-   line has 4.5:1 or more on its line. «Code calls» is a metro map too (S71b): it has the same colors. */
+   line has 4.5:1 or more on its line. «Code calls» (S71b) and «Code connections» (S74b) are metro maps too: they
+   have the same colors. */
 :root[data-theme="feature-tree"],
-:root[data-theme="classic"] {
+:root[data-theme="classic"],
+:root[data-theme="code-connections"] {
   --bg: #fbfbf9;
   --fg: #1d1d1b;
   --muted: #63635e;
@@ -123,7 +125,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root[data-theme="feature-tree"],
-  :root[data-theme="classic"] {
+  :root[data-theme="classic"],
+  :root[data-theme="code-connections"] {
     --bg: #15181c;
     --fg: #ececea;
     --muted: #a3a7ad;
@@ -2646,6 +2649,246 @@ body {
 
 .feature-changes-view__problem.meter-view__hint {
   color: var(--lit);
+}
+
+/* «Code connections» (S74b): the modules as a metro map. The bar with «← Modules» is above the map. */
+.connection-map {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.connection-map__bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  position: relative;
+  z-index: 6;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--node-border);
+  background: var(--bg);
+}
+
+.connection-map__title {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.connection-map__canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.connection-station {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  color: var(--fg);
+}
+
+.connection-node--openable .connection-station {
+  cursor: pointer;
+}
+
+.connection-station--outside {
+  --line: var(--edge);
+}
+
+.connection-station__symbol {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 5px solid var(--line);
+  border-radius: 50%;
+  background: var(--node-bg);
+  transform: translate(-50%, -50%);
+}
+
+.connection-station--outside .connection-station__symbol {
+  border-style: dotted;
+}
+
+.connection-station__label {
+  position: absolute;
+  top: 28px;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.connection-station__name {
+  max-width: 100%;
+  padding: 0 4px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.connection-station--outside .connection-station__name {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.connection-station__count {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+/* A station with code of the selected feature: an orange fill, as a function of the feature in «Code calls». */
+.connection-station--marked .connection-station__name {
+  background: var(--lit-bg);
+  outline: 2px solid var(--lit);
+}
+
+.connection-map .react-flow__node:focus-visible {
+  border-radius: 10px;
+  outline: 2px solid var(--fg);
+  outline-offset: 3px;
+}
+
+.connection-pipe path {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.connection-pipe__line {
+  stroke: var(--line);
+  opacity: 0.85;
+}
+
+.connection-pipe--cycle .connection-pipe__line {
+  stroke-dasharray: 10 8;
+  stroke-linecap: butt;
+}
+
+.connection-pipe__casing {
+  stroke: var(--lit);
+}
+
+.connection-pipe__count rect {
+  fill: var(--node-bg);
+  stroke: var(--line);
+  stroke-width: 1.5px;
+}
+
+.connection-pipe__count text {
+  fill: var(--fg);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.connection-tooltip {
+  max-width: min(360px, calc(100% - 16px));
+  pointer-events: none;
+}
+
+.connection-tooltip__path {
+  font-weight: 700;
+}
+
+/* The narrow screen: the stations as a list, with a row for each called station. */
+.connection-list {
+  box-sizing: border-box;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 12px 16px calc(72px + var(--panel-height, 0px));
+  overflow-y: auto;
+  list-style: none;
+}
+
+.connection-list__item {
+  margin: 0 0 12px;
+  padding-left: 12px;
+  border-left: 5px solid var(--line);
+}
+
+.connection-list__item.connection-station--outside {
+  border-left-style: dotted;
+}
+
+.connection-list__station {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+}
+
+button.connection-list__station {
+  cursor: pointer;
+}
+
+.connection-list__station .connection-station__symbol {
+  display: none;
+}
+
+.connection-list__name {
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.connection-station--marked .connection-list__name {
+  border-radius: 6px;
+  background: var(--lit-bg);
+  outline: 2px solid var(--lit);
+}
+
+.connection-list__summary,
+.connection-list__calls {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.connection-list__calls {
+  margin: 0;
+  padding: 0 0 0 8px;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.map-legend__sign--connection-station {
+  border: 0;
+  color: var(--metro-2);
+  font-weight: 700;
+}
+
+.map-legend__sign--connection-pipe {
+  border: 0;
+  color: var(--metro-1);
+  font-weight: 700;
+}
+
+.map-legend__sign--connection-cycle {
+  border: 0;
+  color: var(--metro-5);
+  font-weight: 700;
+}
+
+.map-legend__sign--connection-outside {
+  border: 1px dotted var(--edge);
+  color: var(--muted);
 }
 
 /* The one main action of a panel, and the button of an open tool panel of the header. */
