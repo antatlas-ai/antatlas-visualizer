@@ -816,7 +816,20 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   also when the branch is open: the marks stay visible. A next click on it opens or closes the branch.
   QA: Codex: 3 findings — 1 fixed, 1 in Later, 1 dropped.
 
+- **S73** — A code station names its test files in its tooltip and in its row of the narrow list: at most 5 names,
+  then «and N more».
+  QA: Codex: 3 findings — 0 fixed, 3 in Later, 0 dropped.
+
 ## Later
+
+- (qa of S73) The tooltip of the station of a feature in «Code calls» counts the tests of all of the feature, but
+  names only the tests of the function of the station. — Show the count of the station with its names, or name the
+  two counts clearly.
+- (qa of S73) A tooltip and a row of the narrow list name only 5 test files; a station of a function that is not a
+  feature has no panel with the full list. — Show all of the names, or give a control that opens the full list.
+- (qa of S73) A `repeat` or a `recursion` station finds its test files by its own id, but the tests point only to the
+  node of its `ref` (the count before S73 had the same problem). — Find the names by the `ref` when the station has
+  one.
 
 - (qa of S72) `findSharedCodePaths` does not open a shared station: when a `repeat` target is below another shared
   station, the target stays hidden (the station above it shows with its mark). — Open each station above each
