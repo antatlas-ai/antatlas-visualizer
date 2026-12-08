@@ -151,6 +151,9 @@ function ConnectionMapCanvas({
           type: 'station',
           position: { x: station.x - STATION_WIDTH / 2, y: station.y - STATION_HEIGHT / 2 },
           style: { width: STATION_WIDTH, height: STATION_HEIGHT },
+          // Each focus change makes new node objects. Without `measured`, React Flow hides each node until it
+          // measures it again: the pointer leaves the hidden box, the focus goes, and the map flickers (fix).
+          measured: { width: STATION_WIDTH, height: STATION_HEIGHT },
           data: {
             station,
             isMarked: markedPaths.has(path),

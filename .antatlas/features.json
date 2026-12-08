@@ -119,7 +119,7 @@
     },
     {
       "name": "Interactive map page",
-      "description": "This web page shows the stored code map in three themes: a metro map of the features, a metro map of the code calls, and a map of the calls between modules. It reads the map from the local server and shows each new map. It marks new, changed and edited code and agent searches. The user can find features, mark them as viewed and copy a feature card for an agent.",
+      "description": "This page shows the stored code map in the browser as a feature metro map, a code calls metro map or a map of module connections. It reads the map and its status from the local server and updates an old map. It marks new, changed and edited code. The user selects features, marks them as viewed, and opens the changes, the agent context and the work meter.",
       "file": "src/show-code-map/web-page/main.tsx"
     },
     {
@@ -2855,13 +2855,13 @@
     },
     {
       "name": "Show a module station",
-      "description": "This feature draws the box of one module or file on the code connections map. The box shows the short name, an entry sign when the entry calls it, and the counts of files and features. Its color tells the band, an outside module, a mark of the selected feature, and its place in the current focus.",
+      "description": "This feature draws the box of one module or file on the connections map. The box shows the short name, an entry sign when the entry calls it, and the count of files and features. Its color shows the band, an outside module, the code of the selected feature, and the focus state.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "ConnectionStationBox"
     },
     {
       "name": "Draw a call pipe with its count",
-      "description": "This feature draws a curve from the box of a caller module to the box of the called module. The width of the curve grows with the number of calls. A main pipe between two feature modules always shows its call count. Another pipe shows the count only on focus. A pipe in a cycle is dashed, and a pipe of the selected feature has a casing.",
+      "description": "This feature draws a curve from the box of a caller to the box of the called module. The width of the line grows with the call count. A main line between two feature modules shows its count. Another line shows the count only when its module has the focus. A line in a call cycle is dashed, and a line of the selected feature gets a casing.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "ConnectionPipeCurve"
     },
@@ -2879,7 +2879,7 @@
     },
     {
       "name": "Show the code connections map",
-      "description": "This feature shows the modules of the code and the calls between them in three bands: entry, features and shared code. A click on a module shows its files and the outside modules that connect to them. A \"Modules\" button goes back to all modules. The stations of the selected feature have a mark. On narrow screens, the map is a list.",
+      "description": "This feature shows the modules of the code and the calls between them, in three bands: entry, features and shared code. A click on a module shows its files and the modules around them. A button shows all modules again. On a narrow screen, the map is a list. It uses the tree of calls of the stored map and the code owners from Edit impact report.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "ConnectionMapView"
     },
@@ -2891,25 +2891,25 @@
     },
     {
       "name": "Describe a station for screen readers",
-      "description": "This feature makes one line of text for each station of the code connections map, for screen readers. The text tells the path, the band, the file count and the calls in and out. It also tells the calls from the entry and at most five feature names. An openable station also tells that Enter shows its files.",
+      "description": "This feature makes one line of text for a screen reader about a station. The text tells the path, the band, the count of files, and the calls in and out. It also tells the calls from the entry and at most five names of features. A station that can open adds an instruction to press Enter.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "describeStation"
     },
     {
       "name": "Place the hover box near a station",
-      "description": "When the pointer moves onto a station of the code connections map, this feature measures the station box. It then puts the details box to the right of the station, at the same height. When the pointer leaves the station or the map moves, the details box closes.",
+      "description": "When the pointer moves onto a station, this feature measures the box of the station on the screen. It keeps the station and a position 8 pixels to the right of the box. The details box then shows at that position. The details box closes when the pointer leaves or the map moves.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "onStationEnter"
     },
     {
       "name": "Open a module with the keyboard",
-      "description": "The user pushes Enter or Space on a focused station of the code connections map. If the station is an openable module, the map shows the files of that module. Other stations get the focus, or lose it on a second key push. The focus highlights the station and its near connections.",
+      "description": "The user presses Enter or Space on a focused station. This feature finds the station of the key. A module that can open shows its files on the map. Another station gets or loses the focus mark, so its near stations and its lines show in color.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "onKeyDown"
     },
     {
       "name": "Show station details on hover",
-      "description": "When the pointer is on a station of the code connections map, this feature shows a details box. The box shows the path, the file count, the band, and the calls in and out. It also shows the calls from the entry and at most five feature names, with the count of the other names.",
+      "description": "This feature shows a small details box when the pointer is on a station. The box tells the path, the count of files, and the band. It also tells the calls in and out and the calls from the entry. It names at most five features of the station and gives the count of the other features.",
       "file": "src/show-code-map/web-page/map-view/ConnectionMapView.tsx",
       "function": "StationTooltip"
     },

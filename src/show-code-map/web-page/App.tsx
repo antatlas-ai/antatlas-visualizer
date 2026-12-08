@@ -648,9 +648,9 @@ export function App() {
 
   // «Expand all» and «Collapse all» act on the branches of the theme: the hub stays at its place, or the view shows
   // the lines from the hub.
-  // «Code connections» has no branches: «Collapse all» shows the modules again (S74b).
+  // «Code connections» has no branches: the page does not show the two buttons there.
   const onExpandAll = (): void => {
-    if (state.kind !== 'ready' || theme === 'code-connections') return;
+    if (state.kind !== 'ready') return;
     if (theme === 'feature-tree') {
       const expandedIds = listFeatureGroups(state.features);
       setMetroView({ expandedIds, anchor: APP_CARD_ID });
@@ -661,8 +661,7 @@ export function App() {
   const onCollapseAll = (): void => {
     if (state.kind !== 'ready') return;
     const fit = { key: ++fitRequestCount.current };
-    if (theme === 'code-connections') setOpenedModule(undefined);
-    else if (theme === 'feature-tree') setMetroView({ expandedIds: new Set(), fit });
+    if (theme === 'feature-tree') setMetroView({ expandedIds: new Set(), fit });
     else setCodeView({ expandedIds: new Set(), fit });
   };
   // The features of a tool panel: a feature of the map of the page is a link that selects it.
@@ -702,12 +701,17 @@ export function App() {
             <div className="app-tools">
               <ThemeSwitch theme={theme} onThemeChange={onThemeChange} />
               <LiveChangesSwitch isOn={isLiveChangesOn} onLiveChangesToggle={onLiveChangesToggle} />
-              <button type="button" className="page-button" onClick={onExpandAll}>
-                Expand all
-              </button>
-              <button type="button" className="page-button" onClick={onCollapseAll}>
-                Collapse all
-              </button>
+              {/* «Code connections» has no branches: the page does not show the two buttons there (fix). */}
+              {theme !== 'code-connections' && (
+                <>
+                  <button type="button" className="page-button" onClick={onExpandAll}>
+                    Expand all
+                  </button>
+                  <button type="button" className="page-button" onClick={onCollapseAll}>
+                    Collapse all
+                  </button>
+                </>
+              )}
               <FeatureSearch
                 features={features ?? state.features}
                 selected={shownSelected}
