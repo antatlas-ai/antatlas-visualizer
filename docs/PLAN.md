@@ -842,8 +842,25 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   it is dashed only when it is in a cycle. The view opens at the zoom 1 from the top left, as «Feature tree». An
   opened module shows its files and the modules around them as grey stations (`listOpenedModuleConnections`).
   The selected feature marks the modules with code of the feature or of the features below it.
+  QA: Codex: 7 findings — 0 fixed, 7 in Later, 0 dropped.
 
 ## Later
+
+- (qa of S74b) Two pipes can put their call counts at the same place: the arcs of two stations in one column that
+  call each other have the same curve, and two forward pipes that cross at their middle have the same middle. On
+  this repo, the module view has 14 counts that touch another count. A different point on the curve does not solve
+  it. — Route the two arcs of a pair on different sides, and move a count that touches another count along its pipe.
+- (qa of S74b) A pipe has no arrow: on an arc, the user cannot see which station makes the calls. — Add an arrow
+  to each pipe that points to the called station.
+- (qa of S74b) The view opens with the top at y −48: an arc above the stations of the top row has its count above
+  that, out of the view. This repo has no such arc. — Set the start offset from the top of the arcs and their counts.
+- (qa of S74b) A map update can remove the last file of the opened module: the page keeps the module open and shows
+  an empty map with «← Modules». — Show the modules again when the new map has no file in the opened module.
+- (qa of S74b) A file of the repo root whose name starts with a newline is an outside module in its own module view.
+  A rare input. — Keep the kind of a part apart from its path.
+- (qa of S74b) The tooltip of a station can go past the right or the bottom edge of the view. — Use the placement of
+  the feature tooltip (`place-feature-tooltip.ts`).
+- (qa of S74b) «Expand all» is enabled in «Code connections», but it does nothing. — Hide or disable it in this theme.
 
 - (qa of S74a) An edge of the tree is also a function that the code gives as an argument, or a file that the code
   loads: `callCount` of «Code connections» counts these edges as calls. — Label the counts as connections of the
