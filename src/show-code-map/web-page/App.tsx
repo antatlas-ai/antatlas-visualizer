@@ -446,8 +446,8 @@ export function App() {
 
   // A click on a station of «Code calls» (S71b): a `repeat` or a `recursion` moves the view to the station of its
   // `ref`. Another station opens or closes its branch, and stays at its place on the screen. The station of a
-  // feature also selects the feature, as in «Feature tree». A new selection opens the paths to the code that the
-  // feature also uses (S72).
+  // feature also selects the feature, as in «Feature tree». A new selection opens the branch of the feature and the
+  // paths to the code that the feature also uses (S72).
   const onCodeStationClick = (stationId: string): void => {
     const station = codeStationIndex?.stationById.get(stationId);
     if (!station) return;
@@ -456,16 +456,23 @@ export function App() {
       return;
     }
     const feature = featureById.get(stationId);
-    const sharedOpenings =
-      feature && feature.id !== selected?.id ? findSharedCodeOpenings(stationId) : new Set<string>();
+    const isNewSelection = feature !== undefined && feature.id !== selected?.id;
+    const sharedOpenings = isNewSelection ? findSharedCodeOpenings(stationId) : new Set<string>();
     sharedOpenings.delete(stationId);
     if (feature) {
       setSelected(feature);
       setReviewError(undefined);
       setOpenChangesId(openToolPanel === undefined && canShowChanges(feature) ? feature.id : undefined);
     }
+    // The first click on the station of a feature opens its branch, also when the branch is open: the marks of the
+    // branch stay visible (qa of S72). A next click opens or closes the branch.
     setCodeView(({ expandedIds }) => {
-      const toggledIds = station.children.length > 0 ? toggleId(expandedIds, stationId) : expandedIds;
+      const toggledIds =
+        station.children.length === 0
+          ? expandedIds
+          : isNewSelection
+            ? new Set([...expandedIds, stationId])
+            : toggleId(expandedIds, stationId);
       return { expandedIds: new Set([...toggledIds, ...sharedOpenings]), anchor: stationId };
     });
   };

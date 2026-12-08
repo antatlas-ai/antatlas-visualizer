@@ -812,7 +812,15 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   390 px, no console errors. Revisit if: a user needs the list of the functions of «Not reached».
   QA: Codex: 9 findings — 0 fixed, 6 in Later, 3 dropped.
 
+- **S72** — The first click on the station of a feature in «Code calls» selects the feature and opens its branch,
+  also when the branch is open: the marks stay visible. A next click on it opens or closes the branch.
+  QA: Codex: 3 findings — 1 fixed, 1 in Later, 1 dropped.
+
 ## Later
+
+- (qa of S72) `findSharedCodePaths` does not open a shared station: when a `repeat` target is below another shared
+  station, the target stays hidden (the station above it shows with its mark). — Open each station above each
+  `repeat` target, also a shared station, and keep the calls of the targets closed.
 
 - (S71b) The functions of «Not reached» have no view after S71b: «Code calls» shows only their number on the card.
   — Stage 1 of the item «After S55» below: a panel of the card with the folders, the files and the functions.
