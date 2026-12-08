@@ -179,16 +179,53 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     themes: FEATURES_AND_CALLS,
   },
   {
-    kind: 'connection-station',
-    sample: '○ src/orders',
+    kind: 'connection-entry',
+    sample: 'bin',
+    meaning: 'The band «Entry» at the top: the module of the entry file.',
+    themes: CODE_CONNECTIONS,
+  },
+  {
+    kind: 'connection-feature',
+    sample: 'orders',
     meaning:
-      'A station: a module of the code, with its own color. Click it or press Enter to show its files. Point to it to see its features and its calls.',
+      'The band «Features» in the middle: a module of the code. Click it or press Enter to show its files. Point to it to see its features and its calls.',
+    themes: CODE_CONNECTIONS,
+  },
+  {
+    kind: 'connection-shared',
+    sample: 'contract',
+    meaning:
+      'The band «Shared code» at the bottom: a module that two or more modules call, and that calls only shared code.',
+    themes: CODE_CONNECTIONS,
+  },
+  {
+    kind: 'connection-mark',
+    sample: '▶ orders',
+    meaning: 'The entry calls this module. The map does not draw the pipes from the entry: point to it for the count.',
     themes: CODE_CONNECTIONS,
   },
   {
     kind: 'connection-pipe',
     sample: '━ 3 ━',
-    meaning: 'A pipe: the code of one module calls the code of the next module 3 times. More calls make a wider pipe.',
+    meaning: 'A blue pipe: a feature calls another feature 3 times. More calls make a wider pipe.',
+    themes: CODE_CONNECTIONS,
+  },
+  {
+    kind: 'connection-quiet',
+    sample: '─',
+    meaning: 'A thin grey pipe: a call to the shared code. Point to a module to see its counts.',
+    themes: CODE_CONNECTIONS,
+  },
+  {
+    kind: 'connection-in',
+    sample: '━ in',
+    meaning: 'On focus of a module: a pipe in, from a module that calls it.',
+    themes: CODE_CONNECTIONS,
+  },
+  {
+    kind: 'connection-out',
+    sample: '━ out',
+    meaning: 'On focus of a module: a pipe out, to a module that it calls.',
     themes: CODE_CONNECTIONS,
   },
   {
@@ -200,8 +237,8 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
   },
   {
     kind: 'connection-outside',
-    sample: '○ src/billing',
-    meaning: 'A grey station: a module outside the opened module. Its pipes go to the files of the opened module.',
+    sample: 'billing',
+    meaning: 'A dashed grey box: a module outside the opened module, in the band of its role.',
     themes: CODE_CONNECTIONS,
   },
   {

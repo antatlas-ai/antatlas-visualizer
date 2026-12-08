@@ -37,6 +37,7 @@ import { findMapDifference } from './map-view/find-map-difference.ts';
 import { findSearchedFeatures, findSearchedNodes } from './map-view/find-searched-features.ts';
 import { findAncestorIds, findGroupsAbove, listFeatureGroups } from './map-view/group-features.ts';
 import { LiveChangesSwitch } from './map-view/LiveChangesSwitch.tsx';
+import { findStationRoles } from './map-view/layout-connection-map.ts';
 import {
   APP_CARD_ID,
   CODE_WORDS,
@@ -404,15 +405,23 @@ export function App() {
 
   // «Code connections» (S74b): the modules and the calls between them, or the files of the opened module. The module
   // of each entry file starts the map.
-  const codeConnections = useMemo(() => {
+  const connectedMap = useMemo(() => {
     if (theme !== 'code-connections' || !mapRoot || !mapFeatures) return undefined;
-    const connectedMap = { root: mapRoot, features: mapFeatures, unreached: [...(unreached ?? [])] };
-    return openedModule === undefined
-      ? listModuleConnections(connectedMap)
-      : listOpenedModuleConnections(connectedMap, openedModule);
-  }, [theme, mapRoot, mapFeatures, unreached, openedModule]);
+    return { root: mapRoot, features: mapFeatures, unreached: [...(unreached ?? [])] };
+  }, [theme, mapRoot, mapFeatures, unreached]);
+  const moduleConnections = useMemo(() => connectedMap && listModuleConnections(connectedMap), [connectedMap]);
+  const codeConnections = useMemo(() => {
+    if (!connectedMap || openedModule === undefined) return moduleConnections;
+    return listOpenedModuleConnections(connectedMap, openedModule);
+  }, [connectedMap, moduleConnections, openedModule]);
   const entries = state.kind === 'ready' ? state.entries : undefined;
-  const connectionStartPaths = useMemo(() => (entries ?? []).map(findModuleFolder), [entries]);
+  // The band «Entry» (S74c): the entry files, and their modules.
+  const connectionStartPaths = useMemo(() => [...(entries ?? []), ...(entries ?? []).map(findModuleFolder)], [entries]);
+  // The roles of the modules: the outside modules of an opened module keep them.
+  const moduleRoles = useMemo(
+    () => moduleConnections && findStationRoles(moduleConnections, connectionStartPaths),
+    [moduleConnections, connectionStartPaths],
+  );
   const featureNames = useMemo(
     () => new Map((features ?? []).map((feature) => [feature.id, feature.name] as const)),
     [features],
@@ -786,6 +795,7 @@ export function App() {
           <ConnectionMapView
             connections={codeConnections}
             startPaths={connectionStartPaths}
+            moduleRoles={moduleRoles}
             openedModule={openedModule}
             markedPaths={connectionMarks}
             featureNames={featureNames}

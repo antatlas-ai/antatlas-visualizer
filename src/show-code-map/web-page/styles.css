@@ -2682,11 +2682,77 @@ body {
   min-height: 0;
 }
 
+/* S74c: one color for each role, and two colors of the focus: the pipes in and the pipes out of a station. The
+   accent is the color of the features and of a pipe from a feature to a feature. */
+:root[data-theme="code-connections"] {
+  --connection-entry: #1f2a37;
+  --connection-accent: #1d4ed8;
+  --connection-shared: #6b7280;
+  --connection-quiet: #a3a3a0;
+  --connection-in: #0f766e;
+  --connection-out: #a21caf;
+  --connection-band-bg: #f1f1ed;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="code-connections"] {
+    --connection-entry: #e8ebf0;
+    --connection-accent: #60a5fa;
+    --connection-shared: #9ca3af;
+    --connection-quiet: #5c5f63;
+    --connection-in: #2dd4bf;
+    --connection-out: #e879f9;
+    --connection-band-bg: #1c2025;
+  }
+}
+
+/* A band: a light area behind the stations of one role, with its title at the top left. */
+.connection-band {
+  position: absolute;
+  z-index: -1;
+  left: -16px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  background: var(--connection-band-bg);
+  pointer-events: none;
+}
+
+.connection-band__title {
+  position: absolute;
+  top: 10px;
+  left: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* A station: a box with its name, its file count and its feature count. Its border has the color of its role. */
 .connection-station {
+  --role: var(--connection-accent);
   position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
+  padding: 6px 10px;
+  border: 2px solid var(--role);
+  border-left-width: 6px;
+  border-radius: 8px;
+  background: var(--node-bg);
   color: var(--fg);
+  transition: opacity 0.12s;
+}
+
+.connection-station--entry {
+  --role: var(--connection-entry);
+}
+
+.connection-station--shared {
+  --role: var(--connection-shared);
 }
 
 .connection-node--openable .connection-station {
@@ -2694,45 +2760,21 @@ body {
 }
 
 .connection-station--outside {
-  --line: var(--edge);
-}
-
-.connection-station__symbol {
-  position: absolute;
-  top: 12px;
-  left: 50%;
-  box-sizing: border-box;
-  width: 22px;
-  height: 22px;
-  border: 5px solid var(--line);
-  border-radius: 50%;
-  background: var(--node-bg);
-  transform: translate(-50%, -50%);
-}
-
-.connection-station--outside .connection-station__symbol {
-  border-style: dotted;
-}
-
-.connection-station__label {
-  position: absolute;
-  top: 28px;
-  right: 0;
-  left: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
+  border-style: dashed;
 }
 
 .connection-station__name {
-  max-width: 100%;
-  padding: 0 4px;
-  border-radius: 6px;
+  overflow: hidden;
   font-size: 14px;
   font-weight: 700;
   line-height: 18px;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.connection-station__entry {
+  color: var(--connection-entry);
+  font-size: 11px;
 }
 
 .connection-station--outside .connection-station__name {
@@ -2747,9 +2789,18 @@ body {
 }
 
 /* A station with code of the selected feature: an orange fill, as a function of the feature in «Code calls». */
-.connection-station--marked .connection-station__name {
+.connection-station--marked {
   background: var(--lit-bg);
-  outline: 2px solid var(--lit);
+  box-shadow: 0 0 0 2px var(--lit);
+}
+
+/* The focus of a station: the station gets a thick ring, and the stations that are not next to it fade. */
+.connection-station--focused {
+  box-shadow: 0 0 0 3px var(--role);
+}
+
+.connection-station--faded {
+  opacity: 0.3;
 }
 
 .connection-map .react-flow__node:focus-visible {
@@ -2763,14 +2814,39 @@ body {
   stroke-linecap: round;
 }
 
+/* A main pipe (a feature to a feature) is in the accent color. Another pipe is thin and grey. On focus, the pipes
+   in and out of the station get their colors, and the other pipes fade. */
+.connection-pipe {
+  --pipe: var(--connection-quiet);
+}
+
+.connection-pipe--main {
+  --pipe: var(--connection-accent);
+}
+
+.connection-pipe--in {
+  --pipe: var(--connection-in);
+}
+
+.connection-pipe--out {
+  --pipe: var(--connection-out);
+}
+
 .connection-pipe__line {
-  stroke: var(--line);
-  opacity: 0.85;
+  stroke: var(--pipe);
+}
+
+.connection-pipe--faded {
+  opacity: 0.12;
 }
 
 .connection-pipe--cycle .connection-pipe__line {
   stroke-dasharray: 10 8;
   stroke-linecap: butt;
+}
+
+.connection-pipe--quiet.connection-pipe--cycle .connection-pipe__line {
+  stroke-dasharray: 6 5;
 }
 
 .connection-pipe__casing {
@@ -2779,7 +2855,7 @@ body {
 
 .connection-pipe__count rect {
   fill: var(--node-bg);
-  stroke: var(--line);
+  stroke: var(--pipe);
   stroke-width: 1.5px;
 }
 
@@ -2798,7 +2874,7 @@ body {
   font-weight: 700;
 }
 
-/* The narrow screen: the stations as a list, with a row for each called station. */
+/* The narrow screen: the stations as a list, grouped by band, with a row for each called station. */
 .connection-list {
   box-sizing: border-box;
   flex: 1;
@@ -2806,13 +2882,36 @@ body {
   margin: 0;
   padding: 12px 16px calc(72px + var(--panel-height, 0px));
   overflow-y: auto;
+}
+
+.connection-list__band-title {
+  margin: 8px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.connection-list__stations {
+  margin: 0 0 16px;
+  padding: 0;
   list-style: none;
 }
 
 .connection-list__item {
+  --role: var(--connection-accent);
   margin: 0 0 12px;
   padding-left: 12px;
-  border-left: 5px solid var(--line);
+  border-left: 5px solid var(--role);
+}
+
+.connection-list__item.connection-station--entry {
+  --role: var(--connection-entry);
+}
+
+.connection-list__item.connection-station--shared {
+  --role: var(--connection-shared);
 }
 
 .connection-list__item.connection-station--outside {
@@ -2836,10 +2935,6 @@ body {
 
 button.connection-list__station {
   cursor: pointer;
-}
-
-.connection-list__station .connection-station__symbol {
-  display: none;
 }
 
 .connection-list__name {
@@ -2868,26 +2963,59 @@ button.connection-list__station {
   overflow-wrap: anywhere;
 }
 
-.map-legend__sign--connection-station {
+.map-legend__sign--connection-entry,
+.map-legend__sign--connection-feature,
+.map-legend__sign--connection-shared {
+  border: 2px solid var(--connection-accent);
+  border-left-width: 6px;
+  font-weight: 700;
+}
+
+.map-legend__sign--connection-entry {
+  border-color: var(--connection-entry);
+}
+
+.map-legend__sign--connection-shared {
+  border-color: var(--connection-shared);
+}
+
+.map-legend__sign--connection-mark {
   border: 0;
-  color: var(--metro-2);
+  color: var(--connection-entry);
   font-weight: 700;
 }
 
 .map-legend__sign--connection-pipe {
   border: 0;
-  color: var(--metro-1);
+  color: var(--connection-accent);
+  font-weight: 700;
+}
+
+.map-legend__sign--connection-quiet {
+  border: 0;
+  color: var(--connection-quiet);
+}
+
+.map-legend__sign--connection-in {
+  border: 0;
+  color: var(--connection-in);
+  font-weight: 700;
+}
+
+.map-legend__sign--connection-out {
+  border: 0;
+  color: var(--connection-out);
   font-weight: 700;
 }
 
 .map-legend__sign--connection-cycle {
   border: 0;
-  color: var(--metro-5);
+  color: var(--connection-accent);
   font-weight: 700;
 }
 
 .map-legend__sign--connection-outside {
-  border: 1px dotted var(--edge);
+  border: 1px dashed var(--edge);
   color: var(--muted);
 }
 

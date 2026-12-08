@@ -59,7 +59,16 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Add a third theme «Code connections»: the connections between the modules.
 >   2. Show it as the third tab of the theme switch.
 
-Progress (2026-12-08): 109 of 109 stages are done, 0 are open.
+> **S74c**
+>
+> - **Goal** — The theme «Code connections» is clear for all users.
+> - **Context** — The owner looked at the map of S74b: it has too many colors and it is confused. The owner asked
+>   Claude to think deeply and propose a better way to show the connections. The owner accepted the proposal of
+>   Claude (`## Decisions` → S74c).
+> - **Tasks**
+>   1. Show the connections between the modules in a form that is clear for all users.
+
+Progress (2026-12-08): 110 of 110 stages are done, 0 are open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -172,6 +181,7 @@ Progress (2026-12-08): 109 of 109 stages are done, 0 are open.
 | S73 | «Code calls»: the names of the test files of a code station | — | done |
 | S74a | «Code connections»: the connections between the modules from the tree of the calls | — | done |
 | S74b | «Code connections»: the third theme on the page | — | done |
+| S74c | «Code connections»: the modules in three bands by their role, and the colors only on focus | Claude proposes | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -844,8 +854,25 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   The selected feature marks the modules with code of the feature or of the features below it.
   QA: Codex: 7 findings — 0 fixed, 7 in Later, 0 dropped.
 
+- **S74c** — the owner accepted the proposal of Claude (2026-12-08): «Code connections» shows the modules in three
+  bands from the top to the bottom: «Entry», «Features», «Shared code». The role of a module comes from the graph,
+  not from the folder names. The pipes from the entry are not drawn: a mark ▶ on a module shows them. A pipe from a
+  feature to a feature is the main signal. A pipe to the shared code is thin and grey. The colors show only on focus.
+  The reason: on this repo, `bin` calls 16 of 17 modules, so the columns of S74b put almost all of the modules in
+  one column with arcs through the labels, and 18 line colors had no meaning. By the rule, `src/build-code-map` is
+  in «Shared code»: three features use it. Revisit if: the owner wants each feature folder (◆) in «Features».
+  Result: `findStationRoles` gives the roles; a start module that another module calls (`src/show-code-map`, the
+  module of the page entry) is in «Features», not in «Entry». A band wraps at 6 stations, and its next row moves by
+  half a column. On this repo: «Entry» `bin`; «Features» 12 modules; «Shared code» `build-code-map`,
+  `analysed-repo`, `agent-tool-calls`, `code-map-contract`, `language-model`. Without a focus, the only accent
+  pipe is `make-task-card → make-feature-card` with 8; a hover colors only the pipes of the station.
+  QA: pending.
+
 ## Later
 
+- (S74c) In an opened large module (`src/show-code-map`, 78 files), most files are in «Features», so the map has
+  many accent pipes, and the names of the boxes are cut (`web-page/map-view/…`). — Show the file name first, and
+  group the files by their folder.
 - (qa of S74b) Two pipes can put their call counts at the same place: the arcs of two stations in one column that
   call each other have the same curve, and two forward pipes that cross at their middle have the same middle. On
   this repo, the module view has 14 counts that touch another count. A different point on the curve does not solve
