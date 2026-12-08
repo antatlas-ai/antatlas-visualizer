@@ -2762,6 +2762,96 @@
       "description": "This feature shows one run of the meter with its start time, its period and its status. While the run continues, it shows a count of the seconds. When the run ends, the user can open the report text or read the problem message.",
       "file": "src/show-code-map/web-page/map-view/MeterView.tsx",
       "function": "MeterRunItem"
+    },
+    {
+      "name": "Make code stations with marks",
+      "description": "This feature changes each code step of the tree into a station of the code calls map. Each station gets its name, its file and line, and a sign for the start of a feature. It also gets the new or changed mark, the edit mark, the old description mark and the names of its test files.",
+      "file": "src/show-code-map/web-page/map-view/list-code-stations.ts",
+      "function": "createCodeStation"
+    },
+    {
+      "name": "Count functions with code",
+      "description": "This feature counts the functions with code in a part of the tree and below it. It does not count folders, files, repeated calls or functions without code. The card of the unreached code shows this count.",
+      "file": "src/show-code-map/web-page/map-view/add-unreached-branch.ts",
+      "function": "countFunctions"
+    },
+    {
+      "name": "Find new and changed code",
+      "description": "This feature finds the code that the user did not view yet in the features with a new or changed mark. It colors new code green and changed code blue. It uses the changed files of each feature and the shared code that the feature runs. It gives the list of the marked code steps for the code calls view.",
+      "file": "src/show-code-map/web-page/App.tsx",
+      "function": "findMarkedCodeIds"
+    },
+    {
+      "name": "Open code branches at the start",
+      "description": "This feature chooses the branches of the code calls map that are open when a map opens. It opens each line and the branches above the new, changed and edited code. The other branches stay closed because the code tree is large.",
+      "file": "src/show-code-map/web-page/map-view/list-code-stations.ts",
+      "function": "findFirstOpenCodeStations"
+    },
+    {
+      "name": "Index the code stations",
+      "description": "This feature makes an index of the code stations. It keeps each station by its id and the station above each station. Other parts of the page use the index to open the path to a station and to find its data.",
+      "file": "src/show-code-map/web-page/map-view/list-code-stations.ts",
+      "function": "indexStations"
+    },
+    {
+      "name": "List all code steps of the page",
+      "description": "This feature gives a flat list of all of the code steps in the page tree. The page uses this list to find the code steps whose files an agent searches or reads, and to light them.",
+      "file": "src/show-code-map/web-page/map-view/list-code-stations.ts",
+      "function": "listPageNodes"
+    },
+    {
+      "name": "Make stations from features",
+      "description": "This feature makes the stations of the feature tree map from the list of the features. Each top feature becomes a station, and its smaller features become the stations below it.",
+      "file": "src/show-code-map/web-page/map-view/layout-metro-map.ts",
+      "function": "listFeatureStations"
+    },
+    {
+      "name": "List the cards sent to agents",
+      "description": "This feature keeps only the records that have a card text, with the newest card first. It gives each card a fixed key from its time, session, agent type and size, so a new record does not change the keys of older cards.",
+      "file": "src/show-code-map/web-page/map-view/describe-task-card.ts",
+      "function": "findSentCards"
+    },
+    {
+      "name": "Tell how the features were chosen",
+      "description": "This feature tells how the features of the card were chosen: by name, or by the language model. When the model ran, it also shows the time of the model in seconds.",
+      "file": "src/show-code-map/web-page/map-view/describe-task-card.ts",
+      "function": "describeSelectionWay"
+    },
+    {
+      "name": "Browse older and newer cards",
+      "description": "The user clicks «Older», «Newer» or «Show the new card». This feature finds the card at that position in the list and shows it in the panel. A new card does not replace the card that the user reads.",
+      "file": "src/show-code-map/web-page/map-view/AgentContextView.tsx",
+      "function": "showCard"
+    },
+    {
+      "name": "Show the card position",
+      "description": "This feature shows the position of the shown card in the list, for example «Card 1 of 13». It adds «the newest» when the shown card is the newest card.",
+      "file": "src/show-code-map/web-page/map-view/describe-task-card.ts",
+      "function": "describeCardPosition"
+    },
+    {
+      "name": "Name the card receiver",
+      "description": "This feature tells who got the card: the agent of the session, or a subagent with its type name.",
+      "file": "src/show-code-map/web-page/map-view/describe-task-card.ts",
+      "function": "describeCardReceiver"
+    },
+    {
+      "name": "Select card features on the map",
+      "description": "This feature shows the names of the features in the card. A feature that is on the page map is a link, and a click selects it on the map. Other names show a note that the feature is not on the map now.",
+      "file": "src/show-code-map/web-page/map-view/FeatureNameLinks.tsx",
+      "function": "FeatureNameLinks"
+    },
+    {
+      "name": "Show the card size",
+      "description": "This feature shows the size of the card text in bytes. It also shows an approximate number of tokens, which is the number of bytes divided by four.",
+      "file": "src/show-code-map/web-page/map-view/describe-task-card.ts",
+      "function": "describeCardSize"
+    },
+    {
+      "name": "Show a lost connection message",
+      "description": "When the live connection to the local server breaks before the first records arrive, this feature shows a message. The message tells the user to check that the tool runs. Cards that the panel already has stay on the screen.",
+      "file": "src/show-code-map/web-page/map-view/AgentContextView.tsx",
+      "function": "onDisconnect"
     }
   ]
 }

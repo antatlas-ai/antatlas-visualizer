@@ -51,7 +51,15 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Mark the branch of a selected feature and its shared code on the metro map of «Code calls».
 >   2. Show the names of the test files of a code station, not only their count.
 
-Progress (2026-12-08): 107 of 107 stages are done, 0 are open.
+> **S74a–S74b**
+>
+> - **Goal** — The page shows how the modules of the code connect to each other.
+> - **Context** — The page has the themes «Feature tree» and «Code calls».
+> - **Tasks**
+>   1. Add a third theme «Code connections»: the connections between the modules.
+>   2. Show it as the third tab of the theme switch.
+
+Progress (2026-12-08): 108 of 109 stages are done, 1 is open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -162,6 +170,8 @@ Progress (2026-12-08): 107 of 107 stages are done, 0 are open.
 | S71b | The code theme as a metro map: the page «Code calls» shows the metro map of the code | — | done |
 | S72 | «Code calls»: the marks of the branch and the shared code of a selected feature | — | done |
 | S73 | «Code calls»: the names of the test files of a code station | — | done |
+| S74a | «Code connections»: the connections between the modules from the tree of the calls | — | done |
+| S74b | «Code connections»: the third theme on the page | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -819,6 +829,11 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
 - **S73** — A code station names its test files in its tooltip and in its row of the narrow list: at most 5 names,
   then «and N more».
   QA: Codex: 3 findings — 0 fixed, 3 in Later, 0 dropped.
+
+- **S74a** — The module of a file is its first two folders (`src/build-code-map`, `bin`, `.` for a file of the repo
+  root). `listModuleConnections` and `listFileConnections` give the same shape `{ parts, connections }`: a part
+  is a module or a file. Each edge of the tree and of `unreached` is one call; a `repeat` or a `recursion` node
+  counts one time. On this repo: 18 modules, 42 connections, `bin` → `src/show-code-map` with 2 calls.
 
 ## Later
 

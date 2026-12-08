@@ -1,0 +1,6 @@
+{
+  "name": "module-connections",
+  "private": true,
+  "type": "module",
+  "bin": "bin/shop.ts"
+}

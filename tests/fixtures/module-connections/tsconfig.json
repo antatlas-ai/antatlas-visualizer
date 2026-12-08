@@ -1,0 +1,12 @@
+{
+  // A small shop with three modules in `src/`: the tests find the connections between the modules (S74a).
+  // `orders` and `billing` call each other. No code calls `legacy`.
+  "compilerOptions": {
+    "target": "esnext",
+    "module": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  "include": ["bin", "src"]
+}
