@@ -16,9 +16,14 @@ export interface FeatureListItem extends Feature, FeatureEdits, FeatureTests, Fe
 /** The marks of an item of the map that the page shows as words: a feature, or «Not reached». */
 export type MarkedItem = Pick<FeatureListItem, 'change' | 'isStale' | 'editedFiles' | 'tests' | 'testCount'>;
 
-/** An item of the map with a tooltip: a feature, or «Not reached» with edits (S39a). */
+/**
+ * An item of the map with a tooltip: a feature, «Not reached» with edits (S39a), or a station of «Code calls».
+ * `testNames` are the test files of the function of a station of «Code calls» (S73).
+ */
 export type TooltipItem = MarkedItem &
-  Pick<FeatureListItem, 'id' | 'name' | 'namePath' | 'description' | 'outsideFiles'>;
+  Pick<FeatureListItem, 'id' | 'name' | 'namePath' | 'description' | 'outsideFiles'> & {
+    testNames?: readonly string[] | undefined;
+  };
 
 /** The features of the map, in the order of the tree, with the path of their names. */
 export function listFeatures(root: TreeNode, features: readonly Feature[]): FeatureListItem[] {

@@ -154,6 +154,22 @@ describe('the tree of the code calls as a metro map', () => {
     expect(stationById.get(repeat?.id ?? '')?.item.name).toBe(`${repeat?.name} · repeat`);
   });
 
+  it('keeps the names of the test files of a station, not only their count (S73)', async () => {
+    const { root, pageRoot } = await readPageTree('sample-app');
+    const [first, second] = listNodes(root).slice(1);
+    const { stations } = listCodeStations(pageRoot, [], {
+      testNames: new Map([[first?.id ?? '', ['a.test.ts', 'b.test.ts']]]),
+    });
+    const { stationById } = indexStations(stations);
+    expect(stationById.get(first?.id ?? '')?.item).toMatchObject({
+      testCount: 2,
+      testNames: ['a.test.ts', 'b.test.ts'],
+    });
+    // A function without tests has no names and no tag.
+    expect(stationById.get(second?.id ?? '')?.item).not.toHaveProperty('testNames');
+    expect(stationById.get(second?.id ?? '')?.item).not.toHaveProperty('testCount');
+  });
+
   it('opens each line and the branches above the marked code at first, and each branch on «Expand all»', async () => {
     const { pageRoot } = await readPageTree('server-and-page');
     const { stations } = listCodeStations(pageRoot);

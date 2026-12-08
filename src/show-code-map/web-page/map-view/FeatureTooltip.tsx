@@ -6,6 +6,7 @@ import type { TooltipItem } from './list-features.ts';
 import { measurePanel } from './measure-panel.ts';
 import type { CanvasBox } from './move-next-to-panel.ts';
 import { findTooltipWidth, placeFeatureTooltip, type TooltipSide } from './place-feature-tooltip.ts';
+import { TestFileNames } from './TestFileNames.tsx';
 import type { HoveredFeature, TooltipHandlers } from './use-hovered-feature.ts';
 
 const TOOLTIP_ID = 'feature-tooltip';
@@ -84,6 +85,7 @@ export function FeatureTooltip({ hovered, sides, handlers }: Props) {
         </span>
       )}
       {feature.tests && <span className="feature-tooltip__test-types">{formatTestTypeCounts(feature.tests)}</span>}
+      <TestFileNames names={feature.testNames} className="feature-tooltip__test-names" />
       <FeatureText feature={feature} />
       <OutsideFiles files={feature.outsideFiles ?? []} />
     </div>

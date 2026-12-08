@@ -759,6 +759,23 @@ body {
   flex-direction: column;
 }
 
+/* The test files of a function of «Code calls» (S73): in its tooltip and in its row of the list. */
+.test-file-names {
+  display: flex;
+  flex-direction: column;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.test-file-names__name {
+  overflow-wrap: anywhere;
+}
+
+.metro-row__test-names {
+  max-width: 100%;
+}
+
 .feature-search__node,
 .feature-search__empty {
   color: var(--muted);

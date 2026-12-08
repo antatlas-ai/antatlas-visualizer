@@ -9,6 +9,7 @@ import { formatActionCount, listFeatureTags } from './list-feature-tags.ts';
 import { findColumnWidth, findRowLevel, listMetroRows, type MetroLineRows, type MetroRow } from './list-metro-rows.ts';
 import { type BranchStationMark, type MarkedBranch, markBranchStation } from './mark-feature-branch.ts';
 import { StationSymbol } from './StationSymbol.tsx';
+import { TestFileNames } from './TestFileNames.tsx';
 import type { FitRequest } from './use-feature-view.ts';
 import { useListScroll } from './use-list-scroll.ts';
 
@@ -148,6 +149,7 @@ function MetroListRow({ row, words, columnWidth, isSelected, branchMark, searchL
       <span className="metro-row__summary">
         {item.description ? findFirstSentence(item.description) : 'No description yet.'}
       </span>
+      <TestFileNames names={item.testNames} className="metro-row__test-names" />
       {(data.tags.length > 0 || data.actionCount > 0) && (
         <span className="metro-station__meta">
           <FeatureTags tags={data.tags} />

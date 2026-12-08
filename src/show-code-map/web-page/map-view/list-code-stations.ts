@@ -65,6 +65,7 @@ export function listCodeStations(
 /**
  * The name and the marks of the station of a node. The station of a feature starts with `◆`. A `repeat` or a
  * `recursion` tells its mark after the name, as the boxes before S71b did. The description is the file and the line.
+ * The station keeps the names of its test files, not only their count (S73).
  */
 function createCodeItem(node: PageNode, { changedCode, featureById, testNames }: CodeMarks): StationItem {
   const feature = featureById?.get(node.id);
@@ -74,14 +75,14 @@ function createCodeItem(node: PageNode, { changedCode, featureById, testNames }:
     : changedCode?.newNodes.has(node.id)
       ? 'new'
       : undefined;
-  const testCount = testNames?.get(node.id)?.length ?? 0;
+  const nodeTestNames = testNames?.get(node.id) ?? [];
   return {
     name,
     description: node.kind === 'file' ? node.file : `${node.file}:${node.line}`,
     ...(change && { change }),
     ...(feature?.editedFiles && { editedFiles: feature.editedFiles }),
     ...(feature?.isStale && { isStale: true }),
-    ...(testCount > 0 && { testCount }),
+    ...(nodeTestNames.length > 0 && { testCount: nodeTestNames.length, testNames: nodeTestNames }),
   };
 }
 

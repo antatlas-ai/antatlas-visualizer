@@ -345,9 +345,14 @@ export function App() {
   );
   const codeStationIndex = useMemo(() => codeStations && indexStations(codeStations.stations), [codeStations]);
   // The tooltip of a station of «Code calls»: the station of a feature shows the feature. Another function shows its
-  // file and its line, below the path of the feature that runs it.
+  // file and its line, below the path of the feature that runs it. Each station names the test files of its
+  // function (S73).
   const codeTooltipItems = useMemo((): readonly TooltipItem[] => {
     if (!codeStationIndex) return tooltipItems;
+    const featureItems = tooltipItems.map((item): TooltipItem => {
+      const stationTestNames = codeStationIndex.stationById.get(item.id)?.item.testNames;
+      return stationTestNames ? { ...item, testNames: stationTestNames } : item;
+    });
     const functionItems = [...codeStationIndex.stationById.values()]
       .filter(({ id }) => !featureById.has(id))
       .map(({ id, item }): TooltipItem => {
@@ -355,7 +360,7 @@ export function App() {
         const featurePath = (ownerId === undefined ? undefined : featureById.get(ownerId)?.namePath) ?? [];
         return { ...item, id, namePath: [...featurePath, item.name] };
       });
-    return [...tooltipItems, ...functionItems];
+    return [...featureItems, ...functionItems];
   }, [codeStationIndex, tooltipItems, featureById, featureByNode]);
   // The branch of the selected feature in «Code calls» (S72): its own functions and the code that it also uses get
   // their marks. «Feature tree» does not use it.

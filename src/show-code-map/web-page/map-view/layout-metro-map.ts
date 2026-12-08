@@ -122,9 +122,14 @@ export interface MetroStationData extends Record<string, unknown> {
 
 /**
  * The name and the marks of a station: a feature, or a function of the code. `description` is the description of a
- * feature, or the file and the line of a function: the list of a narrow screen shows it.
+ * feature, or the file and the line of a function: the list of a narrow screen shows it. `testNames` are the test
+ * files that call a function of «Code calls» (S73): its tooltip and its row of the list name them.
  */
-export type StationItem = MarkedItem & { name: string; description?: string | undefined };
+export type StationItem = MarkedItem & {
+  name: string;
+  description?: string | undefined;
+  testNames?: readonly string[] | undefined;
+};
 
 /**
  * The words of the counts of a map (S71b): «Feature tree» counts the features of the app and the actions of a

@@ -51,7 +51,7 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Mark the branch of a selected feature and its shared code on the metro map of «Code calls».
 >   2. Show the names of the test files of a code station, not only their count.
 
-Progress (2026-12-08): 106 of 107 stages are done, 1 is open.
+Progress (2026-12-08): 107 of 107 stages are done, 0 are open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -161,7 +161,7 @@ Progress (2026-12-08): 106 of 107 stages are done, 1 is open.
 | S71a | The code theme as a metro map: the layout of the tree of the code calls | — | done |
 | S71b | The code theme as a metro map: the page «Code calls» shows the metro map of the code | — | done |
 | S72 | «Code calls»: the marks of the branch and the shared code of a selected feature | — | done |
-| S73 | «Code calls»: the names of the test files of a code station | — | todo |
+| S73 | «Code calls»: the names of the test files of a code station | — | done |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -834,8 +834,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   a `ref` to the entry and «Not reached» of «Feature tree» do not scroll. `useListScroll` also does not move the
   focus to `fit.focusId`. — Give the hub and the card their ids in `MetroMapList.tsx`, and focus the button of the
   row of `focusId` after the scroll.
-- (qa of S71b) A code station shows only the count of its test files: the names of the files (S43a) are not on the
-  page. — Show the names in the tooltip and in the row of the narrow list.
 - (qa of S71b) The legend of «Feature tree» says that «Not reached» shows the functions in «Code calls», but the card
   there shows only their count. — Say that the card of «Code calls» counts them, until the panel of the item above.
 
