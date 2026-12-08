@@ -166,6 +166,18 @@ const LEGEND_SIGNS: readonly LegendSign[] = [
     themes: CLASSIC,
   },
   { kind: 'selected', sample: 'selected', meaning: 'The selected feature and the path to it from the top.' },
+  {
+    kind: 'in-feature',
+    sample: 'save',
+    meaning: 'A function of the selected feature: its own calls and the calls of its sub-features.',
+    themes: CLASSIC,
+  },
+  {
+    kind: 'shared',
+    sample: 'format',
+    meaning: 'Code that the selected feature also uses. Another branch shows it; a «repeat» station leads to it.',
+    themes: CLASSIC,
+  },
 ];
 
 interface Props {

@@ -7,6 +7,7 @@ import { formatSearchLightClass } from './find-searched-features.ts';
 import { formatHubCount, formatLineClass, type MetroStationNode, type MetroWords } from './layout-metro-map.ts';
 import { formatActionCount, listFeatureTags } from './list-feature-tags.ts';
 import { findColumnWidth, findRowLevel, listMetroRows, type MetroLineRows, type MetroRow } from './list-metro-rows.ts';
+import { type BranchStationMark, type MarkedBranch, markBranchStation } from './mark-feature-branch.ts';
 import { StationSymbol } from './StationSymbol.tsx';
 import type { FitRequest } from './use-feature-view.ts';
 import { useListScroll } from './use-list-scroll.ts';
@@ -19,6 +20,8 @@ interface Props {
   words: MetroWords;
   expandedIds: ReadonlySet<string>;
   selectedId: string | undefined;
+  /** «Code calls»: the branch of the selected feature and the code that it also uses get their marks (S72). */
+  branch?: MarkedBranch | undefined;
   /** The violet light of the searches of the agents, by the id of a station (S31b). */
   searchLights: ReadonlyMap<string, SearchLight>;
   /** Scroll to the row of this station. */
@@ -46,6 +49,7 @@ export function MetroMapList({
   words,
   expandedIds,
   selectedId,
+  branch,
   searchLights,
   fit,
   unreachedItem,
@@ -87,6 +91,7 @@ export function MetroMapList({
                 words={words}
                 columnWidth={columnWidth}
                 isSelected={row.station.id === selectedId}
+                branchMark={markBranchStation(branch, row.station.id)}
                 searchLight={searchLights.get(row.station.id)}
                 onStationSelect={onStationSelect}
               />
@@ -112,11 +117,13 @@ interface RowProps {
   /** The space between two columns. */
   columnWidth: number;
   isSelected: boolean;
+  /** The mark of the branch of the selected feature (S72). */
+  branchMark: BranchStationMark | undefined;
   searchLight: SearchLight | undefined;
   onStationSelect: (stationId: string) => void;
 }
 
-function MetroListRow({ row, words, columnWidth, isSelected, searchLight, onStationSelect }: RowProps) {
+function MetroListRow({ row, words, columnWidth, isSelected, branchMark, searchLight, onStationSelect }: RowProps) {
   const { station, data } = row;
   const { item } = station;
   const symbolX = findColumnX(row.column, columnWidth);
@@ -124,7 +131,7 @@ function MetroListRow({ row, words, columnWidth, isSelected, searchLight, onStat
   return (
     <button
       type="button"
-      className={formatRowClassName(row, isSelected, searchLight)}
+      className={`${formatRowClassName(row, isSelected, searchLight)}${branchMark ? ` ${branchMark.rowClass}` : ''}`}
       style={{ '--symbol-x': `${symbolX}px`, paddingLeft: labelLeft } as CSSProperties}
       aria-expanded={data.actionCount > 0 ? data.isExpanded : undefined}
       aria-current={isSelected ? 'true' : undefined}
@@ -136,6 +143,7 @@ function MetroListRow({ row, words, columnWidth, isSelected, searchLight, onStat
         {item.name}
         {/* The indent tells the depth of a branch; a deep branch has less of it. */}
         {row.column > 0 && <span className="visually-hidden">, level {findRowLevel(row)}</span>}
+        {branchMark && <span className="visually-hidden">{branchMark.label}</span>}
       </span>
       <span className="metro-row__summary">
         {item.description ? findFirstSentence(item.description) : 'No description yet.'}

@@ -1602,6 +1602,10 @@ body {
   border-style: dashed;
 }
 
+.map-legend__sign--in-feature {
+  background: var(--lit-bg);
+}
+
 /* A text for a screen reader only. */
 .visually-hidden {
   position: absolute;
@@ -1903,16 +1907,23 @@ body {
   display: none;
 }
 
-.metro-pipe--lit .metro-pipe__casing {
+.metro-pipe--lit .metro-pipe__casing,
+.metro-pipe--shared .metro-pipe__casing {
   display: inline;
   stroke: var(--lit);
   stroke-width: calc(var(--pipe) + 6px);
 }
 
-.metro-pipe--lit .metro-pipe__gap {
+.metro-pipe--lit .metro-pipe__gap,
+.metro-pipe--shared .metro-pipe__gap {
   display: inline;
   stroke: var(--bg);
   stroke-width: calc(var(--pipe) + 2px);
+}
+
+/* The pipe to the code that the selected feature also uses (S72): a dashed casing, as the sign of S05. */
+.metro-pipe--shared .metro-pipe__casing {
+  stroke-dasharray: 8 6;
 }
 
 /* The hub: a capsule across the bundle of the pipes, with the name of the app above it. */
@@ -2069,6 +2080,19 @@ body {
 .metro-map .react-flow__node.metro-node--edited .metro-station__label {
   border-radius: 6px;
   background: var(--edited-bg);
+}
+
+/* «Code calls» (S72): the code that the selected feature also uses has a dashed orange outline, without a fill. */
+.metro-map .react-flow__node.metro-node--shared .metro-station__label {
+  border-radius: 6px;
+  outline: 2px dashed var(--lit);
+  outline-offset: 2px;
+}
+
+/* A function of the selected feature has an orange fill. The amber fill of an edit wins. */
+.metro-map .react-flow__node.metro-node--in-feature:not(.metro-node--edited) .metro-station__label {
+  border-radius: 6px;
+  background: var(--lit-bg);
 }
 
 /* The selected station: a box around the symbol and the label. */
@@ -2310,6 +2334,16 @@ body {
 
 .metro-row.metro-node--edited {
   background: var(--edited-bg);
+}
+
+/* «Code calls» on a narrow screen (S72): the marks of the branch of the selected feature, as on the map. */
+.metro-row.metro-row--in-feature:not(.metro-node--edited) {
+  background: var(--lit-bg);
+}
+
+.metro-row.metro-row--shared {
+  outline: 2px dashed var(--lit);
+  outline-offset: -2px;
 }
 
 .metro-row:focus-visible {

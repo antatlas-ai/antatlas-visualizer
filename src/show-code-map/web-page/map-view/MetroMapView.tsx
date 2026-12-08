@@ -32,6 +32,7 @@ import {
 import { formatActionCount } from './list-feature-tags.ts';
 import type { TooltipItem } from './list-features.ts';
 import { MetroMapList } from './MetroMapList.tsx';
+import { type MarkedBranch, markBranchStation } from './mark-feature-branch.ts';
 import { measurePanel } from './measure-panel.ts';
 import { moveNextToPanel } from './move-next-to-panel.ts';
 import { SIDES_NEXT_FIRST } from './place-feature-tooltip.ts';
@@ -49,6 +50,8 @@ interface Props {
   words: MetroWords;
   expandedIds: ReadonlySet<string>;
   selectedId: string | undefined;
+  /** «Code calls»: the branch of the selected feature and the code that it also uses get their marks (S72). */
+  branch?: MarkedBranch | undefined;
   /** The violet light of the searches of the agents, by the id of a station (S31b). */
   searchLights: ReadonlyMap<string, SearchLight>;
   /** The station that stays at the same place on the screen when the layout changes: the clicked one. */
@@ -100,6 +103,7 @@ function MetroMapCanvas({
   words,
   tooltipItems,
   selectedId,
+  branch,
   searchLights,
   anchor,
   fit,
@@ -149,6 +153,7 @@ function MetroMapCanvas({
           layout={layout}
           words={words}
           selectedId={selectedId}
+          branch={branch}
           searchLights={searchLights}
           anchor={anchor}
           fit={fit}
@@ -161,43 +166,49 @@ function MetroMapCanvas({
 }
 
 // Gives the stations and the pipes to React Flow: the marks of each station, and the route to the
-// selected one.
+// selected one. In «Code calls», the stations of the branch of the selected feature and of its shared code (S72).
 function MetroMapSync({
   layout,
   words,
   selectedId,
+  branch,
   searchLights,
   anchor,
   fit,
   isUnreachedActive,
-}: Pick<Props, 'layout' | 'words' | 'selectedId' | 'searchLights' | 'anchor' | 'fit'> & {
+}: Pick<Props, 'layout' | 'words' | 'selectedId' | 'branch' | 'searchLights' | 'anchor' | 'fit'> & {
   isUnreachedActive: boolean;
 }) {
   const nodes = useMemo(
     (): MetroStation[] =>
-      layout.nodes.map((station) => ({
-        ...station,
-        // The stations are above the lit pipes (`zIndex` 1).
-        zIndex: 2,
-        className: `${formatStationClassName(station, station.id === selectedId)}${formatSearchLightClass(searchLights.get(station.id))}`,
-        // The card «Not reached» of «Code calls» does nothing on Enter: its label tells only what it counts.
-        ariaLabel:
-          station.data.kind === 'unreached' && !isUnreachedActive
-            ? `${station.data.name}, ${station.data.summary ?? ''}`
-            : formatStationLabel(station.data, words),
-        ...(station.data.actionCount > 0 && station.data.kind !== 'hub'
-          ? { domAttributes: { 'aria-expanded': station.data.isExpanded } }
-          : {}),
-      })),
-    [layout, words, selectedId, searchLights, isUnreachedActive],
+      layout.nodes.map((station) => {
+        const mark = station.data.kind === 'hub' ? undefined : markBranchStation(branch, station.id);
+        return {
+          ...station,
+          // The stations are above the lit pipes (`zIndex` 1).
+          zIndex: 2,
+          className: `${formatStationClassName(station, station.id === selectedId)}${mark ? ` ${mark.nodeClass}` : ''}${formatSearchLightClass(searchLights.get(station.id))}`,
+          // The card «Not reached» of «Code calls» does nothing on Enter: its label tells only what it counts.
+          ariaLabel:
+            station.data.kind === 'unreached' && !isUnreachedActive
+              ? `${station.data.name}, ${station.data.summary ?? ''}`
+              : `${formatStationLabel(station.data, words)}${mark?.label ?? ''}`,
+          ...(station.data.actionCount > 0 && station.data.kind !== 'hub'
+            ? { domAttributes: { 'aria-expanded': station.data.isExpanded } }
+            : {}),
+        };
+      }),
+    [layout, words, selectedId, branch, searchLights, isUnreachedActive],
   );
+  // The route from the hub to the selected station is lit. In «Code calls», the pipe to each station of the branch is
+  // lit too, and the pipe to the shared code has a dashed casing (S72).
   const edges = useMemo((): MetroPipe[] => {
     const route = findPipeRoute(layout.edges, selectedId);
     return layout.edges.map((pipe) => {
-      const isOnRoute = route.has(pipe.id);
-      return { ...pipe, className: isOnRoute ? 'metro-pipe--lit' : undefined, zIndex: isOnRoute ? 1 : 0 };
+      const className = route.has(pipe.id) ? 'metro-pipe--lit' : markBranchStation(branch, pipe.target)?.pipeClass;
+      return { ...pipe, className, zIndex: className ? 1 : 0 };
     });
-  }, [layout, selectedId]);
+  }, [layout, selectedId, branch]);
   useFeatureView({ nodes, edges, anchor, fit, showAll: showMapFromHub });
   useStationNextToPanel(layout, selectedId, anchor);
   return null;

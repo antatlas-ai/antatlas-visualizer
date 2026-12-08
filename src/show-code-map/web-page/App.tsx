@@ -58,8 +58,9 @@ import { MapLegend } from './map-view/MapLegend.tsx';
 import { MapUpdateBar } from './map-view/MapUpdateBar.tsx';
 import { MeterView } from './map-view/MeterView.tsx';
 import { MetroMapView } from './map-view/MetroMapView.tsx';
+import { findSharedCodePaths } from './map-view/mark-feature-branch.ts';
 import { measureTextWidth } from './map-view/measure-text-width.ts';
-import { nestFeatureParts } from './map-view/nest-feature-parts.ts';
+import { findNestedFeatureBranch, nestFeatureParts } from './map-view/nest-feature-parts.ts';
 import { requestFeatureCard } from './map-view/request-feature-card.ts';
 import {
   type ReviewRequest,
@@ -356,6 +357,23 @@ export function App() {
       });
     return [...tooltipItems, ...functionItems];
   }, [codeStationIndex, tooltipItems, featureById, featureByNode]);
+  // The branch of the selected feature in «Code calls» (S72): its own functions and the code that it also uses get
+  // their marks. «Feature tree» does not use it.
+  const findCodeBranch = useCallback(
+    (feature: FeatureListItem) =>
+      mapIndex && nestedIndex ? findNestedFeatureBranch(mapIndex, nestedIndex, feature) : undefined,
+    [mapIndex, nestedIndex],
+  );
+  const selectedCodeBranch = useMemo(
+    () => (theme === 'classic' && shownSelected ? findCodeBranch(shownSelected) : undefined),
+    [theme, shownSelected, findCodeBranch],
+  );
+  // The stations to open so that the code that a feature also uses shows: the paths to it (S72).
+  const findSharedCodeOpenings = (featureId: string): Set<string> => {
+    const feature = featureById.get(featureId);
+    const branch = feature && findCodeBranch(feature);
+    return branch && codeStationIndex ? findSharedCodePaths(codeStationIndex, branch.sharedNodes) : new Set();
+  };
   // The layout of «Code calls» is the metro map of the code (S71b): the entry is the hub.
   const codeLayout = useMemo(() => {
     if (theme !== 'classic' || !codeStations) return undefined;
@@ -385,10 +403,15 @@ export function App() {
 
   // «Code calls» opens the branches above a station and the branch of the station, and moves the view to it (S71b).
   // With `isFocusMoved`, the station gets the keyboard focus: «Show the code», and a click on a `ref`. The id of the
-  // entry is the hub.
-  const revealInCodeMap = (stationId: string, isFocusMoved = false): void => {
+  // entry is the hub. With `isFeatureSelected`, the station is of the selected feature: the paths to the code that the
+  // feature also uses open too (S72).
+  const revealInCodeMap = (stationId: string, isFocusMoved = false, isFeatureSelected = true): void => {
     if (!codeStationIndex) return;
-    const openedIds = [...findStationsAbove(codeStationIndex, [stationId]), stationId];
+    const openedIds = [
+      ...findStationsAbove(codeStationIndex, [stationId]),
+      stationId,
+      ...(isFeatureSelected ? findSharedCodeOpenings(stationId) : []),
+    ];
     const fit = { key: ++fitRequestCount.current, nodes: [stationId], focusId: isFocusMoved ? stationId : undefined };
     setCodeView((previous) => ({ expandedIds: new Set([...previous.expandedIds, ...openedIds]), fit }));
   };
@@ -423,24 +446,28 @@ export function App() {
 
   // A click on a station of «Code calls» (S71b): a `repeat` or a `recursion` moves the view to the station of its
   // `ref`. Another station opens or closes its branch, and stays at its place on the screen. The station of a
-  // feature also selects the feature, as in «Feature tree».
+  // feature also selects the feature, as in «Feature tree». A new selection opens the paths to the code that the
+  // feature also uses (S72).
   const onCodeStationClick = (stationId: string): void => {
     const station = codeStationIndex?.stationById.get(stationId);
     if (!station) return;
     if (station.ref !== undefined) {
-      revealInCodeMap(station.ref, true);
+      revealInCodeMap(station.ref, true, false);
       return;
     }
     const feature = featureById.get(stationId);
+    const sharedOpenings =
+      feature && feature.id !== selected?.id ? findSharedCodeOpenings(stationId) : new Set<string>();
+    sharedOpenings.delete(stationId);
     if (feature) {
       setSelected(feature);
       setReviewError(undefined);
       setOpenChangesId(openToolPanel === undefined && canShowChanges(feature) ? feature.id : undefined);
     }
-    setCodeView(({ expandedIds }) => ({
-      expandedIds: station.children.length > 0 ? toggleId(expandedIds, stationId) : expandedIds,
-      anchor: stationId,
-    }));
+    setCodeView(({ expandedIds }) => {
+      const toggledIds = station.children.length > 0 ? toggleId(expandedIds, stationId) : expandedIds;
+      return { expandedIds: new Set([...toggledIds, ...sharedOpenings]), anchor: stationId };
+    });
   };
 
   // A new theme shows the selected feature. An old fit request does not move the new view (qa of S29b).
@@ -682,6 +709,7 @@ export function App() {
             words={CODE_WORDS}
             expandedIds={codeView.expandedIds}
             selectedId={selected?.id}
+            branch={selectedCodeBranch}
             searchLights={nodeSearchLights}
             anchor={codeView.anchor}
             fit={codeView.fit}

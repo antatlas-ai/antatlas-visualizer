@@ -41,7 +41,17 @@ the owner, the table of the stages, `## Decisions` and `## Later` (`## Decisions
 >   1. Give the button «Classic» a more relevant name, for example «Code view». Claude can propose the name.
 >   2. Show the relations in the code as the stations of a metro map, in the same style as «Feature tree».
 
-Progress (2026-12-08): 105 of 105 stages are done, 0 are open.
+> **S72–S73**
+>
+> - **Goal** — The theme «Code calls» gets back the marks of a selected feature and the names of the test files.
+> - **Context** — After S71b, a selected feature in «Code calls» marks only its station and the path to it. A code
+>   station shows only the count of its test files. The owner accepted the proposal of Claude to fix these two
+>   items (the QA of S71b, `## Later`).
+> - **Tasks**
+>   1. Mark the branch of a selected feature and its shared code on the metro map of «Code calls».
+>   2. Show the names of the test files of a code station, not only their count.
+
+Progress (2026-12-08): 106 of 107 stages are done, 1 is open.
 
 | Id | Stage | Talk | Status |
 |---|---|---|---|
@@ -150,6 +160,8 @@ Progress (2026-12-08): 105 of 105 stages are done, 0 are open.
 | S70 | A more relevant name for the theme «Classic» | Claude proposes | done |
 | S71a | The code theme as a metro map: the layout of the tree of the code calls | — | done |
 | S71b | The code theme as a metro map: the page «Code calls» shows the metro map of the code | — | done |
+| S72 | «Code calls»: the marks of the branch and the shared code of a selected feature | — | done |
+| S73 | «Code calls»: the names of the test files of a code station | — | todo |
 
 Talk: `ask the owner` — get the details first · `Claude proposes` — one proposal · `—` — Claude
 shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
@@ -814,9 +826,6 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   a `ref` to the entry and «Not reached» of «Feature tree» do not scroll. `useListScroll` also does not move the
   focus to `fit.focusId`. — Give the hub and the card their ids in `MetroMapList.tsx`, and focus the button of the
   row of `focusId` after the scroll.
-- (qa of S71b) A selected feature in «Code calls» marks only its station and the path to it: the marks of its
-  branch and of its shared code (S05) are gone. — Give `MetroMapView` the ids of the branch of the feature and of
-  its shared code, and mark their stations.
 - (qa of S71b) A code station shows only the count of its test files: the names of the files (S43a) are not on the
   page. — Show the names in the tooltip and in the row of the narrow list.
 - (qa of S71b) The legend of «Feature tree» says that «Not reached» shows the functions in «Code calls», but the card
