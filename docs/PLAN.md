@@ -798,6 +798,7 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   have no stations: the card counts them, and the card of «Feature tree» moves the view to the card of «Code calls».
   Run: this repo — 374 stations at first, 1783 after «Expand all»; `cc_api` — 15 stations, 4 lines; 1440 px and
   390 px, no console errors. Revisit if: a user needs the list of the functions of «Not reached».
+  QA: Codex: 9 findings — 0 fixed, 6 in Later, 3 dropped.
 
 ## Later
 
@@ -809,6 +810,17 @@ shows «What I will do». Status: `todo` · `talk` · `building` · `done`.
   styles `.tree-node*` and the old signs of the legend in `styles.css`. — Remove them and their tests.
 - (S71b) A long name of a code station that starts with `◆` puts the sign alone on the first line
   (`routes/conversationRouter.js` of `cc_api`). — Keep the sign on the line of the first word.
+- (qa of S71b) The list of a narrow screen has no row for the hub and no `data-feature-id` on the card «Not reached»:
+  a `ref` to the entry and «Not reached» of «Feature tree» do not scroll. `useListScroll` also does not move the
+  focus to `fit.focusId`. — Give the hub and the card their ids in `MetroMapList.tsx`, and focus the button of the
+  row of `focusId` after the scroll.
+- (qa of S71b) A selected feature in «Code calls» marks only its station and the path to it: the marks of its
+  branch and of its shared code (S05) are gone. — Give `MetroMapView` the ids of the branch of the feature and of
+  its shared code, and mark their stations.
+- (qa of S71b) A code station shows only the count of its test files: the names of the files (S43a) are not on the
+  page. — Show the names in the tooltip and in the row of the narrow list.
+- (qa of S71b) The legend of «Feature tree» says that «Not reached» shows the functions in «Code calls», but the card
+  there shows only their count. — Say that the card of «Code calls» counts them, until the panel of the item above.
 
 - (review of S60b) S66: when an agent enters a worktree, `CLAUDE_PROJECT_DIR` stays at the main checkout, and the
   hook gives no output for the files of the worktree. — The hook finds the repo from `cwd` of its input.
